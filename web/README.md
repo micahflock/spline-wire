@@ -78,6 +78,11 @@ started by hand (Actions, Deploy, Run workflow), after the Web workflow has pass
 waits until GitHub lists the uploaded site before deploying it, and deploys once more a minute later if
 GitHub Pages fails; if it still fails, start a new run (not Re-run, which leaves two uploads that
 GitHub Pages refuses to choose between).
+There is no staging address (D31 in `docs/web-build.md`). New things that can be switched off ship
+behind debug mode (`?debug`) and are tried there on the live site; what cannot be switched off (the
+pipeline, shared layout and CSS, the camera view's drawing, the relay) is deployed only after the Web
+workflow passes. To undo a bad deploy, revert the change on `main` and run Deploy again.
+
 Before the first run the owner sets up, once:
 
 1. **Pages source.** Repository Settings, Pages, Build and deployment, Source: **GitHub Actions**.
