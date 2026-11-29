@@ -89,7 +89,10 @@ interface ImageCaptureLike {
   takePhoto(options?: { imageWidth?: number; imageHeight?: number }): Promise<Blob>;
   getPhotoCapabilities(): Promise<PhotoCaps>;
 }
-type VideoWithCallback = HTMLVideoElement & { requestVideoFrameCallback?(cb: (now: number) => void): number };
+type VideoWithCallback = HTMLVideoElement & {
+  requestVideoFrameCallback?(cb: (now: number, meta?: { width: number; height: number }) => void): number;
+  cancelVideoFrameCallback?(id: number): void;
+};
 
 /** The frame rate asked for; the size is camera/stream.ts's (the full 4:3 sensor,
  * iPhone and Samsung 4032×3024, Pixel 4080×3072, delivered portrait; or the fast
@@ -166,7 +169,17 @@ export interface CameraStats {
   loop: string;
   /** Settings, Live camera shows: the video in colour or grey under the chain, or only the chain. */
   shows: LiveView;
+  /** How the last opening went, for the iPhone's small picture at opening (CAM_OPEN): the variant, when the
+   * video's size changed and to what, when the view was shown, and the frames' sizes in the first 600 ms shown. */
+  opening: string;
 }
+
+/** Variants of how the view is shown once the camera has settled, chosen by `?camopen=` (debug, 2026-11-29: on
+ * iPhone the card shows with the picture at 75 % inside it for 0.2-0.35 s, colour or grey, cause not known):
+ * "late" waits 800 ms more, hidden; "nudge" lays the video out afresh (object-fit fill and back) before showing;
+ * "noanim" shows it without the pop-in animation or the page's dimming fade; "reattach" gives the video its stream
+ * again and waits for its frames before showing; "seen" does not hide the view while it starts (to see it all). */
+const CAM_OPEN = new URLSearchParams(location.search).get("camopen") ?? "";
 
 export class CameraView {
   readonly stats: CameraStats = blankStats();
@@ -204,6 +217,10 @@ export class CameraView {
   /** The arrow and the lock-on rings as drawn: eased (overlay/animate.ts). */
   private readonly arrowShown = new ArrowAnimator();
   private readonly holdShown = new HoldAnimator();
+  /** The opening's timeline (stats.opening): when start() began, and what happened since, in ms from then. */
+  private openT0 = 0;
+  private openEvents: string[] = [];
+  private openShownAt: number | null = null;
   /** Where a fading arrow is drawn before it is laid over the video (drawArrowEased). */
   private arrowLayer: HTMLCanvasElement | null = null;
   /** The page's colours the overlay draws in, read when the view opens (the theme may change between). */
@@ -232,8 +249,12 @@ export class CameraView {
       "cam-fail-title", "cam-fail-text", "cam-teach", "cam-live"].map((id) => [id, $(id)]));
     this.video = $("cam-video") as VideoWithCallback;
     this.canvas = $("cam-overlay") as HTMLCanvasElement;
-    this.video.addEventListener("loadedmetadata", () => this.fit());
-    this.video.addEventListener("resize", () => this.fit());   // the stream's size changed (another camera, turned)
+    const sized = (what: string) => {
+      this.fit();
+      this.openNote(`${what} ${this.video.videoWidth}×${this.video.videoHeight}`);
+    };
+    this.video.addEventListener("loadedmetadata", () => sized("meta"));
+    this.video.addEventListener("resize", () => sized("resize"));   // the stream's size changed (another camera, turned)
     // A tap on the page round the card closes the view (there is no close key). Not while the camera starts:
     // nothing is shown then, and a second tap on Scan would only cancel it.
     const cam = this.el["cam"]!;
@@ -307,7 +328,12 @@ export class CameraView {
     document.documentElement.classList.add("cam-on");
     // Not shown until the camera has settled (reveal): opening it switches lenses and sizes on the
     // way, which drew one box after another. Meanwhile the Scan key shows it is starting (phone.css).
-    document.documentElement.classList.add("cam-starting");
+    this.openT0 = performance.now();
+    this.openEvents = [];
+    this.openShownAt = null;
+    this.openNote("start");
+    if (CAM_OPEN !== "seen") document.documentElement.classList.add("cam-starting");
+    document.documentElement.classList.toggle("cam-noanim", CAM_OPEN === "noanim");
     history.pushState({ camera: true }, "");
     this.say("Starting the camera…", "");
     this.setReady(false);
@@ -366,7 +392,11 @@ export class CameraView {
     if (gen !== this.gen) return;
     await this.settled();
     if (gen !== this.gen) return;
+    this.openNote("settled");
+    await this.openVariant();
+    if (gen !== this.gen) return;
     this.reveal();
+    this.watchOpening(gen);
     this.session = new OverlaySession({
       chain: await this.deps.chain(),
       focalPx: () => this.focal()?.px ?? null,
@@ -400,11 +430,37 @@ export class CameraView {
   private async settled(): Promise<void> {
     const v = this.video, until = performance.now() + SETTLE_MS;
     const sides = (a: number, b: number) => `${Math.min(a, b)}x${Math.max(a, b)}`;
-    while (performance.now() < until) {
+    const want = () => {
       const set = this.track?.getSettings();
-      const want = set?.width && set?.height ? sides(set.width, set.height) : null;
-      if (v.readyState >= 2 && v.videoWidth && (!want || want === sides(v.videoWidth, v.videoHeight))) return;
+      return set?.width && set?.height ? sides(set.width, set.height) : null;
+    };
+    // The element reports the track's size...
+    for (;;) {
+      if (performance.now() >= until) return;
+      const w = want();
+      if (v.readyState >= 2 && v.videoWidth && (!w || w === sides(v.videoWidth, v.videoHeight))) break;
       await new Promise((r) => requestAnimationFrame(r));
+    }
+    // ...and a frame at that size has been shown. iOS lays the video out at its new size a moment before
+    // its frames come at it, and drew the last smaller ones at their own size inside the card (75 % of it,
+    // 1080×1440 in 1440×1920: owner's recording, 2026-11-29) until they did. Without frame callbacks, or
+    // with none for FRAME_WAIT_MS, it is shown as it is.
+    const FRAME_WAIT_MS = 300;
+    if (!v.requestVideoFrameCallback) return;
+    while (performance.now() < until) {
+      const meta = await new Promise<{ width: number; height: number } | null>((resolve) => {
+        const timer = setTimeout(() => {
+          v.cancelVideoFrameCallback?.(id);
+          resolve(null);
+        }, Math.min(FRAME_WAIT_MS, Math.max(0, until - performance.now())));
+        const id = v.requestVideoFrameCallback!((_, m) => {
+          clearTimeout(timer);
+          resolve(m ?? null);
+        });
+      });
+      if (!meta) return;
+      const w = want();
+      if (!w || w === sides(meta.width, meta.height)) return;
     }
   }
 
@@ -412,6 +468,51 @@ export class CameraView {
   private reveal(): void {
     this.fit();
     document.documentElement.classList.remove("cam-starting");
+    if (this.openShownAt === null) {
+      this.openShownAt = performance.now();
+      this.openNote("shown");
+    }
+  }
+
+  /** One event in the opening's timeline (stats.opening), at its time from start(). */
+  private openNote(what: string): void {
+    if (!this.open) return;
+    this.openEvents.push(`${Math.round(performance.now() - this.openT0)} ${what}`);
+    this.stats.opening = `${CAM_OPEN || "default"}: ${this.openEvents.join(", ")}`;
+  }
+
+  /** The `?camopen=` variant's step between settled and shown (CAM_OPEN). */
+  private async openVariant(): Promise<void> {
+    const v = this.video, frame = () => new Promise((r) => requestAnimationFrame(r));
+    if (CAM_OPEN === "late") await new Promise((r) => setTimeout(r, 800));
+    if (CAM_OPEN === "nudge") {
+      v.style.objectFit = "fill";
+      await frame();
+      await frame();
+      v.style.objectFit = "";
+      await frame();
+    }
+    if (CAM_OPEN === "reattach" && v.srcObject) {
+      const src = v.srcObject;
+      v.srcObject = null;
+      v.srcObject = src;
+      await v.play().catch(() => undefined);
+      await this.settled();
+    }
+  }
+
+  /** The frames' sizes in the first 600 ms the view is shown, into the opening's timeline: one note a change. */
+  private watchOpening(gen: number): void {
+    const v = this.video;
+    if (!v.requestVideoFrameCallback) return;
+    let last = "";
+    const each = (_: number, m?: { width: number; height: number }) => {
+      if (gen !== this.gen || this.openShownAt === null || performance.now() - this.openShownAt > 600) return;
+      const size = m ? `${m.width}×${m.height}` : "?";
+      if (size !== last) this.openNote(`frame ${(last = size)}`);
+      v.requestVideoFrameCallback!(each);
+    };
+    v.requestVideoFrameCallback(each);
   }
 
   /** Release the camera and hide the view. */
@@ -941,7 +1042,7 @@ export class CameraView {
     // long): last, so its wrapping moves no other line.
     // First, what a screenshot sent by someone else must say: the browser, the OS, the phone and the build.
     st.browser = `${browserInfo(navigator.userAgent, this.ua)} · build ${import.meta.env.BUILD_ID}`;
-    const lines = [st.browser, st.camera || "camera",
+    const lines = [st.browser, st.camera || "camera", `open ${st.opening || "–"}`,
       st.size + (this.fast || !st.stream ? "" : `, ${st.stream}`) + (st.shows === "chain" ? ", video hidden" : st.shows === "grey" ? ", video grey" : ""), focal,
       `frame ${st.grabMs.length ? `${median(st.grabMs.slice(-30)).toFixed(0)}+${median(st.blobMs.slice(-30)).toFixed(0)} ms` : "–"}`
         + (st.loop.startsWith("animation") ? `, ${st.loop}` : ""),
@@ -954,7 +1055,8 @@ export class CameraView {
     const text = lines.join("\n");
     if (text !== this.shown.info) {
       this.shown.info = text;
-      this.el["cam-info"]!.replaceChildren(...lines.map((l) => Object.assign(document.createElement("div"), { textContent: l })));
+      // The opening's timeline wraps too (it is long, and all of it matters).
+      this.el["cam-info"]!.replaceChildren(...lines.map((l) => Object.assign(document.createElement("div"), { textContent: l, className: l.startsWith("open ") ? "wrap" : "" })));
     }
     this.el["cam-teach"]!.hidden = !!f;
   }
@@ -1187,5 +1289,5 @@ function median(v: number[]): number {
 
 function blankStats(): CameraStats {
   return { camera: "", size: "", grabMs: [], blobMs: [], regions: { full: 0, tile: 0, track: 0 }, region: "", grab: "", canvas: "", pageMs: [], frames: 0, skipped: 0, analysed: 0, analyseMs: [], focal: "", work: "", qr: "",
-    imageCapture: false, takePhotoMs: null, takePhotoError: null, still: null, stillSize: null, stream: "", closedBy: null, browser: "", arrow: null, breaks: "", loop: "", shows: "grey" };
+    imageCapture: false, takePhotoMs: null, takePhotoError: null, still: null, stillSize: null, stream: "", closedBy: null, browser: "", arrow: null, breaks: "", loop: "", shows: "grey", opening: "" };
 }
