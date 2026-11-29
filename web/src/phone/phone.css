@@ -366,7 +366,7 @@ html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Ch
 /* The pin count, "11/13" (the found number green), in the top right corner; the coach's words below it, centred. */
 .cam-count { position: absolute; top: var(--cam-pad); right: var(--cam-pad); z-index: 1; font: 600 18px/1 var(--f-data);
   letter-spacing: .04em; white-space: nowrap; text-shadow: 0 1px 4px #000; pointer-events: none; }
-.cam-count i { font-style: normal; color: #2fc46e; }
+.cam-count i { font-style: normal; color: var(--curve); }
 /* The coach's words at the bottom, left-aligned, over the gradient; the teach key (when shown) under them. */
 .cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px;
   padding: 30px var(--cam-pad) 16px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
