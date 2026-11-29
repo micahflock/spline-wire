@@ -91,7 +91,6 @@ interface ImageCaptureLike {
 }
 type VideoWithCallback = HTMLVideoElement & {
   requestVideoFrameCallback?(cb: (now: number, meta?: { width: number; height: number }) => void): number;
-  cancelVideoFrameCallback?(id: number): void;
 };
 
 /** The frame rate asked for; the size is camera/stream.ts's (the full 4:3 sensor,
@@ -221,6 +220,8 @@ export class CameraView {
   private openT0 = 0;
   private openEvents: string[] = [];
   private openShownAt: number | null = null;
+  /** The sizes the video has had since its stream was attached (start(): more than one, and it is attached again). */
+  private readonly sizesSeen = new Set<string>();
   /** Where a fading arrow is drawn before it is laid over the video (drawArrowEased). */
   private arrowLayer: HTMLCanvasElement | null = null;
   /** The page's colours the overlay draws in, read when the view opens (the theme may change between). */
@@ -251,6 +252,7 @@ export class CameraView {
     this.canvas = $("cam-overlay") as HTMLCanvasElement;
     const sized = (what: string) => {
       this.fit();
+      if (this.video.videoWidth) this.sizesSeen.add(`${this.video.videoWidth}×${this.video.videoHeight}`);
       this.openNote(`${what} ${this.video.videoWidth}×${this.video.videoHeight}`);
     };
     this.video.addEventListener("loadedmetadata", () => sized("meta"));
@@ -388,11 +390,21 @@ export class CameraView {
     this.listed(devices);
     const now = this.current();
     if (now) this.deps.saveCamera(now);
-    await this.resize();
+    // Resized: the video reports its new size a moment after the track does (Chromium: after settled() would
+    // have passed), and the reattach below goes by the video's sizes.
+    if (await this.resize()) await videoResized(this.video, 1000);
     if (gen !== this.gen) return;
     await this.settled();
     if (gen !== this.gen) return;
     this.openNote("settled");
+    // A stream whose size changed once attached (opened at the full sensor, then resize() to the fast size) is
+    // given to the video again: iPhone Safari went on drawing it at the old size's scale, the picture small in
+    // the card with black round it, until something redrew the card (the pop-in's end; 800 ms later was not
+    // enough). Given again, it draws at the new size (owner's iPhone, build 59, ?camopen= variants).
+    if (this.sizesSeen.size > 1 && CAM_OPEN !== "reattach") {
+      await this.reattach();
+      if (gen !== this.gen) return;
+    }
     await this.openVariant();
     if (gen !== this.gen) return;
     this.reveal();
@@ -430,37 +442,11 @@ export class CameraView {
   private async settled(): Promise<void> {
     const v = this.video, until = performance.now() + SETTLE_MS;
     const sides = (a: number, b: number) => `${Math.min(a, b)}x${Math.max(a, b)}`;
-    const want = () => {
-      const set = this.track?.getSettings();
-      return set?.width && set?.height ? sides(set.width, set.height) : null;
-    };
-    // The element reports the track's size...
-    for (;;) {
-      if (performance.now() >= until) return;
-      const w = want();
-      if (v.readyState >= 2 && v.videoWidth && (!w || w === sides(v.videoWidth, v.videoHeight))) break;
-      await new Promise((r) => requestAnimationFrame(r));
-    }
-    // ...and a frame at that size has been shown. iOS lays the video out at its new size a moment before
-    // its frames come at it, and drew the last smaller ones at their own size inside the card (75 % of it,
-    // 1080×1440 in 1440×1920: owner's recording, 2026-11-29) until they did. Without frame callbacks, or
-    // with none for FRAME_WAIT_MS, it is shown as it is.
-    const FRAME_WAIT_MS = 300;
-    if (!v.requestVideoFrameCallback) return;
     while (performance.now() < until) {
-      const meta = await new Promise<{ width: number; height: number } | null>((resolve) => {
-        const timer = setTimeout(() => {
-          v.cancelVideoFrameCallback?.(id);
-          resolve(null);
-        }, Math.min(FRAME_WAIT_MS, Math.max(0, until - performance.now())));
-        const id = v.requestVideoFrameCallback!((_, m) => {
-          clearTimeout(timer);
-          resolve(m ?? null);
-        });
-      });
-      if (!meta) return;
-      const w = want();
-      if (!w || w === sides(meta.width, meta.height)) return;
+      const set = this.track?.getSettings();
+      const want = set?.width && set?.height ? sides(set.width, set.height) : null;
+      if (v.readyState >= 2 && v.videoWidth && (!want || want === sides(v.videoWidth, v.videoHeight))) return;
+      await new Promise((r) => requestAnimationFrame(r));
     }
   }
 
@@ -492,13 +478,19 @@ export class CameraView {
       v.style.objectFit = "";
       await frame();
     }
-    if (CAM_OPEN === "reattach" && v.srcObject) {
-      const src = v.srcObject;
-      v.srcObject = null;
-      v.srcObject = src;
-      await v.play().catch(() => undefined);
-      await this.settled();
-    }
+    if (CAM_OPEN === "reattach") await this.reattach();
+  }
+
+  /** The stream given to the video again, then settled again (start()). */
+  private async reattach(): Promise<void> {
+    const v = this.video, src = v.srcObject;
+    if (!src) return;
+    this.openNote("reattach");
+    this.sizesSeen.clear();
+    v.srcObject = null;
+    v.srcObject = src;
+    await v.play().catch(() => undefined);
+    await this.settled();
   }
 
   /** The frames' sizes in the first 600 ms the view is shown, into the opening's timeline: one note a change. */
@@ -570,17 +562,20 @@ export class CameraView {
    * camera opened before its name was known (the first tap of a visit) opens at
    * full size, and is made smaller here once it is known. Left as it is if the
    * camera will not change. */
-  private async resize(): Promise<void> {
+  /** The stream at the size Settings asks for; true if it was asked for another size. */
+  private async resize(): Promise<boolean> {
     const track = this.track;
-    if (!track) return;
+    if (!track) return false;
     const want = this.streamChoice(track.label);
     this.stats.stream = want.why;
-    if (want.fast === this.fast) return;
+    if (want.fast === this.fast) return false;
     try {
       await track.applyConstraints({ ...want.size, ...FRAME_RATE });
       this.fast = want.fast;
+      return true;
     } catch (e) {
       this.stats.stream = `${want.why}, not applied: ${(e as Error).name}`;
+      return false;
     }
   }
 
@@ -593,6 +588,7 @@ export class CameraView {
     const fast = this.fast;
     const old = this.stream;
     this.stream = stream;
+    this.sizesSeen.clear();
     this.track = stream.getVideoTracks()[0] ?? null;
     if (old && old !== stream) stop(old);
     const track = this.track;
@@ -1233,6 +1229,19 @@ function visibleWithin(ms: number): Promise<boolean> {
 
 function stop(stream: MediaStream): void {
   for (const t of stream.getTracks()) t.stop();
+}
+
+/** The video's next resize event, or `ms` at most. */
+function videoResized(v: HTMLVideoElement, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      v.removeEventListener("resize", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    v.addEventListener("resize", done);
+  });
 }
 
 function within<T>(p: Promise<T>, ms: number): Promise<T> {
