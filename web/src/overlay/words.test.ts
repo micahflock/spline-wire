@@ -14,7 +14,7 @@ describe("what the camera view says", () => {
     expect(sayFor(state({ problems: ["tilted"] }), ready).title).toBe("Tilt the phone flatter over the chain");
     expect(sayFor(state({ problems: ["pins-missing"] }), ready).title).toBe("Part of the chain is out of view");
     expect(sayFor(state({ problems: ["blurred"] }), ready).title).toBe("Out of focus");
-    expect(sayFor(state({ phase: "searching", problems: ["no-chain"] }), ready)).toEqual({ title: "", detail: "" });
+    expect(sayFor(state({ phase: "searching", problems: ["no-chain"] }), ready)).toEqual({ title: "Point camera at chain", detail: "" });
     for (const w of Object.values(PROBLEM_WORDS)) expect(w.title.length).toBeLessThan(40);
   });
 
@@ -39,6 +39,7 @@ describe("what the camera view says", () => {
     expect(pinsText(state({}))).toBe("11/13");
     expect(pinsText(state({ phase: "searching", pinsFound: 0 }))).toBe("0/13");
     expect(pinsText(state({ phase: "searching", pinsFound: 2 }))).toBe("0/13");
+    expect(pinsText(state({ phase: "searching", pinsFound: 0, pinsExpected: 0 }))).toBe("");
   });
 });
 

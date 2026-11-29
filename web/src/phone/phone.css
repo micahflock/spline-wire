@@ -319,13 +319,13 @@ html.vt-bad::view-transition-group(x-frame) { border: 2px solid var(--bad); }
 #toast button { margin-left: 8px; background: none; border: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; padding: 6px 2px; cursor: pointer; }
 .cal-type { display: flex; gap: 6px; align-items: center; }
 .cal-type input.num { width: 72px; }
-/* Over the camera view (a pairing code it saw), above the Debug key. */
+/* Over the camera view (a pairing code it saw), above the coach's words. */
 html.cam-on #toast { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 90px); }
 
 /* The camera view: a square-cornered card floating over the page (dimmed round it, so the page is seen to be
    still there), the video shown whole (what the still holds), the chain traced over it on a canvas, the coach's
-   words at the top with the hold bar under them (it takes the still itself: no shutter), the diagnostics behind
-   the Debug key. The card keeps clear of the notch and the home bar. Once the video's size is known (camera-view.ts
+   words along the bottom, the pin count top right (it takes the still itself: no shutter), the diagnostics under the card
+   in debug mode. The card keeps clear of the notch and the home bar. Once the video's size is known (camera-view.ts
    sets --cam-ar, the video's width over its height, and .fit) the card takes the video's shape, as large as fits,
    centred: no black bars beside or above the picture. */
 html.cam-on, html.cam-on body { overflow: hidden; }
@@ -367,21 +367,24 @@ html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Ch
 .cam-count { position: absolute; top: var(--cam-pad); right: var(--cam-pad); z-index: 1; font: 600 18px/1 var(--f-data);
   letter-spacing: .04em; white-space: nowrap; text-shadow: 0 1px 4px #000; pointer-events: none; }
 .cam-count i { font-style: normal; color: #2fc46e; }
-.cam-say { position: absolute; left: var(--cam-pad); right: var(--cam-pad); top: calc(var(--cam-pad) + 28px);
-  text-align: center; text-shadow: 0 1px 4px #000; pointer-events: none; }
-.cam-say b { display: block; font: 700 26px/1.15 var(--f-ui); letter-spacing: .01em; text-transform: uppercase; }
-.cam-say > span { display: block; font-size: 15px; margin-top: 2px; opacity: .9; }
+/* The coach's words at the bottom, left-aligned, over the gradient; the teach key (when shown) under them. */
+.cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px;
+  padding: 30px var(--cam-pad) 16px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
+.cam-say { flex: 1 0 100%; text-align: left; text-shadow: 0 1px 4px #000; pointer-events: none; }
+.cam-say b { display: block; font: 700 18px/1.2 var(--f-ui); letter-spacing: .01em; text-transform: uppercase; }
+.cam-say > span { display: block; font-size: 13px; margin-top: 2px; opacity: .9; }
 .cam-say > :empty { display: none; }
-.cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 8px;
-  padding: 30px var(--cam-pad) 14px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
-.cam-debug { min-height: 40px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .5); color: #fff; border-radius: 2px;
-  font: 600 11px/1 var(--f-data); letter-spacing: .1em; padding: 0 12px; flex: none; }
-.cam-debug[aria-expanded="true"] { background: #fff; color: #000; }
 .cam-teach { border: none; background: rgba(239, 138, 0, .9); color: #111; font-size: 14px; padding: 8px 14px; border-radius: 2px; min-height: 40px; margin-left: auto; }
-/* The camera view's diagnostics, behind Debug: one item a line, each cut short rather than
-   wrapped, but the last (where frames are grabbed, and why), which wraps. */
-.cam-info { position: absolute; left: 10px; right: 10px; bottom: 70px; z-index: 1; margin: 0; background: rgba(0, 0, 0, .82); border: 1px solid rgba(255, 255, 255, .25);
-  padding: 8px 10px; font-size: 10.5px; line-height: 1.45; color: #d9d9d4; text-align: left; max-height: 60%; overflow-y: auto; overscroll-behavior: contain; }
+/* The camera view's diagnostics, in debug mode only: under the card (centred, --card-h tall), over the dimmed
+   page, scrolling if the room there is short. One item a line, each cut short rather than wrapped, but the last
+   (where frames are grabbed, and why), which wraps. */
+.cam-info { --card-h: 85cqh; --below: calc(50% + var(--card-h) / 2 + 8px);
+  position: absolute; left: max(var(--cam-gap), env(safe-area-inset-left)); right: max(var(--cam-gap), env(safe-area-inset-right));
+  top: var(--below); max-height: calc(100% - var(--below) - max(var(--cam-gap), env(safe-area-inset-bottom)));
+  margin: 0; background: #111; border: 1px solid rgba(255, 255, 255, .25);
+  padding: 8px 10px; font-size: 10.5px; line-height: 1.45; color: #d9d9d4; text-align: left; overflow-y: auto; overscroll-behavior: contain; }
+.cam.fit .cam-info { --card-h: min(85cqh, 85cqw / var(--cam-ar)); }
+.cam-live[hidden] ~ .cam-info, html.cam-starting .cam-info { display: none; }
 .cam-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cam-info > div:last-child { white-space: normal; overflow-wrap: anywhere; }
 .cam-fail { display: flex; flex-direction: column; justify-content: center; gap: 12px;
