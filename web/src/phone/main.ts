@@ -1573,6 +1573,12 @@ function renderSettings(): void {
   $<HTMLSelectElement>("s-view").value = settings.liveView;
   renderCameraChoice();
   $("debug-box").hidden = !settings.debug;
+  // Debug, Camera opening: the variant this page was opened with (camera-view.ts CAM_OPEN).
+  const camopen = new URLSearchParams(location.search).get("camopen") ?? "";
+  for (const a of $("camopen").querySelectorAll("a")) {
+    if ((new URL(a.href).searchParams.get("camopen") ?? "") === camopen) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
   const leftovers = settings.debug ? [] : debugLeftovers(settings, chains);
   $("debug-note").hidden = !leftovers.length;
   $("debug-note").textContent = leftovers.length ? `Debug settings still on: ${leftovers.join(", ")}. Open the page with ?debug to change them.` : "";
