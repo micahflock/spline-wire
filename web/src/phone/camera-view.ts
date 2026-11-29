@@ -89,7 +89,10 @@ interface ImageCaptureLike {
   takePhoto(options?: { imageWidth?: number; imageHeight?: number }): Promise<Blob>;
   getPhotoCapabilities(): Promise<PhotoCaps>;
 }
-type VideoWithCallback = HTMLVideoElement & { requestVideoFrameCallback?(cb: (now: number) => void): number };
+type VideoWithCallback = HTMLVideoElement & {
+  requestVideoFrameCallback?(cb: (now: number, meta?: { width: number; height: number }) => void): number;
+  cancelVideoFrameCallback?(id: number): void;
+};
 
 /** The frame rate asked for; the size is camera/stream.ts's (the full 4:3 sensor,
  * iPhone and Samsung 4032×3024, Pixel 4080×3072, delivered portrait; or the fast
@@ -400,11 +403,37 @@ export class CameraView {
   private async settled(): Promise<void> {
     const v = this.video, until = performance.now() + SETTLE_MS;
     const sides = (a: number, b: number) => `${Math.min(a, b)}x${Math.max(a, b)}`;
-    while (performance.now() < until) {
+    const want = () => {
       const set = this.track?.getSettings();
-      const want = set?.width && set?.height ? sides(set.width, set.height) : null;
-      if (v.readyState >= 2 && v.videoWidth && (!want || want === sides(v.videoWidth, v.videoHeight))) return;
+      return set?.width && set?.height ? sides(set.width, set.height) : null;
+    };
+    // The element reports the track's size...
+    for (;;) {
+      if (performance.now() >= until) return;
+      const w = want();
+      if (v.readyState >= 2 && v.videoWidth && (!w || w === sides(v.videoWidth, v.videoHeight))) break;
       await new Promise((r) => requestAnimationFrame(r));
+    }
+    // ...and a frame at that size has been shown. iOS lays the video out at its new size a moment before
+    // its frames come at it, and drew the last smaller ones at their own size inside the card (75 % of it,
+    // 1080×1440 in 1440×1920: owner's recording, 2026-11-29) until they did. Without frame callbacks, or
+    // with none for FRAME_WAIT_MS, it is shown as it is.
+    const FRAME_WAIT_MS = 300;
+    if (!v.requestVideoFrameCallback) return;
+    while (performance.now() < until) {
+      const meta = await new Promise<{ width: number; height: number } | null>((resolve) => {
+        const timer = setTimeout(() => {
+          v.cancelVideoFrameCallback?.(id);
+          resolve(null);
+        }, Math.min(FRAME_WAIT_MS, Math.max(0, until - performance.now())));
+        const id = v.requestVideoFrameCallback!((_, m) => {
+          clearTimeout(timer);
+          resolve(m ?? null);
+        });
+      });
+      if (!meta) return;
+      const w = want();
+      if (!w || w === sides(meta.width, meta.height)) return;
     }
   }
 
