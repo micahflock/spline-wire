@@ -15,7 +15,7 @@ export const ANIM = {
   /** The arrow fades in or out over this long, ms. */
   arrowFadeMs: 220,
   /** A lock-on ring starts at this many times its pin's ring, and closes to 1. */
-  lockScale: 2.2,
+  lockScale: 3.3,
   /** A hold that falls back (a problem broke it) is shown opening out again with this time constant, ms. */
   lockReleaseTauMs: 120,
 };

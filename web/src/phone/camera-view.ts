@@ -206,6 +206,17 @@ export class CameraView {
   private readonly holdShown = new HoldAnimator();
   /** Where a fading arrow is drawn before it is laid over the video (drawArrowEased). */
   private arrowLayer: HTMLCanvasElement | null = null;
+  /** The page's colours the overlay draws in, read when the view opens (the theme may change between). */
+  private inkCache: { steady: string; fix: string } | null = null;
+
+  /** The curve's blue (steady) and the Scan key's orange (something to fix), from phone.css. */
+  private ink(): { steady: string; fix: string } {
+    if (!this.inkCache) {
+      const css = getComputedStyle(document.documentElement);
+      this.inkCache = { steady: css.getPropertyValue("--curve").trim() || "#2456f0", fix: css.getPropertyValue("--cap").trim() || "#ff5a14" };
+    }
+    return this.inkCache;
+  }
   /** The video frame callbacks stopped while the video played (VFC_STALL_MS): animation frames from then on. */
   private vfcStalled = false;
   private shown = { title: "", detail: "", pins: "", phase: "", info: "" };
@@ -279,6 +290,7 @@ export class CameraView {
     this.shooting = false;
     this.latest = null;
     this.arrowShown.reset();
+    this.inkCache = null;
     this.holdShown.reset();
     this.shown = { title: "", detail: "", pins: "", phase: "", info: "" };
     this.el["cam"]!.hidden = false;
@@ -782,8 +794,10 @@ export class CameraView {
         }
       }
       const phase = view.state.phase;
-      // The pins' rings say how it goes: green once steady, amber while something needs fixing, white while looking.
-      const color = phase === "steady" || phase === "capture" ? "#2fc46e" : phase === "adjusting" ? "#ffa025" : "rgba(255,255,255,.85)";
+      // The pins' rings say how it goes: the curve's blue once steady, the Scan key's orange while something
+      // needs fixing, white while looking (the page's colours, phone.css --curve and --cap).
+      const ink = this.ink();
+      const color = phase === "steady" || phase === "capture" ? ink.steady : phase === "adjusting" ? ink.fix : "rgba(255,255,255,.85)";
       // Only the chain is drawn. Blobs off it (glints, holes, clutter, each
       // found in one frame and lost in the next) were drawn as faint rings
       // until 2026-11-19 and only flickered: the pin count and the coach's
@@ -808,7 +822,7 @@ export class CameraView {
           const R = lockRadius(r, hold), tick = Math.min(R - r, 0.35 * r);
           g.save();
           g.globalAlpha = lockAlpha(hold);
-          g.strokeStyle = "#2fc46e";
+          g.strokeStyle = ink.steady;
           g.lineWidth = (1.5 + hold) * dpr;                // thin while wide, firmer as it closes
           g.lineCap = "round";
           for (const [x, y] of chain) {
@@ -896,7 +910,7 @@ export class CameraView {
     this.say(say.title, say.detail);
     const pins = pinsText(st);
     if (pins !== this.shown.pins) {
-      // "13/13", the number found in green (but none: "0/13" all white).
+      // "13/13", the number found in the curve's blue (but none: "0/13" all white).
       this.shown.pins = pins;
       const m = /^([1-9]\d*)(.*)$/.exec(pins);
       this.el["cam-count"]!.replaceChildren(...(m ? [Object.assign(document.createElement("i"), { textContent: m[1] }), m[2]!] : [pins]));
@@ -1125,35 +1139,37 @@ function push(list: number[], v: number): void {
   if (list.length > 300) list.shift();
 }
 
-/** An arrow `length` long centred on (cx, cy), pointing along the unit vector
- * `dir`, in `color` over a dark edge that keeps it visible on a light table. */
+/** An arrow `length` long centred on (cx, cy), pointing along the unit vector `dir`: the page's own
+ * arrow (the Upload key's icon), a straight shaft under an open right-angled head, square ends and
+ * mitred corners, its line a tenth of its length, in `color` over a dark edge that keeps it visible
+ * on a light table. */
 function drawArrow(g: CanvasRenderingContext2D, cx: number, cy: number, dir: Point, length: number, color: string, dpr: number): void {
-  const [ux, uy] = dir;
-  const head = Math.min(length * 0.45, 22 * dpr), wing = head * 0.6;
-  const tx = cx + (ux * length) / 2, ty = cy + (uy * length) / 2;        // the tip
-  const bx = tx - ux * head, by = ty - uy * head;                          // where the head meets the shaft
+  const [ux, uy] = dir, [px, py] = [-uy, ux];
+  const w = Math.max(4 * dpr, 0.1 * length), edge = 1.5 * dpr;
+  const head = 0.42 * length;                                              // the head's arms, along the shaft and across it
+  // The mitre stands w/√2 past the corner: the corner is set back by that, so the drawn point is at the end.
+  const tx = cx + ux * (length / 2 - w / Math.SQRT2), ty = cy + uy * (length / 2 - w / Math.SQRT2);
+  const sx = cx - ux * (length / 2 - w / 2), sy = cy - uy * (length / 2 - w / 2);   // the shaft's end, its butt flush with the length
   const path = () => {
     g.beginPath();
-    g.moveTo(cx - (ux * length) / 2, cy - (uy * length) / 2);
-    g.lineTo(bx, by);
-    g.moveTo(bx - uy * wing, by + ux * wing);
+    g.moveTo(sx, sy);
     g.lineTo(tx, ty);
-    g.lineTo(bx + uy * wing, by - ux * wing);
-    g.closePath();
+    g.moveTo(tx - ux * head + px * head, ty - uy * head + py * head);
+    g.lineTo(tx, ty);
+    g.lineTo(tx - ux * head - px * head, ty - uy * head - py * head);
   };
   g.save();
-  g.lineJoin = "round";
-  g.lineCap = "round";
+  g.lineJoin = "miter";
+  g.miterLimit = 4;
+  g.lineCap = "butt";
   path();
   g.strokeStyle = "rgba(0,0,0,.55)";
-  g.lineWidth = 9 * dpr;
+  g.lineWidth = w + 2 * edge;
   g.stroke();
   path();
   g.strokeStyle = color;
-  g.fillStyle = color;
-  g.lineWidth = 5 * dpr;
+  g.lineWidth = w;
   g.stroke();
-  g.fill();
   g.restore();
 }
 
