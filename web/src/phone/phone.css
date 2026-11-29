@@ -363,13 +363,15 @@ html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Ch
 .cam.chain-only canvas { background: #000; }
 .cam.chain-only.flash canvas { background: #444; transition: background .1s; }
 /* No keys at the top: a tap round the card closes it, and the camera is chosen in Settings. */
-.cam-say { position: absolute; left: var(--cam-pad); right: var(--cam-pad); top: calc(var(--cam-pad) + 10px);
+/* The pin count, "11/13" (the found number green), in the top right corner; the coach's words below it, centred. */
+.cam-count { position: absolute; top: var(--cam-pad); right: var(--cam-pad); z-index: 1; font: 600 18px/1 var(--f-data);
+  letter-spacing: .04em; white-space: nowrap; text-shadow: 0 1px 4px #000; pointer-events: none; }
+.cam-count i { font-style: normal; color: #2fc46e; }
+.cam-say { position: absolute; left: var(--cam-pad); right: var(--cam-pad); top: calc(var(--cam-pad) + 28px);
   text-align: center; text-shadow: 0 1px 4px #000; pointer-events: none; }
-.cam-say .cam-count { display: block; min-height: 1.25em; font: 600 14px/1 var(--f-data); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.cam-say .cam-count i { font-style: normal; color: #2fc46e; }
-.cam-say b { display: block; font: 700 26px/1.15 var(--f-ui); margin-top: 6px; letter-spacing: .01em; text-transform: uppercase; }
-.cam-say > span:not(.cam-count) { display: block; font-size: 15px; margin-top: 2px; opacity: .9; }
-.cam-say > span:empty:not(.cam-count) { display: none; }
+.cam-say b { display: block; font: 700 26px/1.15 var(--f-ui); letter-spacing: .01em; text-transform: uppercase; }
+.cam-say > span { display: block; font-size: 15px; margin-top: 2px; opacity: .9; }
+.cam-say > :empty { display: none; }
 .cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 8px;
   padding: 30px var(--cam-pad) 14px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
 .cam-debug { min-height: 40px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .5); color: #fff; border-radius: 2px;

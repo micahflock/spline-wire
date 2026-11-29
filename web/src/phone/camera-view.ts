@@ -896,9 +896,9 @@ export class CameraView {
     this.say(say.title, say.detail);
     const pins = pinsText(st);
     if (pins !== this.shown.pins) {
-      // "13 / 13 pins", the number found in green.
+      // "13/13", the number found in green (but none: "0/13" all white).
       this.shown.pins = pins;
-      const m = /^(\d+)(.*)$/.exec(pins);
+      const m = /^([1-9]\d*)(.*)$/.exec(pins);
       this.el["cam-count"]!.replaceChildren(...(m ? [Object.assign(document.createElement("i"), { textContent: m[1] }), m[2]!] : [pins]));
     }
     if (st.phase !== this.shown.phase) this.el["cam-live"]!.dataset.phase = this.shown.phase = st.phase;
