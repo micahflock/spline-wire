@@ -208,6 +208,8 @@ test("with the right pin count it holds steady, takes the still, and measures it
   // Catch the hold while the lock-on rings close (700 ms of good readings).
   await expect(page.locator("#cam-live")).toHaveAttribute("data-phase", "steady", { timeout: 30_000 });
   await page.waitForTimeout(300);
+  // Nothing left over from the view opened before (it ended on "pins missing", whose detail this has none of).
+  await expect(page.locator("#cam-say-detail")).toHaveText("");
   await page.screenshot({ path: path.join(SHOTS, "steady.png") });
   await expect(page.locator("#cam")).toBeHidden({ timeout: 30_000 });     // the still was taken, the camera released
   expect(await liveTracks()).toBe(0);

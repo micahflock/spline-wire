@@ -293,6 +293,9 @@ export class CameraView {
     this.inkCache = null;
     this.holdShown.reset();
     this.shown = { title: "", detail: "", pins: "", phase: "", info: "" };
+    // What the last opening left on the view goes with it: say() and render() write only what changed
+    // from `shown`, so an empty detail or count left the last one showing.
+    for (const id of ["cam-say-title", "cam-say-detail", "cam-count", "cam-info"]) this.el[id]!.replaceChildren();
     this.el["cam"]!.hidden = false;
     this.stats.shows = this.deps.settings().liveView;
     this.el["cam"]!.classList.toggle("chain-only", this.stats.shows === "chain");
