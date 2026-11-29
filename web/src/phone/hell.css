@@ -1,0 +1,52 @@
+/* HELL MODE (hell.ts): black and one colour, --hell (red unless another is picked; main.ts sets it on <html>),
+   square corners, mono type, and no hints or explanations. Everything here is under html.hell, so the page's
+   own look (phone.css) is untouched without it. States that had colours of their own (Check, Failed, the link,
+   a favourite) keep their shapes, words and marks. */
+html.hell {
+  --hell: #ff1f1f;
+  --hell-dim: color-mix(in srgb, var(--hell) 62%, #000);
+  --hell-edge: color-mix(in srgb, var(--hell) 30%, #000);
+  --page: #000; --card: #000; --well: #000; --key: #000; --key-2: var(--hell-edge); --ink: var(--hell); --muted: var(--hell-dim);
+  --rule: var(--hell-edge); --rule-2: var(--hell-dim); --chain: var(--hell); --chain-2: var(--hell-dim); --chain-dot: #000;
+  --cap: var(--hell); --cap-ink: #000; --cap-edge: var(--hell);
+  --curve: var(--hell); --link: var(--hell); --fav: var(--hell); --chk: var(--hell); --bad: var(--hell); --bad-text: var(--hell);
+  --photo-bg: #000; --screen: #000; --ca-pale: var(--hell-dim); --ca-pale-2: var(--hell-edge);
+  /* photo.css's markers, and the camera view's white (camera-view.ts ink) */
+  --ov-pin: var(--hell); --ov-mine: var(--hell); --ov-unused: var(--hell); --ov-link: var(--hell-dim); --ov-edge: var(--hell); --ov-removed: var(--hell-dim);
+  --cam-mark: var(--hell);
+  --f-ui: var(--f-data);
+  color-scheme: dark;
+}
+html.hell * { border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important; }
+
+/* No hints or explanations: the tips, the editor's hint, the keys' legends, the coach's detail line, the
+   measurement's footnotes and notes, advice under an error, the settings' explanations (but statuses and errors). */
+html.hell :is(.tips, #hint, .ck .leg, .cam-say > span, .spec td small, .msgs.note, .problem .advice,
+  .settings p.small:not([role]), .cam-fail p:not([id]), .engine .tx) { display: none; }
+
+/* What sat on the photo in white or black: black boxes with the colour's text and edge. */
+html.hell :is(.work .nm, .xv .nm, .time, .work .status, .tag, .tag.ok, .tag.chk, .tag.bad, .problem, .problem b, input.rename, .cam-teach) {
+  background: #000; color: var(--hell);
+}
+html.hell :is(.tag, .problem, input.rename, .cam-teach, .swap, .exp) { border: 1px solid var(--hell); }
+html.hell :is(.swap, .exp) { background: #000; color: var(--hell); }
+html.hell .star path { fill: #000; stroke: var(--hell); }
+html.hell .star[aria-pressed="true"] path { fill: var(--hell); }
+html.hell .ov-halo { stroke: #000; }
+html.hell .vp .ov-edge { filter: none; }
+html.hell .vp .ov-link { stroke: var(--hell); opacity: .45; }
+html.hell .vp .ov-side { stroke: #000; }
+html.hell .ck, html.hell .key { border-color: var(--hell); }
+
+/* The menus without their drawn arrow (its colour is baked into phone.css's image). */
+html.hell select { background-image: none; padding-right: 8px; }
+
+/* The camera view: no gradient under the words, the chain-only view's flash in the colour. */
+html.hell .cam { color: var(--hell); background: rgba(0, 0, 0, .85); }
+html.hell .cam-live, html.hell .cam-fail { outline: 1px solid var(--hell-edge); }
+html.hell .cam-bottom { background: none; }
+html.hell .cam.chain-only.flash canvas { background: var(--hell-edge); }
+html.hell .cam-info { background: #000; color: var(--hell); border-color: var(--hell-edge); }
+
+/* The photos dark, faded over the black behind them, so the curve and the pins stand out. */
+html.hell :is(#card-pic, #photo) image { opacity: .4; }
