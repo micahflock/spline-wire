@@ -1144,32 +1144,35 @@ function push(list: number[], v: number): void {
 
 /** An arrow `length` long centred on (cx, cy), pointing along the unit vector `dir`: the page's own
  * arrow (the Upload key's icon), a straight shaft under an open right-angled head, square ends and
- * mitred corners, its line a tenth of its length, in `color` over a dark edge that keeps it visible
- * on a light table. */
+ * mitred corners, its line a tenth of its length, in `color` outlined all round, its ends included,
+ * by a dark edge that keeps it visible on a light table. */
 function drawArrow(g: CanvasRenderingContext2D, cx: number, cy: number, dir: Point, length: number, color: string, dpr: number): void {
   const [ux, uy] = dir, [px, py] = [-uy, ux];
   const w = Math.max(4 * dpr, 0.1 * length), edge = 1.5 * dpr;
-  const head = 0.42 * length;                                              // the head's arms, along the shaft and across it
+  const head = 0.336 * length;                                             // the head's bars, along the shaft and across it
   // The mitre stands w/√2 past the corner: the corner is set back by that, so the drawn point is at the end.
   const tx = cx + ux * (length / 2 - w / Math.SQRT2), ty = cy + uy * (length / 2 - w / Math.SQRT2);
   const sx = cx - ux * (length / 2 - w / 2), sy = cy - uy * (length / 2 - w / 2);   // the shaft's end, its butt flush with the length
-  const path = () => {
+  // `out` lengthens the three open ends (the shaft's and the bars'): by the edge's width for the edge, so
+  // that it is round the ends too, which the square ends of a line as wide as the edge would leave open.
+  const path = (out: number) => {
+    const o = out / Math.SQRT2;
     g.beginPath();
-    g.moveTo(sx, sy);
+    g.moveTo(sx - ux * out, sy - uy * out);
     g.lineTo(tx, ty);
-    g.moveTo(tx - ux * head + px * head, ty - uy * head + py * head);
+    g.moveTo(tx - ux * head + px * head - (ux - px) * o, ty - uy * head + py * head - (uy - py) * o);
     g.lineTo(tx, ty);
-    g.lineTo(tx - ux * head - px * head, ty - uy * head - py * head);
+    g.lineTo(tx - ux * head - px * head - (ux + px) * o, ty - uy * head - py * head - (uy + py) * o);
   };
   g.save();
   g.lineJoin = "miter";
   g.miterLimit = 4;
   g.lineCap = "butt";
-  path();
+  path(edge);
   g.strokeStyle = "rgba(0,0,0,.55)";
   g.lineWidth = w + 2 * edge;
   g.stroke();
-  path();
+  path(0);
   g.strokeStyle = color;
   g.lineWidth = w;
   g.stroke();
