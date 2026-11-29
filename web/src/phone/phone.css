@@ -67,6 +67,8 @@ button { cursor: pointer; touch-action: manipulation; }
   border-right: 0; border-radius: 2px 0 0 2px; padding: 0; -moz-appearance: textfield; appearance: textfield; }
 .pins input::-webkit-inner-spin-button, .pins input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .pins .k + .k { border-left: 0; } .pins .k:last-child { border-radius: 0 2px 2px 0; }
+/* The field and its keys touch, so a neighbour would paint over an outside focus ring: draw it inside. */
+.pins input:focus-visible, .pins .k:focus-visible { outline-offset: -2px; }
 .strip-box { margin-top: 10px; min-height: 14px; }
 .strip { display: block; width: 100%; overflow: visible; }
 .strip .new { animation: pop .28s ease-out; transform-box: fill-box; transform-origin: center; }
