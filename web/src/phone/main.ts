@@ -6,6 +6,7 @@
 
 import "./phone.css";
 import "../photo/photo.css";
+import "./hell.css";
 import { labelled, rearCameras, type CameraInfo } from "../camera/choose";
 import { fovRatio, stillSearchBox } from "../camera/focal";
 import { CoreClient, type PhotoSource } from "../core/client";
@@ -47,6 +48,7 @@ import {
   parseFocal, parsePins, presetKey, saveSettings, settingsChainLabel, useChain,
   CHANNEL_TEXT, type GrayChannel, type Settings, type Shade,
 } from "./settings";
+import { HELL_COLORS, HELL_PINS, applyHell, isHellColor, withHell, type HellColor } from "./hell";
 import {
   ENGINE_STAGE, errorAdvice, errorTitle, failureText, focalStatus, measurementRows, photoFocalText, readNote, readWarning, spaceText,
 } from "./wording";
@@ -681,6 +683,11 @@ const calKeyOf = (c: Calibration) => photoCalibration(c, chains).key;
 function stepper(box: HTMLElement, get: () => number, set: (n: number) => void): HTMLInputElement {
   const input = box.querySelector("input")!;
   const commit = (n: number) => {
+    if (n === HELL_PINS) {                       // not a pin count: HELL MODE on or off (hell.ts)
+      input.value = String(get());
+      setHell(settings.hell ? null : "red");
+      return;
+    }
     const v = parsePins(String(n));
     if (v === "invalid") {
       input.value = String(get());
@@ -1569,9 +1576,12 @@ function renderSettings(): void {
   $<HTMLSelectElement>("s-channel").value = settings.channel;
   $<HTMLSelectElement>("s-live").value = settings.liveSize;
   // The chain-only view is for debugging; one chosen there stays shown, so the menu tells the truth.
-  $("s-view-chain").hidden = !settings.debug && settings.liveView !== "chain";
+  $("s-view-chain").hidden = !settings.debug && !settings.hell && settings.liveView !== "chain";
   $<HTMLSelectElement>("s-view").value = settings.liveView;
   renderCameraChoice();
+  applyHell(document.documentElement, settings.hell);
+  $("hell-box").hidden = !settings.hell;
+  $<HTMLSelectElement>("s-hell").value = settings.hell ?? "";
   $("debug-box").hidden = !settings.debug;
   // Debug, Camera opening: the variant this page was opened with (camera-view.ts CAM_OPEN).
   const camopen = new URLSearchParams(location.search).get("camopen") ?? "";
@@ -1730,6 +1740,17 @@ $<HTMLSelectElement>("s-view").onchange = (e) => {
   setSettings({ ...settings, liveView: v === "chain" || v === "color" ? v : "grey" });
   if (selected) void select(selected);           // the photo shown again, grey or in colour
 };
+
+$<HTMLSelectElement>("s-hell").replaceChildren(new Option("Off", ""), ...Object.keys(HELL_COLORS).map((c) => new Option(c[0]!.toUpperCase() + c.slice(1), c)));
+$<HTMLSelectElement>("s-hell").onchange = (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  setHell(isHellColor(v) ? v : null);
+};
+function setHell(color: HellColor | null): void {
+  const view = settings.liveView;
+  setSettings(withHell(settings, color));
+  if (settings.liveView !== view && selected) void select(selected);   // the photo shown again, grey or in colour
+}
 
 /** The photos are shown grey unless the live camera is in colour (the chain-only view counts as grey). */
 function photosGrey(): boolean {
