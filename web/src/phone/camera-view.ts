@@ -204,6 +204,19 @@ export class CameraView {
   /** The arrow and the lock-on rings as drawn: eased (overlay/animate.ts). */
   private readonly arrowShown = new ArrowAnimator();
   private readonly holdShown = new HoldAnimator();
+  /** Where a fading arrow is drawn before it is laid over the video (drawArrowEased). */
+  private arrowLayer: HTMLCanvasElement | null = null;
+  /** The page's colours the overlay draws in, read when the view opens (the theme may change between). */
+  private inkCache: { steady: string; fix: string } | null = null;
+
+  /** The curve's blue (steady) and the Scan key's orange (something to fix), from phone.css. */
+  private ink(): { steady: string; fix: string } {
+    if (!this.inkCache) {
+      const css = getComputedStyle(document.documentElement);
+      this.inkCache = { steady: css.getPropertyValue("--curve").trim() || "#2456f0", fix: css.getPropertyValue("--cap").trim() || "#ff5a14" };
+    }
+    return this.inkCache;
+  }
   /** The video frame callbacks stopped while the video played (VFC_STALL_MS): animation frames from then on. */
   private vfcStalled = false;
   private shown = { title: "", detail: "", pins: "", phase: "", info: "" };
@@ -277,8 +290,12 @@ export class CameraView {
     this.shooting = false;
     this.latest = null;
     this.arrowShown.reset();
+    this.inkCache = null;
     this.holdShown.reset();
     this.shown = { title: "", detail: "", pins: "", phase: "", info: "" };
+    // What the last opening left on the view goes with it: say() and render() write only what changed
+    // from `shown`, so an empty detail or count left the last one showing.
+    for (const id of ["cam-say-title", "cam-say-detail", "cam-count", "cam-info"]) this.el[id]!.replaceChildren();
     this.el["cam"]!.hidden = false;
     this.stats.shows = this.deps.settings().liveView;
     this.el["cam"]!.classList.toggle("chain-only", this.stats.shows === "chain");
@@ -780,8 +797,10 @@ export class CameraView {
         }
       }
       const phase = view.state.phase;
-      // The pins' rings say how it goes: green once steady, amber while something needs fixing, white while looking.
-      const color = phase === "steady" || phase === "capture" ? "#2fc46e" : phase === "adjusting" ? "#ffa025" : "rgba(255,255,255,.85)";
+      // The pins' rings say how it goes: the curve's blue once steady, the Scan key's orange while something
+      // needs fixing, white while looking (the page's colours, phone.css --curve and --cap).
+      const ink = this.ink();
+      const color = phase === "steady" || phase === "capture" ? ink.steady : phase === "adjusting" ? ink.fix : "rgba(255,255,255,.85)";
       // Only the chain is drawn. Blobs off it (glints, holes, clutter, each
       // found in one frame and lost in the next) were drawn as faint rings
       // until 2026-11-19 and only flickered: the pin count and the coach's
@@ -806,7 +825,7 @@ export class CameraView {
           const R = lockRadius(r, hold), tick = Math.min(R - r, 0.35 * r);
           g.save();
           g.globalAlpha = lockAlpha(hold);
-          g.strokeStyle = "#2fc46e";
+          g.strokeStyle = ink.steady;
           g.lineWidth = (1.5 + hold) * dpr;                // thin while wide, firmer as it closes
           g.lineCap = "round";
           for (const [x, y] of chain) {
@@ -870,9 +889,21 @@ export class CameraView {
     const pad = 14 * dpr + pose.length / 2;
     const ax = Math.min(Math.max(cx + ux * pose.along, pic.ox + pad), pic.ox + pic.w - pad);
     const ay = Math.min(Math.max(cy + uy * pose.along, pic.oy + pad), pic.oy + pic.h - pad);
+    if (pose.alpha >= 1) {
+      drawArrow(g, ax, ay, pose.dir, pose.length, color, dpr);
+      return;
+    }
+    // Fading: drawn whole on a layer of its own, then laid down at the pose's opacity, so it fades as one
+    // shape (drawn straight at that opacity, its edge, stroke and fill each showed through the others).
+    const half = Math.ceil(pose.length / 2 + 10 * dpr), size = 2 * half;
+    const layer = (this.arrowLayer ??= document.createElement("canvas"));
+    if (layer.width < size || layer.height < size) layer.width = layer.height = size;
+    const lg = layer.getContext("2d")!;
+    lg.clearRect(0, 0, size, size);
+    drawArrow(lg, half, half, pose.dir, pose.length, color, dpr);
     g.save();
     g.globalAlpha = pose.alpha;
-    drawArrow(g, ax, ay, pose.dir, pose.length, color, dpr);
+    g.drawImage(layer, 0, 0, size, size, ax - half, ay - half, size, size);
     g.restore();
   }
 
@@ -882,7 +913,7 @@ export class CameraView {
     this.say(say.title, say.detail);
     const pins = pinsText(st);
     if (pins !== this.shown.pins) {
-      // "13/13", the number found in green (but none: "0/13" all white).
+      // "13/13", the number found in the curve's blue (but none: "0/13" all white).
       this.shown.pins = pins;
       const m = /^([1-9]\d*)(.*)$/.exec(pins);
       this.el["cam-count"]!.replaceChildren(...(m ? [Object.assign(document.createElement("i"), { textContent: m[1] }), m[2]!] : [pins]));
@@ -1111,35 +1142,40 @@ function push(list: number[], v: number): void {
   if (list.length > 300) list.shift();
 }
 
-/** An arrow `length` long centred on (cx, cy), pointing along the unit vector
- * `dir`, in `color` over a dark edge that keeps it visible on a light table. */
+/** An arrow `length` long centred on (cx, cy), pointing along the unit vector `dir`: the page's own
+ * arrow (the Upload key's icon), a straight shaft under an open right-angled head, square ends and
+ * mitred corners, its line a tenth of its length, in `color` outlined all round, its ends included,
+ * by a dark edge that keeps it visible on a light table. */
 function drawArrow(g: CanvasRenderingContext2D, cx: number, cy: number, dir: Point, length: number, color: string, dpr: number): void {
-  const [ux, uy] = dir;
-  const head = Math.min(length * 0.45, 22 * dpr), wing = head * 0.6;
-  const tx = cx + (ux * length) / 2, ty = cy + (uy * length) / 2;        // the tip
-  const bx = tx - ux * head, by = ty - uy * head;                          // where the head meets the shaft
-  const path = () => {
+  const [ux, uy] = dir, [px, py] = [-uy, ux];
+  const w = Math.max(4 * dpr, 0.1 * length), edge = 1.5 * dpr;
+  const head = 0.336 * length;                                             // the head's bars, along the shaft and across it
+  // The mitre stands w/√2 past the corner: the corner is set back by that, so the drawn point is at the end.
+  const tx = cx + ux * (length / 2 - w / Math.SQRT2), ty = cy + uy * (length / 2 - w / Math.SQRT2);
+  const sx = cx - ux * (length / 2 - w / 2), sy = cy - uy * (length / 2 - w / 2);   // the shaft's end, its butt flush with the length
+  // `out` lengthens the three open ends (the shaft's and the bars'): by the edge's width for the edge, so
+  // that it is round the ends too, which the square ends of a line as wide as the edge would leave open.
+  const path = (out: number) => {
+    const o = out / Math.SQRT2;
     g.beginPath();
-    g.moveTo(cx - (ux * length) / 2, cy - (uy * length) / 2);
-    g.lineTo(bx, by);
-    g.moveTo(bx - uy * wing, by + ux * wing);
+    g.moveTo(sx - ux * out, sy - uy * out);
     g.lineTo(tx, ty);
-    g.lineTo(bx + uy * wing, by - ux * wing);
-    g.closePath();
+    g.moveTo(tx - ux * head + px * head - (ux - px) * o, ty - uy * head + py * head - (uy - py) * o);
+    g.lineTo(tx, ty);
+    g.lineTo(tx - ux * head - px * head - (ux + px) * o, ty - uy * head - py * head - (uy + py) * o);
   };
   g.save();
-  g.lineJoin = "round";
-  g.lineCap = "round";
-  path();
+  g.lineJoin = "miter";
+  g.miterLimit = 4;
+  g.lineCap = "butt";
+  path(edge);
   g.strokeStyle = "rgba(0,0,0,.55)";
-  g.lineWidth = 9 * dpr;
+  g.lineWidth = w + 2 * edge;
   g.stroke();
-  path();
+  path(0);
   g.strokeStyle = color;
-  g.fillStyle = color;
-  g.lineWidth = 5 * dpr;
+  g.lineWidth = w;
   g.stroke();
-  g.fill();
   g.restore();
 }
 
