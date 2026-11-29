@@ -135,7 +135,9 @@ test("the overlay coaches: no chain, pins missing", async () => {
   // The snap-fit chain's pitch and fiducials: these dots are not that chain.
   await setChain("snap", 11);
   await openCamera();
-  await expect(page.locator("#cam-say-title")).toHaveText("Point the camera at the chain", { timeout: 30_000 });
+  await expect(page.locator("#cam-live")).toHaveAttribute("data-phase", "searching", { timeout: 30_000 });
+  await expect(page.locator("#cam-count")).toHaveText("0/11");
+  await expect(page.locator("#cam-say-title")).toHaveText("Point camera at chain");
   await page.screenshot({ path: path.join(SHOTS, "searching.png") });
   const first = await stats();
   log(`opened ${first.camera} at ${first.size}; ImageCapture ${first.imageCapture ? "yes" : "no"}; focal ${first.focal}`);
@@ -146,7 +148,7 @@ test("the overlay coaches: no chain, pins missing", async () => {
   await setChain("oring", 15);
   await openCamera();
   await expect(page.locator("#cam-say-title")).toHaveText("Part of the chain is out of view", { timeout: 30_000 });
-  await expect(page.locator("#cam-count")).toHaveText("13 / 15 pins");
+  await expect(page.locator("#cam-count")).toHaveText("13/15");
   await page.screenshot({ path: path.join(SHOTS, "adjusting.png") });
 
   // The performance budget, measured while it runs: the overlay's cost per
@@ -284,7 +286,7 @@ test("without ImageCapture (Firefox) the still is the video frame, measured with
   log(`frame still: ${(await stats()).still}; ${await page.locator("#r-meta").textContent()}`);
 });
 
-test("Scan opens the camera and closing it gives it back; Upload never opens it; the diagnostics wait behind Debug, in debug mode", async () => {
+test("Scan opens the camera and closing it gives it back; Upload never opens it; the diagnostics show under the card in debug mode only", async () => {
   // No mode switch and no Upload key in the camera view (for UI review/phone/BRIEF.md): Scan and Upload are two keys.
   await expect(page.locator("#mode-live, #mode-upload, #cam-upload")).toHaveCount(0);
   await expect(page.locator("#cam")).toBeHidden();
@@ -297,8 +299,8 @@ test("Scan opens the camera and closing it gives it back; Upload never opens it;
   await expect(page.locator("#cam")).toBeVisible();
   await expect.poll(liveTracks).toBe(1);
   expect(await page.evaluate(() => (window as unknown as PhoneWindow).__streams.length)).toBe(opened + 1);
-  await expect(page.locator("#cam-info")).toBeHidden();
-  await expect(page.locator("#cam-debug")).toBeHidden();               // only in debug mode
+  await expect(page.locator("#cam-info")).toBeHidden();               // only in debug mode
+  await expect(page.locator("#cam-debug")).toHaveCount(0);            // no Debug key
   // The page behind does not scroll: a touch drag over the view is refused, a tap on the card leaves it open.
   await expect(page.locator("html")).not.toHaveClass(/cam-starting/, { timeout: 20_000 });
   expect(await page.locator("#cam").evaluate((cam) => {
@@ -324,13 +326,12 @@ test("Scan opens the camera and closing it gives it back; Upload never opens it;
   await page.locator("#take-camera").click();
   await expect(page.locator("#cam")).toBeVisible();
   await expect.poll(liveTracks).toBe(1);
-  await page.locator("#cam-debug").click();
-  await expect(page.locator("#cam-info")).toBeVisible();
-  await expect(page.locator("#cam-debug")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#cam-info")).toBeVisible({ timeout: 20_000 });   // from the start, no key
   await expect(page.locator("#cam-info")).toContainText("frame");
+  // Under the card, not over it.
+  const card = (await page.locator("#cam-live").boundingBox())!, info = (await page.locator("#cam-info").boundingBox())!;
+  expect(info.y).toBeGreaterThanOrEqual(card.y + card.height);
   await page.screenshot({ path: path.join(SHOTS, "camera-debug.png") });
-  await page.locator("#cam-debug").click();
-  await expect(page.locator("#cam-info")).toBeHidden();
   await tapBackdrop();
   await expect(page.locator("#cam")).toBeHidden();
   expect(await liveTracks()).toBe(0);
@@ -379,7 +380,7 @@ test("a permission prompt that hides the page does not close the camera view (iO
     await p.locator("#take-camera").click();
     await expect(p.locator("#cam-live")).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
     await expect(p.locator("#cam")).toBeVisible();
-    await expect(p.locator("#cam-count")).toHaveText("13 / 15 pins", { timeout: 30_000 });
+    await expect(p.locator("#cam-count")).toHaveText("13/15", { timeout: 30_000 });
     await expect(p.locator("#cam-info")).toContainText("grab in a worker", { timeout: 10_000 });
     log(`after a prompt: ${await p.locator("#cam-info").textContent()}`);
     // Leaving the page once the camera is open still gives it back.
@@ -429,7 +430,7 @@ test("switching from iOS's triple camera to its main lens does not close the cam
     await p.goto("phone/");
     await p.locator("#take-camera").click();
     await expect(p.locator("#cam-live")).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
-    await expect(p.locator("#cam-count")).toHaveText("13 / 15 pins", { timeout: 30_000 });
+    await expect(p.locator("#cam-count")).toHaveText("13/15", { timeout: 30_000 });
     await expect(p.locator("#cam")).toBeVisible();
     await expect(p.locator("#cam-info")).toContainText("Back Camera");               // switched to the main lens
     await expect(p.locator("#toast")).not.toContainText("The camera closed");
@@ -475,7 +476,7 @@ for (const turn of [90, 270] as const) {
       await p.goto("phone/");
       await p.locator("#take-camera").click();
       await expect(p.locator("#cam-info")).toContainText(`grab in a worker (frames turned ${turn}°)`, { timeout: 30_000 });
-      await expect(p.locator("#cam-count")).toHaveText("13 / 15 pins", { timeout: 30_000 });
+      await expect(p.locator("#cam-count")).toHaveText("13/15", { timeout: 30_000 });
       const info = await p.locator("#cam-info > div").allTextContents();
       log(`frames turned ${turn}°: ${info.join(" | ")}`);
       expect(info.length).toBe(11);                                            // one item a line
