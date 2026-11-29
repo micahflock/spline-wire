@@ -24,6 +24,7 @@ import type { ChainSpec, Side } from "../core/types";
 import { readJson, type KeyValueStore } from "../relay/store";
 import { KEEP_PHOTOS } from "./photos";
 import type { CameraMemory, LensMemory, LensState } from "./lenses";
+import { isHellColor, type HellColor } from "./hell";
 
 export interface Settings extends LensState {
   /** Key of the chain preset in chains.json. */
@@ -61,6 +62,8 @@ export interface Settings extends LensState {
   keepPhotos: number;
   /** Debug mode: the settings for testing are shown (`?debug`). */
   debug: boolean;
+  /** HELL MODE's colour while it is on (hell.ts), else null. */
+  hell: HellColor | null;
 }
 
 /** The choices for Settings, Photos kept. */
@@ -88,6 +91,7 @@ export const DEFAULT_SETTINGS: Settings = {
   liveView: "grey",
   keepPhotos: KEEP_PHOTOS,
   debug: false,
+  hell: null,
 };
 
 /** session._focal accepts 5 to 500 mm. */
@@ -136,6 +140,7 @@ export function loadSettings(store: KeyValueStore): Settings {
   s.fullStreamCameras = Array.isArray(raw.fullStreamCameras) ? raw.fullStreamCameras.filter((c): c is string => typeof c === "string").slice(0, 20) : [];
   if ((KEEP_PHOTO_CHOICES as readonly unknown[]).includes(raw.keepPhotos)) s.keepPhotos = raw.keepPhotos as number;
   s.debug = raw.debug === true;
+  if (isHellColor(raw.hell)) s.hell = raw.hell;
   return s;
 }
 
@@ -161,7 +166,7 @@ export function debugLeftovers(s: Settings, chains: Record<string, ChainSpec>): 
   else if (first !== undefined && presetKey(chains, s.chain) !== first) out.push(chainLabel(presetKey(chains, s.chain)));
   if (s.focalOverride35 !== null) out.push(`focal override ${s.focalOverride35} mm`);
   if (s.liveSize === "full") out.push("full-resolution live stream");
-  if (s.liveView === "chain") out.push("chain-only live view");
+  if (s.liveView === "chain" && !s.hell) out.push("chain-only live view");   // HELL MODE's own view
   if (s.channel !== "luma") out.push(`${CHANNEL_TEXT[s.channel].toLowerCase()} channel`);
   return out;
 }
