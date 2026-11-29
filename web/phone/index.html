@@ -156,7 +156,7 @@
       <div class="row"><label for="s-override">Focal override, mm</label>
         <input id="s-override" class="num" inputmode="decimal" placeholder="off"></div>
       <p class="small">The override is used for every photo, over its camera data: for a lens whose EXIF is off. Live view
-        above also offers the chain only, and the camera shows a DEBUG key.</p>
+        above also offers the chain only, and the camera shows its diagnostics under the view.</p>
       <div class="acts"><button type="button" class="btn" id="debug-off">Leave debug mode</button></div>
     </div>
 
@@ -235,13 +235,13 @@
     <video id="cam-video" playsinline muted autoplay></video>
     <canvas id="cam-overlay" aria-hidden="true"></canvas>
     <div class="cam-count mono" id="cam-count" aria-label="Pins found"></div>
-    <div class="cam-say" role="status" aria-live="polite"><b id="cam-say-title"></b><span id="cam-say-detail"></span></div>
-    <div class="cam-info mono" id="cam-info" hidden></div>
     <div class="cam-bottom">
-      <button type="button" class="cam-debug" id="cam-debug" aria-expanded="false" aria-controls="cam-info" hidden>DEBUG</button>
+      <div class="cam-say" role="status" aria-live="polite"><b id="cam-say-title"></b><span id="cam-say-detail"></span></div>
       <button type="button" class="cam-teach" id="cam-teach" hidden>Focal length unknown: teach it from a photo</button>
     </div>
   </div>
+  <!-- The diagnostics, in debug mode only: under the card, over the page. -->
+  <div class="cam-info mono" id="cam-info" hidden></div>
   <div class="cam-fail" id="cam-fail" hidden>
     <b id="cam-fail-title"></b>
     <p id="cam-fail-text"></p>

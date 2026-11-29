@@ -3,7 +3,7 @@
 // fix, and the still taken when the chain has been steady for a moment. There
 // is no shutter: the coach takes the still, the lock-on rings on the pins showing
 // the hold (the library picker on the page is the way round it).
-// The diagnostics sit behind the Debug key (debug mode only). The card carries the coach's phase (data-phase) and whether the view is
+// The diagnostics show under the card in debug mode, and not at all otherwise. The card carries the coach's phase (data-phase) and whether the view is
 // ready to take a still (data-ready), for the tests.
 //
 // The decisions are in src/camera/ (which camera, focal lengths for frames),
@@ -244,13 +244,6 @@ export class CameraView {
       this.close();
       deps.upload();
     };
-    // The diagnostics, behind the Debug key (closed until asked for).
-    const debugKey = $("cam-debug");
-    debugKey.onclick = () => {
-      const on = this.el["cam-info"]!.hidden;
-      this.el["cam-info"]!.hidden = !on;
-      debugKey.setAttribute("aria-expanded", String(on));
-    };
     window.addEventListener("keydown", (e: KeyboardEvent) => {
       if (e.key === "Escape" && this.open) this.close();
     });
@@ -295,13 +288,8 @@ export class CameraView {
     this.el["cam"]!.classList.toggle("grey", this.stats.shows === "grey");
     this.el["cam-fail"]!.hidden = true;
     this.el["cam-live"]!.hidden = false;
-    // The Debug key and its diagnostics only in debug mode (settings.ts).
-    const debugKey = document.getElementById("cam-debug")!;
-    debugKey.hidden = !this.deps.settings().debug;
-    if (debugKey.hidden) {
-      this.el["cam-info"]!.hidden = true;
-      debugKey.setAttribute("aria-expanded", "false");
-    }
+    // The diagnostics only in debug mode (settings.ts), shown from the start.
+    this.el["cam-info"]!.hidden = !this.deps.settings().debug;
     document.documentElement.classList.add("cam-on");
     // Not shown until the camera has settled (reveal): opening it switches lenses and sizes on the
     // way, which drew one box after another. Meanwhile the Scan key shows it is starting (phone.css).
@@ -387,7 +375,9 @@ export class CameraView {
   private fit(): void {
     const v = this.video;
     if (!v.videoWidth || !v.videoHeight) return;
-    this.el["cam-live"]!.style.setProperty("--cam-ar", String(v.videoWidth / v.videoHeight));
+    // On the view, not the card: the diagnostics under the card place themselves by it too.
+    this.el["cam"]!.style.setProperty("--cam-ar", String(v.videoWidth / v.videoHeight));
+    this.el["cam"]!.classList.add("fit");
     this.el["cam-live"]!.classList.add("fit");
   }
 
