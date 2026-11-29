@@ -206,8 +206,6 @@ export class CameraView {
   private readonly holdShown = new HoldAnimator();
   /** The video frame callbacks stopped while the video played (VFC_STALL_MS): animation frames from then on. */
   private vfcStalled = false;
-  /** The chain's centre on the canvas when last drawn: where a fading arrow stays. */
-  private centre: Point | null = null;
   private shown = { title: "", detail: "", pins: "", phase: "", info: "" };
   private infoAt = 0;
   private readonly el: Record<string, HTMLElement>;
@@ -280,7 +278,6 @@ export class CameraView {
     this.latest = null;
     this.arrowShown.reset();
     this.holdShown.reset();
-    this.centre = null;
     this.shown = { title: "", detail: "", pins: "", phase: "", info: "" };
     this.el["cam"]!.hidden = false;
     this.stats.shows = this.deps.settings().liveView;
@@ -840,9 +837,8 @@ export class CameraView {
           cx += X(x) / chain.length;
           cy += Y(y) / chain.length;
         }
-        this.centre = [cx, cy];
         const arrow = view.state.arrow;
-        let target: { dir: Point; along: number; length: number } | null = null;
+        let target: { centre: Point; dir: Point; along: number; length: number } | null = null;
         if (arrow && phase !== "capture" && phase !== "captured") {
           this.stats.arrow = arrow.dir;
           // The way to move the phone, just past the chain on that side (clear
@@ -853,7 +849,7 @@ export class CameraView {
           const short = Math.min(vw, vh) * k;
           const grow = Math.min(1, Math.max(0, (arrow.tiltDeg - COACH.arrowDeg.enter) / 18));
           const length = short * (0.12 + 0.08 * grow);
-          target = { dir: arrow.dir, along: reach + r + 10 * dpr + length / 2, length };
+          target = { centre: [cx, cy], dir: arrow.dir, along: reach + r + 10 * dpr + length / 2, length };
         }
         this.drawArrowEased(g, target, now, color, dpr, { ox, oy, w: vw * k, h: vh * k });
       } else {
@@ -865,12 +861,12 @@ export class CameraView {
   }
 
   /** The arrow eased toward `target` (overlay/animate.ts), round the chain's
-   * centre and kept inside the picture; fading out where it was when there is none. */
-  private drawArrowEased(g: CanvasRenderingContext2D, target: { dir: Point; along: number; length: number } | null, now: number,
+   * centre (eased too) and kept inside the picture; fading out where it was when there is none. */
+  private drawArrowEased(g: CanvasRenderingContext2D, target: { centre: Point; dir: Point; along: number; length: number } | null, now: number,
     color: string, dpr: number, pic: { ox: number; oy: number; w: number; h: number }): void {
     const pose = this.arrowShown.update(target, now);
-    if (!pose || !this.centre) return;
-    const [ux, uy] = pose.dir, [cx, cy] = this.centre;
+    if (!pose) return;
+    const [ux, uy] = pose.dir, [cx, cy] = pose.centre;
     const pad = 14 * dpr + pose.length / 2;
     const ax = Math.min(Math.max(cx + ux * pose.along, pic.ox + pad), pic.ox + pic.w - pad);
     const ay = Math.min(Math.max(cy + uy * pose.along, pic.oy + pad), pic.oy + pic.h - pad);
