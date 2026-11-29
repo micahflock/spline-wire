@@ -168,17 +168,10 @@ export interface CameraStats {
   loop: string;
   /** Settings, Live camera shows: the video in colour or grey under the chain, or only the chain. */
   shows: LiveView;
-  /** How the last opening went, for the iPhone's small picture at opening (CAM_OPEN): the variant, when the
-   * video's size changed and to what, when the view was shown, and the frames' sizes in the first 600 ms shown. */
+  /** How the last opening went (debug mode's "open" line), ms from Scan: when the video's size changed and to
+   * what, when the view was shown and uncovered (COVER_MS), and the frames' sizes in the first 600 ms shown. */
   opening: string;
 }
-
-/** Variants of how the view is shown once the camera has settled, chosen by `?camopen=` (debug, 2026-11-29: on
- * iPhone the card shows with the picture at 75 % inside it for 0.2-0.35 s, colour or grey, cause not known):
- * "late" waits 800 ms more, hidden; "nudge" lays the video out afresh (object-fit fill and back) before showing;
- * "noanim" shows it without the pop-in animation or the page's dimming fade; "reattach" gives the video its stream
- * again and waits for its frames before showing; "seen" does not hide the view while it starts (to see it all). */
-const CAM_OPEN = new URLSearchParams(location.search).get("camopen") ?? "";
 
 /** How long the picture stays covered once the view shows (phone.css .cam-cover), ms; `?camcover=` sets it
  * (debug). On iPhone a new camera picture is shown small in the middle, then at 75 % of the card, then whole:
@@ -341,8 +334,7 @@ export class CameraView {
     this.openEvents = [];
     this.openShownAt = null;
     this.openNote("start");
-    if (CAM_OPEN !== "seen") document.documentElement.classList.add("cam-starting");
-    document.documentElement.classList.toggle("cam-noanim", CAM_OPEN === "noanim");
+    document.documentElement.classList.add("cam-starting");
     history.pushState({ camera: true }, "");
     this.say("Starting the camera…", "");
     this.setReady(false);
@@ -402,8 +394,6 @@ export class CameraView {
     await this.settled();
     if (gen !== this.gen) return;
     this.openNote("settled");
-    await this.openVariant();
-    if (gen !== this.gen) return;
     // Shown covered (COVER_MS), so that Safari draws the picture whole before it is seen.
     this.el["cam-live"]!.classList.add("covered");
     this.reveal();
@@ -468,32 +458,7 @@ export class CameraView {
   private openNote(what: string): void {
     if (!this.open) return;
     this.openEvents.push(`${Math.round(performance.now() - this.openT0)} ${what}`);
-    this.stats.opening = `${CAM_OPEN || "default"}: ${this.openEvents.join(", ")}`;
-  }
-
-  /** The `?camopen=` variant's step between settled and shown (CAM_OPEN). */
-  private async openVariant(): Promise<void> {
-    const v = this.video, frame = () => new Promise((r) => requestAnimationFrame(r));
-    if (CAM_OPEN === "late") await new Promise((r) => setTimeout(r, 800));
-    if (CAM_OPEN === "nudge") {
-      v.style.objectFit = "fill";
-      await frame();
-      await frame();
-      v.style.objectFit = "";
-      await frame();
-    }
-    if (CAM_OPEN === "reattach") await this.reattach();
-  }
-
-  /** The stream given to the video again, then settled again (start()). */
-  private async reattach(): Promise<void> {
-    const v = this.video, src = v.srcObject;
-    if (!src) return;
-    this.openNote("reattach");
-    v.srcObject = null;
-    v.srcObject = src;
-    await v.play().catch(() => undefined);
-    await this.settled();
+    this.stats.opening = this.openEvents.join(", ");
   }
 
   /** The frames' sizes in the first 600 ms the view is shown, into the opening's timeline: one note a change. */

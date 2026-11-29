@@ -489,21 +489,6 @@ for (const turn of [90, 270] as const) {
   });
 }
 
-test("each ?camopen variant opens the view, and debug mode shows how the opening went", async () => {
-  // The iPhone's small picture at opening (camera-view.ts CAM_OPEN): variants to try on the phone, each shown
-  // in the diagnostics' "open" line with its timeline. Here each must open and show as the default does.
-  for (const v of ["", "late", "nudge", "noanim", "reattach", "seen"]) {
-    await page.goto(`phone/?debug${v ? `&camopen=${v}` : ""}`);
-    await setChain("oring", 15);                         // never steady: the view stays open until closed
-    await openCamera();
-    await expect(page.locator("#cam-info")).toContainText(`open ${v || "default"}: 0 start`);
-    await expect(page.locator("#cam-info")).toContainText(/\d+ settled, .*\d+ shown/);
-    log(`camopen ${v || "default"}: ${await page.evaluate(() => (window as unknown as PhoneWindow).phone.camera.opening)}`);
-    await closeCamera();
-  }
-  await page.goto("phone/?debug=0");
-});
-
 test("the view shows covered, and the picture is uncovered a moment later (iPhone's small picture at opening)", async () => {
   // iPhone Safari draws a new camera picture small, then at 75 %, then whole, finishing only once it is seen: the
   // view shows with black over the picture (.covered) and uncovers it COVER_MS (450 ms) later.
