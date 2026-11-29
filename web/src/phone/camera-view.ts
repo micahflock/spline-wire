@@ -230,13 +230,15 @@ export class CameraView {
   /** Where a fading arrow is drawn before it is laid over the video (drawArrowEased). */
   private arrowLayer: HTMLCanvasElement | null = null;
   /** The page's colours the overlay draws in, read when the view opens (the theme may change between). */
-  private inkCache: { steady: string; fix: string } | null = null;
+  private inkCache: { steady: string; fix: string; mark: string } | null = null;
 
-  /** The curve's blue (steady) and the Scan key's orange (something to fix), from phone.css. */
-  private ink(): { steady: string; fix: string } {
+  /** The curve's blue (steady), the Scan key's orange (something to fix) and white for the rest (the
+   * links, the chain-only view's dots, the rings while looking: HELL MODE's colour there), from phone.css and hell.css. */
+  private ink(): { steady: string; fix: string; mark: string } {
     if (!this.inkCache) {
       const css = getComputedStyle(document.documentElement);
-      this.inkCache = { steady: css.getPropertyValue("--curve").trim() || "#2456f0", fix: css.getPropertyValue("--cap").trim() || "#ff5a14" };
+      this.inkCache = { steady: css.getPropertyValue("--curve").trim() || "#2456f0", fix: css.getPropertyValue("--cap").trim() || "#ff5a14",
+        mark: css.getPropertyValue("--cam-mark").trim() || "#ffffff" };
     }
     return this.inkCache;
   }
@@ -325,6 +327,7 @@ export class CameraView {
     for (const id of ["cam-say-title", "cam-say-detail", "cam-count", "cam-info"]) this.el[id]!.replaceChildren();
     this.el["cam"]!.hidden = false;
     this.stats.shows = this.deps.settings().liveView;
+    this.inkCache = null;                          // the page's colours read again: HELL MODE may have come or gone
     this.el["cam"]!.classList.toggle("chain-only", this.stats.shows === "chain");
     this.el["cam"]!.classList.toggle("grey", this.stats.shows === "grey");
     this.el["cam-fail"]!.hidden = true;
@@ -877,13 +880,14 @@ export class CameraView {
       // The video is shown whole (object-fit: contain): what the still will hold.
       const k = Math.min(cw / vw, ch / vh), ox = (cw - vw * k) / 2, oy = (ch - vh * k) / 2;
       const X = (x: number) => ox + (x + 0.5) * k, Y = (y: number) => oy + (y + 0.5) * k;
+      const ink = this.ink();
       if (this.stats.shows === "chain") {
         // No video: the picture's edge (what the still will hold), and every dot or rim
         // found, faint, so that the view is seen to be looking before it finds the chain.
-        g.strokeStyle = "rgba(255,255,255,.3)";
+        g.strokeStyle = faded(ink.mark, 0.3);
         g.lineWidth = 1 * dpr;
         g.strokeRect(ox + 0.5 * dpr, oy + 0.5 * dpr, vw * k - dpr, vh * k - dpr);
-        g.fillStyle = "rgba(255,255,255,.35)";
+        g.fillStyle = faded(ink.mark, 0.35);
         for (const b of view.blobs) {
           g.beginPath();
           g.arc(X(b.x), Y(b.y), Math.max(1.5 * dpr, (b.d / 2) * k), 0, 2 * Math.PI);
@@ -893,8 +897,7 @@ export class CameraView {
       const phase = view.state.phase;
       // The pins' rings say how it goes: the curve's blue once steady, the Scan key's orange while something
       // needs fixing, white while looking (the page's colours, phone.css --curve and --cap).
-      const ink = this.ink();
-      const color = phase === "steady" || phase === "capture" ? ink.steady : phase === "adjusting" ? ink.fix : "rgba(255,255,255,.85)";
+      const color = phase === "steady" || phase === "capture" ? ink.steady : phase === "adjusting" ? ink.fix : faded(ink.mark, 0.85);
       // Only the chain is drawn. Blobs off it (glints, holes, clutter, each
       // found in one frame and lost in the next) were drawn as faint rings
       // until 2026-11-19 and only flickered: the pin count and the coach's
@@ -906,7 +909,7 @@ export class CameraView {
         g.save();
         g.globalAlpha = 0.35;
         g.lineWidth = Math.max(4 * dpr, 1.1 * r);
-        g.strokeStyle = "#fff";
+        g.strokeStyle = ink.mark;
         g.lineJoin = g.lineCap = "round";
         g.beginPath();
         chain.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
@@ -1272,6 +1275,14 @@ function drawArrow(g: CanvasRenderingContext2D, cx: number, cy: number, dir: Poi
   g.lineWidth = w;
   g.stroke();
   g.restore();
+}
+
+/** A #rrggbb colour at alpha a (any other colour as it is). */
+function faded(color: string, a: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!m) return color;
+  const n = parseInt(m[1]!, 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
 function median(v: number[]): number {
