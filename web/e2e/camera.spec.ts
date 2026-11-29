@@ -504,28 +504,22 @@ test("each ?camopen variant opens the view, and debug mode shows how the opening
   await page.goto("phone/?debug=0");
 });
 
-test("a stream that changes size once attached is given to the video again before the view shows (iPhone's small picture)", async () => {
-  // As Safari before the camera is allowed on a visit: no labels, so the view opens the full sensor and then
-  // asks for the fast size (resize()). The video's size changes once attached, and start() attaches it again.
-  const ctx = await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] });
-  await ctx.addInitScript(() => {
-    const md = navigator.mediaDevices;
-    const real = md.enumerateDevices.bind(md);
-    md.enumerateDevices = async () => (await real()).map((d) => ({ deviceId: d.deviceId, groupId: d.groupId, kind: d.kind, label: "", toJSON: () => ({}) }) as MediaDeviceInfo);
-  });
-  await ctx.addInitScript((s) => localStorage.setItem("splinewire-phone:phone-settings", s), settings({ liveSize: "fast", pins: 15 }));
-  const p = await ctx.newPage();
-  try {
-    await p.goto("phone/?debug");
-    await p.locator("#take-camera").click();
-    await expect(p.locator("#cam-live")).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
-    const opening = await p.evaluate(() => (window as unknown as PhoneWindow).phone.camera.opening);
-    log(`opened at full, then fast: ${opening}`);
-    expect(opening).toMatch(/settled, \d+ reattach, .*\d+ shown/);
-    await expect(p.locator("#cam-info")).toContainText("(fast)");
-  } finally {
-    await ctx.close();
-  }
+test("the view shows covered, and the picture is uncovered a moment later (iPhone's small picture at opening)", async () => {
+  // iPhone Safari draws a new camera picture small, then at 75 %, then whole, finishing only once it is seen: the
+  // view shows with black over the picture (.covered) and uncovers it COVER_MS (450 ms) later.
+  await page.goto("phone/?debug");
+  await setChain("oring", 15);                           // never steady: the view stays open until closed
+  await page.locator("#take-camera").click();
+  await expect(page.locator("html")).not.toHaveClass(/cam-starting/, { timeout: 20_000 });
+  await expect(page.locator("#cam-live")).toHaveClass(/covered/);
+  expect(await page.locator(".cam-cover").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+  await expect(page.locator("#cam-live")).not.toHaveClass(/covered/, { timeout: 5_000 });
+  const opening = await page.evaluate(() => (window as unknown as PhoneWindow).phone.camera.opening);
+  log(`covered, then uncovered: ${opening}`);
+  const [, shown, uncovered] = /(\d+) shown.*?(\d+) uncovered/.exec(opening) ?? [];
+  expect(Number(uncovered) - Number(shown)).toBeGreaterThanOrEqual(440);
+  await closeCamera();
+  await page.goto("phone/?debug=0");
 });
 
 test("a camera that is not allowed falls back to the system camera", async () => {

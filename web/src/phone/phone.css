@@ -345,6 +345,10 @@ html.cam-on, html.cam-on body { overflow: hidden; }
 .cam-fail { position: absolute; top: max(var(--cam-gap), env(safe-area-inset-top)); bottom: max(var(--cam-gap), env(safe-area-inset-bottom));
   left: max(var(--cam-gap), env(safe-area-inset-left)); right: max(var(--cam-gap), env(safe-area-inset-right)); }
 @keyframes cam-in { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+/* Black over the picture for its first moments shown (camera-view.ts COVER_MS, .covered): iPhone Safari shows a new
+   camera picture small in the middle, then at 75 %, then whole, and finishes only once it is seen. Then it fades. */
+.cam-cover { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .18s ease-out; }
+.cam-live.covered .cam-cover { opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) { .cam-live, .cam-fail { animation: none; transition: none; } }
 /* While the camera starts (camera-view.ts: html.cam-starting, from Scan until the stream has settled on its lens and
    size), nothing of the view is seen and the page is not dimmed (but takes no taps): the card pops in (cam-in) once, at its final shape.
