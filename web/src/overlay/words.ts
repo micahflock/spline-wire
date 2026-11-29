@@ -12,7 +12,8 @@ export interface Say {
 }
 
 export const PROBLEM_WORDS: Record<Problem, Say> = {
-  "no-chain": { title: "Point the camera at the chain", detail: "Lay it flat, dots facing up." },
+  // Nothing to say while searching: the pin count (0/13, top right) shows none is found yet.
+  "no-chain": { title: "", detail: "" },
   "pins-missing": { title: "Part of the chain is out of view", detail: "Or glare or a shadow hides some dots." },
   "at-edge": { title: "Keep the chain away from the edges", detail: "Move back a little, or center it." },
   "too-far": { title: "Move closer", detail: "Let the chain fill more of the view." },
@@ -48,8 +49,7 @@ export function sayFor(state: CoachState, ctx: SayContext): Say {
   }
 }
 
-/** "11 / 13 pins" (shown uppercase, the found number green), or nothing before a chain is seen. */
+/** "11/13", pins found of the chain's (shown top right, the found number green): "0/13" before a chain is seen. */
 export function pinsText(state: CoachState): string {
-  if (state.phase === "searching" || state.pinsFound === 0) return "";
-  return `${state.pinsFound} / ${state.pinsExpected} pins`;
+  return `${state.phase === "searching" ? 0 : state.pinsFound}/${state.pinsExpected}`;
 }
