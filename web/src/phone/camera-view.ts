@@ -204,6 +204,8 @@ export class CameraView {
   /** The arrow and the lock-on rings as drawn: eased (overlay/animate.ts). */
   private readonly arrowShown = new ArrowAnimator();
   private readonly holdShown = new HoldAnimator();
+  /** Where a fading arrow is drawn before it is laid over the video (drawArrowEased). */
+  private arrowLayer: HTMLCanvasElement | null = null;
   /** The video frame callbacks stopped while the video played (VFC_STALL_MS): animation frames from then on. */
   private vfcStalled = false;
   private shown = { title: "", detail: "", pins: "", phase: "", info: "" };
@@ -870,9 +872,21 @@ export class CameraView {
     const pad = 14 * dpr + pose.length / 2;
     const ax = Math.min(Math.max(cx + ux * pose.along, pic.ox + pad), pic.ox + pic.w - pad);
     const ay = Math.min(Math.max(cy + uy * pose.along, pic.oy + pad), pic.oy + pic.h - pad);
+    if (pose.alpha >= 1) {
+      drawArrow(g, ax, ay, pose.dir, pose.length, color, dpr);
+      return;
+    }
+    // Fading: drawn whole on a layer of its own, then laid down at the pose's opacity, so it fades as one
+    // shape (drawn straight at that opacity, its edge, stroke and fill each showed through the others).
+    const half = Math.ceil(pose.length / 2 + 10 * dpr), size = 2 * half;
+    const layer = (this.arrowLayer ??= document.createElement("canvas"));
+    if (layer.width < size || layer.height < size) layer.width = layer.height = size;
+    const lg = layer.getContext("2d")!;
+    lg.clearRect(0, 0, size, size);
+    drawArrow(lg, half, half, pose.dir, pose.length, color, dpr);
     g.save();
     g.globalAlpha = pose.alpha;
-    drawArrow(g, ax, ay, pose.dir, pose.length, color, dpr);
+    g.drawImage(layer, 0, 0, size, size, ax - half, ay - half, size, size);
     g.restore();
   }
 
