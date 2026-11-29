@@ -180,6 +180,13 @@ export interface CameraStats {
  * again and waits for its frames before showing; "seen" does not hide the view while it starts (to see it all). */
 const CAM_OPEN = new URLSearchParams(location.search).get("camopen") ?? "";
 
+/** How long the picture stays covered once the view shows (phone.css .cam-cover), ms; `?camcover=` sets it
+ * (debug). On iPhone a new camera picture is shown small in the middle, then at 75 % of the card, then whole:
+ * 0.2, 0.4 and 0.6 s after its first frame with the view seen throughout, and while the view was hidden it
+ * stopped at 75 % until shown, then took 0.25-0.35 s more (owner's recordings, 2026-11-29, builds 59 and 60).
+ * Covered, the picture is seen by Safari but not by the person, and fades in whole. */
+const COVER_MS = Number(new URLSearchParams(location.search).get("camcover") ?? "") || 450;
+
 export class CameraView {
   readonly stats: CameraStats = blankStats();
   /** How many back cameras the last opening saw. */
@@ -220,8 +227,6 @@ export class CameraView {
   private openT0 = 0;
   private openEvents: string[] = [];
   private openShownAt: number | null = null;
-  /** The sizes the video has had since its stream was attached (start(): more than one, and it is attached again). */
-  private readonly sizesSeen = new Set<string>();
   /** Where a fading arrow is drawn before it is laid over the video (drawArrowEased). */
   private arrowLayer: HTMLCanvasElement | null = null;
   /** The page's colours the overlay draws in, read when the view opens (the theme may change between). */
@@ -252,7 +257,6 @@ export class CameraView {
     this.canvas = $("cam-overlay") as HTMLCanvasElement;
     const sized = (what: string) => {
       this.fit();
-      if (this.video.videoWidth) this.sizesSeen.add(`${this.video.videoWidth}×${this.video.videoHeight}`);
       this.openNote(`${what} ${this.video.videoWidth}×${this.video.videoHeight}`);
     };
     this.video.addEventListener("loadedmetadata", () => sized("meta"));
@@ -390,24 +394,21 @@ export class CameraView {
     this.listed(devices);
     const now = this.current();
     if (now) this.deps.saveCamera(now);
-    // Resized: the video reports its new size a moment after the track does (Chromium: after settled() would
-    // have passed), and the reattach below goes by the video's sizes.
-    if (await this.resize()) await videoResized(this.video, 1000);
+    await this.resize();
     if (gen !== this.gen) return;
     await this.settled();
     if (gen !== this.gen) return;
     this.openNote("settled");
-    // A stream whose size changed once attached (opened at the full sensor, then resize() to the fast size) is
-    // given to the video again: iPhone Safari went on drawing it at the old size's scale, the picture small in
-    // the card with black round it, until something redrew the card (the pop-in's end; 800 ms later was not
-    // enough). Given again, it draws at the new size (owner's iPhone, build 59, ?camopen= variants).
-    if (this.sizesSeen.size > 1 && CAM_OPEN !== "reattach") {
-      await this.reattach();
-      if (gen !== this.gen) return;
-    }
     await this.openVariant();
     if (gen !== this.gen) return;
+    // Shown covered (COVER_MS), so that Safari draws the picture whole before it is seen.
+    this.el["cam-live"]!.classList.add("covered");
     this.reveal();
+    setTimeout(() => {
+      if (gen !== this.gen) return;
+      this.el["cam-live"]!.classList.remove("covered");
+      this.openNote("uncovered");
+    }, COVER_MS);
     this.watchOpening(gen);
     this.session = new OverlaySession({
       chain: await this.deps.chain(),
@@ -486,7 +487,6 @@ export class CameraView {
     const v = this.video, src = v.srcObject;
     if (!src) return;
     this.openNote("reattach");
-    this.sizesSeen.clear();
     v.srcObject = null;
     v.srcObject = src;
     await v.play().catch(() => undefined);
@@ -534,6 +534,7 @@ export class CameraView {
     this.workMode = null;
     this.trial = { gpu: [], cpu: [] };
     this.el["cam"]!.hidden = true;
+    this.el["cam-live"]!.classList.remove("covered");
     document.documentElement.classList.remove("cam-on", "cam-starting");
     if (fromButton && (history.state as { camera?: boolean } | null)?.camera) history.back();
   }
@@ -562,20 +563,17 @@ export class CameraView {
    * camera opened before its name was known (the first tap of a visit) opens at
    * full size, and is made smaller here once it is known. Left as it is if the
    * camera will not change. */
-  /** The stream at the size Settings asks for; true if it was asked for another size. */
-  private async resize(): Promise<boolean> {
+  private async resize(): Promise<void> {
     const track = this.track;
-    if (!track) return false;
+    if (!track) return;
     const want = this.streamChoice(track.label);
     this.stats.stream = want.why;
-    if (want.fast === this.fast) return false;
+    if (want.fast === this.fast) return;
     try {
       await track.applyConstraints({ ...want.size, ...FRAME_RATE });
       this.fast = want.fast;
-      return true;
     } catch (e) {
       this.stats.stream = `${want.why}, not applied: ${(e as Error).name}`;
-      return false;
     }
   }
 
@@ -588,7 +586,6 @@ export class CameraView {
     const fast = this.fast;
     const old = this.stream;
     this.stream = stream;
-    this.sizesSeen.clear();
     this.track = stream.getVideoTracks()[0] ?? null;
     if (old && old !== stream) stop(old);
     const track = this.track;
@@ -1229,19 +1226,6 @@ function visibleWithin(ms: number): Promise<boolean> {
 
 function stop(stream: MediaStream): void {
   for (const t of stream.getTracks()) t.stop();
-}
-
-/** The video's next resize event, or `ms` at most. */
-function videoResized(v: HTMLVideoElement, ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      v.removeEventListener("resize", done);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    v.addEventListener("resize", done);
-  });
 }
 
 function within<T>(p: Promise<T>, ms: number): Promise<T> {
