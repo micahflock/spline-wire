@@ -352,6 +352,8 @@ html.cam-on, html.cam-on body { overflow: hidden; }
 html.cam-starting .cam { background-color: transparent; }
 html.cam-starting .cam-live { opacity: .01; animation: none; transition: none; }
 html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Chromium still drew the white words */
+/* ?camopen=noanim (camera-view.ts CAM_OPEN, debug): shown without the pop-in or the dimming's fade. */
+html.cam-noanim .cam, html.cam-noanim .cam-live { animation: none; transition: none; }
 .cam video, .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .cam canvas { pointer-events: none; }
 .cam.flash video { opacity: .6; transition: opacity .1s; }
@@ -386,7 +388,7 @@ html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Ch
 .cam.fit .cam-info { --card-h: min(85cqh, 85cqw / var(--cam-ar)); }
 .cam-live[hidden] ~ .cam-info, html.cam-starting .cam-info { display: none; }
 .cam-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cam-info > div:last-child { white-space: normal; overflow-wrap: anywhere; }
+.cam-info > div:last-child, .cam-info > div.wrap { white-space: normal; overflow-wrap: anywhere; }
 .cam-fail { display: flex; flex-direction: column; justify-content: center; gap: 12px;
   padding: 24px 20px; background: var(--page); color: var(--ink); font-size: 15px; overflow-y: auto; overscroll-behavior: contain; }
 .cam-fail > b { font-size: 20px; }

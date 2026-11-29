@@ -481,13 +481,28 @@ for (const turn of [90, 270] as const) {
       await expect(p.locator("#cam-count")).toHaveText("13/15", { timeout: 30_000 });
       const info = await p.locator("#cam-info > div").allTextContents();
       log(`frames turned ${turn}°: ${info.join(" | ")}`);
-      expect(info.length).toBe(11);                                            // one item a line
+      expect(info.length).toBe(12);                                            // one item a line
       expect(info[0]).toMatch(/^Chrome \d+.* · Android.* · build /);           // Pixel 7's user agent, as Playwright gives it
     } finally {
       await ctx.close();
     }
   });
 }
+
+test("each ?camopen variant opens the view, and debug mode shows how the opening went", async () => {
+  // The iPhone's small picture at opening (camera-view.ts CAM_OPEN): variants to try on the phone, each shown
+  // in the diagnostics' "open" line with its timeline. Here each must open and show as the default does.
+  for (const v of ["", "late", "nudge", "noanim", "reattach", "seen"]) {
+    await page.goto(`phone/?debug${v ? `&camopen=${v}` : ""}`);
+    await setChain("oring", 15);                         // never steady: the view stays open until closed
+    await openCamera();
+    await expect(page.locator("#cam-info")).toContainText(`open ${v || "default"}: 0 start`);
+    await expect(page.locator("#cam-info")).toContainText(/\d+ settled, .*\d+ shown/);
+    log(`camopen ${v || "default"}: ${await page.evaluate(() => (window as unknown as PhoneWindow).phone.camera.opening)}`);
+    await closeCamera();
+  }
+  await page.goto("phone/?debug=0");
+});
 
 test("a camera that is not allowed falls back to the system camera", async () => {
   // Chromium's stand-in for the permission prompt, answering no: getUserMedia fails with NotAllowedError.
