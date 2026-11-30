@@ -17,6 +17,10 @@ export const QR_SIZE = 2048;
 export const QR_GAP_MS = 1000;
 /** No code is looked for until this long after a chain was last tracked. */
 export const QR_QUIET_MS = 3000;
+/** A chain counts as tracked, for QR_QUIET_MS, from this many pins: the live view
+ * also tracks 3-5 look-alikes for a moment, and on a real desk does so often
+ * enough that any tracking would keep the scan off (the owner's iPhone, 2026-11-30). */
+export const QR_CHAIN_PINS = 6;
 
 export class QrScan {
   /** Decoding time of the last frame (ms), for the camera's stats. */
