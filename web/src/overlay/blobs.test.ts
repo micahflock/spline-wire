@@ -5,6 +5,7 @@ import { specFromDict } from "../pipeline/chain";
 import { fullRegion, RegionTracker } from "./region";
 import { SNAP_SPEC, snapScene, VIDEO } from "./snap-frames";
 import type { GrayFrame } from "./types";
+import { readGrayPng } from "../pipeline/golden/png";
 
 /** A small scene drawn with 3×3 supersampling: discs and rounded bars on a flat table. */
 function scene(width: number, height: number, table: number, draw: (x: number, y: number) => number | null, blur = 0): GrayFrame {
@@ -84,6 +85,27 @@ function ringChain(pins: [number, number][], outerR: number, inner: number, link
 const SNAP = { fiducial: "ring", fiducial_mm: 8.79, ring_inner_mm: 7.07 };
 
 const PINS: [number, number][] = Array.from({ length: 9 }, (_, k) => [70.3 + 60 * k, 180.6 + 50 * Math.sin(k * 0.8)]);
+
+/** `src` drawn at w × h by area (each work pixel the mean of what it covers), as a canvas draws a frame smaller. */
+function shrink(src: GrayFrame, w: number, h: number): GrayFrame {
+  const out = new Uint8Array(w * h), sx = src.width / w, sy = src.height / h;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const x0 = x * sx, x1 = x0 + sx, y0 = y * sy, y1 = y0 + sy;
+      let s = 0, ws = 0;
+      for (let j = Math.floor(y0); j < Math.ceil(y1); j++) {
+        const wy = Math.min(y1, j + 1) - Math.max(y0, j);
+        for (let i = Math.floor(x0); i < Math.ceil(x1); i++) {
+          const wgt = wy * (Math.min(x1, i + 1) - Math.max(x0, i));
+          s += wgt * src.data[Math.min(src.height - 1, j) * src.width + Math.min(src.width - 1, i)]!;
+          ws += wgt;
+        }
+      }
+      out[y * w + x] = Math.round(s / ws);
+    }
+  }
+  return { width: w, height: h, data: out };
+}
 
 function matched(found: { x: number; y: number }[], pins: [number, number][]): number {
   return Math.max(...pins.map(([px, py]) => Math.min(...found.map((b) => Math.hypot(b.x - px, b.y - py)))));
@@ -165,6 +187,25 @@ describe("detectBlobs", { timeout: 60_000 }, () => {
       expect(detectBlobs(frame, 1)).toEqual([]);                          // as dots: none
     });
   }
+
+  // The owner's chain under a dim lamp reflected in the heads' tops (2026-11-30;
+  // test-data/lamp-sheen.png, a crop of the photo, rims 61 px across): the lit
+  // printed lines stripe the holes, and read outwards from the middle a hole's
+  // edge came too early, so the rim at the chain's top-left end was refused.
+  // Read inwards from the rim, it is found, and nothing new off the chain.
+  it("finds a rim whose hole a lamp lights in stripes (the owner's photo)", () => {
+    const shot = readGrayPng(new URL("./test-data/lamp-sheen.png", import.meta.url));
+    const pins = [[241, 58], [160, 97], [95, 165], [61, 249], [60, 341], [93, 426], [154, 494], [237, 534], [328, 541],
+      [416, 514], [487, 457], [532, 378], [545, 288]];
+    const shape = shapeOf(SNAP);
+    for (const rim of [24, 36]) {                                      // px across: the scan's full frame and nearer
+      const f = rim / 61, work = shrink(shot, Math.round(shot.width * f), Math.round(shot.height * f));
+      const blobs = detectBlobs(work, 1 / f, shape);
+      const on = pins.filter(([x, y]) => blobs.some((b) => Math.hypot(b.x - x!, b.y - y!) < 15)).length;
+      expect(on).toBe(12);                                             // 11 until 2026-11-30; the 13th is washed out
+      expect(blobs.length - on).toBeLessThanOrEqual(1);                // as before: a look-alike on the palm rest
+    }
+  });
 
   it("finds dark rims on light links when the chain says so (fiducial_shade dark), and only then", () => {
     const dark = shapeOf({ ...SNAP, fiducial_shade: "dark" });
