@@ -7,7 +7,7 @@ import { qrSvg } from "./qr";
 import { HOLD_MS, Selection } from "./selection";
 import { statusLine } from "./status";
 import { UnseenTitle } from "./title";
-import { exactTime, relativeTime } from "./when";
+import { clockTime, exactTime, relativeTime } from "./when";
 import { esc, readNote, readWarning } from "./wording";
 
 describe("which curve is shown", () => {
@@ -83,6 +83,12 @@ describe("relative time", () => {
 
   it("gives the exact time for the tooltip", () => {
     expect(exactTime(now, "en-GB")).toMatch(/18 Nov 2026/);
+  });
+
+  it("stamps the curve's corner as the phone does: the time today, else the day", () => {
+    const at = new Date(2026, 10, 30, 18, 42).getTime();
+    expect(clockTime(at, new Date(2026, 10, 30, 23, 0).getTime(), "en-GB")).toBe("18:42");
+    expect(clockTime(at, new Date(2026, 11, 1, 9, 0).getTime(), "en-GB")).toBe("30 Nov");
   });
 });
 

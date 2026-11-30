@@ -94,6 +94,10 @@ async function until(page: Page, expr: string, timeout = 15_000): Promise<void> 
 }
 const q = (sel: string) => `document.querySelector(${JSON.stringify(sel)})`;
 const textOf = (sel: string) => `(${q(sel)}?.textContent ?? "")`;
+/** The curve on show, by its title (the view's label: the person's name, else the photo's). */
+const shownName = `(document.querySelector(".view")?.getAttribute("aria-label") ?? "")`;
+/** A tile's photo: the tile is only the drawing, its photo's name in its tooltip. */
+const photoOf = (sel: string) => `((${q(sel)}?.title ?? "").split(" · ")[0])`;
 
 const relay = await startDevRelay({ port: 0 });
 const port = await freePort();
@@ -153,8 +157,8 @@ try {
 
   // ---- a curve arrives -----------------------------------------------------
   await phone.evaluate(`sendCurve(...${JSON.stringify([fixture.document, fixture.outputs, "IMG_0001.jpg", ctx])})`);
-  await until(desktop, `${textOf("#curve-title")} === "IMG_0001.jpg"`);
-  await until(desktop, `${textOf('.item[aria-current="true"] .name')} === "IMG_0001.jpg"`);
+  await until(desktop, `${shownName} === "IMG_0001.jpg"`);
+  await until(desktop, `${photoOf('.tile[aria-current="true"]')} === "IMG_0001.jpg"`);
   await until(phone, "delivered() === 1");
   if ((await desktop.locator(".plot svg .pt").count()) !== 13) throw new Error("the drawing does not show 13 points");
   if (!(await desktop.innerHTML("#pair-side")).includes("Pair another phone")) throw new Error("the QR code did not shrink once paired");
@@ -164,7 +168,7 @@ try {
   await desktop.click('[data-act="copy"]');
   if ((await clipboard(fixture.outputs.tsv!)) !== fixture.outputs.tsv) throw new Error("Copy points did not copy Python's points_tsv");
   await desktop.evaluate("navigator.clipboard.writeText('')");
-  await desktop.focus('.item[aria-current="true"]');
+  await desktop.focus('.tile[aria-current="true"]');
   await desktop.keyboard.press("Control+c");
   if ((await clipboard(fixture.outputs.tsv!)) !== fixture.outputs.tsv) throw new Error("Ctrl+C did not copy Python's points_tsv");
   step("Copy points and Ctrl+C put Python's points_tsv on the clipboard, byte for byte");
@@ -181,14 +185,14 @@ try {
 
   // ---- which curve is shown ------------------------------------------------
   await phone.evaluate(`sendCurve(...${JSON.stringify([fixture.document, fixture.outputs, "IMG_0002.jpg", ctx])})`);
-  await until(desktop, `${textOf("#curve-title")} === "IMG_0002.jpg"`);
-  await desktop.click('.item[data-id] >> nth=1');           // the person picks the older one
-  await until(desktop, `${textOf("#curve-title")} === "IMG_0001.jpg"`);
+  await until(desktop, `${shownName} === "IMG_0002.jpg"`);
+  await desktop.click('.tile[data-id] >> nth=1');           // the person picks the older one
+  await until(desktop, `${shownName} === "IMG_0001.jpg"`);
   await phone.evaluate(`sendCurve(...${JSON.stringify([fixture.document, fixture.outputs, "IMG_0003.jpg", ctx])})`);
-  await until(desktop, `${textOf(".item .name")} === "IMG_0003.jpg"`);
-  await until(desktop, `${textOf(".item.flash .name")} === "IMG_0003.jpg"`, 2000);
-  if ((await desktop.textContent("#curve-title")) !== "IMG_0001.jpg") throw new Error("a new curve took the place of the person's pick");
-  const names = await desktop.locator(".item .name").allTextContents();
+  await until(desktop, `${photoOf(".tile[data-id]")} === "IMG_0003.jpg"`);
+  await until(desktop, `${photoOf(".tile.flash")} === "IMG_0003.jpg"`, 2000);
+  if ((await desktop.getAttribute(".view", "aria-label")) !== "IMG_0001.jpg") throw new Error("a new curve took the place of the person's pick");
+  const names = (await desktop.evaluate(`[...document.querySelectorAll(".tile[data-id]")].map((e) => e.title.split(" · ")[0])`)) as string[];
   if (names.join() !== "IMG_0003.jpg,IMG_0002.jpg,IMG_0001.jpg") throw new Error(`list order: ${names.join()}`);
   step("a new curve is shown unless the person just picked another; then it flashes at the top of the list, newest first");
 
@@ -196,15 +200,15 @@ try {
   await desktop.reload();
   await until(desktop, `${textOf("#link-text")} === "Phone connected · Test phone"`);
   if ((await desktop.textContent("[data-pair-link]")) !== pairing) throw new Error("the desktop made a new pairing on reload");
-  if ((await desktop.locator(".item").count()) !== 3) throw new Error("the list did not survive the reload");
+  if ((await desktop.locator(".tile[data-id]").count()) !== 3) throw new Error("the list did not survive the reload");
   step("reload: same pairing, the three curves still listed, the phone back in the room");
 
-  await desktop.focus('.item[aria-current="true"]');
-  await desktop.keyboard.press("ArrowDown");
-  await until(desktop, `document.activeElement?.getAttribute("aria-current") === "true" && ${textOf("#curve-title")} === "IMG_0002.jpg"`);
+  await desktop.focus('.tile[aria-current="true"]');
+  await desktop.keyboard.press("ArrowRight");
+  await until(desktop, `document.activeElement?.getAttribute("aria-current") === "true" && ${shownName} === "IMG_0002.jpg"`);
   await desktop.keyboard.press("End");
-  await until(desktop, `${textOf("#curve-title")} === "IMG_0001.jpg"`);
-  step("arrow keys and End move through the list, focus following the curve on show");
+  await until(desktop, `${shownName} === "IMG_0001.jpg"`);
+  step("arrow keys and End move through the tiles, focus following the curve on show");
 
   // ---- warnings and notes ----------------------------------------------------
   // The fixture's measurement had none: give one the warnings Python writes for a
@@ -215,17 +219,19 @@ try {
       "no focal length (none in the photo's EXIF, and none set); estimating it from the chain, which is unreliable for nearly straight chains"],
     notes: ["ignored 3 look-alike detection(s) not on the chain"] } };
   await phone.evaluate(`sendCurve(...${JSON.stringify([warned, fixture.outputs, "IMG_0004.jpg", ctx])})`);
-  await until(desktop, `${textOf(".item .name")} === "IMG_0004.jpg"`);
-  await desktop.click(".item >> nth=0");                     // the keys above were a pick: it holds
-  await until(desktop, `${textOf("#curve-title")} === "IMG_0004.jpg"`);
+  await until(desktop, `${photoOf(".tile[data-id]")} === "IMG_0004.jpg"`);
+  await desktop.click(".tile[data-id] >> nth=0");                     // the keys above were a pick: it holds
+  await until(desktop, `${shownName} === "IMG_0004.jpg"`);
   const warns = await desktop.locator(".note.warn b").allTextContents();
   const notes = await desktop.locator(".note.info b").allTextContents();
   if (warns.join() !== "2 pins not found,Focal length estimated" || notes.join() !== "3 stray dots ignored") {
     throw new Error(`warnings ${warns.join()} / notes ${notes.join()}`);
   }
-  if ((await desktop.textContent(".item .warns")) !== "2 warnings") throw new Error("the list does not count the warnings");
-  if ((await desktop.locator(".cell.warn").count()) !== 2) throw new Error("the pin count and the estimated focal length are not marked");
-  step("warnings in orange (list count, notes, cells) and Python's note in grey");
+  if ((await desktop.locator("#list > li:first-child > .tile[data-id] .dot.chk").count()) !== 1) throw new Error("the tile has no Check dot");
+  if ((await desktop.getAttribute(".tile[data-id] >> nth=0", "aria-label"))?.includes("2 warnings") !== true) throw new Error("the tile does not count the warnings");
+  if ((await desktop.textContent(".view .tag")) !== "CHECK") throw new Error("the curve is not tagged CHECK");
+  if ((await desktop.locator(".spec tr.warn").count()) !== 2) throw new Error("the pin count and the estimated focal length are not marked");
+  step("warnings in orange (the tile's dot, the CHECK tag, notes, rows) and Python's note in grey");
 
   if (SHOTS) {
     await desktop.evaluate("document.activeElement.blur()");
@@ -240,8 +246,8 @@ try {
   // ---- delete --------------------------------------------------------------
   await desktop.click('[data-act="delete"]');
   await desktop.click("#confirm-yes");
-  await until(desktop, `document.querySelectorAll(".item").length === 3`);
-  if ((await desktop.textContent("#curve-title")) !== "IMG_0003.jpg") throw new Error("after a delete the next curve is not shown");
+  await until(desktop, `document.querySelectorAll(".tile[data-id]").length === 3`);
+  if ((await desktop.getAttribute(".view", "aria-label")) !== "IMG_0003.jpg") throw new Error("after a delete the next curve is not shown");
   step("Delete asks first, then takes the curve off the list and shows the next");
 
   // ---- unpair --------------------------------------------------------------
@@ -253,7 +259,7 @@ try {
   const qrAfter = await desktop.innerHTML("#pair-side svg.qr");
   if (qrAfter === qrBefore) throw new Error("Unpair kept the QR code");
   await until(desktop, `${textOf("#link-text")} === "Connected · no phone open"`);
-  if ((await desktop.locator(".item").count()) !== 3) throw new Error("Unpair lost the curves");
+  if ((await desktop.locator(".tile[data-id]").count()) !== 3) throw new Error("Unpair lost the curves");
   step("Unpair: a new link and QR code, the old phone cut off, the curves kept");
   if (SHOTS) await desktop.screenshot({ path: join(SHOTS, "desktop-unpaired-light.png") });
 
