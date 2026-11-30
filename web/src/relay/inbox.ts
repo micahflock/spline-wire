@@ -5,6 +5,9 @@
 // marked on the drawing. Curves measured on the desktop itself,
 // from a photo dropped on the page (D9), join the same list, marked as made
 // there; no phone knows them, so their stars, names and deletions stay here.
+// Swap side on this page (desktop/swap.ts) stays here too: the phone does not
+// hear of it. It holds for the revision it was made on; a newer one from the
+// phone (a pin edit, its own Swap side) is shown as the phone measured it.
 
 import type { RelayLink } from "./link";
 import { STATE_LIMITS, type Curve, type CurveState, type Message } from "./messages";
@@ -28,6 +31,8 @@ const HERE_KEY = "inbox-here";
 const STARS_KEY = "inbox-stars";
 const NAMES_KEY = "inbox-names";
 const CORNERS_KEY = "inbox-corners";
+/** id → the revision the person swapped the side of here. */
+const SWAPPED_KEY = "inbox-swapped";
 
 export interface InboxEvents {
   /** A curve arrived: new, or a newer revision of one in the list (`updated`). */
@@ -45,6 +50,7 @@ export class Inbox {
   private stars: Record<string, Star>;
   private names: Record<string, Name>;
   private corners: Record<string, Corners>;
+  private swaps: Record<string, number>;
   private readonly deleted: DeletedIds;
   private readonly events: InboxEvents;
 
@@ -61,6 +67,7 @@ export class Inbox {
     this.stars = readJson<Record<string, Star>>(store, STARS_KEY, {});
     this.names = readJson<Record<string, Name>>(store, NAMES_KEY, {});
     this.corners = readJson<Record<string, Corners>>(store, CORNERS_KEY, {});
+    this.swaps = readJson<Record<string, number>>(store, SWAPPED_KEY, {});
     this.deleted = new DeletedIds(store, "inbox-deleted");
   }
 
@@ -139,6 +146,21 @@ export class Inbox {
     this.corners[id] = { marks: clean, at: stamp(this.corners[id] ?? NO_CORNERS, now) };
     this.saveStars();
     this.tell(id);
+  }
+
+  /** Whether the person swapped the curve's side here (for the revision on show). */
+  isSwapped(id: string): boolean {
+    const c = this.list.find((x) => x.id === id);
+    return !!c && this.swaps[id] === (c.rev ?? 1);
+  }
+
+  /** The person swapped the curve's side here, or swapped it back. Not sent: the phone keeps its side. */
+  setSwapped(id: string, on: boolean): void {
+    const c = this.list.find((x) => x.id === id);
+    if (!c) return;
+    if (on) this.swaps[id] = c.rev ?? 1;
+    else delete this.swaps[id];
+    this.saveStars();
   }
 
   /** A change to one curve, to the phone at once (the next meeting repeats it if it is lost). */
@@ -231,6 +253,7 @@ export class Inbox {
       delete this.stars[id];
       delete this.names[id];
       delete this.corners[id];
+      delete this.swaps[id];
     }
     this.saveList();
     this.saveStars();
@@ -252,12 +275,14 @@ export class Inbox {
     this.store.set(REVS_KEY, JSON.stringify(this.revs));
   }
 
-  /** The stars, names and corners, of curves still in the list. */
+  /** The stars, names, corners and swaps, of curves still in the list. */
   private saveStars(): void {
     const ids = new Set(this.list.map((c) => c.id));
     for (const id of Object.keys(this.stars)) if (!ids.has(id)) delete this.stars[id];
     for (const id of Object.keys(this.names)) if (!ids.has(id)) delete this.names[id];
     for (const id of Object.keys(this.corners)) if (!ids.has(id)) delete this.corners[id];
+    for (const id of Object.keys(this.swaps)) if (!ids.has(id)) delete this.swaps[id];
+    this.store.set(SWAPPED_KEY, JSON.stringify(this.swaps));
     this.store.set(STARS_KEY, JSON.stringify(this.stars));
     this.store.set(NAMES_KEY, JSON.stringify(this.names));
     this.store.set(CORNERS_KEY, JSON.stringify(this.corners));

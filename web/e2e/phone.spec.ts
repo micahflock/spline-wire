@@ -621,7 +621,7 @@ test.describe("paired with a computer", () => {
   };
   const received = (p: Page = desktop) => p.evaluate(() =>
     JSON.parse(localStorage.getItem("splinewire-desktop:inbox") ?? "[]") as Curve[]);
-  const items = (p: Page = desktop) => p.locator("#list button.item[data-id]");
+  const items = (p: Page = desktop) => p.locator("#list button.tile[data-id]");
   const phoneItem = (id: string) => tile(id);
   /** A photo added on the phone (from the library), measured; its id. */
   const addPhoto = async () => {
@@ -727,8 +727,8 @@ test.describe("paired with a computer", () => {
     await expect(page.getByRole("textbox", { name: "Name of the curve" })).toBeFocused();   // starring offers a name
     await page.getByRole("textbox", { name: "Name of the curve" }).press("Escape");
     await expect(phoneItem(photoId).locator(".tl")).toHaveCount(1);
-    await expect(desktop.locator(`button.item[data-id="${first}"] .starred`)).toHaveCount(1);
-    await desktop.locator(`button.item[data-id="${first}"]`).click();
+    await expect(desktop.locator(`button.tile[data-id="${first}"] .tl svg`)).toHaveCount(1);
+    await desktop.locator(`button.tile[data-id="${first}"]`).click();
     await expect(desktop.locator('[data-act="star"]')).toHaveAttribute("aria-pressed", "true");
     await desktop.locator('[data-act="star"]').click();
     await expect(page.locator("#star")).toHaveAttribute("aria-pressed", "false");
@@ -745,7 +745,7 @@ test.describe("paired with a computer", () => {
     await desktop.screenshot({ path: path.join(SHOTS, "desktop-star.png") });
 
     // Deleted on the computer: the photo goes from the phone.
-    await desktop.locator(`button.item[data-id="${bCurve}"]`).click();
+    await desktop.locator(`button.tile[data-id="${bCurve}"]`).click();
     await desktop.locator('[data-act="delete"]').click();
     await expect(desktop.locator("#confirm-body")).toContainText("the photo goes from the phone too");
     await desktop.locator("#confirm-yes").click();
@@ -774,7 +774,7 @@ test.describe("paired with a computer", () => {
   test("a name given on either side shows on both, and the files take it", async () => {
     desktop = await openDesktop();
     const first = (await received())[0]!.id;
-    const row = desktop.locator(`button.item[data-id="${first}"]`);
+    const row = desktop.locator(`button.tile[data-id="${first}"]`);
     await row.click();
     // Named on the phone, beside the expanded view's star.
     await phoneItem(photoId).tap();
@@ -795,27 +795,29 @@ test.describe("paired with a computer", () => {
     await page.locator("#x-nm input.rename").press("Escape");
     await expect(page.locator("#x-nm")).toHaveText("Pipe 1.5in, left");
     await expect(phoneItem(photoId)).toHaveAttribute("aria-label", /^Open Pipe 1\.5in, left,/);
-    await expect(row.locator(".name")).toHaveText("Pipe 1.5in, left");
-    await expect(desktop.locator("#curve-title")).toHaveText("Pipe 1.5in, left");
-    await expect(desktop.locator(".view .meta")).toContainText("pipe.jpg");          // the photo's name, for reference
+    // On the computer: beside the star and over the tile, the view named after it, the photo's name in the readout.
+    await expect(row.locator(".tl")).toHaveText("Pipe 1.5in, left");
+    await expect(desktop.locator(".view .nm")).toHaveText("Pipe 1.5in, left");
+    await expect(desktop.locator(".view")).toHaveAttribute("aria-label", "Pipe 1.5in, left");
+    await expect(desktop.locator(".read .spec")).toContainText("pipe.jpg");          // the photo's name, for reference
     await expect(desktop.locator('#exp a[data-kind="dxf"]')).toHaveAttribute("download", "Pipe 1.5in, left-curve.dxf");
-    // Renamed on the computer: Enter keeps it.
-    await desktop.getByRole("button", { name: "Rename" }).click();
+    // Renamed on the computer by clicking the name: Enter keeps it.
+    await desktop.getByRole("button", { name: "Rename Pipe 1.5in, left" }).click();
     await desktop.getByRole("textbox", { name: "Name of the curve" }).fill("Pipe, left");
     await desktop.keyboard.press("Enter");
-    await expect(desktop.locator("#curve-title")).toHaveText("Pipe, left");
+    await expect(desktop.locator(".view .nm")).toHaveText("Pipe, left");
     await expect(phoneItem(photoId)).toHaveAttribute("aria-label", /^Open Pipe, left,/);
     await expect(page.locator("#x-nm")).toHaveText("Pipe, left");
     // Escape does not; a click elsewhere does, and the click still goes where it was meant.
-    await desktop.getByRole("button", { name: "Rename" }).click();
+    await desktop.locator(".view .nm").click();
     await desktop.getByRole("textbox", { name: "Name of the curve" }).fill("Not this");
     await desktop.keyboard.press("Escape");
-    await expect(desktop.locator("#curve-title")).toHaveText("Pipe, left");
-    await desktop.getByRole("button", { name: "Rename" }).click();
+    await expect(desktop.locator(".view .nm")).toHaveText("Pipe, left");
+    await desktop.locator(".view .nm").click();
     await desktop.getByRole("textbox", { name: "Name of the curve" }).fill("Pipe bend");
-    await desktop.getByRole("button", { name: /Star/ }).click();
-    await expect(desktop.locator("#curve-title")).toHaveText("Pipe bend");
-    await expect(desktop.getByRole("button", { name: /Star/ })).toHaveAttribute("aria-pressed", "false");   // starred before: the click unstarred it
+    await desktop.getByRole("button", { name: /Copy points/ }).click();
+    await expect(desktop.locator(".view .nm")).toHaveText("Pipe bend");
+    await expect(desktop.locator("#toast")).toContainText("Copied");                  // the click went to Copy points
     await expect(phoneItem(photoId)).toHaveAttribute("aria-label", /^Open Pipe bend,/);
     // The phone's own files take the name too (This curve, in the expanded view).
     const download = page.waitForEvent("download");
@@ -832,7 +834,8 @@ test.describe("paired with a computer", () => {
     await expect(page.locator("#x-nm")).toBeHidden();                    // no name: no chip
     await expect(page.locator("#r-name")).toHaveText("");
     await collapse();
-    await expect(row.locator(".name")).toHaveText("pipe.jpg");
+    await expect(row.locator(".tl span")).toHaveCount(0);
+    await expect(desktop.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
     await desktop.close();
   });
 
@@ -864,8 +867,10 @@ test.describe("paired with a computer", () => {
     const card = await sent(1);
     expect([card.chain.name, card.chain.pitch_mm, card.chain.half_width_mm]).toEqual(["Snap-fit chain", 13.2, 4.39]);
     const withCard = rigidError(card.pins_mm, offPitch.truth);
-    await desktop.locator(`button.item[data-id="${card.id}"]`).click();
-    await expect(desktop.locator(".about")).toContainText("13.2 mm, calibrated");
+    await desktop.locator(`button.tile[data-id="${card.id}"]`).click();
+    const pitchRow = desktop.locator(".read .spec tr", { hasText: "Link length" });
+    await expect(pitchRow.locator("td")).toContainText("13.2 mm");
+    await expect(pitchRow.locator("td small").last()).toHaveText("calibrated");
 
     // The same photo with the preset's nominal pitch (its chain style, in the expanded view): 1.5% small.
     await phoneItem(id).tap();
