@@ -1,0 +1,42 @@
+noise 2, blur 0.15 module: px a module at the stream's resolution -> read at 1024 / full / full then half
+     3:    0%  100%  100%
+     4:   93%  100%  100%
+     5:  100%  100%  100%
+   6.4:  100%   97%  100%
+     8:  100%  100%  100%
+    10:  100%  100%  100%
+noise 2, blur 0.3 module: px a module at the stream's resolution -> read at 1024 / full / full then half
+     3:    0%  100%  100%
+     4:   57%  100%  100%
+     5:  100%  100%  100%
+   6.4:  100%  100%  100%
+     8:  100%   97%  100%
+    10:  100%  100%  100%
+noise 4, blur 0.15 module: px a module at the stream's resolution -> read at 1024 / full / full then half
+     3:    0%  100%  100%
+     4:  100%  100%  100%
+     5:  100%  100%  100%
+   6.4:  100%  100%  100%
+     8:  100%  100%  100%
+    10:  100%  100%  100%
+noise 4, blur 0.3 module: px a module at the stream's resolution -> read at 1024 / full / full then half
+     3:    0%  100%  100%
+     4:   67%  100%  100%
+     5:  100%  100%  100%
+   6.4:  100%   97%  100%
+     8:  100%   90%  100%
+    10:  100%   73%  100%
+noise 6, blur 0.15 module: px a module at the stream's resolution -> read at 1024 / full / full then half
+     3:    0%   53%   57%
+     4:   97%   27%   97%
+     5:  100%   10%  100%
+   6.4:  100%    0%  100%
+     8:  100%    0%  100%
+    10:  100%    0%  100%
+noise 6, blur 0.3 module: px a module at the stream's resolution -> read at 1024 / full / full then half
+     3:    0%   33%   33%
+     4:   77%    3%   90%
+     5:  100%    0%  100%
+   6.4:  100%    0%  100%
+     8:  100%    0%  100%
+    10:  100%    0%  100%
