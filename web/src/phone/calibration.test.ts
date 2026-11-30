@@ -89,12 +89,12 @@ describe("settings with a calibrated chain", () => {
     expect(settingsChainLabel(s, chains)).toBe("Snap-fit chain");
   });
 
-  it("survive a round trip, and a calibration in use outside debug mode is named", () => {
+  it("survive a round trip, and are not a debug setting (Settings shows them to everyone)", () => {
     const store = new MemoryStore();
     const s = useChain(DEFAULT_SETTINGS, A, chains, 3);
     saveSettings(store, s);
     expect(loadSettings(store)).toEqual(s);
-    expect(debugLeftovers(s, chains)).toEqual(["Calibrated snap-fit chain · pitch 12.987 mm"]);
+    expect(debugLeftovers(s, chains)).toEqual([]);
     store.set("phone-settings", JSON.stringify({ ...s, chains: [{ base: "snap" }, "x"] }));
     expect(loadSettings(store)).toEqual({ ...s, chains: [], cal: null });
   });

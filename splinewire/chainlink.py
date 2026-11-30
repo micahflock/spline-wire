@@ -31,9 +31,8 @@ MIN_PINS, MAX_PINS = 3, 200
 # gray_channel (work queue item 13), the same names.
 CHANNELS = GRAY_CHANNELS
 ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
-# The phone page a card opens. ?debug while chain cards are being tested
-# (work queue item 14): drop it once the feature is promoted.
-PHONE_PAGE = "https://micahflock.github.io/spline-wire/phone/?debug"
+# The phone page a card opens.
+PHONE_PAGE = "https://micahflock.github.io/spline-wire/phone/"
 
 # Field names in the order the builder writes them, between the version and k.
 FIELDS = ("base", "p", "h", "shade", "ch", "n")

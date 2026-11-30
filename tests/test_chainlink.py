@@ -93,7 +93,7 @@ def test_numbers_are_written_as_the_port_writes_them():
 
 def test_url_and_apply():
     url = link_url(ChainLink("snap", 12.987, 4.39), PRESETS)
-    assert url == "https://micahflock.github.io/spline-wire/phone/?debug#cal=1;base=snap;p=12.987;h=4.39;k=k"
+    assert url == "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k"
     assert link_url(ChainLink("snap", 13.0), PRESETS, "https://example.org/phone/#pair=x") == \
         "https://example.org/phone/#cal=1;base=snap;p=13;k=1"
     snap = load_chain_spec(default_chain_path())

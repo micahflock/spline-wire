@@ -454,9 +454,10 @@ test("settings learn a focal length per lens, not from a selfie, and take the ma
   await expect(page.locator("#s-focal")).toHaveValue("26");
   await expect(page.locator("#s-focal-status")).toHaveText(
     "The detected camera's. Used for photos without camera data, which iPhones often strip. Type another to override it.");
-  // The settings for testing wait for debug mode.
+  // The chain and its pitch are everyone's; the settings for testing wait for debug mode.
   await expect(page.locator("#s-chain")).toHaveValue("snap");
-  for (const id of ["#debug-box", "#s-chain", "#s-live", "#s-override", "#debug-note"]) await expect(page.locator(id)).toBeHidden();
+  for (const id of ["#s-chain", "#s-cal-pitch", "#s-cal-add"]) await expect(page.locator(id)).toBeVisible();
+  for (const id of ["#debug-box", "#s-live", "#s-override", "#debug-note"]) await expect(page.locator(id)).toBeHidden();
   expect(await page.locator("#s-view option").evaluateAll((o) => o.filter((x) => !(x as HTMLOptionElement).hidden).map((x) => (x as HTMLOptionElement).value)))
     .toEqual(["grey", "color"]);
   await page.locator("#settings").scrollIntoViewIfNeeded();
@@ -835,15 +836,15 @@ test.describe("paired with a computer", () => {
     await desktop.close();
   });
 
-  test("a chain card's link in the pairing link: measured with the card's pitch, off by the pitch error without it (debug mode)", async () => {
+  test("a chain card's link in the pairing link: measured with the card's pitch, off by the pitch error without it", async () => {
     const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
     desktop = await openDesktop();                     // the same computer (its storage keeps the pairing), opened again
     const secret = new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash;     // #pair=<secret>
     // The card scanned before pairing: both in one address, the card's link first. Each reader strips only its own.
-    await page.goto(`phone/?debug&${relay}#${offPitch.card.slice(1)}&${secret.slice(1)}`);
+    await page.goto(`phone/?${relay}#${offPitch.card.slice(1)}&${secret.slice(1)}`);
     await expect(page.locator("#toast")).toContainText("Calibrated snap-fit chain set up · pitch 13.2 mm");
     await expect(page.locator("#toast button")).toHaveText("Undo");
-    await expect(page).toHaveURL(/\/phone\/\?debug&relay=[^#]*$/);
+    await expect(page).toHaveURL(/\/phone\/\?relay=[^#]*$/);
     await expect(page.locator("#link-text")).toHaveText(/^Linked/);
     await expect(page.locator("#s-chain option:checked")).toHaveText("Calibrated snap-fit chain · pitch 13.2 mm");
     // The computer hears the phone's chain, and its Measure a photo would use it.
@@ -879,17 +880,13 @@ test.describe("paired with a computer", () => {
     expect(withNominal).toBeGreaterThan(0.3);
     await collapse();
 
-    // Outside debug mode a card's link is not used, but said; the calibration chosen in debug mode stays, and is named.
-    await page.goto(`phone/?debug=0&${relay}${offPitch.card}`);
-    await expect(page.locator("#toast")).toContainText("Chain cards are being tested: open the page with ?debug");
-    await expect(page.locator("#debug-note")).toContainText("Calibrated snap-fit chain · pitch 13.2 mm");
-    // Back to the preset (debug mode), as the tests after this one expect.
-    await page.goto(`phone/?debug&${relay}`);
+    // The calibration stays in use when the page is opened again, shown in Settings, not as a debug leftover.
+    await page.goto(`phone/?${relay}`);                  // the address the next test opens a pairing code over
+    await expect(page.locator("#s-chain option:checked")).toHaveText("Calibrated snap-fit chain · pitch 13.2 mm");
+    await expect(page.locator("#debug-note")).toBeHidden();
+    // Back to the preset, as the tests after this one expect.
     await page.locator("#s-chain").selectOption("snap");
     await expect(page.locator("#toast")).toContainText("New photos are measured with this chain: Snap-fit chain.");
-    await tapButton("Leave debug mode");
-    await page.goto(`phone/?${relay}`);                  // the address the next test opens a pairing code over
-    await expect(page.locator("#debug-note")).toBeHidden();
     await expect(page.locator("#debug-box")).toBeHidden();
   });
 

@@ -28,8 +28,8 @@ const SHADES = ["light", "dark"] as const;
 export const CHANNELS = GRAY_CHANNELS;
 export type { GrayChannel };
 export const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
-/** The phone page a card opens: ?debug while chain cards are being tested (work queue item 14). */
-export const PHONE_PAGE = "https://micahflock.github.io/spline-wire/phone/?debug";
+/** The phone page a card opens. */
+export const PHONE_PAGE = "https://micahflock.github.io/spline-wire/phone/";
 
 /** Field names in the order the builder writes them, between the version and k. */
 const FIELDS = ["base", "p", "h", "shade", "ch", "n"];

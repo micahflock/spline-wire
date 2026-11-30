@@ -53,14 +53,14 @@
    }
   },
   {
-   "link": "https://micahflock.github.io/spline-wire/phone/?debug#pair=0123456789abcdefghijkl&cal=1;base=snap;p=13.1;k=v",
+   "link": "https://micahflock.github.io/spline-wire/phone/#pair=0123456789abcdefghijkl&cal=1;base=snap;p=13.1;k=v",
    "parsed": {
     "base": "snap",
     "pitch_mm": 13.1
    }
   },
   {
-   "link": "https://micahflock.github.io/spline-wire/phone/?debug#cal=1;base=snap;p=13.1;k=v&pair=0123456789abcdefghijkl",
+   "link": "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=13.1;k=v&pair=0123456789abcdefghijkl",
    "parsed": {
     "base": "snap",
     "pitch_mm": 13.1
