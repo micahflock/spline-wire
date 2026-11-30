@@ -99,6 +99,12 @@ export class RegionTracker {
     return this.pins.length >= 3;
   }
 
+  /** Pins of the tracked chain (0 while scanning). Three look-alikes about a link
+   * apart are tracked too, for a moment: a real chain shows more. */
+  get trackedPins(): number {
+    return this.pins.length;
+  }
+
   /** The region to draw the next frame from. */
   next(videoWidth: number, videoHeight: number): Region {
     if (videoWidth !== this.size.width || videoHeight !== this.size.height) {

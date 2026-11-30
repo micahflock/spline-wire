@@ -152,6 +152,18 @@ describe("regions", { timeout: 120_000 }, () => {
     expect(t.next(VW, VH).kind).toBe("full");
   });
 
+  it("counts the tracked pins: three look-alikes are tracked, with fewer pins than a chain (the QR scan's hold, camera-view.ts)", () => {
+    const t = new RegionTracker(RING, 13);
+    t.next(VW, VH);
+    expect(t.trackedPins).toBe(0);
+    t.chainFound([[1000, 1000], [1100, 1000], [1200, 1000]], [60, 60, 60], 0);
+    expect([t.tracking, t.trackedPins]).toEqual([true, 3]);
+    t.chainFound(Array.from({ length: 13 }, (_, k) => [1000 + 100 * k, 1000] as Point), Array(13).fill(60), 0);
+    expect(t.trackedPins).toBe(13);
+    t.reset();
+    expect(t.trackedPins).toBe(0);
+  });
+
   it("grows the region by a link for each pin not seen, and draws a large one coarser", () => {
     const t = new RegionTracker(RING, 13);
     t.next(VW, VH);
