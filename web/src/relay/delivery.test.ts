@@ -7,7 +7,7 @@ import { Inbox } from "./inbox";
 import { RelayLink, type LinkStatus } from "./link";
 import { newCurveId, parseCurve, parseMessage, pointsTsv, type Curve, type Message } from "./messages";
 import { Outbox } from "./outbox";
-import { desktopSecret, hashWithout, pairingUrl, phoneSecret } from "./pairing";
+import { desktopSecret, hashParam, hashWithout, pairingUrl, phoneSecret } from "./pairing";
 import { parseLink } from "../pipeline/chainlink";
 import { MemoryStore } from "./store";
 
@@ -245,6 +245,13 @@ describe("pairing", () => {
     expect(hashWithout("", "pair")).toBe("");
     expect(hashWithout("#&pair=abc&&cal=1", "pair")).toBe("#cal=1");
     expect(hashWithout("#pairing=1&pair", "pair")).toBe("#pairing=1");
+  });
+
+  it("finds one parameter as written, whatever the others", () => {
+    expect(hashParam("#cal=1;base=snap;k=0&pair=abc", "cal")).toBe("cal=1;base=snap;k=0");
+    expect(hashParam("#cal=1;base=snap;k=0", "cal")).toBe(hashParam("#pair=abc&cal=1;base=snap;k=0", "cal"));
+    expect(hashParam("#pairing=1", "pair")).toBeUndefined();
+    expect(hashParam("", "cal")).toBeUndefined();
   });
 });
 

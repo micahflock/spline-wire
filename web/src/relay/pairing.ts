@@ -43,9 +43,14 @@ export function secretFromHash(hash: string): string | null {
   return isSecret(s) ? s : null;
 }
 
-/** `hash` without its `key` parameter, the others kept as written ("" if none is
- * left). The pairing secret and a chain card's link (`cal`, pipeline/chainlink.ts)
- * share the fragment, `#pair=…&cal=…`, and each reader strips only its own. */
+/** The `key=…` part of `hash`, as written, or undefined. The pairing secret and a chain
+ * card's link (`cal`, pipeline/chainlink.ts) share the fragment, `#pair=…&cal=…`, and
+ * each reader strips only its own. */
+export function hashParam(hash: string, key: string): string | undefined {
+  return hash.replace(/^#/, "").split("&").find((p) => p.split("=")[0] === key);
+}
+
+/** `hash` without its `key` parameter, the others kept as written ("" if none is left). */
 export function hashWithout(hash: string, key: string): string {
   const kept = hash.replace(/^#/, "").split("&").filter((p) => p !== "" && p.split("=")[0] !== key);
   return kept.length ? `#${kept.join("&")}` : "";
