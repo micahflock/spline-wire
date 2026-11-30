@@ -429,51 +429,78 @@ export function dotAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry: 
 export function ringAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry: number, inner: number): Blob | null {
   const n = BLOBS.rays;
   const thin = inner >= THIN_RING;
-  const rimHole: number[] = [], rimMargin: number[] = [], ratios: number[] = [], widths: number[] = [];
-  let rimSum = 0, marginSum = 0, holeSum = 0, round = 0;
+  const rims: number[] = [], holes: number[] = [], margins: number[] = [];
+  const rimHole: number[] = [], rimMargin: number[] = [], ratios: number[] = [];
+  let rimSum = 0, marginSum = 0, holeSum = 0;
+  const ray = (k: number) => {
+    const a = (2 * Math.PI * k) / n, ex = rx * Math.cos(a), ey = ry * Math.sin(a);
+    return { ex, ey, len: Math.hypot(ex, ey) };
+  };
   for (let k = 0; k < n; k++) {
-    const a = (2 * Math.PI * k) / n;
-    const ex = rx * Math.cos(a), ey = ry * Math.sin(a);
-    const len = Math.hypot(ex, ey);
+    const { ex, ey, len } = ray(k);
     const hole = meanAlong(frame, cx, cy, ex, ey, 0.1, Math.max(0.15, 0.7 * inner), len);
     const rim = maxAlong(frame, cx, cy, ex, ey, 0.85 * inner, 1.05, len);
     // Read the link just outside the rim: on a ring's chain the link may be
     // barely wider than the ring, so the dot's margin band (1.15-1.45) would
     // reach the table.
     const margin = meanAlong(frame, cx, cy, ex, ey, BLOBS.ringMargin[0], BLOBS.ringMargin[1], len);
+    rims.push(rim);
+    holes.push(hole);
+    margins.push(margin);
     rimSum += rim;
     marginSum += margin;
     holeSum += hole;
     rimHole.push(rim - hole);
     rimMargin.push(rim - margin);
     ratios.push((margin + 4) / (rim + 4));
-    // A thin rim's sharp edge is its hole's, which every ray crosses where the
-    // hole's outline is: about `inner` out, the box being the ring's.
-    const width = thin ? edgeWidth(frame, cx, cy, ex, ey, len, rim, hole, (1 + inner) / 2, 0.4 * inner)
-      : edgeWidth(frame, cx, cy, ex, ey, len, rim, margin);
-    if (width !== null) widths.push(width);
-    if (thin) {
-      const edge = crossing(frame, cx, cy, ex, ey, len, (rim + hole) / 2, 0.3 * inner, 1.05);
-      if (edge !== null && Math.abs(edge / inner - 1) < BLOBS.holeRoundness) round++;
-    }
   }
   // The hole is what makes a ring (detect.py finds rims by it): it must show on
   // nearly every ray. A wide-banded ring's dark link outside the rim must show
-  // on most, as glare or a tilt can wash out one side.
+  // on most, as glare or a tilt can wash out one side. The readings along the
+  // rays (the hole's edge, the edges' widths) are taken only for what passes
+  // these: most candidates do not.
   const share = (v: number[]) => v.filter((c) => c > BLOBS.minRayContrast).length / n;
   if (median(rimHole) < BLOBS.minContrast || share(rimHole) < BLOBS.minRaysWithContrast) return null;
   const contrast = thin ? median(rimHole) : median(rimMargin);
   if (thin) {
     // A rim's hole is round, or an ellipse no narrower than a 60 degree tilt
     // makes it: not a dark arm between two rims.
-    if (Math.min(rx, ry) < BLOBS.minRimAspect * Math.max(rx, ry) || round < BLOBS.minRaysWithContrast * n) return null;
+    if (Math.min(rx, ry) < BLOBS.minRimAspect * Math.max(rx, ry)) return null;
     // Some dark link lies just outside the rim somewhere (an arm, at least):
     // a dark speck of the hole's size on a plain table has no rim round it.
     if (share(rimMargin) * n < BLOBS.minRimBandRays) return null;
+    // The hole's edge on each ray, read outwards from the middle; where that
+    // misses, inwards from the rim (roundFromRim), where light inside the hole
+    // (sheen on the head's top, catching its printed lines) cannot end the
+    // reading early.
+    let round = 0, roundFromRim = 0;
+    const near = (e: number | null) => e !== null && Math.abs(e / inner - 1) < BLOBS.holeRoundness;
+    for (let k = 0; k < n; k++) {
+      const { ex, ey, len } = ray(k), level = (rims[k]! + holes[k]!) / 2;
+      if (near(crossing(frame, cx, cy, ex, ey, len, level, 0.3 * inner, 1.05))) round++;
+      else if (near(holeEdge(frame, cx, cy, ex, ey, len, level, inner))) roundFromRim++;
+    }
+    // Round read outwards, as always; or, with the hole's edge read from the rim
+    // where light inside the hole spoilt that (2026-11-30: the owner's chain
+    // under a dim lamp reflected in the heads' tops, 6 of 13 pins), only if the
+    // rim is a bright band, brighter than what lies outside it on most rays as a
+    // wide ring's must be, and by as much as the hole: a dark patch with lighter
+    // surroundings is not.
+    if (round < BLOBS.minRaysWithContrast * n && (round + roundFromRim < BLOBS.minRaysWithContrast * n
+      || share(rimMargin) < BLOBS.ringMarginRays || median(rimMargin) < BLOBS.minContrast)) return null;
   }
   if (!thin) {
     if (contrast < BLOBS.minContrast || share(rimMargin) < BLOBS.ringMarginRays) return null;
     if (median(ratios) > BLOBS.maxMarginRatio) return null;
+  }
+  // A thin rim's sharp edge is its hole's, which every ray crosses where the
+  // hole's outline is: about `inner` out, the box being the ring's.
+  const widths: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const { ex, ey, len } = ray(k);
+    const width = thin ? edgeWidth(frame, cx, cy, ex, ey, len, rims[k]!, holes[k]!, (1 + inner) / 2, 0.4 * inner)
+      : edgeWidth(frame, cx, cy, ex, ey, len, rims[k]!, margins[k]!);
+    if (width !== null) widths.push(width);
   }
 
   // Centre: a thin rim's, darkness-weighted over its hole out to the middle of
@@ -514,6 +541,28 @@ function crossing(f: GrayFrame, cx: number, cy: number, ex: number, ey: number, 
   for (let s = from + step; s <= to; s += step) {
     const v = sample(f, cx + s * ex, cy + s * ey);
     if (prev < level && v >= level) return s - step + ((level - prev) / (v - prev)) * step;
+    prev = v;
+  }
+  return null;
+}
+
+/** Where along a ray (in radii) a thin rim's hole ends, read inwards from the
+ * rim: from the brightest point between 0.85 `inner` and 1.05 to where the gray
+ * level first falls below `level`, no further in than 0.3 `inner`. */
+function holeEdge(f: GrayFrame, cx: number, cy: number, ex: number, ey: number, len: number, level: number,
+  inner: number): number | null {
+  const step = 0.25 / len;                                   // a quarter pixel, in radii
+  let peak = 1.05, prev = -Infinity;
+  for (let s = 0.85 * inner; s <= 1.05; s += step) {
+    const v = sample(f, cx + s * ex, cy + s * ey);
+    if (v > prev) {
+      prev = v;
+      peak = s;
+    }
+  }
+  for (let s = peak - step; s >= 0.3 * inner; s -= step) {
+    const v = sample(f, cx + s * ex, cy + s * ey);
+    if (prev >= level && v < level) return s + ((level - v) / (prev - v)) * step;
     prev = v;
   }
   return null;
