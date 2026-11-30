@@ -37,6 +37,8 @@ import { hashWithout } from "../relay/pairing";
 import { dxfText } from "../pipeline/dxf";
 import { pieces, shape, toggleMark, type Shaped } from "./corners";
 import { qrSvg } from "./qr";
+import { TEST_CARD, testCardCode, testCardHtml } from "./test-card";
+import { debugFromQuery } from "../phone/settings";
 import { Selection } from "./selection";
 import { splineSamples } from "./spline";
 import { statusLine, type PhoneSeen } from "./status";
@@ -140,7 +142,7 @@ selection.keepIn(ids());
 renderAll();
 if (FUSION) void startFusion();
 else void renderChainMark();
-void loadPresets().then(() => { renderList(); renderMain(); }, () => {});
+void loadPresets().then(() => { renderList(); renderMain(); renderTestCard(); }, () => {});
 if (hasLink(location.hash)) void readCard(location.hash);
 addEventListener("hashchange", () => { if (hasLink(location.hash)) void readCard(location.hash); });
 
@@ -177,6 +179,18 @@ async function phoneChainArrived(link: string | null): Promise<void> {
     // A chain this build cannot read (a newer phone's preset): Measure a photo keeps its own.
     console.warn("the phone's chain:", (e as Error).message);
   }
+}
+
+/** Debug mode only: a chain card on the screen, to scan without printing one (test-card.ts). */
+function renderTestCard(): void {
+  if (FUSION || debugFromQuery(location.search) !== true) return;
+  const side = $("card-side");
+  side.innerHTML = testCardHtml(TEST_CARD.pitch, TEST_CARD.halfWidth, chains);
+  side.hidden = false;
+  const pitch = $<HTMLInputElement>("card-pitch"), hw = $<HTMLInputElement>("card-hw");
+  const redraw = () => { side.querySelector("[data-card-code]")!.innerHTML = testCardCode(pitch.value, hw.value, chains); };
+  pitch.addEventListener("input", redraw);
+  hw.addEventListener("input", redraw);
 }
 
 // ---- the chain in the header ------------------------------------------------
