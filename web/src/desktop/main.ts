@@ -27,10 +27,10 @@ import {
 } from "./fusion";
 import { DOWNLOADS, downloadName, type DownloadKind } from "./names";
 import { plotSvg } from "./plot";
-import { curveDrawing } from "../phone/drawings";
+import { curveDrawing, stripSvg } from "../phone/drawings";
 import { chainMarkSvg, type ChainLook } from "../drawing/chain-art";
 import {
-  chainLabel, chainSpec, loadSettings, saveSettings, settingsChainLabel, useChain, withPhoneChain,
+  chainLabel, chainSpec, defaultPins, loadSettings, saveSettings, settingsChainLabel, useChain, withPhoneChain,
 } from "../phone/settings";
 import { ChainLinkError, fmtMm, hasLink, parseLink } from "../pipeline/chainlink";
 import { hashWithout } from "../relay/pairing";
@@ -41,11 +41,12 @@ import { TEST_CARD, testCardCode, testCardHtml } from "./test-card";
 import { debugFromQuery } from "../phone/settings";
 import { Selection } from "./selection";
 import { splineSamples } from "./spline";
+import { swapped, swappedFiles } from "./swap";
 import { statusLine, type PhoneSeen } from "./status";
 import { UnseenTitle } from "./title";
 import type { Draft, DraftHost } from "./here";
 import type { ChainSpec } from "../core/types";
-import { exactTime, relativeTime } from "./when";
+import { clockTime, exactTime } from "./when";
 import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, esc, plural, readNote, readWarning } from "./wording";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -75,9 +76,16 @@ const PHONE_KEY = "phone";
 /** In Fusion's palette (?fusion). */
 const FUSION = fusionMode(location.search);
 /** The phone's star (phone/index.html): outlined until set, then filled yellow (style.css). */
+const SWAP_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9c4-5 12-5 16 0M4 15c4 5 12 5 16 0"/><path d="M17 5l3 4-4 1M7 19l-3-4 4-1"/></svg>`;
 const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z" stroke-linejoin="round"/></svg>`;
 /** The chain presets (chains.json), read for the chains drawn: the header's, and each curve's (lookOf). */
 let presets: Promise<Record<string, ChainSpec>> | null = null;
+/** What Undo and Reset change on a curve: its corner marks and whether its side is swapped here. */
+interface Edit { marks: [number, number][]; swapped: boolean }
+/** Per curve, the states before each change made on this page, the latest last. Not kept across visits. */
+const undos = new Map<string, Edit[]>();
+/** What the header's chain was last drawn as (renderChainMark). */
+let markDrawn = "";
 let chains: Record<string, ChainSpec> = {};
 const UNDO = IS_MAC ? "⌘Z" : "Ctrl+Z";
 
@@ -206,16 +214,29 @@ function loadPresets(): Promise<Record<string, ChainSpec>> {
   return presets;
 }
 
-/** A short piece of the chain chosen here (Measure a photo's Chain style and Colors), as the phone's strip draws it. */
+/** The chain in the header: the newest curve's (from the phone or measured here), its style and its
+ * pin count; before any, the chain Measure a photo uses. It runs from the wordmark to the link's pill,
+ * wrapping back there in rows, as the phone's strip does (phone/drawings.ts stripSvg). */
 async function renderChainMark(): Promise<void> {
+  if (FUSION) return;
   try {
     const all = await loadPresets(), s = loadSettings(store);
     if (!Object.keys(all).length) return;
-    $("chain-mark").innerHTML = chainMarkSvg(chainSpec(all, s.chain, 3, s.shade));
+    const newest = inbox.curves[0];
+    const look = newest ? lookOf(newest) : null;
+    const [spec, pins] = look ? [look, newest!.chain.n_pins]
+      : [chainSpec(all, s.chain, defaultPins(s, all), s.shade), defaultPins(s, all)];
+    const box = $("chain-mark");
+    const width = Math.floor(box.clientWidth);
+    const key = `${JSON.stringify(spec)}|${pins}|${width}`;
+    if (key === markDrawn || width < 40) return;
+    markDrawn = key;
+    box.innerHTML = stripSvg(spec, Math.max(2, Math.min(pins, 200)), width);
   } catch {
     /* the header goes without its drawing */
   }
 }
+if (!FUSION) new ResizeObserver(() => void renderChainMark()).observe($("chain-mark"));
 
 /** The chain a curve was measured with, by its name (the phone sends the preset's name, chainLabel), with the
  * curve's own pitch and width; null for a chain this build does not know, or before the presets are in.
@@ -297,6 +318,7 @@ function arrived(curve: Curve, updated: boolean): void {
 
 /** A newer revision of a curve in the list: the person changed it on the phone (a pin, the side). */
 function changedOnPhone(curve: Curve): void {
+  undos.delete(curve.id);                 // a new revision: its side is the phone's again
   flashId = curve.id;
   renderList();
   if (current()?.id === curve.id) renderMain();
@@ -326,7 +348,8 @@ function removedOnPhone(curves: Curve[]): void {
   toast(curves.length === 1 ? `Deleted on the phone: ${curves[0]!.photo}` : `${curves.length} curves deleted on the phone`);
 }
 
-function editedOnPhone(): void {
+function editedOnPhone(ids: string[]): void {
+  for (const id of ids) undos.delete(id);  // its corners changed there
   renderList();
   if (!renaming) renderMain();
 }
@@ -334,6 +357,18 @@ function editedOnPhone(): void {
 /** What a curve is called: the person's name for it, else its photo's. */
 function title(c: Curve): string {
   return inbox.nameOf(c.id) || c.photo;
+}
+
+/** The name beside the star, in the drawing's corner: only a name the person gave (the photo's is in the
+ * readout). Clicked, it renames, as on the phone. */
+function nameChipHtml(c: Curve): string {
+  const name = inbox.nameOf(c.id);
+  return name ? `<span class="nm named" data-act="rename" role="button" tabindex="0" aria-label="Rename ${esc(name)}"
+    title="${inbox.isLocal(c.id) ? "Click to rename" : "Click to rename, here and on the phone"}">${esc(name)}</span>` : "";
+}
+
+function renameInputHtml(c: Curve): string {
+  return `<input id="rename-input" class="rename" value="${esc(inbox.nameOf(c.id))}" maxlength="100" aria-label="Name of the curve" placeholder="Name this curve">`;
 }
 
 function startRename(): void {
@@ -346,9 +381,9 @@ function startRename(): void {
   input?.select();
 }
 
-/** Enter or leaving the field keeps the name; Escape does not. An empty name gives the photo's back.
- * The heading and the list's entry change in place, and when a press elsewhere
- * ended the edit, only once it is released: the heading's row reflows, and the
+/** Enter or leaving the field keeps the name; Escape does not. An empty name leaves the curve unnamed.
+ * The chip and the list's tile change in place, and when a press elsewhere
+ * ended the edit, only once it is released: the corner's row reflows, and the
  * press's click must still reach what was pressed. */
 function endRename(keep: boolean): void {
   const id = renaming;
@@ -357,8 +392,12 @@ function endRename(keep: boolean): void {
   renaming = null;
   if (!id || !c || !input) return;
   if (keep) inbox.setName(id, input.value);
-  const name = $("list").querySelector(`[data-id="${CSS.escape(id)}"] .name`);
-  if (name) name.textContent = title(c);
+  const tile = $("list").querySelector(`[data-id="${CSS.escape(id)}"]`);
+  if (tile) {
+    tile.querySelector(".tl")?.remove();
+    tile.insertAdjacentHTML("beforeend", tileTopHtml(c));
+    tile.setAttribute("aria-label", tileLabel(c));
+  }
   if (!pressing) return showName(c, input);
   // On release, or soon at the latest (a press the browser took over, to scroll, never ends in a pointerup).
   const show = () => {
@@ -376,41 +415,28 @@ let pressing = false;
 addEventListener("pointerdown", () => (pressing = true), true);
 addEventListener("pointerup", () => (pressing = false), true);
 
-/** The heading again in place of the name's field. */
+/** The name's chip again in place of the field. */
 function showName(c: Curve, input: HTMLInputElement): void {
   if (!input.isConnected) return;                // the view was drawn again meanwhile
-  input.insertAdjacentHTML("afterend", titleHtml(c));
+  input.insertAdjacentHTML("afterend", nameChipHtml(c));
   input.remove();
-  const head = document.querySelector(".view .head");
-  head?.querySelector<HTMLElement>('[data-act="rename"]')?.style.removeProperty("visibility");
-  const meta = head?.querySelector(".meta");
-  if (meta) meta.innerHTML = metaHtml(c);
   document.querySelector(".view")?.setAttribute("aria-label", title(c));
-  void fillDownloads(c);                      // their names follow the curve's
-  if (document.activeElement === document.body) head?.querySelector<HTMLElement>('[data-act="rename"]')?.focus();
+  void fillDownloads(shown(c));                  // their names follow the curve's
+  if (document.activeElement === document.body) {
+    document.querySelector<HTMLElement>('.view [data-act="rename"], .view [data-act="star"]')?.focus();
+  }
 }
 
-function titleHtml(c: Curve): string {
-  return `<h2 id="curve-title">${esc(title(c))}</h2>`;
-}
-
-/** Hidden, not left out, while the name is edited: the buttons beside it stay put for a click that ends the edit. */
-function renameButtonHtml(c: Curve, hidden = false): string {
-  return `<button type="button" class="btn plain small" data-act="rename"${hidden ? ` style="visibility: hidden"` : ""}
-    title="${inbox.isLocal(c.id) ? "Renamed here" : "Renamed here and on the phone"}">Rename</button>`;
-}
-
-function metaHtml(c: Curve): string {
-  const t = Date.parse(c.measured_at);
-  return `${inbox.isLocal(c.id) ? "measured here" : "measured"} <time datetime="${esc(c.measured_at)}" title="${esc(exactTime(t))}">${esc(relativeTime(t, Date.now()))}</time> · ${esc(c.chain.name)}${inbox.nameOf(c.id) ? ` · ${esc(c.photo)}` : ""}`;
-}
-
+/** The star, as on the phone: starring opens the name field beside it; un-starring clears the name. */
 function toggleStar(): void {
   const c = current();
   if (!c) return;
-  inbox.setStar(c.id, !inbox.isStarred(c.id));
+  const on = !inbox.isStarred(c.id);
+  inbox.setStar(c.id, on);
+  if (!on) inbox.setName(c.id, "");
   renderList();
-  renderMain();
+  if (on) startRename();
+  else renderMain();
 }
 
 // ---- Fusion (?fusion) -----------------------------------------------------
@@ -539,10 +565,82 @@ function ids(): string[] {
   return inbox.curves.map((c) => c.id);
 }
 
-/** The curve on show; null when there is none, or the draft is on show. */
+/** The curve on show, as shown (its side swapped here, if it was); null when there is none, or the draft is on show. */
 function current(): Curve | null {
   if (showingDraft) return null;
-  return inbox.curves.find((c) => c.id === selection.id) ?? null;
+  const c = inbox.curves.find((x) => x.id === selection.id);
+  return c ? shown(c) : null;
+}
+
+/** A curve as the page shows and gives it out: on the other side of the chain when the person swapped it here (swap.ts). */
+function shown(c: Curve): Curve {
+  return inbox.isSwapped(c.id) ? swapped(c) ?? c : c;
+}
+
+// ---- Undo, Reset (the sharp corners and the side, per curve) ----------------
+
+
+function editOf(id: string): Edit {
+  return { marks: inbox.cornersOf(id), swapped: inbox.isSwapped(id) };
+}
+
+function applyEdit(id: string, e: Edit): void {
+  inbox.setCorners(id, e.marks);
+  inbox.setSwapped(id, e.swapped);
+}
+
+/** Before a change to a curve: its state, for Undo. */
+function remember(id: string): void {
+  const list = undos.get(id) ?? [];
+  list.push(editOf(id));
+  if (list.length > 100) list.shift();
+  undos.set(id, list);
+}
+
+function undo(): void {
+  const c = current();
+  const was = c && undos.get(c.id)?.pop();
+  if (!c || !was) return;
+  applyEdit(c.id, was);
+  renderList();
+  renderMain();
+  toast("Undone.");
+}
+
+/** Reset: the curve as it arrived, smooth and on its measured side. Undo brings the changes back. */
+function reset(): void {
+  const c = current();
+  if (!c || !canReset(c.id)) return;
+  remember(c.id);
+  applyEdit(c.id, { marks: [], swapped: false });
+  renderList();
+  renderMain();
+  toast("Reset: no sharp corners, the side as measured.");
+}
+
+function canReset(id: string): boolean {
+  return inbox.cornersOf(id).length > 0 || inbox.isSwapped(id);
+}
+
+/** Swap side: the object on the other side of the chain. */
+function swapSide(): void {
+  const c = current();
+  if (!c) return;
+  const raw = inbox.curves.find((x) => x.id === c.id)!;
+  if (!swapped(raw)) {
+    toast("This curve's other side can't be worked out here: swap it on the phone.");
+    return;
+  }
+  remember(c.id);
+  inbox.setSwapped(c.id, !inbox.isSwapped(c.id));
+  const mark = FUSION ? marks.get(c.id) : undefined;
+  if (mark?.state === "inserted") {
+    // The sketch keeps what was inserted, the other side.
+    marks.forget(c.id);
+    toast(`${mark.sketch} has the other side; Insert puts this one in.`, 6000);
+  }
+  renderList();
+  renderMain();
 }
 
 // ---- drawing --------------------------------------------------------------
@@ -573,20 +671,15 @@ function renderStatus(): void {
 function renderList(): void {
   const list = $("list");
   const focused = (document.activeElement as HTMLElement | null)?.dataset?.id;
-  const now = Date.now();
-  const draftItem = draft ? `<li><button type="button" class="item draft" data-draft aria-current="${showingDraft}">
-      <span class="thumb" aria-hidden="true">…</span><span class="row1"><span class="name">${esc(draft.name)}</span><span class="tag-here">not added</span></span>
-      <span class="sub">${esc(draft.state)}</span></button></li>` : "";
-  list.innerHTML = draftItem + inbox.curves.map((c) => {
-    const t = Date.parse(c.measured_at);
-    const w = c.warnings.length;
-    const mine = inbox.isLocal(c.id);
-    return `<li><button type="button" class="item${c.id === flashId ? " flash" : ""}" data-id="${esc(c.id)}"
-      aria-current="${!showingDraft && c.id === selection.id}">
-      <span class="thumb" aria-hidden="true">${curveDrawing({ pins: c.pins_mm, spline: c.points_mm }, 1, { pad: 8, look: lookOf(c) })}${w ? `<span class="dot"></span>` : ""}</span>
-      <span class="row1">${inbox.isStarred(c.id) ? `<span class="starred" title="Starred">${STAR_SVG}</span>` : ""}<span class="name">${esc(title(c))}</span>${mine ? `<span class="tag-here">measured here</span>` : ""}${FUSION ? markTag(c.id) : ""}${w ? `<span class="warns">${plural(w, "warning")}</span>` : ""}</span>
-      <span class="sub"><time datetime="${esc(c.measured_at)}" title="${esc(exactTime(t))}">${esc(relativeTime(t, now))}</time>
-        · ${c.chain.n_pins} pins · ${esc(c.chain.name)}</span>
+  const draftItem = draft ? `<li><button type="button" class="tile draft" data-draft aria-current="${showingDraft}"
+      title="${esc(`${draft.name} · ${draft.state}`)}" aria-label="${esc(`${draft.name}, not added: ${draft.state}`)}">
+      <span class="wait" aria-hidden="true">…</span><span class="badge here">not added</span></button></li>` : "";
+  list.innerHTML = draftItem + inbox.curves.map((raw) => {
+    const c = shown(raw);
+    return `<li><button type="button" class="tile${c.id === flashId ? " flash" : ""}" data-id="${esc(c.id)}"
+      aria-current="${!showingDraft && c.id === selection.id}" aria-label="${esc(tileLabel(c))}"
+      title="${esc(`${c.photo} · ${exactTime(Date.parse(c.measured_at))}`)}">
+      ${curveDrawing({ pins: c.pins_mm, spline: c.points_mm }, 1, { pad: 8, look: lookOf(c) })}${tileTopHtml(c)}${c.warnings.length ? `<span class="dot chk"></span>` : ""}${FUSION ? markTag(c.id) : ""}
     </button></li>`;
   }).join("");
   if (flashId) {
@@ -597,6 +690,20 @@ function renderList(): void {
   $("count").textContent = inbox.curves.length ? String(inbox.curves.length) : "";
   $("none").hidden = inbox.curves.length > 0 || !!draft;
   if (focused) list.querySelector<HTMLElement>(`[data-id="${CSS.escape(focused)}"]`)?.focus();
+  void renderChainMark();               // the newest curve's chain
+}
+
+/** A tile's star and name, over its top left, when set (the phone's history tiles). */
+function tileTopHtml(c: Curve): string {
+  const star = inbox.isStarred(c.id), name = inbox.nameOf(c.id);
+  if (!star && !name) return "";
+  return `<span class="tl">${star ? STAR_SVG : ""}${name ? `<span>${esc(name)}</span>` : ""}</span>`;
+}
+
+/** What a tile says to a screen reader: the tile shows only the drawing. */
+function tileLabel(c: Curve): string {
+  const w = c.warnings.length;
+  return `${title(c)}${inbox.isStarred(c.id) ? ", starred" : ""}, ${clockTime(Date.parse(c.measured_at), Date.now())}, ${w ? plural(w, "warning") : "OK"}`;
 }
 
 /** In Fusion: where the curve went, in a word or two. */
@@ -606,7 +713,7 @@ function markTag(id: string): string {
   const [cls, text] = m.state === "inserted" ? ["tag-in", m.sketch]
     : m.state === "inserting" ? ["tag-in", "inserting…"]
     : ["tag-wait", m.state === "waiting" ? "waiting" : "not inserted"];
-  return `<span class="${cls}" title="${esc(markText(m))}">${esc(text)}</span>`;
+  return `<span class="badge ${cls}" title="${esc(markText(m))}">${esc(text)}</span>`;
 }
 
 function renderPairing(): void {
@@ -725,32 +832,50 @@ function curveHtml(c: Curve): string {
     corners: s.corners.map((i, j) => ({ at: s.points[i]!, source: s.zones[j]!.source })),
   }, look);
   const found = c.chain.n_pins - d.missing_pins;
-  const cells: [string, string, string, boolean][] = [
-    ["Points", `${s.points.length}`, s.corners.length ? `${plural(s.corners.length, "sharp corner")}` : "on the object's edge", false],
+  const check = c.warnings.length > 0;
+  const starred = inbox.isStarred(c.id);
+  const swappedHere = inbox.isSwapped(c.id);
+  const canSwap = swapped(inbox.curves.find((x) => x.id === c.id) ?? c) !== null;
+  const focalFrom = d.focal_source === "exif" ? "" : (mine ? FOCAL_SOURCE_HERE : FOCAL_SOURCE)[d.focal_source] ?? d.focal_source;
+  // One list, each thing once: the measurement, then the chain, then where the curve came from.
+  const rows: [string, string, string, boolean][] = [
     ["Pins", `${found}<small>/${c.chain.n_pins}</small>`, d.missing_pins ? `${d.missing_pins} missing` : "all found", d.missing_pins > 0],
+    ...(s.corners.length ? [["Sharp corners", String(s.corners.length), "", false] as [string, string, string, boolean]] : []),
     ["Tilt", `${d.tilt_deg.toFixed(1)}<small>°</small>`, "camera to table", false],
-    ["Link error", d.link_residual_rms_mm.toFixed(3), `rms · max ${d.link_residual_max_mm.toFixed(3)} mm`,
+    ["Link error", `${d.link_residual_rms_mm.toFixed(3)}<small> mm</small>`, `rms · max ${d.link_residual_max_mm.toFixed(3)} mm`,
       // Python warns above 5% of the pitch (pipeline.py).
       d.link_residual_max_mm > 0.05 * c.chain.pitch_mm],
-    ["Focal length", `${+d.focal_35mm.toFixed(1)}<small>mm</small>`, `35 mm equiv. · ${(mine ? FOCAL_SOURCE_HERE : FOCAL_SOURCE)[d.focal_source] ?? d.focal_source}`,
-      d.focal_source === "estimated"],
-    ["Object", c.object_side === "inside" ? "Inside" : "Outside",
-      c.object_side === "inside" ? "chain wrapped around it" : "chain pressed into it", false],
+    ["Focal length", `${+d.focal_35mm.toFixed(1)}<small> mm</small>`, `35 mm equiv.${focalFrom ? ` · ${focalFrom}` : ""}`, d.focal_source === "estimated"],
+    ["Chain", esc(c.chain.name), "", false],
+    ["Link length", `${c.chain.pitch_mm}<small> mm</small>`, calibrated(c, "pitch_mm").replace(/^, /, ""), false],
+    ["Pin to edge", `${c.chain.half_width_mm}<small> mm</small>`, calibrated(c, "half_width_mm").replace(/^, /, ""), false],
+    ["Photo", esc(c.photo), "", false],
+    ["Measured", esc(exactTime(t)), mine ? "on this computer" : "", false],
+    ...(debugFromQuery(location.search) === true ? [["Id", esc(c.id), "", false] as [string, string, string, boolean]] : []),
   ];
   const notes = [...c.warnings.map((w) => readWarning(w, mine)), ...c.notes.map(readNote)]
     .map((r) => `<div class="note ${r.level}"><b>${esc(r.title)}</b>${esc(r.text)}</div>`).join("");
   return `<section class="view" aria-label="${esc(title(c))}">
-    <div class="head">${renaming === c.id
-      ? `<input id="rename-input" class="rename" value="${esc(title(c))}" maxlength="100" aria-label="Name of the curve" placeholder="${esc(c.photo)}">`
-      : titleHtml(c)}
-      ${c.warnings.length ? `<span class="tag chk" title="${plural(c.warnings.length, "warning")}">CHECK</span>` : `<span class="tag ok">OK</span>`}
-      <span class="meta">${metaHtml(c)}</span>
+    <div class="plot${check ? " chk" : ""}">${plot}
+      <div class="fl tl">
+        <button type="button" class="star" data-act="star" aria-pressed="${starred}" aria-label="Favourite"
+          title="${starred ? "Unstar (clears the name)" : "Star and name it"}${mine ? "" : ", here and on the phone"}">${STAR_SVG}</button>
+        ${renaming === c.id ? renameInputHtml(c) : nameChipHtml(c)}
+      </div>
+      <div class="fl tr"><time class="time" datetime="${esc(c.measured_at)}" title="${esc(exactTime(t))}">${esc(clockTime(t, Date.now()))}</time>${check
+        ? `<span class="tag chk" title="${plural(c.warnings.length, "warning")}">CHECK</span>` : `<span class="tag ok">OK</span>`}</div>
+      <div class="fl bl">
+        <button type="button" class="swap" data-act="swap" aria-pressed="${swappedHere}"${canSwap ? "" : " disabled"}
+          title="${canSwap ? (swappedHere ? "Swapped here; the phone keeps its side. Click to swap back." : "Put the curve on the other side of the chain (here only; the phone keeps its side)")
+            : "This curve's other side can't be worked out here: swap it on the phone"}">${SWAP_SVG}Swap side</button>
+      </div>
+    </div>
+    <div class="tools">
+      <button type="button" class="btn" data-act="undo"${undos.get(c.id)?.length ? "" : " disabled"} title="Undo the last sharp corner, swap or reset${FUSION ? "" : ` (${UNDO})`}">Undo</button>
+      <button type="button" class="btn" data-act="reset"${canReset(c.id) ? "" : " disabled"} title="No sharp corners, the side as measured">Reset</button>
       <span class="spacer"></span>
-      <button type="button" class="btn plain small star${inbox.isStarred(c.id) ? " on" : ""}" data-act="star" aria-pressed="${inbox.isStarred(c.id)}"
-        title="${mine ? "Starred here" : "Starred here and on the phone"}">${STAR_SVG} ${inbox.isStarred(c.id) ? "Starred" : "Star"}</button>
-      ${renameButtonHtml(c, renaming === c.id)}
-      <button type="button" class="btn plain small del" data-act="delete">Delete…</button></div>
-    <div class="plot${c.warnings.length ? " chk" : ""}">${plot}</div>
+      <button type="button" class="btn plain del" data-act="delete">Delete…</button>
+    </div>
     <div class="legend" aria-hidden="true">
       <span>${look ? `<span class="chain-art">${chainMarkSvg(look, 1)}</span>` : `<svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--plot-ink)" stroke-opacity=".6"/></svg>`}Pin of the chain</span>
       <span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="3.5" fill="var(--curve)"/></svg>Point on the object's edge</span>
@@ -762,17 +887,9 @@ function curveHtml(c: Curve): string {
   <aside class="read" aria-label="Measurement">
     <div class="sec"><span>Curve · mm</span><span class="mono">${esc(size)}</span></div>
     <div class="scroll">
-      <div class="nums">${cells.map(([k, v, s, warn]) =>
-        `<div class="cell${warn ? " warn" : ""}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join("")}</div>
+      <table class="spec"><tbody>${rows.map(([k, v, sub, warn]) =>
+        `<tr${warn ? ` class="warn"` : ""}><th scope="row">${k}</th><td>${v}${sub ? `<small>${esc(sub)}</small>` : ""}</td></tr>`).join("")}</tbody></table>
       ${notes ? `<div class="notes">${notes}</div>` : ""}
-      <details class="about"><summary>About this curve</summary>
-        <div class="kv"><span>Measured</span><span>${esc(exactTime(t))}${mine ? ", on this computer" : ""}</span></div>
-        <div class="kv"><span>Photo</span><span>${esc(c.photo)}</span></div>
-        <div class="kv"><span>Chain</span><span>${esc(c.chain.name)}</span></div>
-        <div class="kv"><span>Link length</span><span>${c.chain.pitch_mm} mm${calibrated(c, "pitch_mm")}</span></div>
-        <div class="kv"><span>Pin to edge</span><span>${c.chain.half_width_mm} mm${calibrated(c, "half_width_mm")}</span></div>
-        <div class="kv"><span>Id</span><span>${esc(c.id)}</span></div>
-      </details>
     </div>
     ${FUSION ? fusionOutHtml(c) : `<div class="out">
       <button type="button" class="copy" data-act="copy"><span>Copy points</span><kbd>${IS_MAC ? "⌘ C" : "Ctrl C"}</kbd></button>
@@ -785,9 +902,12 @@ function curveHtml(c: Curve): string {
 
 /** The downloads: the phone's files unpacked, and the clipboard table. With
  * sharp corners, the files of points are made here from the curve with its
- * corners; the SVG and the Fusion CSV have one smooth spline, so they go. */
+ * corners; the SVG and the Fusion CSV have one smooth spline, so they go. A
+ * curve swapped here has its files made here from its points (swap.ts); the
+ * phone's JSON, its whole measurement of the other side, goes. */
 async function fillDownloads(c: Curve): Promise<void> {
-  const texts: Partial<Record<DownloadKind, string>> = c.files ? await unpack(c.files) : {};
+  const swappedHere = inbox.isSwapped(c.id);
+  const texts: Partial<Record<DownloadKind, string>> = swappedHere ? swappedFiles(c) : c.files ? await unpack(c.files) : {};
   const s = shapedOf(c);
   texts.tsv = pointsTsv(s.points, s.corners);
   if (s.corners.length) {
@@ -803,9 +923,12 @@ async function fillDownloads(c: Curve): Promise<void> {
     const name = downloadName(d.kind, c.photo, inbox.nameOf(c.id));
     return `<a class="btn" href="${url}" download="${esc(name)}" data-kind="${d.kind}" title="${esc(name)}">${d.label}</a>`;
   });
-  const missing = c.files ? (s.corners.length ? `<span>With sharp corners: no SVG or Fusion CSV, which hold one smooth spline.</span>` : "")
-    : `<span>The phone sent this curve without its files (too long for one message): only ${s.corners.length ? "the files of points" : "the points"} can be saved.</span>`;
-  $("exp").innerHTML = `<span class="lg">Save as</span><div class="keys">${links.join("")}</div>${missing}`;
+  const notes = [
+    swappedHere ? "Swapped here: no JSON, which is the phone's measurement of the other side." : "",
+    s.corners.length ? "With sharp corners: no SVG or Fusion CSV, which hold one smooth spline." : "",
+    !swappedHere && !c.files ? `The phone sent this curve without its files (too long for one message): only ${s.corners.length ? "the files of points" : "the points"} can be saved.` : "",
+  ].filter(Boolean).map((n) => `<span>${n}</span>`).join("");
+  $("exp").innerHTML = `<span class="lg">Save as</span><div class="keys">${links.join("")}</div>${notes}`;
 }
 
 // ---- actions --------------------------------------------------------------
@@ -857,7 +980,9 @@ function toggleCorner(i: number): void {
   if (!c || !Number.isInteger(i)) return;
   const marks = inbox.cornersOf(c.id);
   const before = shapedOf(c).corners.length;
-  inbox.setCorners(c.id, toggleMark(c.points_mm, shapedOf(c), marks, i));
+  const next = toggleMark(c.points_mm, shapedOf(c), marks, i);
+  if (JSON.stringify(next) !== JSON.stringify(marks)) remember(c.id);
+  inbox.setCorners(c.id, next);
   renderMain();
   const after = shapedOf(c).corners.length;
   if (after !== before) toast(after > before ? "Sharp corner. Click it again to make the curve smooth there." : "Smooth again there.");
@@ -1018,6 +1143,17 @@ document.addEventListener("click", (ev) => {
   else if (act === "pick") $("pick").click();
   else if (act === "insert" && current()) void insertCurve(current()!, "ask");
   else if (act === "corner") toggleCorner(Number(t.dataset.i));
+  else if (act === "swap") swapSide();
+  else if (act === "undo") undo();
+  else if (act === "reset") reset();
+});
+// The name's chip renames from the keyboard too (a span, so a click on it is not a button's).
+document.addEventListener("keydown", (ev) => {
+  const t = ev.target as HTMLElement;
+  if (t.dataset?.act === "rename" && (ev.key === "Enter" || ev.key === " ")) {
+    ev.preventDefault();
+    startRename();
+  }
 });
 
 $<HTMLInputElement>("pick").addEventListener("change", (ev) => {
@@ -1077,11 +1213,14 @@ document.addEventListener("focusout", (ev) => {
   if ((ev.target as HTMLElement).id === "rename-input" && renaming) endRename(true);
 });
 
-// Arrow keys move through the list, as in a file list; Delete deletes.
+// Arrow keys move through the tiles, a row up or down, a tile left or right; Delete deletes.
 $("list").addEventListener("keydown", (ev) => {
   const at = ids().indexOf((ev.target as HTMLElement).dataset.id ?? "");
   if (at < 0) return;
-  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: ids().length - 1 }[ev.key];
+  const tiles = [...$("list").querySelectorAll<HTMLElement>(".tile")];
+  const top = tiles[0]?.offsetTop ?? 0;
+  const across = Math.max(1, tiles.filter((x) => x.offsetTop === top).length);
+  const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: at + across, ArrowUp: at - across, Home: 0, End: ids().length - 1 }[ev.key];
   if (to !== undefined) {
     ev.preventDefault();
     const id = ids()[Math.max(0, Math.min(ids().length - 1, to))];
@@ -1104,6 +1243,12 @@ document.addEventListener("keydown", (ev) => {
     ev.preventDefault();
     void copyPoints();
   }
+  // Ctrl+Z (⌘Z): Undo on the curve on show. Not in Fusion, where it undoes in the sketch.
+  if (!FUSION && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "z" && nothingSelected() && current()
+    && undos.get(current()!.id)?.length) {
+    ev.preventDefault();
+    undo();
+  }
 });
 document.addEventListener("copy", (ev) => {
   // Edit > Copy with nothing selected, and copyPoints' fallback.
@@ -1122,17 +1267,10 @@ document.addEventListener("visibilitychange", () => {
   document.title = unseen.title;
 });
 
-// The retry countdown, and "2 min ago" in the list.
+// The retry countdown.
 setInterval(() => {
   if (linkStatus.state === "waiting") renderStatus();
 }, 1000);
-setInterval(() => {
-  const now = Date.now();
-  for (const el of document.querySelectorAll<HTMLTimeElement>("time[datetime]")) {
-    const t = Date.parse(el.dateTime);
-    el.textContent = relativeTime(t, now);
-  }
-}, 30_000);
 
 // Another tab of this page unpaired, received or deleted: follow it, so the
 // two never disagree and neither writes back a list the other has changed.
