@@ -6,6 +6,8 @@ A plan for measuring real-world accuracy with the snap-fit chain and the website
 
 ## Where it stands (2026-11-19)
 
+**2026-11-30: characterized; the owner closed the series for the current workflow.** The first object of known size (a 60.4 mm cylinder, phase 3, first run below) came out within 0.33 mm in radius on every photo, sub-millimetre as the tool needs ("closer to a ruler than a pair of calipers"). The remaining phases are optional, for later chain designs (future-work.md, *Tighter repeatability*).
+
 **Paused: the printed chain twists**, and it does not sit fully against the concave gauges' walls. Anything that measures the chain itself waits for a sound chain. *2026-11-28: the owner has an updated chain that prints with an acceptable twist and bow (open-items.md item 2); the series resumes with it.*
 
 Done and standing:
