@@ -59,8 +59,13 @@ export function pointsTsv(points: readonly Vec2[]): string {
 
 /** output.svg_text: a 1:1 drawing in mm, the curve the only path in its group. */
 export function svgText(m: Measurement, marginMm = 5.0): string {
-  const curve = splineSamples(m.contacts_mm as [number, number][]) as Vec2[];
-  const all = [...curve, ...m.rectification.pins_mm];
+  return svgOf(m.contacts_mm, m.rectification.pins_mm, marginMm);
+}
+
+/** svgText from the points and the pins alone (the desktop's swapped side, desktop/swap.ts). */
+export function svgOf(contacts: readonly Vec2[], pinsMm: readonly Vec2[], marginMm = 5.0): string {
+  const curve = splineSamples(contacts as [number, number][]) as Vec2[];
+  const all = [...curve, ...pinsMm];
   const lo = [Math.min(...all.map((p) => p[0])) - marginMm, Math.min(...all.map((p) => p[1])) - marginMm];
   const hi = [Math.max(...all.map((p) => p[0])) + marginMm, Math.max(...all.map((p) => p[1])) + marginMm];
   const w = hi[0]! - lo[0]!, h = hi[1]! - lo[1]!;
@@ -71,10 +76,10 @@ export function svgText(m: Measurement, marginMm = 5.0): string {
       + `viewBox="0 0 ${fixed(w, 3)} ${fixed(h, 3)}">`,
     `<g id="curve"><path d="${d}" fill="none" stroke="#000" stroke-width="0.2"/></g>`,
     '<g id="pins" fill="none" stroke="#888" stroke-width="0.1">',
-    ...m.rectification.pins_mm.map(xy).map(([x, y]) => `<circle cx="${fixed(x, 4)}" cy="${fixed(y, 4)}" r="0.6"/>`),
+    ...pinsMm.map(xy).map(([x, y]) => `<circle cx="${fixed(x, 4)}" cy="${fixed(y, 4)}" r="0.6"/>`),
     "</g>",
     '<g id="curve-points" fill="#c00">',
-    ...m.contacts_mm.map(xy).map(([x, y]) => `<circle cx="${fixed(x, 4)}" cy="${fixed(y, 4)}" r="0.3"/>`),
+    ...contacts.map(xy).map(([x, y]) => `<circle cx="${fixed(x, 4)}" cy="${fixed(y, 4)}" r="0.3"/>`),
     "</g>",
     "</svg>",
   ];
