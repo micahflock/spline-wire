@@ -199,6 +199,24 @@ Scored as phase 2. The difference from phase 2 is what handling costs; the sprea
 
 **Pass:** as phase 2.
 
+**First run (2026-11-30): a 60.4 mm cylinder (calipers), not a printed gauge.** The owner's new print (3DP_Link_Ver_MF_deskew) with its chain card (pitch 12.94 mm from the inside and outside spans over 10 rims, half width 4.44 mm from 8 sleeves); iPhone, the phone page's live view, the curve copied from the paired desktop page; the chain wrapped round the cylinder's base on a hard surface, every link pressed on, lifted and laid flat (photographed in place, the cylinder would hide the rims' inner edges). A circle fitted to the 13 contact points, radius against 30.2 mm:
+
+| Photo | Radius | Worst off its own circle (inner 11) | Worst off a 30.2 mm circle | Ellipse axes |
+|---|---|---|---|---|
+| Wrap 1 | 30.383 (+0.18) | 0.30 (0.24) | 0.50 | 30.58 / 30.12 |
+| Wrap 2 | 29.876 (−0.32) | 0.20 (0.19) | 0.52 | 30.05 / 29.76 |
+| Wrap 3 | 30.348 (+0.15) | 0.40 (0.12) | 0.61 | 30.62 / 30.19 |
+| Wrap 3 without the card (13.00 mm) | 30.560 (+0.36) | 0.40 (0.12) | 0.91 | |
+| One wrap, photo 1 (not touched between photos) | 30.263 (+0.06) | 0.33 (0.27) | 0.42 | 30.51 / 29.99 |
+| photo 2 | 30.137 (−0.06) | 0.25 (0.15) | 0.22 | 30.34 / 30.00 |
+| photo 3 | 30.350 (+0.15) | 0.13 (0.07) | 0.23 | 30.41 / 30.20 |
+
+What it says:
+- **Passes**: every radius within 0.5 mm (mean of the three wraps 30.202), every point within 0.5 mm of its fitted circle. Against the true circle the wraps are on the 0.5 mm mark (0.50–0.61).
+- **Handling spreads the radius more than the camera**: over three wraps sd 0.29 mm, over three photos of one wrap sd 0.11 mm, so ~0.27 mm from wrapping and laying flat (three photos each: rough). Point to point after a rigid fit, the untouched chain's photos differ by 0.21–0.31 mm rms (worst 0.38–0.54), so ~0.15–0.2 mm per photo, as phase 1's plaques.
+- **The card works**: without it the same photo reads 0.21 mm larger (the pitch's 0.46% on the 34.6 mm pin circle predicts 0.16 plus the half width's 0.05). The points are 11.27–11.30 mm apart, against 11.28 predicted.
+- **Every photo is ~1% elliptical** (0.2–0.5 mm between the axes). A conic through 13 points over 258° is itself noisy, so this is a lead, not a finding: the EXIF focal length (~5% short on this phone, phase 1) would stretch a tilted photo; re-measuring the photos with 24 and 25 mm would tell.
+
 ## Phase 4: end to end
 
 Through the phone and desktop pages, not the test page:
