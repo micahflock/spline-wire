@@ -14,7 +14,10 @@ by turning a second link about the pin until the two solids overlap.
 fixed-chain test plaque), placed with its pin axis on the origin, its sleeve
 axis on the -x axis and its foot on z = 0, so nothing else needs OpenCascade.
 
-The default file is experiments/snap_link/3DP_Link_Ver_MF.step (2026-11-17).
+The default file is experiments/snap_link/3DP_Link_Ver_MF.step (2026-11-17),
+the reference. Don't point this at 3DP_Link_Ver_MF_deskew.step, the file the
+owner prints: its sleeve is tilted 1 degree to correct the print and it holds
+three bodies (docs/snap-chain.md).
 The link lies with its pin axis and sleeve axis along x, the pin's at the
 larger x, both vertical, the part standing on z = its lowest point.
 """
