@@ -157,6 +157,10 @@ kbd { font-size: 10.5px; line-height: 1; padding: 3px 4px; border: 1px solid var
 .pair summary:hover { color: var(--ink); }
 .pair .body { display: grid; gap: 8px; margin-top: 6px; }
 .pair svg.qr { width: 150px; height: 150px; display: block; border: 1px solid var(--rule-2); background: #fff; padding: 4px; }
+/* The test chain card (debug mode): larger, as it is scanned off the screen. */
+#card-side svg.qr { width: 220px; height: 220px; }
+#card-side .card-nums input { width: 6em; font: inherit; padding: 3px 6px; border: 1px solid var(--rule-2); border-radius: 2px; background: var(--card); color: var(--ink); }
+#card-side .card-error { color: var(--bad-text); }
 .pair h3 { font: 600 13px/1.2 var(--f-ui); color: var(--ink); }
 .pair p { margin: 0; }
 .url { font: 11.5px/1.4 var(--f-data); color: var(--muted); word-break: break-all; }
