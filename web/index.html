@@ -15,12 +15,10 @@
 </head>
 <body>
 <header class="top">
-  <div class="mark">
-    <!-- the chosen chain, a short piece of it (drawing/chain-art.ts), drawn once the presets are in -->
-    <span id="chain-mark"></span>
-    <h1 aria-label="Spline Wire">spline<span>·</span>wire</h1>
-  </div>
-  <span class="spacer"></span>
+  <h1 class="mark" aria-label="Spline Wire">spline<span>·</span>wire</h1>
+  <!-- the newest curve's chain, one pin per pin (drawing/chain-art.ts), running on to the link's pill and
+       wrapping back there, as the phone's strip does; drawn once the presets are in -->
+  <div id="chain-mark"></div>
   <div class="link-state" id="link-state"><span class="lamp" id="lamp"></span><span id="link-text" role="status">Starting…</span><span id="link-wait" class="mono"></span></div>
   <button class="btn small" id="retry" type="button" hidden>Retry now</button>
   <label class="btn cap" id="pick-label" title="Or drop a photo anywhere on this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Measure a photo…<input type="file" id="pick" accept="image/*,.heic,.heif" hidden></label>

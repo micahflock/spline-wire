@@ -22,3 +22,11 @@ export function relativeTime(then: number, now: number, locale?: string): string
 export function exactTime(then: number, locale?: string): string {
   return new Date(then).toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium" });
 }
+
+/** The time stamp in the curve's corner, as the phone's card shows it: the time today, else the day. */
+export function clockTime(then: number, now: number, locale?: string): string {
+  const d = new Date(then);
+  return d.toDateString() === new Date(now).toDateString()
+    ? d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    : d.toLocaleDateString(locale, { month: "short", day: "numeric" });
+}
