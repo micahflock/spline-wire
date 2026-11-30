@@ -95,6 +95,11 @@ export class OverlaySession {
     return this.regions.tracking;
   }
 
+  /** Pins of the tracked chain (0 while scanning). */
+  get trackedPins(): number {
+    return this.regions.trackedPins;
+  }
+
   /** One video frame: `work` is the frame drawn small and gray (toGray), from
    * `region` (this.region()); without one, from the whole frame (blobs.workSize). */
   frame(work: GrayFrame, videoWidth: number, videoHeight: number, t: number, region?: Window): void {
