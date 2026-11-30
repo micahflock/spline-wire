@@ -4,8 +4,11 @@
 // Chromium's fake camera streams one frame drawn here: the code as the desktop
 // page draws it (desktop/qr.ts: level M, 4 modules of quiet zone), a quarter of
 // the frame wide and turned 8°, on a dark screen, at the full sensor size an
-// iPhone streams (3024×4032). Scaled down to qr-scan.ts's 1024 px that is about
-// 4 px a module: a code on a screen at arm's length.
+// iPhone streams (3024×4032). Read at qr-scan.ts's 2048 px that is about 8 px a
+// module. Then a code a seventh of the frame wide, as the owner's iPhone saw a
+// 220 px code on a laptop screen from 25-30 cm (2026-11-30): about 5 px a module
+// at 2048 px, 2.4 at the 1024 px read before, which did not read it. Once as a
+// pairing code, once as a chain card.
 //
 //   npm run e2e         (after npm run assets)
 
@@ -22,12 +25,12 @@ const BASE = "http://127.0.0.1:4173/";
 const SECRET = "UkypDe-UM7GtIrxg48MQHw";
 
 /** A one-frame YUV4MPEG2 file (4:2:0, gray) of the pairing code `text`. */
-function codeVideo(file: string, text: string, w = 3024, h = 4032): void {
+function codeVideo(file: string, text: string, fraction = 0.25, w = 3024, h = 4032): void {
   const qr = qrcode(0, "M");
   qr.addData(text, "Byte");
   qr.make();
   const n = qr.getModuleCount(), size = n + 8;
-  const side = 0.25 * w, cell = side / size;
+  const side = fraction * w, cell = side / size;
   const cx = w / 2, cy = h * 0.45, a = (8 * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
   /** Brightness at a point: the screen, the white card, a dark module. */
   const at = (x: number, y: number) => {
@@ -49,7 +52,22 @@ function codeVideo(file: string, text: string, w = 3024, h = 4032): void {
 }
 
 let browser: Browser | undefined;
-test.afterAll(async () => browser?.close());
+test.afterEach(async () => { await browser?.close(); browser = undefined; });
+
+/** The phone page with the fake camera streaming `text` as a code `fraction` of the frame wide. */
+async function phoneSeeing(name: string, text: string, fraction: number) {
+  fs.mkdirSync(OUT, { recursive: true });
+  const video = path.join(OUT, `${name}.y4m`);
+  codeVideo(video, text, fraction);
+  browser = await chromium.launch({
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${video}`],
+  });
+  const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] });
+  const page = await context.newPage();
+  page.on("pageerror", (e) => console.log("[page error]", e.message));
+  await page.goto("phone/");
+  return page;
+}
 
 test("the live camera pairs with the computer whose code it sees, and stays open", async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -73,4 +91,19 @@ test("the live camera pairs with the computer whose code it sees, and stays open
   await expect(page.locator("html")).not.toHaveClass(/cam-starting/);
   await page.locator("#cam").click({ position: { x: 4, y: 4 } });      // a tap round the card closes it
   await expect(page.locator("#pair-text")).toContainText("Paired");
+});
+
+test("a small code, a seventh of the frame wide: pairs", async () => {
+  const page = await phoneSeeing("small-pair", `${BASE}phone/#pair=${SECRET}`, 1 / 7);
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#toast")).toHaveText("Paired with the computer.", { timeout: 20_000 });
+  const st = await page.evaluate(() => (window as unknown as { phone: { camera: CameraStats } }).phone.camera);
+  console.log("[camera-qr] small:", `qr: ${st.qr}`);
+});
+
+test("a small chain card, a seventh of the frame wide: sets up the chain", async () => {
+  const card = "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
+  const page = await phoneSeeing("small-card", card, 1 / 7);
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#toast")).toContainText("pitch 12.94 mm", { timeout: 20_000 });
 });

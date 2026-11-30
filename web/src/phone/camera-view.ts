@@ -23,7 +23,7 @@
 // closed or the page is hidden: iOS keeps the camera light on otherwise.
 
 import { chooseCamera, labelled, rearCameras, type CameraInfo } from "../camera/choose";
-import { QrScan } from "../camera/qr-scan";
+import { QR_QUIET_MS, QrScan } from "../camera/qr-scan";
 import { FULL_STREAM, smallStill, stillSize, streamFor, type StreamSize } from "../camera/stream";
 import { canvasAsked, compareGrays, FrameGrab, grayCorrelation, grayDifference, turnsFor, whyNotWorker, type GrabWorkerLike } from "../camera/grab";
 import type { Size } from "../camera/focal";
@@ -213,6 +213,8 @@ export class CameraView {
   private grab: FrameGrab | null = null;
   /** Looks for the desktop page's pairing code in the frames (camera/qr-scan.ts). */
   private qr: QrScan | null = null;
+  /** When a chain was last tracked: no code is looked for until QR_QUIET_MS after. */
+  private trackedAt = -Infinity;
   /** The arrow and the lock-on rings as drawn: eased (overlay/animate.ts). */
   private readonly arrowShown = new ArrowAnimator();
   private readonly holdShown = new HoldAnimator();
@@ -416,6 +418,7 @@ export class CameraView {
       whyNotWorker(location.search), undefined, canvasAsked(location.search));
     this.stats.grab = this.grabText();
     this.qr = new QrScan((text) => this.deps.code?.(text));
+    this.trackedAt = -Infinity;
     this.setReady(true);
     this.loop(gen);
   }
@@ -664,12 +667,15 @@ export class CameraView {
       return;
     }
     const t0 = performance.now();
-    // A pairing code (camera/qr-scan.ts), looked for while no chain is tracked.
+    // A pairing code or chain card (camera/qr-scan.ts), looked for once a second
+    // while no chain is tracked or has been for QR_QUIET_MS: measuring is never slowed.
     // A frame it takes is the overlay's frame skipped, under the same budget;
     // asked before the region, so that it does not use up a step of the scan.
-    if (this.qr && !this.session.tracking && this.qr.frame(v, now)) {
+    if (this.session.tracking) this.trackedAt = now;
+    if (this.qr && now - this.trackedAt > QR_QUIET_MS && this.qr.frame(v, now)) {
       const cost = this.qr.grabMs;
-      this.stats.qr = `${this.qr.frames + 1} × ${cost.toFixed(0)}+${this.qr.lastMs.toFixed(0)} ms`;
+      this.stats.qr = `${this.qr.frames + 1} × ${cost.toFixed(0)}+${this.qr.lastMs.toFixed(0)} ms` +
+        (this.qr.lastScale ? ` (read ${this.qr.lastScale})` : "");
       this.lastWork = now;
       this.gap = cost / BUSY_SHARE - cost;
       return;
