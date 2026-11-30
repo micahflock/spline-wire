@@ -58,3 +58,27 @@ describe("a curve measured on this computer", () => {
     expect(JSON.parse(store.get("inbox-here")!)).toHaveLength(INBOX_CAP);
   });
 });
+
+describe("Swap side on this computer", () => {
+  it("is kept for the revision it was made on, not sent, and goes with the curve", () => {
+    const { box, sent, store } = inbox();
+    const c = curve();
+    box.onMessage({ type: "curve", curve: c });
+    const said = sent.length;
+    box.setSwapped(c.id, true);
+    expect(box.isSwapped(c.id)).toBe(true);
+    expect(sent).toHaveLength(said);                       // the phone keeps its side
+    expect(new Inbox(store, { send: async () => true }).isSwapped(c.id)).toBe(true);
+    box.setSwapped(c.id, false);
+    expect(box.isSwapped(c.id)).toBe(false);
+    box.setSwapped(c.id, true);
+    // A newer revision from the phone (a pin edit, its own swap) is shown as measured there.
+    box.onMessage({ type: "curve", curve: { ...c, rev: 2 } });
+    expect(box.isSwapped(c.id)).toBe(false);
+    box.setSwapped(c.id, true);
+    box.remove(c.id);
+    expect(JSON.parse(store.get("inbox-swapped")!)).toEqual({});
+    box.setSwapped("nothing", true);
+    expect(box.isSwapped("nothing")).toBe(false);
+  });
+});

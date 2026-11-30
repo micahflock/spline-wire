@@ -179,7 +179,7 @@ test("a picked photo: the pins as native Python finds them", async () => {
   const t0 = Date.now();
   await page.setInputFiles("#pick", pipe.photo);
   // The engine has nothing to load: no progress to show.
-  await expect(page.locator('.item.draft')).toContainText("pipe.jpg");
+  await expect(page.locator(".tile.draft")).toHaveAttribute("aria-label", /^pipe\.jpg, not added/);
   await expect(pins()).toHaveCount(13, { timeout: 180_000 });
   await expect(page.locator(".here .engine")).toBeHidden();
   const wall = Date.now() - t0;
@@ -264,13 +264,19 @@ test("the object side: Swap side, to the other side and back (no Inside/Outside 
 test("Add to the list: marked as measured here, Python's table on the clipboard, and the files", async () => {
   await page.locator(".here [data-here=add]").click();
   await expect(page.locator(".here")).toHaveCount(0);
-  await expect(page.locator(".item.draft")).toHaveCount(0);
-  const item = page.locator(".item[data-id]").first();
-  await expect(item.locator(".name")).toHaveText("pipe.jpg");
-  await expect(item.locator(".tag-here")).toHaveText("measured here");
+  await expect(page.locator(".tile.draft")).toHaveCount(0);
+  const item = page.locator(".tile[data-id]").first();
+  // The tile is only the drawing: its photo's name and time in the tooltip, no name over it until one is given.
+  await expect(item).toHaveAttribute("title", /^pipe\.jpg · /);
+  await expect(item.locator(".tl")).toHaveCount(0);
   await expect(item).toHaveAttribute("aria-current", "true");
-  await expect(page.locator("#curve-title")).toHaveText("pipe.jpg");
-  await expect(page.locator(".view .meta")).toContainText("measured here");
+  await expect(page.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
+  await expect(page.locator(".view .nm")).toHaveCount(0);
+  await expect(page.locator(".view .tag")).toHaveText("OK");
+  await expect(page.locator(".read .spec")).toContainText("on this computer");
+  await expect(page.locator(".read .spec")).toContainText("pipe.jpg");
+  // One list, nothing in it twice: no object side, no points count, no "from the photo".
+  await expect(page.locator(".read .spec th")).not.toContainText(["Object", "Points"]);
   await page.locator('[data-act="copy"]').click();
   await expect(page.locator("#toast")).toContainText("Copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
@@ -292,6 +298,51 @@ test("Add to the list: marked as measured here, Python's table on the clipboard,
   log(`clipboard table ${rows.length - 1} rows, worst ${worst.toFixed(4)} mm from native Python`);
 });
 
+test("Swap side, Undo and Reset on a curve in the list; the star names it", async () => {
+  const swap = page.getByRole("button", { name: "Swap side" });
+  const undo = page.getByRole("button", { name: "Undo" }), reset = page.getByRole("button", { name: "Reset" });
+  await expect(undo).toBeDisabled();
+  await expect(reset).toBeDisabled();
+  await expect(page.locator('#exp a[data-kind="csv"]')).toHaveCount(1);
+  const measured = await page.locator('#exp a[data-kind="csv"]').evaluate(async (a: HTMLAnchorElement) => (await fetch(a.href)).text());
+  await swap.click();
+  await expect(swap).toHaveAttribute("aria-pressed", "true");
+  // The files are made here from the other side's points; the JSON, the measurement of the side measured, goes.
+  await expect(page.locator("#exp a[data-kind]")).toHaveCount(5);
+  await expect(page.locator("#exp")).toContainText("Swapped here: no JSON");
+  const other = await page.locator('#exp a[data-kind="csv"]').evaluate(async (a: HTMLAnchorElement) => (await fetch(a.href)).text());
+  expect(other.split("\r\n").length).toBe(measured.split("\r\n").length);
+  expect(other).not.toBe(measured);
+  await page.screenshot({ path: path.join(SHOTS, "swapped-light.png") });
+  // A reload keeps the swap; Undo takes it back, Reset too.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Swap side" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Swap side" }).click();          // swapped back
+  await expect(page.locator("#exp a[data-kind]")).toHaveCount(6);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Swap side" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByRole("button", { name: "Swap side" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Reset" })).toBeDisabled();
+  expect(await page.locator('#exp a[data-kind="csv"]').evaluate(async (a: HTMLAnchorElement) => (await fetch(a.href)).text())).toBe(measured);
+
+  // The star opens the name field beside it; the name then sits there and on the tile, and renames when clicked.
+  await page.getByRole("button", { name: "Favourite" }).click();
+  await page.getByRole("textbox", { name: "Name of the curve" }).fill("Pipe 1.5in");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".view .nm")).toHaveText("Pipe 1.5in");
+  await expect(page.locator(".tile[data-id] .tl").first()).toHaveText("Pipe 1.5in");
+  await expect(page.locator('#exp a[data-kind="dxf"]')).toHaveAttribute("download", "Pipe 1.5in-curve.dxf");
+  await page.locator(".view .nm").click();
+  await page.getByRole("textbox", { name: "Name of the curve" }).fill("Pipe");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".view .nm")).toHaveText("Pipe");
+  // Un-starring clears the name, as on the phone.
+  await page.getByRole("button", { name: "Favourite" }).click();
+  await expect(page.locator(".view .nm")).toHaveCount(0);
+  await expect(page.locator(".tile[data-id] .tl")).toHaveCount(0);
+});
+
 test("the Fusion add-in can be downloaded from beside Copy points", async () => {
   await page.locator(".addin summary").click();
   const download = page.waitForEvent("download");
@@ -308,9 +359,8 @@ test("the Fusion add-in can be downloaded from beside Copy points", async () => 
 
 test("a reload keeps the curve and its mark", async () => {
   await page.reload();
-  const item = page.locator(".item[data-id]").first();
-  await expect(item.locator(".tag-here")).toHaveText("measured here");
-  await expect(page.locator("#curve-title")).toHaveText("pipe.jpg");
+  await expect(page.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
+  await expect(page.locator(".read .spec")).toContainText("on this computer");
 });
 
 test("dropped files: one that is not a photo, and a photo with too few pins, show the core's message as is", async () => {
@@ -335,13 +385,13 @@ test("dropped files: one that is not a photo, and a photo with too few pins, sho
   await page.emulateMedia({ colorScheme: "light" });
 
   // A curve picked from the list leaves the photo where it is; Discard drops it.
-  await page.locator(".item[data-id]").first().click();
-  await expect(page.locator("#curve-title")).toHaveText("pipe.jpg");
-  await page.locator(".item.draft").click();
+  await page.locator(".tile[data-id]").first().click();
+  await expect(page.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
+  await page.locator(".tile.draft").click();
   await expect(page.locator(".here .problem .raw")).toContainText("taking the perspective out");
   await page.getByRole("button", { name: "Discard" }).click();
-  await expect(page.locator(".item.draft")).toHaveCount(0);
-  await expect(page.locator("#curve-title")).toHaveText("pipe.jpg");
+  await expect(page.locator(".tile.draft")).toHaveCount(0);
+  await expect(page.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
   log(`drop to answer: not a photo ${notPhoto.sinceDrop} ms (the engine loading again after the reload),`,
       `then a cropped photo ${crop.sinceDrop} ms (engine loaded)`);
 });
@@ -412,7 +462,7 @@ test("a HEIC photo, which Chromium cannot decode, is drawn from the engine's cop
   await page.screenshot({ path: path.join(SHOTS, "heic.png") });
   log(`HEIC: pins and the photo under them ${(ms / 1000).toFixed(1)} s after the pick`);
   await page.getByRole("button", { name: "Discard" }).click();
-  await expect(page.locator(".item.draft")).toHaveCount(0);
+  await expect(page.locator(".tile.draft")).toHaveCount(0);
 });
 
 test("a photo measured here is shown grey (the curve and pins stand out); the core reads the original", async () => {
@@ -420,6 +470,6 @@ test("a photo measured here is shown grey (the curve and pins stand out); the co
   await expect(page.locator(".here .photo-svg image")).toHaveAttribute("href", /^blob:/, { timeout: 60_000 });
   await expect.poll(async () => (await spreads(page, ".here .photo-svg image"))?.most ?? Infinity).toBeLessThanOrEqual(4);
   await page.getByRole("button", { name: "Discard" }).click();
-  await expect(page.locator(".item.draft")).toHaveCount(0);
+  await expect(page.locator(".tile.draft")).toHaveCount(0);
 });
 
