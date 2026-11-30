@@ -30,7 +30,7 @@ import { plotSvg } from "./plot";
 import { curveDrawing } from "../phone/drawings";
 import { chainMarkSvg, type ChainLook } from "../drawing/chain-art";
 import {
-  chainLabel, chainSpec, debugFromQuery, loadSettings, saveSettings, settingsChainLabel, useChain, withPhoneChain,
+  chainLabel, chainSpec, loadSettings, saveSettings, settingsChainLabel, useChain, withPhoneChain,
 } from "../phone/settings";
 import { ChainLinkError, fmtMm, hasLink, parseLink } from "../pipeline/chainlink";
 import { hashWithout } from "../relay/pairing";
@@ -147,12 +147,8 @@ addEventListener("hashchange", () => { if (hasLink(location.hash)) void readCard
 // ---- calibrated chains (work queue item 14) ----------------------------------
 
 /** A chain card's link in this page's address (#cal=…): Measure a photo uses its chain, as the
- * phone page does (debug mode only while chain cards are tested). */
+ * phone page does. */
 async function readCard(hash: string): Promise<void> {
-  if (debugFromQuery(location.search) !== true) {
-    toast("Chain cards are being tested: open the page with ?debug.", 6000);
-    return;
-  }
   history.replaceState(history.state, "", location.pathname + location.search + hashWithout(hash, "cal"));
   try {
     const all = await loadPresets();
