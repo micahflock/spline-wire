@@ -13,7 +13,7 @@ export interface Say {
 
 export const PROBLEM_WORDS: Record<Problem, Say> = {
   "no-chain": { title: "Point camera at chain", detail: "" },
-  "pins-missing": { title: "Part of the chain is out of view", detail: "Or glare or a shadow hides some dots." },
+  "pins-missing": { title: "Fiducial tracking lost: check for glare", detail: "Or a shadow hides some dots, or part of the chain is out of view." },
   "at-edge": { title: "Keep the chain away from the edges", detail: "Move back a little, or center it." },
   "too-far": { title: "Move closer", detail: "Let the chain fill more of the view." },
   "tilted": { title: "Tilt the phone flatter over the chain", detail: "Look straight down on it." },

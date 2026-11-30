@@ -67,7 +67,7 @@ export interface FrameReading {
 
 export type Problem =
   | "no-chain"       // nothing like a chain in view
-  | "pins-missing"   // part of the chain is out of view, hidden or lost in glare
+  | "pins-missing"   // pins lost: most often glare, else a shadow or part of the chain out of view
   | "at-edge"        // the chain touches the frame's edge
   | "too-far"        // the chain is small in the frame
   | "tilted"         // the camera is far from straight-on
