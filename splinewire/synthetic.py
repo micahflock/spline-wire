@@ -103,6 +103,9 @@ def render_snap_photo(
     chain is drawn as a stack of flat slices, deepest first, each put where
     the camera sees it on the rim plane (z = 0, where pins_mm are): sleeves
     and arms, the heads, then the white rims with their 0.4 mm walls.
+    The chain starts with the start link, whose pin is a plain column as
+    wide as its rim down to the table, and ends with the end pin, a lone
+    pin and head in the last link's sleeve (3DP_Link_Ver_MF_deskew.step).
 
     link_gray and rim_gray override the chain's shades (_shades). Given as
     (R, G, B), any of the table, link, rim or noise makes a colour photo,
@@ -151,9 +154,11 @@ def render_snap_photo(
             sleeve = spec.half_width_mm - float(np.interp(depth_mm, sleeve_d, sleeve_dr))
         head = spec.fiducial_mm / 2 - SNAP_HEAD_SLOPE * (depth_mm - SNAP_RIM_MM)
         for k, p in enumerate(pins_mm):
-            if depth_mm <= SNAP_HEAD_FOOT_MM:
+            if k == 0:                                  # the start link: a plain column as wide as the rim, to the table
+                disc(mask, p, spec.fiducial_mm / 2)
+            elif depth_mm <= SNAP_HEAD_FOOT_MM:
                 disc(mask, p, head)
-            elif depth_mm >= SNAP_SLEEVE_MM and k:      # every pin but the first sits in the next link's sleeve
+            elif depth_mm >= SNAP_SLEEVE_MM:            # every other pin sits in the next link's sleeve (the last: the end pin)
                 disc(mask, p, sleeve)
             else:
                 disc(mask, p, SNAP_PIN_MM)
