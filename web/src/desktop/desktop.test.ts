@@ -157,6 +157,32 @@ describe("the curve drawing", () => {
     expect(drawn).toContain(`cy="${+(-curve.pins[0]![1]).toFixed(2)}"`);
   });
 
+  it("fills a box of another shape with grid, the curve as big as before and centred, the bar in the box's corner", () => {
+    const own = plotGeometry(curve.points, curve.pins, curve.spline);
+    const ownAspect = (own.x1 - own.x0) / (own.y1 - own.y0);
+    for (const aspect of [ownAspect * 2.5, ownAspect / 3]) {
+      const g = plotGeometry(curve.points, curve.pins, curve.spline, aspect);
+      expect((g.x1 - g.x0) / (g.y1 - g.y0)).toBeCloseTo(aspect, 9);
+      // It holds the curve's own extent, grown on one axis only, evenly either side.
+      if (aspect > ownAspect) {
+        expect([g.y0, g.y1]).toEqual([own.y0, own.y1]);
+        expect(own.x0 - g.x0).toBeCloseTo(g.x1 - own.x1, 9);
+      } else {
+        expect([g.x0, g.x1]).toEqual([own.x0, own.x1]);
+        expect(own.y0 - g.y0).toBeCloseTo(g.y1 - own.y1, 9);
+      }
+      expect([g.r, g.major, g.minor]).toEqual([own.r, own.major, own.minor]);
+      // Lines on whole minor steps, from the first inside the extent to the last.
+      for (const l of [...g.xs, ...g.ys]) expect(Math.abs(l.at / 2 - Math.round(l.at / 2))).toBeLessThan(1e-9);
+      expect(g.xs[0]!.at).toBeGreaterThanOrEqual(g.x0 - 1e-9);
+      expect(g.xs[0]!.at - g.x0).toBeLessThan(2);
+      expect(g.x1 - g.xs.at(-1)!.at).toBeLessThan(2);
+      expect(g.ys[0]!.at - g.y0).toBeLessThan(2);
+      expect(g.bar.x2).toBeCloseTo(g.x1 - 3 * g.r, 9);
+      expect(g.bar.y).toBeCloseTo(g.y0 + 4 * g.r, 9);
+    }
+  });
+
   it("coarsens the grid for a big curve", () => {
     const pts: Point[] = [[0, 0], [100, 40], [200, 0]];
     const g = plotGeometry(pts, pts, pts);
