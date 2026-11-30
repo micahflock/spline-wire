@@ -84,6 +84,8 @@ let presets: Promise<Record<string, ChainSpec>> | null = null;
 interface Edit { marks: [number, number][]; swapped: boolean }
 /** Per curve, the states before each change made on this page, the latest last. Not kept across visits. */
 const undos = new Map<string, Edit[]>();
+/** Watches the drawing's box: the drawing is drawn again to its shape (fitPlot). */
+const plotBox = new ResizeObserver(() => fitPlot());
 /** What the header's chain was last drawn as (renderChainMark). */
 let markDrawn = "";
 let chains: Record<string, ChainSpec> = {};
@@ -758,6 +760,12 @@ function renderMain(): void {
     return;
   }
   main.innerHTML = curveHtml(c);
+  plotBox.disconnect();
+  const box = main.querySelector<HTMLElement>(".plot");
+  if (box) {
+    fitPlot();
+    plotBox.observe(box);
+  }
   if (!FUSION) void fillDownloads(c);
 }
 
@@ -815,22 +823,42 @@ function shapedOf(c: Curve): Shaped {
   return shape(c.points_mm, c.pins_mm, c.chain.half_width_mm, inbox.cornersOf(c.id));
 }
 
-function curveHtml(c: Curve): string {
-  const t = Date.parse(c.measured_at);
-  const mine = inbox.isLocal(c.id);
-  const d = c.diagnostics;
+/** The curve's drawing in mm and its size; with `aspect` (the box's width over its height), the grid fills the box. */
+function plotOf(c: Curve, aspect?: number): { svg: string; size: string } {
   const s = shapedOf(c);
-  const look = lookOf(c);
   const splines = pieces(s).map((p) => splineSamples(p));
   const spline = splines.flat();
   const xs = [...spline, ...c.pins_mm].map((p) => p[0]);
   const ys = [...spline, ...c.pins_mm].map((p) => p[1]);
   const size = `${Math.round(Math.max(...xs) - Math.min(...xs))} × ${Math.round(Math.max(...ys) - Math.min(...ys))} mm`;
   const sharp = s.corners.length ? `, ${plural(s.corners.length, "sharp corner")}` : "";
-  const plot = plotSvg(s.points, c.pins_mm, spline, `The measured curve, ${plural(s.points.length, "point")}${sharp}, ${size}, on a millimetre grid`, {
+  const svg = plotSvg(s.points, c.pins_mm, spline, `The measured curve, ${plural(s.points.length, "point")}${sharp}, ${size}, on a millimetre grid`, {
     pieces: splines, targets: c.points_mm, replaced: s.replaced,
     corners: s.corners.map((i, j) => ({ at: s.points[i]!, source: s.zones[j]!.source })),
-  }, look);
+  }, lookOf(c), aspect);
+  return { svg, size };
+}
+
+/** The drawing on show drawn again to its box's shape, so the grid leaves no blank either side (on show and on resize). */
+function fitPlot(): void {
+  const box = document.querySelector<HTMLElement>("#main .plot");
+  const c = current();
+  if (!box || !c || box.clientWidth < 10 || box.clientHeight < 10) return;
+  const aspect = box.clientWidth / box.clientHeight;
+  if (box.dataset.aspect === aspect.toFixed(3) && box.dataset.drawn === c.id) return;
+  box.dataset.aspect = aspect.toFixed(3);
+  box.dataset.drawn = c.id;
+  box.querySelector(":scope > svg")?.remove();
+  box.insertAdjacentHTML("afterbegin", plotOf(c, aspect).svg);
+}
+
+function curveHtml(c: Curve): string {
+  const t = Date.parse(c.measured_at);
+  const mine = inbox.isLocal(c.id);
+  const d = c.diagnostics;
+  const s = shapedOf(c);
+  const look = lookOf(c);
+  const { svg: plot, size } = plotOf(c);
   const found = c.chain.n_pins - d.missing_pins;
   const check = c.warnings.length > 0;
   const starred = inbox.isStarred(c.id);
