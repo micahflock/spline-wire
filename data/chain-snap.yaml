@@ -7,6 +7,8 @@
 # target; the arm between them is narrower. A white rim round the top edge
 # of every head is the fiducial. The link is 3DP_Link_Ver_MF (2026-11-17);
 # experiments/snap_link_geometry.py reads these numbers from its STEP file.
+# The printed file, 3DP_Link_Ver_MF_deskew.step, tilts the sleeve 1 degree
+# to correct the print; the untilted link is the reference (docs/snap-chain.md).
 
 # Pin axis to sleeve axis of one link.
 pitch_mm: 13.0
@@ -33,7 +35,8 @@ ring_inner_mm: 7.07
 # photo's blue alone, where orange is about as dark as black
 # (experiments/colour_channel/).
 
-# Number of pins with a rim (one per link).
+# Number of pins with a rim: one per link, the start link's included, plus
+# the end pin's (13 = start link, 11 main links, end pin).
 n_pins: 13
 
 # The joint turns 102 degrees one way and 127 the other before the links
