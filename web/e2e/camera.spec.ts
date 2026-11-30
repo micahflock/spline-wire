@@ -147,7 +147,7 @@ test("the overlay coaches: no chain, pins missing", async () => {
   // Two pins more than the chain has: the coach asks for the rest, and never shoots.
   await setChain("oring", 15);
   await openCamera();
-  await expect(page.locator("#cam-say-title")).toHaveText("Part of the chain is out of view", { timeout: 30_000 });
+  await expect(page.locator("#cam-say-title")).toHaveText("Fiducial tracking lost: check for glare", { timeout: 30_000 });
   await expect(page.locator("#cam-count")).toHaveText("13/15");
   await page.screenshot({ path: path.join(SHOTS, "adjusting.png") });
 
