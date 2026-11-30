@@ -27,7 +27,7 @@ import { pointsTsv, type Message } from "../relay/messages";
 import { DeletedIds } from "../relay/sync";
 import { Outbox } from "../relay/outbox";
 import { codeMeaning } from "../camera/qr";
-import { forgetPairing, hashWithout, phoneSecret, secretFromHash } from "../relay/pairing";
+import { forgetPairing, hashParam, hashWithout, phoneSecret, secretFromHash } from "../relay/pairing";
 import { ChainLinkError, hasLink, parseLink } from "../pipeline/chainlink";
 import { calLabel, findChain, forgetChain, linkText, photoCalibration, typedChain, type Calibration } from "./calibration";
 import { LocalStore } from "../relay/store";
@@ -1561,7 +1561,7 @@ function renderStrip(): void {
 }
 
 function renderSettings(): void {
-  // The chain (debug mode): the presets and the phone's calibrated chains (item 14), and Type a pitch.
+  // The chain: the presets and the phone's calibrated chains (item 14), and Type a pitch.
   const select = $<HTMLSelectElement>("s-chain");
   const choices = chainChoices(null);
   if ([...select.options].map((o) => `${o.value}=${o.text}`).join("\n") !== choices.map(([v, t]) => `${v}=${t}`).join("\n")) {
@@ -1570,6 +1570,7 @@ function renderSettings(): void {
   const cal = activeChain(settings, chains);
   select.value = cal ? `cal:${calKeyOf(cal)}` : presetKey(chains, settings.chain);
   $("s-cal-forget").hidden = !cal;
+  $("s-cal-forget").parentElement!.hidden = !cal;        // its row too: no gap above Colors
   $<HTMLSelectElement>("s-shade").value = settings.shade;
   // The colour channel is for testing coloured rims (debug mode), next to Colors; one left on is named below.
   $("s-channel-row").hidden = !settings.debug;
@@ -1672,19 +1673,17 @@ $("s-cal-forget").onclick = () => {
 };
 
 /** A chain card's link (#cal=…, pipeline/chainlink.ts): its chain becomes the one new photos are
- * measured with, said in a toast with Undo, so a link cannot change the chain unnoticed. Debug mode
- * only while cards are tested; outside it the card's link is left in the address. */
+ * measured with, said in a toast with Undo, so a link cannot change the chain unnoticed. */
 async function readCard(hash: string): Promise<void> {
   try {
     await chainsLoaded;
   } catch {
     return;                                       // the page says the presets did not load
   }
-  if (!settings.debug) {
-    toast("Chain cards are being tested: open the page with ?debug.", 6000);
-    return;
+  // Strip the link from the address as it is now: pairing may have taken its own part out meanwhile.
+  if (hashParam(location.hash, "cal") === hashParam(hash, "cal")) {
+    history_.replaceState(history_.state, "", location.pathname + location.search + hashWithout(location.hash, "cal"));
   }
-  if (hash === location.hash) history_.replaceState(history_.state, "", location.pathname + location.search + hashWithout(hash, "cal"));
   let link;
   try {
     link = parseLink(hash, chains);

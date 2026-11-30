@@ -49,7 +49,7 @@ describe("settings", () => {
     expect(debugLeftovers(DEFAULT_SETTINGS, chains)).toEqual([]);
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, chain: "default" }, chains)).toEqual([]);   // an old name follows the default
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, chain: "oring", focalOverride35: 25, liveSize: "full", liveView: "chain" }, chains))
-      .toEqual(["O-ring chain", "focal override 25 mm", "full-resolution live stream", "chain-only live view"]);
+      .toEqual(["focal override 25 mm", "full-resolution live stream", "chain-only live view"]);   // the chain is in Settings for everyone
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, liveView: "color" }, chains)).toEqual([]);  // colour is a setting for everyone
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, channel: "b" }, chains)).toEqual(["blue channel"]);
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, focalOverride35: 25, channel: "r" }, chains)).toEqual(["focal override 25 mm", "red channel"]);
