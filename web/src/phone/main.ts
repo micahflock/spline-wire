@@ -27,7 +27,7 @@ import { pointsTsv, type Message } from "../relay/messages";
 import { DeletedIds } from "../relay/sync";
 import { Outbox } from "../relay/outbox";
 import { codeMeaning } from "../camera/qr";
-import { forgetPairing, hashWithout, phoneSecret, secretFromHash } from "../relay/pairing";
+import { forgetPairing, hashParam, hashWithout, phoneSecret, secretFromHash } from "../relay/pairing";
 import { ChainLinkError, hasLink, parseLink } from "../pipeline/chainlink";
 import { calLabel, findChain, forgetChain, linkText, photoCalibration, typedChain, type Calibration } from "./calibration";
 import { LocalStore } from "../relay/store";
@@ -1570,6 +1570,7 @@ function renderSettings(): void {
   const cal = activeChain(settings, chains);
   select.value = cal ? `cal:${calKeyOf(cal)}` : presetKey(chains, settings.chain);
   $("s-cal-forget").hidden = !cal;
+  $("s-cal-forget").parentElement!.hidden = !cal;        // its row too: no gap above Colors
   $<HTMLSelectElement>("s-shade").value = settings.shade;
   // The colour channel is for testing coloured rims (debug mode), next to Colors; one left on is named below.
   $("s-channel-row").hidden = !settings.debug;
@@ -1679,7 +1680,10 @@ async function readCard(hash: string): Promise<void> {
   } catch {
     return;                                       // the page says the presets did not load
   }
-  if (hash === location.hash) history_.replaceState(history_.state, "", location.pathname + location.search + hashWithout(hash, "cal"));
+  // Strip the link from the address as it is now: pairing may have taken its own part out meanwhile.
+  if (hashParam(location.hash, "cal") === hashParam(hash, "cal")) {
+    history_.replaceState(history_.state, "", location.pathname + location.search + hashWithout(location.hash, "cal"));
+  }
   let link;
   try {
     link = parseLink(hash, chains);
