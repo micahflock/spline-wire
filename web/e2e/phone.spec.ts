@@ -627,7 +627,8 @@ test.describe("paired with a computer", () => {
   const addPhoto = async () => {
     const before = await page.locator("#photos .tile").count();
     await page.setInputFiles("#choose", pipe.photo);
-    await expect(page.locator("#photos .tile")).toHaveCount(before + 1);
+    // The tile shows once the photo is read and stored: on a loaded CI runner over 5 s (2026-11-30).
+    await expect(page.locator("#photos .tile")).toHaveCount(before + 1, { timeout: 30_000 });
     const id = (await page.locator("#photos .tile").first().getAttribute("data-id"))!;
     await expect(phoneItem(id)).toHaveAttribute("data-status", "done", { timeout: 60_000 });
     return id;

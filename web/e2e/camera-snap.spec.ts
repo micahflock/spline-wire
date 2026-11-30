@@ -229,9 +229,11 @@ test("Live camera shows only the chain: no video seen, every rim still tracked, 
   await page.locator("#take-camera").click();
   await expect(page.locator("#cam")).toHaveClass(/chain-only/);
   await expect(page.locator("#cam")).not.toHaveClass(/\bgrey\b/);
-  await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
   // The video plays under the overlay, which is opaque: what the screen shows is the overlay alone.
+  // Read before the chain is found: once it is held the still can be under way, and its flash
+  // fades the overlay to grey (CI caught it at rgb(15, 15, 15)).
   expect(await page.locator("#cam-overlay").evaluate((c) => getComputedStyle(c).backgroundColor)).toBe("rgb(0, 0, 0)");
+  await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
   expect(await page.locator("#cam-video").evaluate((v) => (v as HTMLVideoElement).paused)).toBe(false);
   const shot = await page.locator("#cam").screenshot();
   fs.writeFileSync(path.resolve(ROOT, "web/test-results/camera-chain-only.png"), shot);
