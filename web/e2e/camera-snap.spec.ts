@@ -221,7 +221,10 @@ test("the fast stream: 1920×1440 once the focal length is known, every rim trac
   const [w, h] = after.stillSize!.split("×").map(Number) as [number, number];
   const refused = await page.evaluate(() => JSON.parse(localStorage.getItem("splinewire-phone:phone-settings")!).fullStreamCameras as string[]);
   expect(refused.length).toBe(Math.max(w, h) < 0.9 * 4032 ? 1 : 0);
+  // Where the still's time went, in the photo's details: the stream back to full size, the sizes, takePhoto.
+  expect(after.still).toMatch(/ \(full stream \d+, sizes \d+, takePhoto \d+ ms\)$/);
   await measured(page);
+  await expect(page.locator("#r-meta")).toContainText(/still \d+ ms \(full stream \d+, sizes \d+, takePhoto \d+ ms\)/);
 });
 
 test("Live camera shows only the chain: no video seen, every rim still tracked, the still taken and measured", async () => {

@@ -112,6 +112,8 @@ export interface CameraNote {
   /** The live view's scale against the still's, once measured: 1 when they agree. */
   fov: number | null;
   ms: number;
+  /** Where `ms` went (camera-view.ts StillSteps): shown in debug mode's photo details. */
+  steps?: { full: number; caps: number; take: number };
   /** For a frame: why takePhoto gave no photo, if it was tried. */
   why?: string;
 }
