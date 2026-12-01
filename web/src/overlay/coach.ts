@@ -141,6 +141,7 @@ export class Coach {
 
   update(r: FrameReading): CoachState {
     if (this.done) return (this.state = { ...this.state, pinsFound: r.chain.length, pinsExpected: r.pinsExpected, phase: "captured", arrow: null });
+    const arrowBefore = this.arrow;
     this.arrow = nextArrow(this.arrow, r);
     const base = { pinsFound: r.chain.length, pinsExpected: r.pinsExpected, arrow: this.arrow.shown };
 
@@ -165,6 +166,15 @@ export class Coach {
       return (this.state = { ...base, phase: "steady", problems: [], hold, straighter });
     }
     if (found.length > 0 || stale) {
+      // The chain gone for a moment (a smeared frame in a quick move: the
+      // owner's clip, 2026-12-01, 3-5 spells under PROBLEM_MS): "searching"
+      // waits PROBLEM_MS like any other problem, and what was said, the arrow
+      // with it, stays meanwhile.
+      if (!stale && found.includes("no-chain") && this.state.phase === "adjusting"
+          && r.t - this.since.get("no-chain")! < COACH.PROBLEM_MS) {
+        this.arrow = arrowBefore;
+        return this.state;
+      }
       if (holding && shown[0]) this.breaks[shown[0]] = (this.breaks[shown[0]] ?? 0) + 1;
       this.goodSince = found.length > 0 ? null : r.t;
       const searching = found.includes("no-chain");
