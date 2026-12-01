@@ -53,8 +53,18 @@ export interface Still {
   frameSize: Size;
   /** From the coach's call to the still's bytes. */
   ms: number;
+  /** Where `ms` went, ms (debug mode's photo details): the stream back to the full sensor and
+   * the video at its size (0 when it was full already), the photo sizes read, takePhoto. */
+  steps?: StillSteps;
   /** For a frame: why takePhoto gave no photo ("NotSupportedError: …"), if it was tried. */
   why?: string;
+}
+
+export interface StillSteps { full: number; caps: number; take: number }
+
+/** The steps in words: "full stream 820, sizes 12, takePhoto 1010 ms". */
+export function stillStepsText(s: StillSteps): string {
+  return `full stream ${Math.round(s.full)}, sizes ${Math.round(s.caps)}, takePhoto ${Math.round(s.take)} ms`;
 }
 
 export interface CameraDeps {
@@ -213,6 +223,8 @@ export class CameraView {
   private grab: FrameGrab | null = null;
   /** Looks for the desktop page's pairing code in the frames (camera/qr-scan.ts). */
   private qr: QrScan | null = null;
+  /** The current still's steps (shoot, takePhoto). */
+  private steps: StillSteps = { full: 0, caps: 0, take: 0 };
   /** When a chain was last tracked: no code is looked for until QR_QUIET_MS after. */
   private trackedAt = -Infinity;
   /** Frames the scan for a code was held off by a chain tracked lately (diagnostics). */
@@ -1081,6 +1093,7 @@ export class CameraView {
       // and the still was the 1440×1920 video frame.
       const wasFast = this.fast;
       if (wasFast) await this.fullForStill();
+      this.steps = { full: performance.now() - t0, caps: 0, take: 0 };
       this.stats.takePhotoError = null;
       const photo = await this.takePhoto();
       if (!photo && wasFast) this.deps.fullStream?.(camera);
@@ -1090,7 +1103,7 @@ export class CameraView {
         if (wasFast) await this.checkStill(photo, camera);
         const ext = photo.type === "image/png" ? "png" : "jpg";
         still = { file: new File([photo], `photo-${stamp}.${ext}`, { type: photo.type || "image/jpeg" }), kind: "photo",
-          camera, facing, frameFocal: null, frameChain, frameSize, ms: performance.now() - t0 };
+          camera, facing, frameFocal: null, frameChain, frameSize, ms: performance.now() - t0, steps: this.steps };
       } else {
         const blob = await this.grabFrame();
         // The chain as the live view saw it, in this (possibly larger) frame's pixels.
@@ -1100,7 +1113,7 @@ export class CameraView {
           frameSize: { width: v.videoWidth, height: v.videoHeight }, ms: performance.now() - t0,
           ...(this.stats.takePhotoError ? { why: this.stats.takePhotoError } : {}) };
       }
-      this.stats.still = `${still.kind} ${still.file.size} B in ${Math.round(still.ms)} ms`;
+      this.stats.still = `${still.kind} ${still.file.size} B in ${Math.round(still.ms)} ms` + (still.steps ? ` (${stillStepsText(still.steps)})` : "");
       this.close();
       this.deps.still(still);
     } catch (e) {
@@ -1146,9 +1159,12 @@ export class CameraView {
     const t0 = performance.now();
     try {
       const caps = await within(this.caps, 3000).catch(() => null);
+      const t1 = performance.now();
+      this.steps.caps = t1 - t0;
       const w = caps?.imageWidth?.max, h = caps?.imageHeight?.max;
       // The largest photo size: iPhone's default is 1920×1080 (S2).
       const blob = await within(this.capture.takePhoto(w && h ? { imageWidth: w, imageHeight: h } : undefined), 20_000);
+      this.steps.take = performance.now() - t1;
       this.stats.takePhotoMs = Math.round(performance.now() - t0);
       return blob.size ? blob : null;
     } catch (e) {
