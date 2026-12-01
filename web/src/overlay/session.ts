@@ -124,15 +124,26 @@ export class OverlaySession {
     void this.analyse(blobs, videoWidth, videoHeight, t).finally(() => (this.busy = false));
   }
 
-  private async analyse(blobs: Blob[], width: number, height: number, t: number): Promise<void> {
+  private async analyse(found: Blob[], width: number, height: number, t: number): Promise<void> {
     let analysis: FrameAnalysis = { order: [], gaps: [], tilt_deg: null, link_residual_max_mm: null, tilt_dir: null };
+    let blobs = found;
     if (blobs.length >= 3) {
       const t0 = performance.now();
+      const ask = (b: Blob[]) => this.o.analyse({
+        points: b.map((p) => [p.x, p.y]), diameters: b.map((p) => p.d),
+        width, height, chain: this.o.chain, focal_px: this.o.focalPx(),
+      });
       try {
-        analysis = await this.o.analyse({
-          points: blobs.map((b) => [b.x, b.y]), diameters: blobs.map((b) => b.d),
-          width, height, chain: this.o.chain, focal_px: this.o.focalPx(),
-        });
+        analysis = await ask(blobs);
+        // More pins than the chain has: a look-alike lies about a pitch past an
+        // end. Drop the end that stands out from its neighbours and ask again
+        // (rare, so the second analysis is affordable).
+        for (let k = 0; k < 2 && analysis.order.length + analysis.gaps.length > this.o.chain.n_pins; k++) {
+          const drop = extraEnd(analysis.order, blobs);
+          if (drop === null) break;
+          blobs = blobs.filter((_, i) => i !== drop);
+          analysis = await ask(blobs);
+        }
       } catch {
         return;                 // the worker is loading or restarting: no reading for this frame
       }
@@ -165,6 +176,23 @@ export class OverlaySession {
       this.coach.reset();
     }
   }
+}
+
+/** With more pins ordered than the chain has, the end blob (an index into
+ * `blobs`) that looks least like a pin: the one whose contrast differs more,
+ * as a ratio, from the median of its two neighbours'. A pin's rim stands out
+ * from its link; a look-alike past the end is on the table, and the one the
+ * owner's camera clip showed (2026-12-01) was the end pin's own shadow on the
+ * mat, a dark spot ringed by lighter mat a pitch away: contrast 21-29 against
+ * the rims' 98-170 (experiments/live_view/coach_clip.ts). The still drops an
+ * extra end the same way, by its surround and size (pipeline.py _misfits).
+ * Null with too few pins to judge. */
+export function extraEnd(order: readonly number[], blobs: readonly Blob[]): number | null {
+  if (order.length < 6) return null;
+  const c = (k: number) => Math.max(1, blobs[order[k]!]!.contrast);
+  const odd = (k: number, a: number, b: number) => Math.abs(Math.log(c(k) / ((c(a) + c(b)) / 2)));
+  const n = order.length;
+  return odd(0, 1, 2) >= odd(n - 1, n - 2, n - 3) ? order[0]! : order[n - 1]!;
 }
 
 /** The reading to measure motion from at time `t`: the newest at least
