@@ -31,7 +31,7 @@ import { forgetPairing, hashParam, hashWithout, phoneSecret, secretFromHash } fr
 import { ChainLinkError, hasLink, parseLink } from "../pipeline/chainlink";
 import { calLabel, findChain, forgetChain, linkText, photoCalibration, typedChain, type Calibration } from "./calibration";
 import { LocalStore } from "../relay/store";
-import { CameraView, cameras, type Still } from "./camera-view";
+import { CameraView, cameras, stillStepsText, type Still } from "./camera-view";
 import { curveFrom } from "./curve";
 import { cardCrop, cardSvg, clampBox, curveDrawing, fitBox, stripSvg, type Box } from "./drawings";
 import { TapFilter } from "./taps";
@@ -203,7 +203,7 @@ async function addFiles(files: File[], via: PhotoRecord["via"], still: Still | n
       status: "queued", doc: null, failure: null, pixels: made?.pixels ?? null, preview: made?.previewSize ?? null, autoSend: paired(),
       measuredWith: null, exif, focal,
       camera: still ? { label: still.camera, still: still.kind, frameChain: still.frameChain, frameSize: still.frameSize, fov: null, ms: Math.round(still.ms),
-        ...(still.why ? { why: still.why } : {}) } : null,
+        ...(still.steps ? { steps: still.steps } : {}), ...(still.why ? { why: still.why } : {}) } : null,
     };
     const blobs: Partial<Record<BlobKind, Blob>> = { original: file, preview: made?.preview, thumb: made?.thumb };
     let kept = false;
@@ -791,8 +791,10 @@ function renderResult(): void {
   const via = r.via === "camera" ? (r.camera?.still === "frame" ? `page camera, video frame${r.camera.why ? ` (takePhoto: ${r.camera.why})` : ""}` : "page camera")
     : r.via === "take" ? "system camera" : "library";
   const fov = r.camera?.fov != null ? `live view scale ${r.camera.fov.toFixed(3)}` : "";
+  // How long the still took, and where it went (camera-view.ts StillSteps).
+  const took = r.via === "camera" && r.camera ? `still ${r.camera.ms} ms${r.camera.steps ? ` (${stillStepsText(r.camera.steps)})` : ""}` : "";
   const channel = r.channel && r.channel !== "luma" ? `${CHANNEL_TEXT[r.channel].toLowerCase()} channel` : "";
-  $("r-meta").textContent = [r.name, size, focal, photoChainLabel(r), channel, via, fov].filter(Boolean).join(" · ");
+  $("r-meta").textContent = [r.name, size, focal, photoChainLabel(r), channel, via, fov, took].filter(Boolean).join(" · ");
 
   const v = doc?.view;
   svg.classList.toggle("wait", busy);

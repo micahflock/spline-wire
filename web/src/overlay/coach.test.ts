@@ -38,6 +38,28 @@ describe("coach", () => {
     expect(run(coach, 800, 1100, { chain: part })).toMatchObject({ problems: ["pins-missing"], pinsFound: 9 });
   });
 
+  it("waits PROBLEM_MS before saying the chain is lost, keeping what it said and the arrow", () => {
+    const coach = new Coach();
+    const tilted = { tiltDeg: 40, tiltDir: [0, 1] as Point };
+    const before = run(coach, 0, 1000, tilted);
+    expect(before).toMatchObject({ phase: "adjusting", problems: ["tilted"] });
+    expect(before.arrow).not.toBeNull();
+    // A reading or two without the chain, under PROBLEM_MS: nothing changes.
+    expect(coach.update(reading(1100, { chain: [] }))).toBe(before);
+    expect(coach.update(reading(1200, { chain: [] }))).toBe(before);
+    // The chain back: the arrow was kept, not started again.
+    expect(coach.update(reading(1300, tilted)).arrow).not.toBeNull();
+    // Gone for PROBLEM_MS: searching.
+    run(coach, 1400, 1400 + COACH.PROBLEM_MS - 100, { chain: [] });
+    expect(coach.update(reading(1400 + COACH.PROBLEM_MS, { chain: [] }))).toMatchObject({ phase: "searching", problems: ["no-chain"], arrow: null });
+    // From searching, a reading with no chain says so at once (nothing to keep).
+    const fresh = new Coach();
+    expect(fresh.update(reading(0, { chain: [] })).phase).toBe("searching");
+    // A stall is not ridden out.
+    run(fresh, 100, 500, tilted);
+    expect(fresh.update(reading(500 + COACH.STALE_MS + 1, { chain: [] })).phase).toBe("searching");
+  });
+
   it("starts the hold again after a problem that lasts, and after a stall", () => {
     const coach = new Coach();
     run(coach, 0, 500);
