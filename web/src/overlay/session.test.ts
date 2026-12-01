@@ -3,10 +3,10 @@ import type { FramePoints } from "../core/protocol";
 import { specFromDict } from "../pipeline/chain";
 import { analyse as liveAnalyse } from "../pipeline/live";
 import { motion } from "./reading";
-import { motionBase, OverlaySession, type OverlayView } from "./session";
+import { extraEnd, motionBase, OverlaySession, type OverlayView } from "./session";
 import { SNAP_SPEC, snapScene, VIDEO } from "./snap-frames";
 import { followChain } from "./trace";
-import type { FrameReading, GrayFrame, Point } from "./types";
+import type { Blob, FrameReading, GrayFrame, Point } from "./types";
 
 /** A 640×360 work frame with a 9-pin chain: dark links, light dots, drawn without antialiasing. */
 function workFrame(shift = 0): { frame: GrayFrame; pins: Point[] } {
@@ -159,4 +159,48 @@ it("draws regions round the snap-fit chain at span 0.29, and the trace lands on 
   expect(last.chain.length).toBe(13);
   expect(near(last.chain)).toBeLessThan(0.3);
   expect(near(followChain(last.chain, last.blobs))).toBeLessThan(0.3);
+});
+
+describe("a look-alike a pitch past an end", () => {
+  const blob = (x: number, contrast: number): Blob => ({ x, y: 0, d: 10, contrast, sharpness: 0.9 });
+
+  it("names the end whose contrast stands out from its neighbours'", () => {
+    // The owner's clip (2026-12-01): rims 98-170, the end pin's shadow 21-29.
+    const rims = [147, 149, 169, 170, 167, 163, 164, 163, 162, 131, 104, 106, 150].map((c, k) => blob(10 * k, c));
+    const blobs = [...rims, blob(130, 21)];
+    const order = blobs.map((_, i) => i);
+    expect(extraEnd(order, blobs)).toBe(13);
+    expect(extraEnd([...order].reverse(), blobs)).toBe(13);
+    // A bright look-alike stands out too.
+    expect(extraEnd(order, [blob(-10, 400), ...rims].map((b, i) => ({ ...b, x: 10 * i })))).toBe(0);
+    expect(extraEnd([0, 1, 2, 3, 4], blobs)).toBeNull();                  // too few to judge
+  });
+
+  it("is dropped before the reading: the chain has its own pin count and the right ends", async () => {
+    // workFrame's 9 pins on their links, and a dot on the bare table a pitch past the last.
+    const { frame, pins } = workFrame();
+    const data = frame.data.slice();
+    const [lx, ly] = pins.at(-1)!;
+    for (let y = Math.floor(ly - 11); y <= ly + 11; y++) {
+      for (let x = Math.floor(lx + 60 - 11); x <= lx + 60 + 11; x++) {
+        if (Math.hypot(x - lx - 60, y - ly) <= 11) data[y * frame.width + x] = 200;
+      }
+    }
+    const views: OverlayView[] = [];
+    const asked: number[] = [];
+    const overlay = new OverlaySession({
+      chain, focalPx: () => 1500, show: (v) => views.push(v), capture: async () => {}, autoCapture: false,
+      analyse: (p) => { asked.push(p.points.length); return analyse(p); },
+    });
+    overlay.frame({ ...frame, data }, 1920, 1080, 0);
+    await turn();
+    expect(views.at(-1)!.blobs.length).toBe(10);
+    expect(asked).toEqual([10, 9]);                                       // asked again without it
+    overlay.frame({ ...frame, data }, 1920, 1080, 100);
+    await turn();
+    const shown = views.at(-1)!.chain;
+    expect(shown.length).toBe(9);
+    expect(Math.max(...shown.map((p) => p[0]))).toBeLessThan(3 * (lx + 30));   // video pixels: the look-alike is not on it
+    expect(overlay.coach.current.pinsFound).toBe(9);
+  });
 });
