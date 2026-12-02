@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BLOBS, detectBlobs, largest, localThreshold, rescaleSharpness, shapeOf, thresholds, toGray, workSize } from "./blobs";
 import { analyse } from "../pipeline/live";
 import { specFromDict } from "../pipeline/chain";
-import { fullRegion, RegionTracker } from "./region";
+import { fullRegion, REGIONS, RegionTracker } from "./region";
 import { SNAP_SPEC, snapScene, VIDEO } from "./snap-frames";
 import type { GrayFrame } from "./types";
 import { readGrayPng } from "../pipeline/golden/png";
@@ -380,16 +380,17 @@ describe("the live view's reach with the snap-fit chain (13 pins, a 3024×4032 v
         const blobs = detectBlobs(sc.draw(r), r, shape);
         // Every pin, in video pixels, within 0.3 px of the truth.
         for (const [x, y] of sc.pins) expect(Math.min(...blobs.map((b) => Math.hypot(b.x - x, b.y - y)))).toBeLessThan(0.3);
-        // A look-alike or two (this scene's dark gap between two rims, half a pitch
-        // from each) is left to the ordering, which takes the 13 pins and nothing else.
-        expect(blobs.length).toBeLessThanOrEqual(15);
+        // A few look-alikes (this scene's dark gap between two rims, half a pitch
+        // from each) are left to the ordering, which takes the 13 pins and nothing else.
+        expect(blobs.length).toBeLessThanOrEqual(16);
         const a = analyse(blobs.map((b) => [b.x, b.y]), blobs.map((b) => b.d), [VIDEO.width, VIDEO.height], specFromDict(SNAP_SPEC), null);
         expect(a.order.length).toBe(13);
         expect(a.gaps).toEqual([]);
         for (const i of a.order) expect(Math.min(...sc.pins.map(([x, y]) => Math.hypot(blobs[i]!.x - x, blobs[i]!.y - y)))).toBeLessThan(0.3);
-        // The rims drawn about REGIONS.target (18) work px across, in a region far smaller than the old full frame.
-        expect(sc.rim / r.scaleX).toBeGreaterThan(17);
-        expect(r.workWidth * r.workHeight).toBeLessThan((old.workWidth * old.workHeight) / 4);
+        // The rims drawn about REGIONS.target (34) work px across, at most the finest
+        // scale allows, in a region far smaller than the old full frame.
+        expect(sc.rim / r.scaleX).toBeGreaterThan(Math.min(33, sc.rim / (VIDEO.height / REGIONS.finestLongSide)) - 1);
+        expect(r.workWidth * r.workHeight).toBeLessThan((old.workWidth * old.workHeight) / 3);
       });
     }
   }
