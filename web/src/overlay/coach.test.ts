@@ -60,6 +60,32 @@ describe("coach", () => {
     expect(fresh.update(reading(500 + COACH.STALE_MS + 1, { chain: [] })).phase).toBe("searching");
   });
 
+  it("keeps a passed check to its keep limit when another breaks the hold: no \"Move closer\" after a wobble", () => {
+    // The span between minSpan's keep and enter, as at ~45 cm (the owner's screen recording, 2026-12-02).
+    const between = (COACH.minSpan.keep + COACH.minSpan.enter) / 2;
+    const small = (t: number, change: Partial<FrameReading> = {}) => {
+      const base = reading(t, change);
+      const { span } = extent(base);
+      const k = between / span, [cx, cy] = [960, 540];
+      return { ...base, chain: base.chain.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k] as Point) };
+    };
+    const coach = new Coach();
+    // Seen first from a little nearer: every check passes, the hold starts.
+    for (let t = 0; t <= 300; t += 100) coach.update(reading(t));
+    for (let t = 400; t <= 600; t += 100) expect(coach.update(small(t)).phase).toBe("steady");
+    // A wobble breaks the hold...
+    for (let t = 700; t <= 1000; t += 100) coach.update(small(t, { motion: 3 }));
+    expect(coach.current.problems).toEqual(["moving"]);
+    // ...and once still again, the span that passed still passes: steady, not "too far".
+    expect(coach.update(small(1100))).toMatchObject({ phase: "steady", problems: [] });
+    // A chain first seen that small is still told to come closer.
+    const fresh = new Coach();
+    for (let t = 0; t <= 400; t += 100) fresh.update(small(t));
+    expect(fresh.current.problems).toEqual(["too-far"]);
+    expect(check(small(0), false)).toEqual(["too-far"]);
+    expect(check(small(0), false, new Set(["too-far"]))).toEqual([]);
+  });
+
   it("starts the hold again after a problem that lasts, and after a stall", () => {
     const coach = new Coach();
     run(coach, 0, 500);

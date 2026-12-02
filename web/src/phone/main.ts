@@ -1,5 +1,5 @@
 // The phone page (web-build.md, step 2): take or pick a photo, measure it in
-// the core worker, fix the pins by touch, then copy, share, download or send
+// the core worker, fix the pins by touch, then copy, download or send
 // the curve. The decisions live in the modules beside this one (photos,
 // measurer, settings, send, wording), in src/editor/ and src/photo/ (the
 // photo editor, shared with the desktop page); this file wires them to the page.
@@ -760,6 +760,14 @@ function renderResult(): void {
     t.className = `tag ${tag}`;
     t.textContent = label;
   }
+  // CHECK and FAILED on the card open the expanded view, where the photo's warnings and pins are (the owner, 2026-12-02).
+  const rTag = $("r-tag"), opens = tag === "chk" || tag === "bad";
+  rTag.classList.toggle("opens", opens);
+  if (opens) {
+    rTag.setAttribute("role", "button");
+    rTag.tabIndex = 0;
+    rTag.setAttribute("aria-label", `${label}: open the photo to see why`);
+  } else for (const a of ["role", "tabindex", "aria-label"]) rTag.removeAttribute(a);
   $("r-status").textContent = STATUS_WORDS[r.status];
   $("swap").hidden = failed;
   for (const b of [$<HTMLButtonElement>("swap"), $<HTMLButtonElement>("x-swap")]) b.disabled = gone;
@@ -831,11 +839,9 @@ function renderResult(): void {
   $("warnings").replaceChildren(...(res?.warnings ?? []).map((w) => readWarning(w)).map(item));
   $("notes").replaceChildren(...(res?.notes ?? []).map((n) => readNote(n)).map(item));
 
-  // Settings, This curve: copy, share, send, the files.
+  // Settings, This curve: copy, send, the files.
   const ok = r.status === "done" && !!doc?.ok;
   $<HTMLButtonElement>("copy").disabled = !ok || busy;
-  $("share").hidden = !canShareFiles();
-  $<HTMLButtonElement>("share").disabled = !ok || busy;
   renderSend(r, ok && !busy);
   $("downloads").replaceChildren(...(ok ? DOWNLOADS.map(([kind, label]) => {
     const b = el("button", { type: "button", className: "btn", textContent: label });
@@ -1073,6 +1079,17 @@ function closeExpanded(fromHistory = false, animate = true): void {
 }
 
 $("expand").onclick = openExpanded;
+$("r-tag").onclick = (e) => {
+  if (!$("r-tag").classList.contains("opens")) return;
+  e.stopPropagation();
+  openExpanded();
+};
+$("r-tag").onkeydown = (e) => {
+  if ($("r-tag").classList.contains("opens") && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    openExpanded();
+  }
+};
 $("collapse").onclick = () => closeExpanded();
 addEventListener("popstate", (e: PopStateEvent) => {
   if (expanded && !history_.state?.expanded) closeExpanded(true, !e.hasUAVisualTransition);
@@ -1081,7 +1098,7 @@ addEventListener("keydown", (e: KeyboardEvent) => {
   if (e.key === "Escape" && expanded && !renaming && !cameraView.isOpen) closeExpanded();
 });
 
-// ---- copy, share, download ----
+// ---- copy, download ----
 
 type Outputs = Commands["outputs"]["result"];
 /** A photo's output files as kept beside it (photos.ts "outputs"), with the measurement they are of. */
@@ -1173,14 +1190,6 @@ async function copyText(text: string): Promise<void> {
   if (!done) throw new Error("this browser doesn't allow it here");
 }
 
-function canShareFiles(): boolean {
-  try {
-    return typeof navigator.share === "function" && !!navigator.canShare?.({ files: [new File(["x"], "x.csv", { type: "text/csv" })] });
-  } catch {
-    return false;
-  }
-}
-
 const TYPES: Partial<Record<OutputKind, string>> = {
   dxf: "application/dxf", svg: "image/svg+xml", csv: "text/csv", json: "application/json", fusion_csv: "text/csv",
 };
@@ -1194,23 +1203,6 @@ function fileName(id: string, out: Outputs, kind: OutputKind): string {
 function fileOf(id: string, out: Outputs, kind: OutputKind): File {
   return new File([out.files[kind]], fileName(id, out, kind), { type: TYPES[kind] ?? "text/plain" });
 }
-
-$("share").onclick = async () => {
-  const id = selected;
-  if (!id) return;
-  try {
-    const out = await outputsOf(id);
-    // Not every phone shares every file type (Chrome on Android refuses .dxf):
-    // try the DXF with the CSV, then the CSV alone.
-    const tries = [[fileOf(id, out, "csv"), fileOf(id, out, "dxf")], [fileOf(id, out, "csv")]];
-    const files = tries.find((f) => navigator.canShare?.({ files: f }));
-    if (!files) throw new Error("this phone can't share these files; use the downloads");
-    const r = records.get(id);
-    await navigator.share({ files, title: r ? displayName(r) : "Curve" });
-  } catch (e) {
-    if ((e as Error).name !== "AbortError") toast(`Couldn't share: ${(e as Error).message}`);
-  }
-};
 
 async function download(id: string, kind: OutputKind): Promise<void> {
   try {
