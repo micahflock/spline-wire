@@ -518,7 +518,10 @@ test("an error is shown as is, and the photo can still be fixed by hand", async 
   await expect(page.locator("#swap")).toBeHidden();       // nothing to swap on a failed curve
   await expect(item.locator(".dot.bad")).toHaveCount(1);
   await page.screenshot({ path: path.join(SHOTS, "error-light.png"), fullPage: true });
-  await expand();
+  // FAILED on the card opens the expanded view, as the expand key does.
+  await expect(page.getByRole("button", { name: "FAILED: open the photo to see why" })).toBeVisible();
+  await page.locator("#r-tag").tap();
+  await expect(page.locator("#xv")).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy points" })).toBeDisabled();
   await expect(page.locator("#xv")).toHaveClass(/\bbad\b/);
   await expect(page.locator("#overlay .ov-unused").first()).toBeVisible();
