@@ -185,11 +185,11 @@ describe("regions", { timeout: 120_000 }, () => {
     const t = new RegionTracker(RING, 13);
     t.next(VW, VH);
     const pins: Point[] = Array.from({ length: 13 }, (_, k) => [1000 + 60 * k, 2000] as Point);
-    t.chainFound(pins, Array(13).fill(40), 0);
+    t.chainFound(pins, Array(13).fill(80), 0);
     const a = t.next(VW, VH);
-    t.chainFound(pins, Array(13).fill(44), 0);           // 10% larger: the same scale
+    t.chainFound(pins, Array(13).fill(88), 0);           // 10% larger: the same scale
     expect(t.next(VW, VH).scaleX).toBeCloseTo(a.scaleX, 2);
-    t.chainFound(pins, Array(13).fill(60), 0);           // 50% larger: coarser
+    t.chainFound(pins, Array(13).fill(120), 0);          // 50% larger: coarser
     expect(t.next(VW, VH).scaleX).toBeGreaterThan(a.scaleX * 1.3);
     expect(t.next(1080, 1920).kind).toBe("full");          // another camera: no chain yet
   });

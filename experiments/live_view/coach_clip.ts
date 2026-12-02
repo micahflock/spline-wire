@@ -18,7 +18,8 @@
 //   ffmpeg -v error -i CLIP.mov -f rawvideo -pix_fmt gray - | node ../out/live_view/coach_clip.mjs 1080 1920 30 [--focal estimate|PX] [--pitch 12.94]
 import { detectBlobs, shapeOf } from "../../web/src/overlay/blobs.ts";
 import { COACH } from "../../web/src/overlay/coach.ts";
-import { OverlaySession } from "../../web/src/overlay/session.ts";
+import { FAINT, OverlaySession, withoutFaint } from "../../web/src/overlay/session.ts";
+import { REGIONS } from "../../web/src/overlay/region.ts";
 import { analyse } from "../../web/src/pipeline/live.ts";
 import { rectifyChain } from "../../web/src/pipeline/rectify.ts";
 import { specFromDict } from "../../web/src/pipeline/chain.ts";
@@ -27,7 +28,7 @@ import type { CoachState, FrameReading, GrayFrame, Point } from "../../web/src/o
 const [W, H, FPS] = process.argv.slice(2, 5).map(Number) as [number, number, number];
 const opt = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
 const pitch = Number(opt("--pitch") ?? 12.94);
-const SNAP = { pitch_mm: pitch, half_width_mm: 4.44, fiducial: "ring", fiducial_mm: 8.79, ring_inner_mm: 7.07, n_pins: 13, max_bend_deg: 110, contact: "round" };
+const SNAP = { pitch_mm: pitch, half_width_mm: 4.44, fiducial: "ring", fiducial_mm: 8.79, ring_inner_mm: 7.07, n_pins: Number(opt("--pins") ?? 13), max_bend_deg: 110, contact: "round" };
 const spec = specFromDict(SNAP);
 
 /** The rectangle (sx, sy, sw, sh) of `src` drawn at dw × dh: by area when smaller, bilinear when larger. */
@@ -83,7 +84,7 @@ if (fArg === "estimate") {
     const work = draw(f, 0, 0, W, H, Math.round(W / s), Math.round(H / s));
     const blobs = detectBlobs(work, s, shapeOf(SNAP));
     const a = analyse(blobs.map((b) => [b.x, b.y]), blobs.map((b) => b.d), [W, H], spec, null);
-    if (a.order.length !== 13 || a.gaps.length) continue;
+    if (a.order.length !== spec.n_pins || a.gaps.length) continue;
     try {
       const pts = a.order.map((i) => [blobs[i]!.x, blobs[i]!.y] as [number, number]);
       const links = pts.slice(1).map((_, i) => [i, i + 1] as [number, number]);
@@ -99,17 +100,27 @@ if (fArg === "estimate") {
 } else focal = Number(fArg);
 
 const latency = Number(opt("--latency") ?? 3);
+if (opt("--faint") !== undefined) FAINT.ratio = Number(opt("--faint"));
+if (opt("--target") !== undefined) REGIONS.target.ring = Number(opt("--target"));
+console.log(`tracked rims drawn ${REGIONS.target.ring} work px across`);
+console.log(`faint blobs left out below ${FAINT.ratio} of the pins' contrast`);
 let frameNo = 0;
+const asked: { k: number; p: import("../../web/src/core/protocol.ts").FramePoints; a: ReturnType<typeof analyse> }[] = [];
 const shown: import("../../web/src/overlay/types.ts").Blob[][] = [];
 const pending: { due: number; done: () => void }[] = [];
 const readings: (FrameReading | null)[] = [];
 const oracle: number[] = [];
+const stray: number[] = [];
+let wrongReadings = 0;
+let trackPx = 0, trackN = 0, trackMax = 0;
 let lastState: CoachState | null = null;
 const session = new OverlaySession({
   chain: spec, focalPx: () => focal,
   // The answer arrives `--latency` frames later (the phone's worker takes tens of ms a frame).
   analyse: (p) => {
     const a = analyse(p.points, p.diameters, [p.width, p.height], p.chain, p.focal_px);
+    asked.push({ k: frameNo, p, a });
+    if (asked.length > 6) asked.shift();
     return new Promise((ok) => pending.push({ due: frameNo + latency, done: () => ok(a) }));
   },
   show: (v) => { shown.push(v.blobs); if (shown.length > 8) shown.shift(); },
@@ -126,13 +137,14 @@ const spanOf = (chain: Point[]) => {
   return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / Math.min(W, H);
 };
 const fmt = (v: number | null | undefined, d = 1) => (v === null || v === undefined ? "  -" : v.toFixed(d));
-console.log("  t s  region tracked full | pins tilt  span  motion sharp | coach");
+console.log("  t s  region tracked full stray | pins tilt  span  motion sharp | coach");
 const rows: { full: number; t: number; tracked: number; pins: number; phase: string; problems: string[]; capture: boolean }[] = [];
 let captures = 0;
 for (let k = 0; k < all.length; k++) {
   const t = (k * 1000) / FPS;
   const r = session.region(W, H);
   const work = draw(all[k]!, r.x, r.y, r.width, r.height, r.workWidth, r.workHeight);
+  if (r.kind === "track") { trackPx += r.workWidth * r.workHeight; trackN++; trackMax = Math.max(trackMax, r.workWidth * r.workHeight); }
   reading = null;
   frameNo = k;
   for (const p of pending.filter((q) => q.due <= k)) p.done();
@@ -144,27 +156,49 @@ for (let k = 0; k < all.length; k++) {
   const rd = reading as FrameReading | null;
   readings.push(rd);
   // What the whole frame read at full resolution holds: the most any region could find.
-  const full = detectBlobs(all[k]!, 1, shapeOf(SNAP));
+  // Strictly: only blobs at least half as contrasted as the strongest pins'.
+  const full = withoutFaint(detectBlobs(all[k]!, 1, shapeOf(SNAP)), spec.n_pins, 0.5);
   const fa = analyse(full.map((b) => [b.x, b.y]), full.map((b) => b.d), [W, H], spec, focal);
   oracle.push(fa.order.length);
+  // Look-alikes: this frame's blobs away from the chain's pins (as the full-resolution frame orders them,
+  // when it orders the whole chain), and pins of the reading that are not the chain's.
+  const truth = fa.order.length >= spec.n_pins ? fa.order.map((i) => full[i]!) : null;
+  const linkPx = truth ? Math.hypot(truth[1]!.x - truth[0]!.x, truth[1]!.y - truth[0]!.y) : 0;
+  const off = (x: number, y: number) => !!truth && Math.min(...truth.map((b) => Math.hypot(b.x - x, b.y - y))) > 0.4 * linkPx;
+  const frameBlobs = shown.at(-1) ?? [];
+  stray.push(truth ? frameBlobs.filter((b) => off(b.x, b.y)).length : -1);
   const capture = rd !== null && s?.phase === "capture";
+  const wrong = rd ? (rd as FrameReading).chain.filter(([x, y]) => off(x, y)).length : 0;
+  if (wrong) wrongReadings++;
+  if (process.env.DUMP_WRONG && (wrong || (truth && (rd as FrameReading | null)?.chain.length === spec.n_pins - 1))) {
+    const r2 = rd as FrameReading;
+    console.log(`  frame ${k}: reading ${r2.chain.map(([x, y]) => `${x.toFixed(0)},${y.toFixed(0)}${off(x, y) ? "*" : ""}`).join(" ")}`);
+    console.log(`  frame ${k}: truth ${truth!.map((b) => `${b.x.toFixed(0)},${b.y.toFixed(0)}`).join(" ")}`);
+    const notRead = truth!.filter((b) => !r2.chain.some(([x, y]) => Math.hypot(b.x - x, b.y - y) < 0.4 * linkPx));
+    console.log(`  frame ${k}: not read ${notRead.map((b) => { const near = [...frameBlobs].sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0]; return `${b.x.toFixed(0)},${b.y.toFixed(0)} (full res d${b.d.toFixed(0)} c${b.contrast.toFixed(0)}; nearest blob this frame ${near ? `${Math.hypot(near.x - b.x, near.y - b.y).toFixed(0)} px away, d${near.d.toFixed(0)} c${near.contrast.toFixed(0)}` : "none"})`; }).join(" | ")}`);
+    if (process.env.DUMP_ASK) for (const q of asked.filter((q) => q.k >= k - latency)) console.log(`  frame ${k}: asked at ${q.k}: ${JSON.stringify({ points: q.p.points.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]), d: q.p.diameters.map((d) => Math.round(d * 10) / 10), order: q.a.order, gaps: q.a.gaps })}`);
+    console.log(`  frame ${k}: stray ${frameBlobs.filter((b) => off(b.x, b.y)).map((b) => `${b.x.toFixed(0)},${b.y.toFixed(0)} d${b.d.toFixed(0)} c${b.contrast.toFixed(0)}`).join(" | ")}`);
+  }
   if (rd && rd.chain.length > spec.n_pins) {
     const of = (x: number, y: number) => shown.flat().find((b) => b.x === x && b.y === y);
     console.log(`  ${rd.chain.length} pins: ${rd.chain.map(([x, y]) => { const b = of(x, y); return `${x.toFixed(0)},${y.toFixed(0)}${b ? ` d${b.d.toFixed(0)} c${(b.contrast ?? 0).toFixed(0)}` : ""}`; }).join(" | ")}`);
   }
   if (capture) captures++;
   rows.push({ full: oracle[k]!, t, tracked: session.trackedPins, pins: rd ? rd.chain.length : -1, phase: s?.phase ?? "-", problems: s?.problems ?? [], capture });
-  console.log(`${(t / 1000).toFixed(2).padStart(5)}  ${r.kind.padEnd(5)} ${String(session.trackedPins).padStart(4)} ${String(oracle[k]).padStart(3)} | ` +
+  console.log(`${(t / 1000).toFixed(2).padStart(5)}  ${r.kind.padEnd(5)} ${String(session.trackedPins).padStart(4)} ${String(oracle[k]).padStart(3)} ${String(stray[k]).padStart(3)}${wrong ? ` WRONG ${wrong}` : ""} | ` +
     (rd ? `${String(rd.chain.length).padStart(4)} ${fmt(rd.tiltDeg).padStart(4)} ${fmt(spanOf(rd.chain), 2).padStart(5)} ${fmt(rd.motion, 2).padStart(6)} ${fmt(rd.sharpness, 2).padStart(5)}` : "   (no reading)                  ") +
     ` | ${s ? `${s.phase}${s.problems.length ? " " + s.problems.join(",") : ""}${s.phase === "steady" ? ` hold ${s.hold.toFixed(2)}` : ""}${s.arrow ? ` arrow ${s.arrow.tiltDeg.toFixed(0)}°` : ""}${s.straighter ? " straighter" : ""}` : "-"}`);
 }
-console.log(`\nper second: frames whose whole frame at full resolution orders 13 pins, frames tracking 13 pins, readings with 13, phases (frames), shots it would take (autoCapture)`);
+console.log(`\nper second: frames whose whole frame at full resolution orders every pin, frames tracking every pin, readings with every pin, phases (frames), shots it would take (autoCapture)`);
 for (let sec = 0; sec * 1000 < (all.length * 1000) / FPS; sec++) {
   const rs = rows.filter((r) => r.t >= sec * 1000 && r.t < (sec + 1) * 1000);
   const count = (p: (r: typeof rs[number]) => boolean) => rs.filter(p).length;
   const phases = new Map<string, number>();
   for (const r of rs) { const key = r.phase + (r.problems.length ? `(${r.problems[0]})` : ""); phases.set(key, (phases.get(key) ?? 0) + 1); }
-  console.log(`${sec}-${sec + 1} s  full frame 13: ${count((r) => r.full >= 13)}  tracked 13: ${count((r) => r.tracked === 13)}/${rs.length}  read 13: ${count((r) => r.pins === 13)}  ` +
+  console.log(`${sec}-${sec + 1} s  full frame all: ${count((r) => r.full >= spec.n_pins)}  tracked all: ${count((r) => r.tracked === spec.n_pins)}/${rs.length}  read all: ${count((r) => r.pins === spec.n_pins)}  ` +
     [...phases].map(([k, v]) => `${k} ${v}`).join(", ") + `  shots ${count((r) => r.capture)}`);
 }
+const st = stray.filter((v) => v >= 0);
+console.log(`\nlook-alikes (blobs off the chain) per frame, frames where the chain is known: median ${[...st].sort((a, b) => a - b)[st.length >> 1] ?? "-"}, max ${Math.max(...st)}; readings with a pin off the chain: ${wrongReadings}`);
+console.log(`tracked regions: mean ${(trackPx / Math.max(1, trackN) / 1e6).toFixed(2)} MP, max ${(trackMax / 1e6).toFixed(2)} MP of work pixels`);
 console.log(`\nshots (hold of ${COACH.HOLD_MS} ms completed): ${captures}`);
