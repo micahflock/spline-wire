@@ -760,6 +760,14 @@ function renderResult(): void {
     t.className = `tag ${tag}`;
     t.textContent = label;
   }
+  // CHECK and FAILED on the card open the expanded view, where the photo's warnings and pins are (the owner, 2026-12-02).
+  const rTag = $("r-tag"), opens = tag === "chk" || tag === "bad";
+  rTag.classList.toggle("opens", opens);
+  if (opens) {
+    rTag.setAttribute("role", "button");
+    rTag.tabIndex = 0;
+    rTag.setAttribute("aria-label", `${label}: open the photo to see why`);
+  } else for (const a of ["role", "tabindex", "aria-label"]) rTag.removeAttribute(a);
   $("r-status").textContent = STATUS_WORDS[r.status];
   $("swap").hidden = failed;
   for (const b of [$<HTMLButtonElement>("swap"), $<HTMLButtonElement>("x-swap")]) b.disabled = gone;
@@ -1073,6 +1081,17 @@ function closeExpanded(fromHistory = false, animate = true): void {
 }
 
 $("expand").onclick = openExpanded;
+$("r-tag").onclick = (e) => {
+  if (!$("r-tag").classList.contains("opens")) return;
+  e.stopPropagation();
+  openExpanded();
+};
+$("r-tag").onkeydown = (e) => {
+  if ($("r-tag").classList.contains("opens") && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    openExpanded();
+  }
+};
 $("collapse").onclick = () => closeExpanded();
 addEventListener("popstate", (e: PopStateEvent) => {
   if (expanded && !history_.state?.expanded) closeExpanded(true, !e.hasUAVisualTransition);
