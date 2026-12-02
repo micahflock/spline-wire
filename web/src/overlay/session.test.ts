@@ -3,7 +3,7 @@ import type { FramePoints } from "../core/protocol";
 import { specFromDict } from "../pipeline/chain";
 import { analyse as liveAnalyse } from "../pipeline/live";
 import { motion } from "./reading";
-import { extraEnd, motionBase, OverlaySession, type OverlayView } from "./session";
+import { extraEnd, FAINT, motionBase, OverlaySession, withoutFaint, type OverlayView } from "./session";
 import { SNAP_SPEC, snapScene, VIDEO } from "./snap-frames";
 import { followChain } from "./trace";
 import type { Blob, FrameReading, GrayFrame, Point } from "./types";
@@ -202,5 +202,25 @@ describe("a look-alike a pitch past an end", () => {
     expect(shown.length).toBe(9);
     expect(Math.max(...shown.map((p) => p[0]))).toBeLessThan(3 * (lx + 30));   // video pixels: the look-alike is not on it
     expect(overlay.coach.current.pinsFound).toBe(9);
+  });
+});
+
+describe("faint look-alikes", () => {
+  const blob = (x: number, contrast: number, d = 45): Blob => ({ x, y: 0, d, contrast, sharpness: 0.9 });
+
+  it("leaves out blobs much fainter than the chain's rims, relative to them", () => {
+    // The owner's 14-pin clip on a mat printed with arcs (2026-12-02): rims 100-200, the arcs under 30.
+    const rims = Array.from({ length: 14 }, (_, k) => blob(50 * k, 110 + 6 * k));
+    const arcs = [blob(10, 18, 140), blob(30, 25, 220), blob(60, 29, 110)];
+    expect(withoutFaint([...rims, ...arcs], 14)).toEqual(rims);
+    // A dim scene, a dark chain: the same blobs at a third of the contrast keep their rims.
+    const dim = (b: Blob) => ({ ...b, contrast: b.contrast / 3 });
+    expect(withoutFaint([...rims, ...arcs].map(dim), 14)).toEqual(rims.map(dim));
+    // Rims that differ (far ones fainter, as on the dotted mat: 40-200) are all kept.
+    const mixed = [40, 55, 70, 90, 120, 150, 170, 200, 160, 140, 130, 110, 100].map((c, k) => blob(50 * k, c));
+    expect(withoutFaint(mixed, 13)).toEqual(mixed);
+    expect(withoutFaint(arcs.slice(0, 2), 14)).toHaveLength(2);         // too few to judge
+    expect(withoutFaint([...rims, ...arcs], 14, 0)).toHaveLength(17);    // 0: every blob
+    expect(FAINT.ratio).toBe(0.3);
   });
 });

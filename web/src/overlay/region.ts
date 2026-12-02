@@ -55,9 +55,13 @@ export const REGIONS = {
   /** The finest a tracked region is drawn, as the long side of the whole frame at that scale. */
   finestLongSide: 2016,
   /** A tracked fiducial's outer diameter in work pixels. Snap-fit rims are all
-   * found from ~14.5 px (experiments/live_view/regions.ts: 13 of 13 at 14.3-14.9 px,
-   * 9 of 13 at 13.1-13.7): 18 leaves a fifth to spare. Dots from ~10 px (coach.ts). */
-  target: { ring: 18, dot: 12 },
+   * found from ~14.5 px on clean renders (experiments/live_view/regions.ts: 13 of
+   * 13 at 14.3-14.9 px, 9 of 13 at 13.1-13.7), but a real rim's white line is
+   * soft: on the owner's Camera app clip of the 14-pin chain (2026-12-02,
+   * experiments/live_view/coach_clip.ts) rims ~43 video px across drawn at ~27 px
+   * lost one in 9 readings (27 of 247 one pin short, no hold completed); at 34 px,
+   * 1 (three holds). The line is then ~3.3 px. Dots from ~10 px (coach.ts). */
+  target: { ring: 34, dot: 12 },
   /** The scale is kept while the target scale is within this factor of it. */
   hysteresis: 1.25,
   /** Margin round the tracked pins, in links, plus one for each pin not seen. */
