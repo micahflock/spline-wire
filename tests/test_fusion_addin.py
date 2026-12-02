@@ -106,6 +106,20 @@ class Controls:
         return control
 
 
+class ToolbarPanels:
+    """A toolbar tab's panels: the add-in adds its own."""
+    def __init__(self):
+        self.items = {}
+
+    def itemById(self, pid):
+        return self.items.get(pid)
+
+    def add(self, pid, name):
+        panel = types.SimpleNamespace(id=pid, name=name, controls=Controls(), deleteMe=lambda: self.items.pop(pid))
+        self.items[pid] = panel
+        return panel
+
+
 class SelectionInput:
     def __init__(self, chosen):
         self.filters, self.limits, self._chosen = [], None, chosen
@@ -131,9 +145,9 @@ class CommandDefinitions:
     def itemById(self, cid):
         return self.items.get(cid)
 
-    def addButtonDefinition(self, cid, name, tooltip):
+    def addButtonDefinition(self, cid, name, tooltip, resources=""):
         defs = self
-        cmd = types.SimpleNamespace(id=cid, name=name, commandCreated=Event(), runs=[])
+        cmd = types.SimpleNamespace(id=cid, name=name, resources=resources, commandCreated=Event(), runs=[])
 
         def execute():
             inputs = []
@@ -178,13 +192,16 @@ class Palettes:
         return self.items[pid]
 
 
-def fake_fusion(monkeypatch, panel_ids):
-    """Install a fake `adsk` and return (app, panels)."""
+def fake_fusion(monkeypatch, panel_ids, tab_ids=("SolidTab", "SketchTab")):
+    """Install a fake `adsk` and return (app, panels). The Design workspace's tabs are ui.tabs."""
     panels = {pid: types.SimpleNamespace(controls=Controls()) for pid in panel_ids}
+    tabs = {tid: types.SimpleNamespace(toolbarPanels=ToolbarPanels()) for tid in tab_ids}
+    design = types.SimpleNamespace(toolbarTabs=types.SimpleNamespace(itemById=tabs.get))
     dialog = {}
     ui = types.SimpleNamespace(
         commandDefinitions=CommandDefinitions(dialog), palettes=Palettes(), workspaceActivated=Event(),
-        allToolbarPanels=types.SimpleNamespace(itemById=panels.get), messages=[],
+        allToolbarPanels=types.SimpleNamespace(itemById=panels.get), messages=[], tabs=tabs,
+        workspaces=types.SimpleNamespace(itemById=lambda wid: design if wid == "FusionSolidEnvironment" else None),
     )
     ui.messageBox = lambda *a: ui.messages.append(a[0])
     app = types.SimpleNamespace(userInterface=ui, activeProduct=FakeDesign(), activeEditObject=None,
@@ -225,10 +242,10 @@ def _import(package, module):
 
 @pytest.fixture
 def addin(monkeypatch):
-    app, panels = fake_fusion(monkeypatch, ["SketchCreatePanel", "InsertPanel"])
+    app, panels = fake_fusion(monkeypatch, ["InsertPanel", "SolidCreatePanel", "SketchCreatePanel"])
     module = _import("SplineWire", "SplineWire")
     yield module, app, panels
-    module.palette.stop(app, list(panels))            # the palette module's state lives across tests otherwise
+    module.palette.stop(app)            # the palette module's state lives across tests otherwise
 
 
 TABLE = "x_mm\ty_mm\n0.0000\t0.0000\n10.0000\t5.0000\n20.0000\t3.0000\n"
@@ -267,16 +284,46 @@ def test_bad_clipboard_or_no_design_is_a_friendly_error(addin):
         module.paste_points(app, TABLE)
 
 
-def test_run_adds_promoted_buttons_and_stop_removes_them(addin):
+def test_run_puts_the_logo_on_the_solid_and_sketch_toolbars_and_paste_in_the_insert_menu(addin):
     module, app, panels = addin
     module.run({})
-    assert app.userInterface.messages == []
-    for panel in panels.values():
-        control = panel.controls.itemById(module.CMD_ID)
-        assert control is not None and control.isPromoted
+    ui = app.userInterface
+    assert ui.messages == []
+    for tab_id, panel_id in module.toolbar.TABS.items():
+        panel = ui.tabs[tab_id].toolbarPanels.itemById(panel_id)
+        assert panel.name == "Spline Wire"
+        assert panel.controls.itemById(module.palette.SHOW_ID).isPromoted        # the logo, on the toolbar
+        assert not panel.controls.itemById(module.CMD_ID).isPromoted             # paste, in its dropdown
+    paste = panels["InsertPanel"].controls.itemById(module.CMD_ID)
+    assert paste is not None and not paste.isPromoted                            # in the Insert menu
+    assert ui.commandDefinitions.itemById(module.CMD_ID).name == "Paste from Spline Wire"
+    assert panels["SketchCreatePanel"].controls.items == {} and panels["SolidCreatePanel"].controls.items == {}
     module.stop({})
-    assert all(p.controls.itemById(module.CMD_ID) is None for p in panels.values())
-    assert app.userInterface.commandDefinitions.itemById(module.CMD_ID) is None
+    assert all(t.toolbarPanels.items == {} for t in ui.tabs.values())
+    assert all(p.controls.items == {} for p in panels.values())
+    assert ui.commandDefinitions.items == {}
+
+
+def test_both_buttons_have_icons_for_every_size_and_theme(addin):
+    module, app, _ = addin
+    module.run({})
+    defs = app.userInterface.commandDefinitions
+    for cid in (module.palette.SHOW_ID, module.CMD_ID):
+        names = {f.name for f in Path(defs.itemById(cid).resources).iterdir()}
+        assert {f"{n}x{n}{theme}{scale}.png" for n in (16, 32, 64) for theme in ("", "-dark")
+                for scale in ("", "@2x")} <= names
+
+
+def test_without_the_solid_and_sketch_tabs_the_logo_goes_on_the_create_panels(monkeypatch):
+    app, panels = fake_fusion(monkeypatch, ["InsertPanel", "SolidCreatePanel", "SketchCreatePanel"], tab_ids=())
+    module = _import("SplineWire", "SplineWire")
+    module.run({})
+    for panel_id in ("SolidCreatePanel", "SketchCreatePanel"):
+        assert panels[panel_id].controls.itemById(module.palette.SHOW_ID).isPromoted
+    assert panels["InsertPanel"].controls.itemById(module.CMD_ID) is not None
+    module.stop({})
+    assert all(p.controls.items == {} for p in panels.values())
+    assert app.userInterface.commandDefinitions.items == {}
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -333,7 +380,7 @@ def test_copied_table_round_trips_through_the_addin_parser():
     np.testing.assert_allclose(curvedata.parse_points(points_tsv(pts)), pts, atol=1e-4)
 
 
-# --- Add from phone (fusion/SplineWire/palette.py, docs/fusion-palette.md) -----------------------
+# --- the palette (fusion/SplineWire/palette.py, docs/fusion-palette.md) -----------------------
 
 FUSION_PAGE = Path(__file__).parent.parent / "web" / "src" / "desktop" / "fusion.ts"
 CURVE = '{"v": 1, "id": "0mi4x2-ab12", "photo": "IMG_0042.jpg", "points_mm": [[0, 0], [10, 5], [20, 3]], "how": "%s"}'
@@ -341,7 +388,7 @@ CURVE = '{"v": 1, "id": "0mi4x2-ab12", "photo": "IMG_0042.jpg", "points_mm": [[0
 
 @pytest.fixture
 def phone(addin):
-    """The add-in started, with its palette shown by Add from phone."""
+    """The add-in started, with its palette shown by the logo button."""
     module, app, panels = addin
     module.run({})
     app.userInterface.commandDefinitions.itemById(module.palette.SHOW_ID).execute()
@@ -361,21 +408,20 @@ def _pushed(app, palette_id="SplineWirePhone"):
     return [(a, json.loads(d)) for a, d in app.userInterface.palettes.itemById(palette_id).sent]
 
 
-def test_run_adds_add_from_phone_beside_paste_points_and_stop_removes_everything(addin):
+def test_the_palette_waits_for_the_logo_button_and_stop_removes_everything(addin):
     module, app, panels = addin
     module.run({})
     ui = app.userInterface
     assert ui.messages == []
-    for panel in panels.values():
-        assert panel.controls.itemById(module.palette.SHOW_ID).isPromoted
     assert ui.palettes.items == {}                       # the palette waits for the button
     ui.commandDefinitions.itemById(module.palette.SHOW_ID).execute()
     module.stop({})
     assert ui.palettes.items == {} and app.custom == {} and ui.commandDefinitions.items == {}
     assert all(p.controls.items == {} for p in panels.values()) and ui.workspaceActivated.handlers == []
+    assert all(t.toolbarPanels.items == {} for t in ui.tabs.values())
 
 
-def test_add_from_phone_shows_the_hosted_page_and_toggles_it(phone):
+def test_the_logo_button_shows_the_hosted_page_and_toggles_it(phone):
     palette, app, _ = phone
     ui = app.userInterface
     shown = ui.palettes.itemById(palette.PALETTE_ID)
@@ -552,7 +598,7 @@ def test_the_palette_comes_back_after_a_workspace_switch_deletes_it(phone):
     assert not ui.palettes.itemById(palette.PALETTE_ID).isVisible
 
 
-def test_no_palette_before_add_from_phone_is_pressed(addin):
+def test_no_palette_before_the_logo_button_is_pressed(addin):
     module, app, _ = addin
     module.run({})
     app.userInterface.workspaceActivated.fire()

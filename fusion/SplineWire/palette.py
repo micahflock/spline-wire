@@ -1,4 +1,4 @@
-"""Add from phone: curves measured on a paired phone go straight into a sketch (docs/fusion-palette.md).
+"""The Spline Wire palette (the logo button): curves measured on a paired phone go straight into a sketch (docs/fusion-palette.md).
 
 A palette loads the website's desktop page in its ?fusion mode from PAGE_URL. It must be the
 https page: a local file sends Origin null, which the relay refuses. The page pairs with the phone,
@@ -25,13 +25,13 @@ import traceback
 import adsk.core
 import adsk.fusion
 
-from . import curvedata, sketch
+from . import curvedata, sketch, toolbar
 
-VERSION = "0.3.0"          # the manifest's; the page shows it
+VERSION = "0.4.0"          # the manifest's; the page shows it
 PAGE_URL = "https://micahflock.github.io/spline-wire/?fusion"
 PALETTE_ID, PALETTE_NAME = "SplineWirePhone", "Spline Wire"
-SHOW_ID, SHOW_NAME = "SplineWireAddFromPhone", "Add from phone"
-SHOW_TOOLTIP = ("Show or hide the Spline Wire palette. Pair a phone there once; curves measured on it "
+SHOW_ID, SHOW_NAME = "SplineWireAddFromPhone", "Spline Wire"     # the id from when it was Add from phone
+SHOW_TOOLTIP = ("Show or hide the Spline Wire panel. Pair a phone there once; curves measured on it "
                 "then go into the sketch being edited.")
 INTO_ID, NEW_ID = "SplineWireInsertIntoSketch", "SplineWireInsertNewSketch"
 EVENT_ID = "SplineWireInsertCurve"
@@ -54,30 +54,30 @@ def _app():
 
 # --- starting and stopping ----------------------------------------------------------------
 
-def start(app, panels):
-    """Add the Add from phone button to `panels` and the insert commands; the palette opens on the button."""
+def start(app):
+    """Make the logo button's command (it opens the palette; toolbar.py puts it on the toolbars)
+    and the insert commands. Returns the button's command definition."""
     ui = app.userInterface
     defs = ui.commandDefinitions
-    show = defs.itemById(SHOW_ID) or defs.addButtonDefinition(SHOW_ID, SHOW_NAME, SHOW_TOOLTIP)
+    show = defs.itemById(SHOW_ID) or defs.addButtonDefinition(SHOW_ID, SHOW_NAME, SHOW_TOOLTIP,
+                                                                    toolbar.icons("SplineWire"))
     _on(show.commandCreated, adsk.core.CommandCreatedEventHandler, lambda a: _on(
         a.command.execute, adsk.core.CommandEventHandler, lambda _: toggle(_app()), _fresh()))
     for cid, name, created in ((INTO_ID, "Insert the curve from the phone", _into_created),
                                (NEW_ID, "Insert the curve from the phone", _new_created)):
         cmd = defs.itemById(cid) or defs.addButtonDefinition(cid, name, "")
         _on(cmd.commandCreated, adsk.core.CommandCreatedEventHandler, created)
-    for panel_id in panels:
-        panel = ui.allToolbarPanels.itemById(panel_id)
-        if panel and not panel.controls.itemById(SHOW_ID):
-            panel.controls.addCommand(show).isPromoted = True
     try:
         app.unregisterCustomEvent(EVENT_ID)         # left over from a run that did not stop cleanly
     except Exception:
         pass
     _on(app.registerCustomEvent(EVENT_ID), adsk.core.CustomEventHandler, _on_event)
     _on(ui.workspaceActivated, adsk.core.WorkspaceEventHandler, lambda a: _restore(_app()))
+    return show
 
 
-def stop(app, panels):
+def stop(app):
+    """Remove the palette, its events and commands (take the button off the toolbars first: toolbar.remove)."""
     ui = app.userInterface
     for event, handler in _handlers + _command_handlers:
         try:
@@ -93,11 +93,6 @@ def stop(app, panels):
     palette = ui.palettes.itemById(PALETTE_ID)
     if palette:
         palette.deleteMe()
-    for panel_id in panels:
-        panel = ui.allToolbarPanels.itemById(panel_id)
-        control = panel.controls.itemById(SHOW_ID) if panel else None
-        if control:
-            control.deleteMe()
     for cid in (SHOW_ID, INTO_ID, NEW_ID):
         cmd = ui.commandDefinitions.itemById(cid)
         if cmd:
@@ -108,7 +103,7 @@ def stop(app, panels):
 # --- the palette ------------------------------------------------------------------------
 
 def toggle(app):
-    """Add from phone: show the palette (made on first use), or hide it if it is showing.
+    """The logo button: show the palette (made on first use), or hide it if it is showing.
     Hidden, the page keeps running, so curves still arrive and go into the open sketch."""
     palette = app.userInterface.palettes.itemById(PALETTE_ID)
     if palette and palette.isVisible:

@@ -352,9 +352,29 @@ test("the Fusion add-in can be downloaded from beside Copy points", async () => 
   // The add-in folder as Fusion wants it: SplineWire/ holding SplineWire.py and its manifest.
   const listing = execFileSync("python3", ["-c",
     "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", (await zip.path())!]).toString();
-  expect(listing.split("\n").filter(Boolean).sort()).toEqual(
+  const files = listing.split("\n").filter(Boolean);
+  expect(files.filter((f) => !f.includes("/resources/")).sort()).toEqual(
     ["SplineWire/SplineWire.manifest", "SplineWire/SplineWire.py", "SplineWire/curvedata.py", "SplineWire/palette.py",
-      "SplineWire/sketch.py"]);
+      "SplineWire/sketch.py", "SplineWire/toolbar.py"]);
+  // The toolbar icons, light and dark (web/scripts/fusion_icons.ts).
+  for (const icon of ["SplineWire", "PasteFromSplineWire"])
+    for (const f of ["16x16.png", "32x32.png", "32x32@2x.png", "64x64.png", "16x16-dark.png"])
+      expect(files).toContain(`SplineWire/resources/${icon}/${f}`);
+});
+
+test("the add-in's steps copy Fusion's add-ins folder, for this system or the other", async () => {
+  // Headless Chromium on Linux: not a Mac, so the Windows steps first.
+  await expect(page.locator(".addin")).toHaveAttribute("open", "");
+  await expect(page.locator(".addin ol")).toContainText("Win+R");
+  await page.locator('.addin [data-act="copy-path"]').click();
+  await expect(page.locator("#toast")).toContainText("Folder copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("%APPDATA%\\Autodesk\\Autodesk Fusion 360\\API\\AddIns");
+  await page.locator('.addin [data-act="addin-os"]').click();
+  await expect(page.locator(".addin ol")).toContainText("Go to Folder");
+  await expect(page.locator(".addin code").first()).toHaveText("~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns");
+  await page.locator('.addin [data-act="addin-os"]').click();
+  await expect(page.locator(".addin ol")).toContainText("Win+R");
+  await page.locator(".addin summary").click();         // closed again for the tests after
 });
 
 test("a reload keeps the curve and its mark", async () => {

@@ -195,7 +195,7 @@ export function parseCurve(c: unknown): Curve | null {
   };
 }
 
-/** The clipboard table the Fusion add-in's Paste points reads (decision D6).
+/** The clipboard table the Fusion add-in's Paste from Spline Wire reads (decision D6).
  * Must stay byte for byte what splinewire/output.py points_tsv writes.
  * `corners`: indices of sharp corners (desktop/corners.ts), given as a third
  * column, 1 on a corner, headed "corner"; an add-in that does not know it
