@@ -23,7 +23,7 @@
 
 import type { FrameAnalysis, FramePoints } from "../core/protocol";
 import type { ChainSpec } from "../core/types";
-import { detectBlobs, shapeOf, type Shape, type Window } from "./blobs";
+import { detectBlobs, median, shapeOf, type Shape, type Window } from "./blobs";
 import { COACH, Coach } from "./coach";
 import { makeReading } from "./reading";
 import { RegionTracker, type Region } from "./region";
@@ -112,7 +112,8 @@ export class OverlaySession {
 
   /** One video frame's blobs (video pixels), found elsewhere (camera/grab-worker.ts)
    * from this.region() with this.shape, in `blobMs`. */
-  found(blobs: Blob[], videoWidth: number, videoHeight: number, t: number, blobMs = 0): void {
+  found(all: Blob[], videoWidth: number, videoHeight: number, t: number, blobMs = 0): void {
+    const blobs = withoutFaint(all, this.o.chain.n_pins);
     this.regions.observe(blobs);
     this.stats.blobMs += blobMs;
     this.stats.frames++;
@@ -176,6 +177,24 @@ export class OverlaySession {
       this.coach.reset();
     }
   }
+}
+
+/** Blobs fainter than this share of the chain's typical contrast are left out
+ * (withoutFaint). Measured on the owner's clips (2026-12-01/02,
+ * experiments/live_view/coach_clip.ts): on a mat printed with arcs the rims
+ * read 100-200 and ~420 of ~470 look-alikes under 30; far, tilted rims on a
+ * dotted mat 40-200 within the whole clip; the end pin's shadow 21-29 against
+ * rims of 98-170. 0 keeps every blob. */
+export const FAINT = { ratio: 0.3 };
+
+/** `blobs` without those fainter than FAINT.ratio of the median contrast of the
+ * `nPins` strongest: a chain's rims stand out alike, a printed pattern or a
+ * shadow on the table much less. Relative, so a dim scene or a dark chain keeps
+ * its rims. */
+export function withoutFaint(blobs: Blob[], nPins: number, ratio = FAINT.ratio): Blob[] {
+  if (!(ratio > 0) || blobs.length < 3) return blobs;
+  const floor = ratio * median(blobs.map((b) => b.contrast).sort((a, b) => b - a).slice(0, Math.max(3, nPins)));
+  return blobs.filter((b) => b.contrast >= floor);
 }
 
 /** With more pins ordered than the chain has, the end blob (an index into
