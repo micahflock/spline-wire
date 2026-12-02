@@ -28,7 +28,7 @@ The clipboard idea only works with the add-in; the "table" idea is covered by th
 
 - The desktop page (website):
   - **Copy points** (or Ctrl+C) puts the selected curve's points on the clipboard as that table.
-  - **No Paste points button in Fusion?** offers `SplineWire-fusion-addin.zip` (built from `fusion/SplineWire` by `npm run assets`) and the steps to add it in Fusion.
+  - **Fusion Add-in** offers `SplineWire-fusion-addin.zip` (built from `fusion/SplineWire` by `npm run assets`) and the steps to add it in Fusion.
   - Every curve also comes with `-curve.dxf` (mm, spline + points on separate layers) and `-fusion-cm.csv` (for ImportSplineCSV) as no-install fallbacks.
   - Until 2026-11-18 the Windows app (`SplineWire.exe`, now retired) did the same, with an **Install Fusion add-in…** button; that is how the 2026-10-19 test below installed it.
 - `fusion/SplineWire/` add-in, since 0.2.0 (2026-11-19): **Add from phone** shows a palette with the desktop page in its `?fusion` mode; pair the phone there once and each curve goes into the sketch being edited, with no desktop page and no clipboard ([fusion-palette.md](fusion-palette.md)).
@@ -40,7 +40,7 @@ One API detail is unverified: whether `sketchFittedSplines.add` accepts existing
 
 ## Test protocol (in Fusion)
 
-1. Desktop page → **No Paste points button in Fusion?** → download the zip, unzip it, add the folder in Utilities > Add-Ins > Scripts and Add-Ins, Run, tick Run on Startup. Check that **Paste points** appears in Sketch > Create and in Insert.
+1. Desktop page → **Fusion Add-in** → download the zip, unzip it, add the folder in Utilities > Add-Ins > Scripts and Add-Ins, Run, tick Run on Startup. Check that **Paste points** appears in Sketch > Create and in Insert.
 2. Process a photo (a synthetic one from `splinewire synth` is fine) → **Copy points**.
 3. In Fusion, create or edit a sketch → **Paste points**. Check:
    - the points and spline appear in *that* sketch;

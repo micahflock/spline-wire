@@ -91,7 +91,7 @@ As designed above, with these choices made while building:
 
 After the site is deployed (it serves both the page and the add-in's zip):
 
-1. Desktop page → **No Paste points button in Fusion?** → download the add-in zip and unzip it over the old `SplineWire` folder (or anywhere; Fusion runs it from where it is). In Fusion, Utilities → Add-Ins, select **SplineWire**, **Stop** then **Run** (or restart Fusion). **Add from phone** appears beside Paste points.
+1. Desktop page → **Fusion Add-in** → download the add-in zip and unzip it over the old `SplineWire` folder (or anywhere; Fusion runs it from where it is). In Fusion, Utilities → Add-Ins, select **SplineWire**, **Stop** then **Run** (or restart Fusion). **Add from phone** appears beside Paste points.
 2. Press **Add from phone**: the palette opens with a QR code. Scan it with the phone's Camera app. (This replaces the phone's pairing with the desktop page; pair it there again later if you want both.)
 3. Open a sketch, measure the chain on the phone: the curve should appear in the sketch within seconds, and one Ctrl+Z (Cmd+Z) should remove it.
 4. Close the sketch, measure again: the curve waits in the palette ("waiting"). Press **Insert into a new sketch…**, pick a face or press OK for XY: a new sketch "Spline Wire · …" with the curve.

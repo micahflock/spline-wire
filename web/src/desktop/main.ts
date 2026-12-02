@@ -60,7 +60,7 @@ const BUILD = import.meta.env.BUILD_ID;
  * so nothing has to be copied into its own folders (decision O5). */
 /** Under the drawing: how to mark a corner (corners.ts). */
 const CORNER_HINT = "Step or ledge rounded off? Click the point at its corner to make it sharp.";
-const ADDIN_HELP = `<details class="addin"><summary>No Paste points button in Fusion?</summary>
+const ADDIN_HELP = `<details class="addin"><summary>Fusion Add-in</summary>
   <ol>
     <li><a href="SplineWire-fusion-addin.zip" download>Download the add-in</a> and unzip it anywhere you will keep it.</li>
     <li>In Fusion: <b>Utilities</b> → <b>Add-Ins</b> → <b>Scripts and Add-Ins</b>, the <b>Add-Ins</b> tab, then <b>+</b> and pick the unzipped <b>SplineWire</b> folder.</li>
