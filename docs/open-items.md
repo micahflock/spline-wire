@@ -45,7 +45,7 @@ The snap-fit chain touches the target with the round sleeves and heads about eve
 
 What only the owner can check, on real hardware; the steps' exit criteria are in [web-build.md](web-build.md) (Status, Steps). The checklists below were written on 2026-11-17; since then the phone page was redesigned (2026-11-25), Settings tidied with a debug mode (2026-11-26) and the camera view reworked (2026-11-24 to 11-28), all checked in Chromium only, so read the checklists against the pages as they are now.
 
-- **Phone page checklist** (step 2's exit criterion; the owner's checklist is in its Log, 2026-11-17) **iPhone: done (2026-12-02, web-build.md Log)** but for one photo measured against `splinewire measure` (needs the photo and its JSON). From it: *Share files* does not say what it shares (the curve's CSV and DXF), and the owner wonders whether it is needed; Android not yet.
+- **Phone page checklist** (step 2's exit criterion; the owner's checklist is in its Log, 2026-11-17) **iPhone: done (2026-12-02, web-build.md Log)**; the one photo measured against `splinewire measure` closed by the owner (the port is checked against Python by the golden files). Share files removed (the downloads do the same). Android not yet.
 - **Camera view checklist** (step 5; Log, 2026-11-17; **iPhone: done, 2026-12-02**), including which rear camera opens (**O10**: never an ultra-wide, one lens throughout; since 2026-11-28 the camera can also be chosen in Settings, Camera).
 - **Pairing and relay** with a real phone and Fusion (step 3's exit criterion).
 - **Fusion add-in install path (O5).** Try the desktop page's three steps (download the zip, add it in Scripts and Add-Ins, Run on Startup) in a current Fusion; the menu names are unchecked.
