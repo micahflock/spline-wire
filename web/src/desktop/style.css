@@ -257,6 +257,11 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .addin ol { margin: 6px 0 2px; padding-left: 18px; }
 .addin li { margin: 3px 0; }
 .addin b { color: var(--ink); font-weight: 600; }
+.addin .path { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.addin code { font: 11.5px/1.3 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: 2px;
+  padding: 3px 5px; overflow-wrap: anywhere; user-select: all; }
+.addin .path code { flex: 1; min-width: 0; }
+.addin p { margin: 6px 0; }
 .exp { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--rule); }
 /* The downloads: a row of equal grey keys in mono, as in the phone's This curve. */
 .exp .keys { display: flex; gap: 6px; }

@@ -54,22 +54,46 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const APP = `Spline Wire ${import.meta.env.APP_VERSION}`;
 const BUILD = import.meta.env.BUILD_ID;
 // This page is the site's root (index.html); the phone page is phone/ under it.
-/** Paste points is the Spline Wire add-in's button: how to get it, for whoever
- * does not have it yet. The zip is fusion/SplineWire, put on the site by
- * `npm run assets`. Fusion runs an add-in from any folder it is pointed at,
- * so nothing has to be copied into its own folders (decision O5). */
 /** Under the drawing: how to mark a corner (corners.ts). */
 const CORNER_HINT = "Step or ledge rounded off? Click the point at its corner to make it sharp.";
-const ADDIN_HELP = `<details class="addin"><summary>Fusion Add-in</summary>
-  <ol>
-    <li><a href="SplineWire-fusion-addin.zip" download>Download the add-in</a> and unzip it anywhere you will keep it.</li>
-    <li>In Fusion: <b>Utilities</b> → <b>Add-Ins</b> → <b>Scripts and Add-Ins</b>, the <b>Add-Ins</b> tab, then <b>+</b> and pick the unzipped <b>SplineWire</b> folder.</li>
-    <li>Select <b>SplineWire</b>, tick <b>Run on Startup</b> and click <b>Run</b>. <b>Paste points</b> and <b>Add from phone</b> appear in the sketch toolbar.</li>
-  </ol>
-</details>`;
-
 const SITE_ROOT = new URL("./", location.href).href;
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+/** Fusion's own add-ins folder, where it finds the Spline Wire add-in when it starts (decision O5,
+ * revised 2026-12-02: copied there, not pointed at with +). Installs from before Fusion dropped
+ * "360" from its name keep the old folder name; newer ones may use "Autodesk Fusion". */
+const ADDIN_FOLDER = {
+  win: ["%APPDATA%\\Autodesk\\Autodesk Fusion 360\\API\\AddIns", "%APPDATA%\\Autodesk\\Autodesk Fusion\\API\\AddIns"],
+  mac: ["~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns", "~/Library/Application Support/Autodesk/Autodesk Fusion/API/AddIns"],
+} as const;
+/** Which system's steps the add-in's section shows: this computer's, until switched. */
+let addinMac = IS_MAC;
+
+/** The Spline Wire add-in: how to install it, under Copy points. The zip is fusion/SplineWire,
+ * put on the site by `npm run assets`, with a SplineWire/ folder inside. */
+function addinHelp(): string {
+  const mac = addinMac;
+  const [path, other] = ADDIN_FOLDER[mac ? "mac" : "win"];
+  const folder = `<span class="path"><code>${esc(path)}</code><button type="button" class="btn small" data-act="copy-path" data-path="${esc(path)}">Copy</button></span>`;
+  const steps = mac ? [
+    `<a href="SplineWire-fusion-addin.zip" download>Download the add-in</a>. Safari unzips it into a <b>SplineWire</b> folder in Downloads (with another browser, double-click the zip).`,
+    `In Finder: <b>Go</b> → <b>Go to Folder…</b> (<kbd>⇧⌘G</kbd>), paste ${folder} and press <b>Return</b>.`,
+    `Drag the <b>SplineWire</b> folder into that folder.`,
+  ] : [
+    `<a href="SplineWire-fusion-addin.zip" download>Download the add-in</a>.`,
+    `Press <kbd>Win</kbd>+<kbd>R</kbd>, paste ${folder} and press <b>Enter</b>: Fusion's add-ins folder opens.`,
+    `Double-click the downloaded zip to open it, and drag the <b>SplineWire</b> folder inside it into the add-ins folder. (Not Extract All: that adds a folder round it.)`,
+  ];
+  steps.push(`Restart Fusion. The Spline Wire logo is on the <b>Solid</b> and <b>Sketch</b> toolbars: it opens the Spline Wire panel. <b>Paste from Spline Wire</b> is in the <b>Insert</b> menu.`);
+  return `<details class="addin"${addinOpen ? " open" : ""}><summary>Fusion Add-in</summary>
+  <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
+  <p>Folder not found? Your Fusion may name it <code>${esc(other)}</code>. Fusion shows its folder in <b>Preferences</b> → <b>General</b> → <b>API</b>.</p>
+  <p>No logo after the restart? <b>Utilities</b> → <b>Add-Ins</b>: select <b>SplineWire</b>, tick <b>Run on Startup</b>, click <b>Run</b>.</p>
+  <button type="button" class="btn small plain" data-act="addin-os">Steps for ${mac ? "Windows" : "Mac"}</button>
+</details>`;
+}
+/** Whether the add-in's section is open: kept when the curve's side is drawn again. */
+let addinOpen = false;
+
 /** Where "a phone has paired" is remembered, so the big QR code does not come back on every visit. */
 const PHONE_KEY = "phone";
 
@@ -447,7 +471,7 @@ function toggleStar(): void {
 async function startFusion(): Promise<void> {
   const send = await waitForSend(window as { adsk?: { fusionSendData?: unknown } }, 5000);
   if (!send) {
-    fusionProblem = "This is the page for Fusion's Spline Wire palette. Open it there: Add from phone, in the sketch toolbar.";
+    fusionProblem = "This is the page for Fusion's Spline Wire palette. Open it there: the Spline Wire logo on the Solid or Sketch toolbar.";
     renderFusion();
     return;
   }
@@ -788,7 +812,7 @@ function welcomeHtml(): string {
     <div><h2 id="welcome-title">Pair your phone</h2>
       <ol><li>Scan this code with the phone's Camera app and open the page.</li>
         <li>Photograph the chain there. The phone measures it.</li>
-        <li>The curve shows up here, ready for <b>Copy points</b> and Fusion's <b>Paste points</b>.</li></ol>
+        <li>The curve shows up here, ready for <b>Copy points</b> and Fusion's <b>Paste from Spline Wire</b>.</li></ol>
       <p class="then">Done once per phone: both remember the pairing. The phone and this computer can be on different networks.</p>
       <div class="url" data-pair-link>${esc(link)}</div>
       <button type="button" class="btn small" data-act="copy-link">Copy link</button>
@@ -921,8 +945,8 @@ function curveHtml(c: Curve): string {
     </div>
     ${FUSION ? fusionOutHtml(c) : `<div class="out">
       <button type="button" class="copy" data-act="copy"><span>Copy points</span><kbd>${IS_MAC ? "⌘ C" : "Ctrl C"}</kbd></button>
-      <div class="then">then <b>Paste points</b> in a Fusion sketch</div>
-      ${ADDIN_HELP}
+      <div class="then">then <b>Paste from Spline Wire</b> (Insert menu) in Fusion</div>
+      ${addinHelp()}
       <div class="exp" id="exp"><span class="lg">Save as …</span></div>
     </div>`}
   </aside>`;
@@ -993,7 +1017,7 @@ async function copyPoints(): Promise<void> {
     }
   }
   const sharp = s.corners.length ? ` and ${plural(s.corners.length, "sharp corner")}` : "";
-  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion, click Paste points while editing a sketch.`
+  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion: Insert → Paste from Spline Wire.`
     : "Couldn't copy. Use Save as TSV instead.");
 }
 
@@ -1014,6 +1038,22 @@ function toggleCorner(i: number): void {
   renderMain();
   const after = shapedOf(c).corners.length;
   if (after !== before) toast(after > before ? "Sharp corner. Click it again to make the curve smooth there." : "Smooth again there.");
+}
+
+/** The add-in's section: the other system's steps. */
+function switchAddinOs(button: HTMLElement): void {
+  addinMac = !addinMac;
+  addinOpen = true;
+  button.closest(".addin")!.outerHTML = addinHelp();
+}
+
+async function copyPath(path: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(path);
+    toast(addinMac ? "Folder copied. Paste it in Go to Folder." : "Folder copied. Paste it in Win+R's box.");
+  } catch {
+    toast("Couldn't copy the folder. Select it and copy it by hand.");
+  }
 }
 
 async function copyLink(): Promise<void> {
@@ -1062,7 +1102,7 @@ const draftHost: DraftHost = {
     renderList();
     renderPairing();
     renderMain();
-    toast(`Added ${curve.photo}. Copy points, then Paste points in a Fusion sketch.`);
+    toast(`Added ${curve.photo}. Copy points, then in Fusion Insert → Paste from Spline Wire.`);
   },
   discard() {
     draft = null;
@@ -1174,7 +1214,13 @@ document.addEventListener("click", (ev) => {
   else if (act === "swap") swapSide();
   else if (act === "undo") undo();
   else if (act === "reset") reset();
+  else if (act === "copy-path") void copyPath(t.dataset.path ?? "");
+  else if (act === "addin-os") switchAddinOs(t);
 });
+// The add-in's section remembers being open, so drawing the curve's side again does not close it.
+document.addEventListener("toggle", (ev) => {
+  if ((ev.target as Element).classList?.contains("addin")) addinOpen = (ev.target as HTMLDetailsElement).open;
+}, true);
 // The name's chip renames from the keyboard too (a span, so a click on it is not a button's).
 document.addEventListener("keydown", (ev) => {
   const t = ev.target as HTMLElement;

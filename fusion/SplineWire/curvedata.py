@@ -109,7 +109,7 @@ def _read_clipboard_windows() -> str:
         user32.CloseClipboard()
 
 
-# --- requests from the Add from phone palette (palette.py) -------------------------------
+# --- requests from the Spline Wire palette (palette.py) -------------------------------
 # The palette runs JavaScript from the website, so what it sends is checked here before
 # anything touches the design: a fixed set of actions, JSON parsed (never evaluated), a size
 # cap, and every curve's points, id and name bounded. The contract is in
