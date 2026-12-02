@@ -121,6 +121,8 @@ export class Coach {
   private arrow: ArrowTrack = NO_ARROW;
   /** Since when every reading had the full pin count (null: the last did not). */
   private fullSince: number | null = null;
+  /** The limited checks the last reading passed: they are held to their `keep` limits (check). */
+  private passed = new Set<Problem>();
   /** Holds broken, by the problem that broke them (for the camera view's diagnostics). */
   readonly breaks: Partial<Record<Problem, number>> = {};
 
@@ -135,6 +137,7 @@ export class Coach {
     this.lastT = null;
     this.since.clear();
     this.fullSince = null;
+    this.passed.clear();
     this.arrow = NO_ARROW;
     this.state = blank(this.state.pinsExpected);
   }
@@ -146,11 +149,14 @@ export class Coach {
     const base = { pinsFound: r.chain.length, pinsExpected: r.pinsExpected, arrow: this.arrow.shown };
 
     const holding = this.goodSince !== null;
-    const found = check(r, holding);
+    const stale = this.lastT !== null && r.t - this.lastT > COACH.STALE_MS;
+    if (stale) this.passed.clear();
+    const found = check(r, holding, this.passed);
+    // What this reading passed, for the next. A chain not seen, or cut off, says nothing: what passed before stands.
+    if (!found.includes("no-chain") && !found.includes("pins-missing")) this.passed = new Set(LIMITED.filter((p) => !found.includes(p)));
     // The countdown runs only while every reading has had the full pin count.
     if (found.includes("no-chain") || found.includes("pins-missing")) this.fullSince = null;
     else this.fullSince ??= r.t;
-    const stale = this.lastT !== null && r.t - this.lastT > COACH.STALE_MS;
     this.lastT = r.t;
 
     // Track how long each problem has lasted.
@@ -227,19 +233,27 @@ export function nextArrow(prev: ArrowTrack, r: FrameReading): ArrowTrack {
   return { mean, t: r.t, shown: show ? { dir: [mean[0] / agree, mean[1] / agree], tiltDeg: r.tiltDeg } : null };
 }
 
-/** The problems of one reading. `holding` applies the looser `keep` limits. */
-export function check(r: FrameReading, holding: boolean): Problem[] {
-  const lim = (l: Limits) => (holding ? l.keep : l.enter);
+/** The problems judged against a limit, each with its own hysteresis (Coach.passed). */
+export const LIMITED: readonly Problem[] = ["at-edge", "too-far", "tilted", "moving", "blurred"];
+
+/** The problems of one reading. `holding` applies the looser `keep` limits to
+ * all; `passed`, to the problems the last reading passed: a check that has
+ * passed keeps passing until it fails its `keep` limit, whatever the others do.
+ * Without it, a hold broken by a moment's motion at ~45 cm said "Move closer"
+ * next, the chain's span being between minSpan's keep and enter (the owner's
+ * screen recording, 2026-12-02: "Hold still" and "Move closer" in turn for 8 s). */
+export function check(r: FrameReading, holding: boolean, passed: ReadonlySet<Problem> = new Set()): Problem[] {
+  const lim = (p: Problem, l: Limits) => (holding || passed.has(p) ? l.keep : l.enter);
   if (r.chain.length < 3) return ["no-chain"];
   const out: Problem[] = [];
   if (r.chain.length + r.missing < r.pinsExpected || r.missing > 0) out.push("pins-missing");
   const { span, margin } = extent(r);
-  if (margin < lim(COACH.minMargin)) out.push("at-edge");
+  if (margin < lim("at-edge", COACH.minMargin)) out.push("at-edge");
   // A chain that is cut off looks small: say "at the edge" or "pins missing", not "too far".
-  else if (span < lim(COACH.minSpan) && !out.includes("pins-missing")) out.push("too-far");
-  if (r.tiltDeg !== null && r.tiltDeg > lim(COACH.tiltDeg)) out.push("tilted");
-  if (r.motion !== null && r.motion > lim(COACH.maxMotion)) out.push("moving");
-  if (r.sharpness < lim(COACH.minSharpness)) out.push("blurred");
+  else if (span < lim("too-far", COACH.minSpan) && !out.includes("pins-missing")) out.push("too-far");
+  if (r.tiltDeg !== null && r.tiltDeg > lim("tilted", COACH.tiltDeg)) out.push("tilted");
+  if (r.motion !== null && r.motion > lim("moving", COACH.maxMotion)) out.push("moving");
+  if (r.sharpness < lim("blurred", COACH.minSharpness)) out.push("blurred");
   return out;
 }
 
