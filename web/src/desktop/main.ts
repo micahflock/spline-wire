@@ -76,14 +76,14 @@ function addinHelp(): string {
   const folder = `<span class="path"><code>${esc(path)}</code><button type="button" class="btn small" data-act="copy-path" data-path="${esc(path)}">Copy</button></span>`;
   const steps = mac ? [
     `<a href="SplineWire-fusion-addin.zip" download>Download the add-in</a>. Safari unzips it into a <b>SplineWire</b> folder in Downloads (with another browser, double-click the zip).`,
-    `In Finder: <b>Go</b> → <b>Go to Folder…</b> (<kbd>⇧⌘G</kbd>), paste ${folder} and press <b>Return</b>.`,
+    `In Finder: <b>Go</b> → <b>Go to Folder…</b> (<kbd>⇧⌘G</kbd>), paste ${folder} and press <b>Return</b> to open Fusion's add-ins folder.`,
     `Drag the <b>SplineWire</b> folder into that folder.`,
   ] : [
     `<a href="SplineWire-fusion-addin.zip" download>Download the add-in</a>.`,
-    `Press <kbd>Win</kbd>+<kbd>R</kbd>, paste ${folder} and press <b>Enter</b>: Fusion's add-ins folder opens.`,
-    `Double-click the downloaded zip to open it, and drag the <b>SplineWire</b> folder inside it into the add-ins folder. (Not Extract All: that adds a folder round it.)`,
+    `Press <kbd>Win</kbd>+<kbd>R</kbd>, paste ${folder} and press <b>Enter</b> to open Fusion's add-ins folder.`,
+    `Double-click the downloaded zip to open it, and drag the <b>SplineWire</b> folder inside it into the add-ins folder.`,
   ];
-  steps.push(`Restart Fusion. The Spline Wire logo is on the <b>Solid</b> and <b>Sketch</b> toolbars: it opens the Spline Wire panel. <b>Paste from Spline Wire</b> is in the <b>Insert</b> menu.`);
+  steps.push(`Restart Fusion. The Spline Wire icon is on the <b>Solid</b> and <b>Sketch</b> toolbars: select it to pair directly with your phone. Or use <b>Insert</b> → <b>Paste from Spline Wire</b> to put in the points copied from this page.`);
   return `<details class="addin"${addinOpen ? " open" : ""}><summary>Fusion Add-in</summary>
   <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
   <p>Folder not found? Your Fusion may name it <code>${esc(other)}</code>. Fusion shows its folder in <b>Preferences</b> → <b>General</b> → <b>API</b>.</p>
