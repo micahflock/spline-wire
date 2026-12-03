@@ -1,7 +1,7 @@
 """Fixed-chain test plaque: the snap-fit chain posed and fused into one print
 (docs/real-world-tests.md, build step 3).
 
-The real link (data/snap-link.stl.gz, from its STEP file by
+The real link (models/snap-link.stl.gz in the repository, from its STEP file by
 experiments/snap_link_geometry.py --mesh) is placed once per link in one of
 the plaque poses of splinewire.targets, and the joints are fused, so the
 print looks to the camera exactly like the chain (rims, heads, sleeves and
@@ -26,21 +26,36 @@ from pathlib import Path
 
 import numpy as np
 
-from splinewire.chain import ChainSpec, _data_dir
+from splinewire.chain import ChainSpec
 from splinewire.targets import PLAQUE_POSES, plaque_json, plaque_pins
 
-LINK_MESH = "snap-link.stl.gz"
+LINK_MESH = "models/snap-link.stl.gz"   # in the repository: the wheel ships only splinewire/
 RIM_MM = 0.4                 # the rims' height above the head tops (the colour change)
 FUSE_RADIUS_MM = 3.0         # the pin's widest; the sleeve's bore is 0.01 mm larger
 FUSE_Z_MM = (0.2, 7.9)       # within the sleeve (its top is 7.98 mm above the table)
 BAR_MM = (50.0, 6.0, 2.0)    # the scale bar: length, width, height
 
 
+def link_mesh_path() -> Path:
+    """The link's mesh, LINK_MESH, in the repository this package runs from or
+    in the current folder. Raises ValueError if neither has it: the model files
+    are not in the Python package, so the plaque needs a checkout."""
+    for root in (Path(__file__).resolve().parent.parent, Path.cwd()):
+        path = root / LINK_MESH
+        if path.is_file():
+            return path
+    raise ValueError(
+        f"can't find the chain link's mesh, {LINK_MESH}: the fixed-chain plaque needs "
+        "a checkout of the spline-wire repository (the model files are not in the "
+        "Python package). Run it from the repository's folder."
+    )
+
+
 def load_link():
     """The link as a trimesh: pin axis on the origin, sleeve axis at (-pitch, 0), foot on z = 0."""
     import trimesh
 
-    data = gzip.decompress((_data_dir() / LINK_MESH).read_bytes())
+    data = gzip.decompress(link_mesh_path().read_bytes())
     return trimesh.load(io.BytesIO(data), file_type="stl")
 
 

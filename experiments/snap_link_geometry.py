@@ -8,13 +8,13 @@ target at the pin (the head) and at the sleeve, and the joint's range, found
 by turning a second link about the pin until the two solids overlap.
 
     uv run --with cadquery-ocp python experiments/snap_link_geometry.py [file.step]
-    uv run --with cadquery-ocp python experiments/snap_link_geometry.py [file.step] --mesh data/snap-link.stl.gz
+    uv run --with cadquery-ocp python experiments/snap_link_geometry.py [file.step] --mesh models/snap-link.stl.gz
 
 --mesh writes the link as a gzipped STL for splinewire.fixed_chain (the
 fixed-chain test plaque), placed with its pin axis on the origin, its sleeve
 axis on the -x axis and its foot on z = 0, so nothing else needs OpenCascade.
 
-The default file is experiments/snap_link/3DP_Link_Ver_MF.step (2026-11-17),
+The default file is models/3DP_Link_Ver_MF.step (2026-11-17),
 the reference. Don't point this at 3DP_Link_Ver_MF_deskew.step, the file the
 owner prints: its sleeve is tilted 1 degree to correct the print and it holds
 three bodies (docs/snap-chain.md).
@@ -30,7 +30,7 @@ import numpy as np
 import shapely
 import trimesh
 
-STEP = Path(__file__).parent / "snap_link" / "3DP_Link_Ver_MF.step"
+STEP = Path(__file__).resolve().parent.parent / "models" / "3DP_Link_Ver_MF.step"
 
 
 def load(path: Path) -> trimesh.Trimesh:

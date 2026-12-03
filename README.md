@@ -4,6 +4,7 @@
 
 [![Web](https://github.com/micahflock/spline-wire/actions/workflows/web.yml/badge.svg)](https://github.com/micahflock/spline-wire/actions/workflows/web.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Models: CC BY-NC-SA 4.0](https://img.shields.io/badge/models-CC%20BY--NC--SA%204.0-lightgrey.svg)](models/LICENSE)
 
 > Hardware design, direction and testing by me; the software was written with Opus 5.5 in [Claude Code](https://claude.com/claude-code). [How it was built](#how-it-was-built).
 
@@ -148,7 +149,7 @@ uv run splinewire measure photo.jpg       # one photo of the snap-fit chain (the
 uv run pytest                             # tests (~2 min)
 ```
 
-**Print your own:** the snap-fit link is designed in Fusion; its parameters live in [data/chain-snap.yaml](data/chain-snap.yaml) ([docs/snap-chain.md](docs/snap-chain.md)). To check accuracy:
+**Print your own:** the snap-fit link is designed in Fusion; print [`models/3DP_Link_Ver_MF_deskew.step`](models/3DP_Link_Ver_MF_deskew.step) (free to print and remix, [CC BY-NC-SA 4.0](models/LICENSE)). Its parameters live in [data/chain-snap.yaml](data/chain-snap.yaml) ([docs/snap-chain.md](docs/snap-chain.md)). To check accuracy:
 
 ```bash
 uv run splinewire test-plaque             # a flat test plaque with known geometry (STLs, PRINTING.txt, truth file)
@@ -178,10 +179,11 @@ What's open, in risk order: [docs/open-items.md](docs/open-items.md).
 | [`fusion/SplineWire/`](fusion/SplineWire/) | The Fusion add-in (the Spline Wire palette, Paste from Spline Wire) |
 | [`data/chain-snap.yaml`](data/chain-snap.yaml) | The snap-fit chain's physical parameters: the default chain ([docs/snap-chain.md](docs/snap-chain.md)) |
 | [`data/chain.yaml`](data/chain.yaml) | The O-ring dot chain's (preset `oring`; the CAD generators and the benchmark use it) |
+| [`models/`](models/) | The snap-fit link's model files: the STEP to print, the reference STEP and its mesh (CC BY-NC-SA 4.0, [models/LICENSE](models/LICENSE)) |
 | [`tests/`](tests/) | pytest suite, end to end on synthetic photos |
 | [`experiments/`](experiments/) | Standalone studies: detection benchmark, fiducial designs, lens distortion, deskew accuracy |
 | [`docs/`](docs/) | [Architecture](docs/architecture.md) · [Detection robustness](docs/cv-robustness.md) · [Chain designs](docs/printed-chain.md) · [Fusion import](docs/fusion-import.md) · [Website build](docs/web-build.md) · [Chain card links](docs/chain-link.md) · [Open items](docs/open-items.md) · [Test plan](docs/real-world-tests.md) · [Future work](docs/future-work.md) |
 
 ## License
 
-[MIT](LICENSE). Built on [OpenCV](https://opencv.org/), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/) and [Pillow](https://python-pillow.org/); the tests read the DXF back with [ezdxf](https://ezdxf.mozman.at/).
+The software is open source under the [MIT license](LICENSE); the chain link's model files in [`models/`](models/) are free to print and remix under [CC BY-NC-SA 4.0](models/LICENSE), with an additional permission described there. Built on [OpenCV](https://opencv.org/), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/) and [Pillow](https://python-pillow.org/); the tests read the DXF back with [ezdxf](https://ezdxf.mozman.at/).

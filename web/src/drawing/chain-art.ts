@@ -8,7 +8,7 @@
 //   a 5 mm arm stepping down to the split sleeve one pitch on, which clips under
 //   the next link's head. Every hook has a pin over it, the last one too, so the
 //   drawing has one head per pin of the chain and one link fewer. The step is
-//   where data/snap-link.stl puts it, seen from above. The rim is as wide as the
+//   where models/snap-link.stl.gz puts it, seen from above. The rim is as wide as the
 //   head, so on the page it would melt into the paper round it: the head is
 //   drawn with a thin edge in the link's colour outside the rim, so the rim
 //   shows as a ring in the mark's colour, dark on both sides.
@@ -26,7 +26,7 @@ export type ChainLook = Pick<ChainSpec, "pitch_mm" | "half_width_mm" | "fiducial
   & { fiducial_shade?: "light" | "dark" };
 export type LinkStyle = "snap" | "plates";
 
-/** The snap-fit link from above (data/snap-link.stl, 3DP_Link_Ver_MF), mm. */
+/** The snap-fit link from above (models/snap-link.stl.gz, 3DP_Link_Ver_MF), mm. */
 export const SNAP_ART = {
   armHalf: 2.5,
   /** Where the arm steps down from the head's level, along the link from the head, at each edge of the arm. */

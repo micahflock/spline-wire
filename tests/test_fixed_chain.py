@@ -11,6 +11,7 @@ import trimesh  # noqa: E402
 
 from splinewire.chain import chain_presets, load_chain_spec  # noqa: E402
 from splinewire.cli import main  # noqa: E402
+from splinewire import fixed_chain  # noqa: E402
 from splinewire.fixed_chain import RIM_MM, load_link, plaque_mesh, split_colours  # noqa: E402
 from splinewire.targets import PLAQUE_POSES, plaque_pins  # noqa: E402
 
@@ -21,7 +22,7 @@ def snap():
 
 
 def test_the_link_mesh_is_the_link(snap):
-    """data/snap-link.stl.gz: watertight, 13.05 mm tall, its rim on the
+    """models/snap-link.stl.gz: watertight, 13.05 mm tall, its rim on the
     origin and its sleeve one pitch along -x (snap_link_geometry --mesh)."""
     link = load_link()
     assert link.is_watertight
@@ -30,6 +31,14 @@ def test_the_link_mesh_is_the_link(snap):
     assert np.linalg.norm(top[:, :2], axis=1).max() == pytest.approx(snap.fiducial_mm / 2, abs=0.01)
     assert np.linalg.norm(top[:, :2].mean(axis=0)) < 0.05
     assert link.bounds[0, 0] == pytest.approx(-snap.pitch_mm - snap.half_width_mm, abs=0.01)   # the sleeve's widest
+
+
+def test_a_missing_link_mesh_says_what_is_missing(monkeypatch, tmp_path):
+    """The wheel ships only splinewire/: without models/ the plaque fails with a message for people."""
+    monkeypatch.setattr(fixed_chain, "LINK_MESH", "models/no-such-link.stl.gz")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="checkout of the spline-wire repository"):
+        load_link()
 
 
 @pytest.mark.parametrize("pose", list(PLAQUE_POSES))
