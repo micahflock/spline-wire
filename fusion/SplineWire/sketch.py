@@ -26,38 +26,39 @@ def new_sketch(app, plane=None, name=SKETCH_NAME):
 
 
 def add_curve(sketch, points_mm, corners=()):
-    """A sketch point at each point (mm) and a fitted spline through them. Fusion's API works in cm.
+    """A fitted spline through the points (mm), its fit points the only sketch points: they can be
+    dragged to edit it. Fusion's API works in cm.
 
     corners: indices of points where the curve has a sharp corner. The curve is then one
-    spline per piece between corners (a line for a piece of two points), and neighbouring
-    pieces end on the same sketch point, so they stay joined."""
-    sketch_points = []
-    coordinates = []
-    for x_mm, y_mm in points_mm:
-        xyz = adsk.core.Point3D.create(x_mm / 10.0, y_mm / 10.0, 0.0)
-        sketch_points.append(sketch.sketchPoints.add(xyz))
-        coordinates.append(xyz)
-    bounds = [0, *sorted(set(i for i in corners if 0 < i < len(points_mm) - 1)), len(points_mm) - 1]
+    spline per piece between corners (a line for a piece of two points), each piece starting
+    on the sketch point the last one ended on, so they stay joined.
+
+    Until add-in 0.5.0 a separate sketch point was put at every point as well, and handed to the
+    spline as its fit points; Fusion took plain coordinates instead, so every fit point had an
+    unattached point over it, picked first when the spline was edited (the Fusion run, 2026-12-03)."""
+    xyz = [adsk.core.Point3D.create(x_mm / 10.0, y_mm / 10.0, 0.0) for x_mm, y_mm in points_mm]
+    bounds = [0, *sorted(set(i for i in corners if 0 < i < len(xyz) - 1)), len(xyz) - 1]
+    joint = None                                    # the sketch point the last piece ended on
     for a, b in zip(bounds, bounds[1:]):
         if b - a == 1:
-            sketch.sketchCurves.sketchLines.addByTwoPoints(sketch_points[a], sketch_points[b])
+            line = sketch.sketchCurves.sketchLines.addByTwoPoints(joint or xyz[a], xyz[b])
+            joint = line.endSketchPoint
         else:
-            _spline(sketch, sketch_points[a:b + 1], coordinates[a:b + 1])
+            fit = adsk.core.ObjectCollection.create()
+            for p in xyz[a:b + 1]:
+                fit.add(p)
+            points = sketch.sketchCurves.sketchFittedSplines.add(fit).fitPoints
+            if joint:
+                _join(sketch, joint, points.item(0))
+            joint = points.item(points.count - 1)
     return sketch
 
 
-def _spline(sketch, sketch_points, coordinates):
-    # The points stay even if the spline is deleted. Preferably they are also the
-    # spline's own fit points; the documented form takes plain coordinates, which
-    # leaves a second, coincident point at each spot.
-    splines = sketch.sketchCurves.sketchFittedSplines
-    fit = adsk.core.ObjectCollection.create()
-    for p in sketch_points:
-        fit.add(p)
+def _join(sketch, kept, other):
+    """One sketch point where two pieces meet: `other` merged into `kept` (or held to it)."""
     try:
-        splines.add(fit)
+        if kept.merge(other):
+            return
     except Exception:
-        plain = adsk.core.ObjectCollection.create()
-        for p in coordinates:
-            plain.add(p)
-        splines.add(plain)
+        pass
+    sketch.geometricConstraints.addCoincident(kept, other)

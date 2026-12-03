@@ -10,8 +10,8 @@ Adds two commands (where they go: toolbar.py):
 Paste from Spline Wire reads that table (or any pasted x/y table in mm) and adds, in the sketch
 being edited (or a new sketch on the XY plane), as the palette does (sketch.py):
 
-- a sketch point at every curve point, and
-- a fitted spline through those points (delete it to keep only points).
+- a fitted spline through every curve point, its fit points the only sketch points, so they
+  can be dragged to edit it (a line for a piece of two points between sharp corners).
 
 Everything lands as one undo step. Fusion's API works in centimeters, so
 the millimeter values are divided by 10.
