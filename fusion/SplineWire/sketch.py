@@ -1,4 +1,4 @@
-"""Putting a curve into a sketch: shared by Paste points (SplineWire.py) and Add from phone (palette.py)."""
+"""Putting a curve into a sketch: shared by Paste from Spline Wire (SplineWire.py) and the palette (palette.py)."""
 import adsk.core
 import adsk.fusion
 
