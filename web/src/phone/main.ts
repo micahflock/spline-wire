@@ -1166,7 +1166,7 @@ $("copy").onclick = async () => {
   if (!doc?.ok || !doc.curve) return;
   try {
     await copyText(pointsTsv(doc.curve.points));
-    toast(`Copied ${doc.curve.points.length} points. In Fusion: Paste points.`);
+    toast(`Copied ${doc.curve.points.length} points. In Fusion: Insert → Paste from Spline Wire.`);
   } catch (e) {
     toast(`Couldn't copy: ${(e as Error).message}`);
   }

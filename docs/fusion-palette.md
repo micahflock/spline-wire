@@ -31,7 +31,7 @@ A palette page loaded from a **local file** sends Origin `null`, which the relay
 - When `window.adsk` appears; `isSecureContext`, WebCrypto HKDF and AES-GCM; a WebSocket to the relay.
 - Whether the palette's localStorage survives a Fusion restart (if not, the add-in keeps the secret in a file under its user data and hands it to the page).
 - One undo step for an insert; palette recreation after a workspace switch.
-- O5 (the add-in install path) is itself still unverified in Fusion.
+- O5 (the add-in install path) is itself still unverified in Fusion. Since 2026-12-02 the desktop page has the add-in copied into Fusion's own AddIns folder (`%APPDATA%\Autodesk\Autodesk Fusion 360\API\AddIns`, `~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns`, or "Autodesk Fusion" in newer installs), which Fusion lists and starts by itself (the manifest's `runOnStartup`), rather than added from anywhere with +.
 
 ## Web changes for `?fusion`
 
@@ -41,7 +41,7 @@ A palette page loaded from a **local file** sends Origin `null`, which the relay
 
 ## UX
 
-- **Add from phone** in Sketch → Create (and Insert) toggles the palette: the QR until a phone pairs, then folded away as on the desktop page.
+- **Add from phone** in Sketch → Create (and Insert) toggles the palette (since 0.4.0, 2026-12-02: the Spline Wire logo, in a Spline Wire panel of its own on the Solid and Sketch tabs, `toolbar.py`): the QR until a phone pairs, then folded away as on the desktop page.
 - A curve arrives **while a sketch is being edited**: auto-insert (on by default, a toggle), with a note "13 points into Sketch3 — Ctrl+Z to undo". **No sketch active**: the curve waits in the list with **Insert**, a command with a plane/planar-face selection (XY by default) that creates the sketch.
 - Insertion runs as a command (`fireCustomEvent` → `cmdDef.execute()` → the refactored `paste_points`, `fusion/SplineWire/SplineWire.py:91-118`): one undo step, and no deadlock from API calls inside HTML event handlers.
 - Curves stay in the list and can be inserted again. Units: mm on the wire, /10 for the API. Origin and orientation as today (first pin, photo axes); an "align to a point and a line" option (`sketch.move`) can come later (future-work.md).
@@ -91,9 +91,9 @@ As designed above, with these choices made while building:
 
 After the site is deployed (it serves both the page and the add-in's zip):
 
-1. Desktop page → **No Paste points button in Fusion?** → download the add-in zip and unzip it over the old `SplineWire` folder (or anywhere; Fusion runs it from where it is). In Fusion, Utilities → Add-Ins, select **SplineWire**, **Stop** then **Run** (or restart Fusion). **Add from phone** appears beside Paste points.
-2. Press **Add from phone**: the palette opens with a QR code. Scan it with the phone's Camera app. (This replaces the phone's pairing with the desktop page; pair it there again later if you want both.)
+1. Desktop page → **Fusion Add-in** → follow its steps (download, drag the SplineWire folder into Fusion's AddIns folder, restart Fusion). A copy added earlier with + from another folder: remove it in Utilities → Add-Ins first. The Spline Wire logo appears on the Solid and Sketch toolbars; **Paste from Spline Wire** is in Insert.
+2. Press the Spline Wire logo: the palette opens with a QR code. Scan it with the phone's Camera app. (This replaces the phone's pairing with the desktop page; pair it there again later if you want both.)
 3. Open a sketch, measure the chain on the phone: the curve should appear in the sketch within seconds, and one Ctrl+Z (Cmd+Z) should remove it.
 4. Close the sketch, measure again: the curve waits in the palette ("waiting"). Press **Insert into a new sketch…**, pick a face or press OK for XY: a new sketch "Spline Wire · …" with the curve.
-5. Hide the palette (Add from phone again), open a sketch, measure: the curve should still go in.
+5. Hide the palette (the logo again), open a sketch, measure: the curve should still go in.
 6. Check a distance with Inspect → Measure against the curve's numbers in the palette.
