@@ -31,14 +31,15 @@ function curve(photo: string): Curve {
 
 /** The add-in as palette.py answers. window.__fusion.sketch is the sketch being edited. */
 function stubAddin() {
-  type W = { __fusion: { sketch: string | null; calls: Array<{ action: string; msg: Record<string, unknown> }> };
+  type W = { __fusion: { sketch: string | null; addin: string; calls: Array<{ action: string; msg: Record<string, unknown> }> };
     fusionJavaScriptHandler: { handle(a: string, d: string): string }; adsk?: unknown };
   const w = window as unknown as W;
-  w.__fusion = { sketch: null, calls: [] };
+  w.__fusion = { sketch: null, addin: "0.2.0", calls: [] };
   const answer = (action: string, data: string) => {
     const msg = JSON.parse(data) as Record<string, unknown>;
     w.__fusion.calls.push({ action, msg });
-    if (action === "status") return { ok: true, v: 1, addin: "0.2.0", sketch: w.__fusion.sketch };
+    if (action === "status") return { ok: true, v: 1, addin: w.__fusion.addin, sketch: w.__fusion.sketch };
+    if (action === "paste") return { ok: true, queued: true };
     if (action !== "insert") return { ok: false, error: "unknown" };
     const sketch = w.__fusion.sketch;
     if (msg.how === "auto" && !sketch) return { ok: true, queued: false, sketch: null };
@@ -101,6 +102,14 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
   await expect(page.getByRole("button", { name: "Insert into a new sketch…" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Copy points/ })).toHaveCount(0);
   await expect(page.locator("#exp")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Paste points" })).toBeHidden();       // add-in 0.2.0: no paste
+
+  // An add-in that pastes (0.5.0 on): Paste points under Insert asks it to paste the clipboard.
+  await page.evaluate(() => { (window as unknown as { __fusion: { addin: string } }).__fusion.addin = "0.5.0"; });
+  await expect(page.locator("#addin-name")).toHaveText("add-in 0.5.0", { timeout: 5000 });
+  await page.getByRole("button", { name: "Paste points" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fusion: { calls: Array<{ action: string; msg: unknown }> } })
+    .__fusion.calls.filter((c) => c.action === "paste").map((c) => c.msg))).toEqual([{ v: 1 }]);
 
   // A sketch is opened in Fusion: the page sees it within a poll, and the next curve goes straight in.
   await setSketch(page, "Sketch3");

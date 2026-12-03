@@ -39,7 +39,7 @@ def run(context):
         handler = _CommandCreated()
         cmd_def.commandCreated.add(handler)
         _handlers.append(handler)
-        show = palette.start(adsk.core.Application.get())
+        show = palette.start(adsk.core.Application.get(), CMD_ID)
         toolbar.add(ui, show, cmd_def)
     except Exception:
         ui.messageBox("Spline Wire add-in failed to start:\n" + traceback.format_exc())

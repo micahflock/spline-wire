@@ -10,6 +10,8 @@
 //     "status" {v}                              -> {ok, v, addin, sketch: name | null}
 //     "insert" {v, id, photo, points_mm, corners?, how} -> {ok, queued: true}; for how "auto" with no
 //                                                  sketch being edited, {ok, queued: false, sketch: null}
+//     "paste" {v}                               -> {ok, queued: true}: the add-in's Paste from Spline Wire
+//                                                  on the clipboard (add-in 0.5.0 on, PASTE_ADDIN)
 //     refused                                   -> {ok: false, error: <a message for a person>}
 //   add-in -> page   palette.sendInfoToHTML("inserted", JSON) -> window.fusionJavaScriptHandler.handle
 //     {v, id, ok: true, sketch, points} | {v, id, ok: false, error, cancelled}
@@ -33,12 +35,20 @@ export const FUSION_PROTOCOL = 1;
 /** The first add-in that breaks the spline at sharp corners. */
 export const CORNERS_ADDIN = "0.3.0";
 
-/** Whether an add-in of this version breaks the spline at corners. */
-export function addinHasCorners(version: string): boolean {
+/** The first add-in that pastes the clipboard's points when the palette asks ("paste"). */
+export const PASTE_ADDIN = "0.5.0";
+
+/** Whether an add-in of `version` is `least` or newer. */
+export function addinAtLeast(version: string, least: string): boolean {
   const v = version.split(".").map((x) => parseInt(x, 10) || 0);
-  const w = CORNERS_ADDIN.split(".").map(Number);
+  const w = least.split(".").map(Number);
   for (let i = 0; i < 3; i++) if ((v[i] ?? 0) !== w[i]) return (v[i] ?? 0) > w[i]!;
   return true;
+}
+
+/** Whether an add-in of this version breaks the spline at corners. */
+export function addinHasCorners(version: string): boolean {
+  return addinAtLeast(version, CORNERS_ADDIN);
 }
 
 export type Send = (action: string, data: string) => unknown;
@@ -111,6 +121,11 @@ export class FusionBridge {
     const corners = curve.corners?.length ? { corners: curve.corners } : {};
     const r = await this.call("insert", { id: curve.id, photo: curve.photo, points_mm: curve.points_mm, ...corners, how });
     return r.queued === true ? "queued" : "no-sketch";
+  }
+
+  /** Paste points: the add-in runs Paste from Spline Wire on the clipboard (it shows its own errors). */
+  async paste(): Promise<void> {
+    await this.call("paste", {});
   }
 
   /** window.fusionJavaScriptHandler.handle: what the add-in pushes. It must return a non-empty string. */

@@ -22,7 +22,7 @@ import { pointsTsv, type Curve, type Message } from "../relay/messages";
 import { desktopSecret, forgetPairing, pairingUrl, storedSecret } from "../relay/pairing";
 import { LocalStore, MemoryStore, readJson, type KeyValueStore } from "../relay/store";
 import {
-  AUTO_KEY, FusionBridge, InsertLog, addinHasCorners, autoInsert, fusionMode, markText, waitForSend,
+  AUTO_KEY, FusionBridge, InsertLog, PASTE_ADDIN, addinAtLeast, addinHasCorners, autoInsert, fusionMode, markText, waitForSend,
   type FusionStatus, type How, type Inserted,
 } from "./fusion";
 import { DOWNLOADS, downloadName, type DownloadKind } from "./names";
@@ -485,7 +485,7 @@ async function refreshStatus(): Promise<void> {
   if (!bridge) return;
   try {
     const s = await bridge.status();
-    const changed = s.sketch !== fusionStatus?.sketch || fusionProblem !== null;
+    const changed = s.sketch !== fusionStatus?.sketch || s.addin !== fusionStatus?.addin || fusionProblem !== null;
     fusionStatus = s;
     fusionProblem = null;
     if (changed) renderFusion();
@@ -551,6 +551,7 @@ function renderFusion(): void {
     button.disabled = !bridge;
     button.querySelector("span")!.textContent = insertLabel();
   }
+  for (const el of document.querySelectorAll<HTMLElement>(".paste, .paste-hint")) el.hidden = !canPaste();
   const hint = $("insert-hint");
   if (hint && !markText(marks.get(current()?.id ?? ""))) hint.textContent = insertHint();
   $("addin-name").textContent = fusionStatus ? `add-in ${fusionStatus.addin}` : "";
@@ -569,7 +570,23 @@ function fusionOutHtml(c: Curve): string {
   return `<div class="out">
       <button type="button" class="copy" data-act="insert"${bridge ? "" : " disabled"}><span>${esc(insertLabel())}</span></button>
       <div class="then" id="insert-hint">${esc(said || insertHint())}</div>
+      <button type="button" class="btn paste" data-act="paste"${canPaste() ? "" : " hidden"}>Paste points</button>
+      <div class="then paste-hint"${canPaste() ? "" : " hidden"}>The points on the clipboard, from Copy points.</div>
     </div>`;
+}
+
+/** Whether the add-in takes the palette's Paste points (PASTE_ADDIN on). */
+function canPaste(): boolean {
+  return !!bridge && !!fusionStatus && addinAtLeast(fusionStatus.addin, PASTE_ADDIN);
+}
+
+/** Paste points, in the palette: the add-in's Paste from Spline Wire on the clipboard. */
+async function pastePoints(): Promise<void> {
+  try {
+    await bridge!.paste();
+  } catch (e) {
+    toast(`Not pasted: ${(e as Error).message}`, 6000);
+  }
 }
 
 function rememberPhone(device: string): void {
@@ -1210,6 +1227,7 @@ document.addEventListener("click", (ev) => {
   else if (act === "unpair") void unpair();
   else if (act === "pick") $("pick").click();
   else if (act === "insert" && current()) void insertCurve(current()!, "ask");
+  else if (act === "paste" && canPaste()) void pastePoints();
   else if (act === "corner") toggleCorner(Number(t.dataset.i));
   else if (act === "swap") swapSide();
   else if (act === "undo") undo();

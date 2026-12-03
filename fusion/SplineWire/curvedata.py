@@ -116,7 +116,7 @@ def _read_clipboard_windows() -> str:
 # web/src/desktop/fusion.ts; PROTOCOL changes on both sides together.
 
 PROTOCOL = 1
-ACTIONS = ("status", "insert")
+ACTIONS = ("status", "insert", "paste")
 MAX_REQUEST_CHARS = 256 * 1024
 MAX_POINTS = 2000
 MAX_COORD_MM = 1e5
