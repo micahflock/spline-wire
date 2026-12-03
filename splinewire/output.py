@@ -55,8 +55,8 @@ def csv_text(points_mm: np.ndarray) -> str:
 def dxf_text(curve_points_mm: np.ndarray) -> str:
     """DXF in mm for CAD import (Fusion: Insert > Insert DXF): one spline
     through the curve points on layer CURVE, the points on CURVE_POINTS.
-    A small file of our own (splinewire/dxf.py), the same every time for the
-    same curve."""
+    Our entities in ezdxf's R2000 document, frozen (splinewire/dxf.py), the
+    same every time for the same curve."""
     return _dxf_text(curve_points_mm)
 
 

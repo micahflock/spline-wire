@@ -4,7 +4,8 @@ Fusion refused the site's DXF ("DXF file failed to insert", 2026-12-03, the Fusi
 though ezdxf reads and audits it clean. The file is our own small R2000 writer
 (splinewire/dxf.py, D19); it was never tried in Fusion before. These files bisect the cause:
 
-  1-ours.dxf                  the site's file: our R2000, the spline and the points
+  1-ours.dxf                  the site's file: our R2000, the spline and the points (the old writer:
+                              round 1 ran at 010d54f; since then 1 and 2 come from the new one)
   2-ours-spline-only.dxf      the same without the POINT entities
   3-ezdxf-r2000.dxf           ezdxf's full R2000 document (layouts, viewports, all the tables), spline and points
   4-ezdxf-r2000-spline.dxf    the same without the points
@@ -15,10 +16,22 @@ Reading the results: 1 fails and 2 loads → POINT entities; 1, 2 fail and 3 or 
 lacks something ezdxf's has; 3-5 fail too → the spline itself (6 has none).
 Every file: the same 14 points on a 30.2 mm arc (the 60.4 mm cylinder), in mm ($INSUNITS 4).
 
-    uv run python experiments/dxf_fusion.py [OUT_DIR]     # default out/dxf-fusion/
+Results (the owner, 2026-12-03): 1 and 2 refused; 3, 4 and 5 loaded, the spline right but not
+editable like one drawn in Fusion (no fit points to drag), the points loose beside it; 6 loaded,
+a polyline. So our file lacked something of ezdxf's document, not the spline or the points:
+the writers now put their entities into ezdxf's R2000 document (web/scripts/dxf_template.py).
+
+Round 2 (--round 2), the new writer, and whether a spline can come in editable:
+
+  7-new.dxf                   the writers' new file (ezdxf's document, our spline and points)
+  8-new-fit-points.dxf        the same spline carrying its fit points too (74, 11/21/31), as AutoCAD's do
+  9-new-fit-points-only.dxf   a spline of fit points alone (no control points or knots)
+
+    uv run python experiments/dxf_fusion.py [--round 2] [OUT_DIR]     # default out/dxf-fusion/
 """
 from __future__ import annotations
 
+import io
 import re
 import sys
 from pathlib import Path
@@ -69,6 +82,34 @@ def r12(pts: np.ndarray) -> ezdxf.document.Drawing:
     return doc
 
 
+def round_2(out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    pts = curve()
+    new = dxf_text(pts)
+    (out / "7-new.dxf").write_text(new, newline="\n")
+    ezdxf.options.write_fixed_meta_data_for_testing = True
+    doc = ezdxf.read(io.StringIO(new))
+    spline = next(e for e in doc.modelspace() if e.dxftype() == "SPLINE")
+    spline.fit_points = [(x, y, 0) for x, y in pts]
+    doc.saveas(out / "8-new-fit-points.dxf")
+    doc = ezdxf.read(io.StringIO(new))
+    msp = doc.modelspace()
+    old = next(e for e in msp if e.dxftype() == "SPLINE")
+    msp.add_spline([(x, y, 0) for x, y in pts], degree=3, dxfattribs={"layer": "CURVE"})
+    msp.delete_entity(old)
+    doc.saveas(out / "9-new-fit-points-only.dxf")
+    report(out, "[789]-*.dxf")
+
+
+def report(out: Path, pattern: str) -> None:
+    for f in sorted(out.glob(pattern)):
+        doc = ezdxf.readfile(f)
+        kinds = sorted({e.dxftype() for e in doc.modelspace()})
+        sp = next((e for e in doc.modelspace() if e.dxftype() == "SPLINE"), None)
+        detail = f"control {sp.dxf.n_control_points}, fit {sp.dxf.n_fit_points}" if sp else ""
+        print(f"{f.name:28} {f.stat().st_size:6d} B  {doc.dxfversion}  {', '.join(kinds)}  {detail}")
+
+
 def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     pts = curve()
@@ -79,11 +120,11 @@ def main(out: Path) -> None:
     ezdxf_doc("R2000", pts, False).saveas(out / "4-ezdxf-r2000-spline.dxf")
     ezdxf_doc("R2013", pts, True).saveas(out / "5-ezdxf-r2013.dxf")
     r12(pts).saveas(out / "6-r12-polyline.dxf")
-    for f in sorted(out.glob("*.dxf")):
-        doc = ezdxf.readfile(f)
-        kinds = sorted({e.dxftype() for e in doc.modelspace()})
-        print(f"{f.name:28} {f.stat().st_size:6d} B  {doc.dxfversion}  {', '.join(kinds)}")
+    report(out, "[1-6]-*.dxf")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else Path("out/dxf-fusion"))
+    args = sys.argv[1:]
+    second = args[:2] == ["--round", "2"]
+    out = Path((args[2:] if second else args)[0]) if (args[2:] if second else args) else Path("out/dxf-fusion")
+    (round_2 if second else main)(out)
