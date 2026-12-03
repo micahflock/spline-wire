@@ -1,24 +1,15 @@
-// splinewire/dxf.py: the curve as a small DXF of our own, byte for byte as
-// Python writes it (dxf.test.ts, session.test.ts): one cubic spline through
-// the curve points on layer CURVE, the points on CURVE_POINTS, in mm. DXF
-// R2000 with what CAD programs expect of one and nothing more, every handle
-// fixed and nothing depending on the time (decision D19). The spline passes
-// through every point: global cubic interpolation, chord-length knots, zero
-// second derivative at both ends, as CAD programs build one from fit points.
+// splinewire/dxf.py: the curve as a DXF, byte for byte as Python writes it
+// (dxf.test.ts, session.test.ts): one cubic spline through the curve points on
+// layer CURVE, the points on CURVE_POINTS, in mm. DXF R2000: everything but the
+// entities is ezdxf's R2000 document, made once with fixed metadata
+// (dxf-template.ts, web/scripts/dxf_template.py), which Fusion's Insert DXF takes;
+// our own minimal file before it was refused (the Fusion run, 2026-12-03). Nothing
+// depends on the time (decision D19). The spline passes through every point:
+// global cubic interpolation, chord-length knots, zero second derivative at both
+// ends, as CAD programs build one from fit points.
 
 import { fixed, type Vec2 } from "./numeric";
-
-const ENTITY_HANDLE = 0x100;
-const H = {
-  vport_table: "8", ltype_table: "5", layer_table: "2", style_table: "3", view_table: "6", ucs_table: "7",
-  appid_table: "9", dimstyle_table: "A", block_record_table: "1",
-  ltype_byblock: "14", ltype_bylayer: "15", ltype_continuous: "16",
-  layer_0: "10", layer_curve: "11", layer_points: "12",
-  style_standard: "13", appid_acad: "17", dimstyle_standard: "18",
-  model_record: "1F", paper_record: "1B",
-  model_block: "20", model_endblk: "21", paper_block: "1C", paper_endblk: "1D",
-  root_dict: "C", group_dict: "D",
-};
+import { FIRST_HANDLE, HEAD_1, HEAD_2, MODEL_RECORD, TAIL } from "./dxf-template";
 
 type Tag = [number, string];
 
@@ -35,91 +26,12 @@ export function dxfText(points: readonly Vec2[], corners: readonly number[] = []
   const splines = points.length >= 2 ? pieces.filter((p) => p.length >= 2) : [];
   const tags: Tag[] = [];
   const add = (code: number, value: string) => tags.push([code, value]);
-  const section = (name: string) => {
-    add(0, "SECTION");
-    add(2, name);
-  };
-  const table = (name: string, handle: string, count: number) => {
-    add(0, "TABLE");
-    add(2, name);
-    add(5, handle);
-    add(330, "0");
-    add(100, "AcDbSymbolTable");
-    add(70, String(count));
-  };
-  const record = (kind: string, handle: string, owner: string, subclass: string) => {
-    add(0, kind);
-    add(5, handle);
-    add(330, owner);
-    add(100, "AcDbSymbolTableRecord");
-    add(100, subclass);
-  };
   const many = (list: Tag[]) => list.forEach(([c, v]) => add(c, v));
 
-  const entityCount = splines.length + points.length;
-  section("HEADER");
-  for (const [name, code, value] of [["$ACADVER", 1, "AC1015"], ["$HANDSEED", 5, hex(ENTITY_HANDLE + entityCount)],
-    ["$INSUNITS", 70, "4"], ["$MEASUREMENT", 70, "1"]] as const) {
-    add(9, name);
-    add(code, value);
-  }
-  add(0, "ENDSEC");
-  section("CLASSES");
-  add(0, "ENDSEC");
-
-  section("TABLES");
-  table("VPORT", H.vport_table, 0);
-  add(0, "ENDTAB");
-  table("LTYPE", H.ltype_table, 3);
-  for (const [name, handle, text] of [["ByBlock", H.ltype_byblock, ""], ["ByLayer", H.ltype_bylayer, ""],
-    ["Continuous", H.ltype_continuous, "Solid line"]] as const) {
-    record("LTYPE", handle, H.ltype_table, "AcDbLinetypeTableRecord");
-    many([[2, name], [70, "0"], [3, text], [72, "65"], [73, "0"], [40, "0.0"]]);
-  }
-  add(0, "ENDTAB");
-  table("LAYER", H.layer_table, 3);
-  for (const [name, handle, color] of [["0", H.layer_0, "7"], ["CURVE", H.layer_curve, "7"],
-    ["CURVE_POINTS", H.layer_points, "1"]] as const) {
-    record("LAYER", handle, H.layer_table, "AcDbLayerTableRecord");
-    many([[2, name], [70, "0"], [62, color], [6, "Continuous"], [370, "-3"]]);
-  }
-  add(0, "ENDTAB");
-  table("STYLE", H.style_table, 1);
-  record("STYLE", H.style_standard, H.style_table, "AcDbTextStyleTableRecord");
-  many([[2, "Standard"], [70, "0"], [40, "0.0"], [41, "1.0"], [50, "0.0"], [71, "0"], [42, "2.5"], [3, "txt"], [4, ""]]);
-  add(0, "ENDTAB");
-  for (const [name, handle] of [["VIEW", H.view_table], ["UCS", H.ucs_table]] as const) {
-    table(name, handle, 0);
-    add(0, "ENDTAB");
-  }
-  table("APPID", H.appid_table, 1);
-  record("APPID", H.appid_acad, H.appid_table, "AcDbRegAppTableRecord");
-  many([[2, "ACAD"], [70, "0"], [0, "ENDTAB"]]);
-  table("DIMSTYLE", H.dimstyle_table, 1);
-  many([[100, "AcDbDimStyleTable"], [0, "DIMSTYLE"], [105, H.dimstyle_standard], [330, H.dimstyle_table],
-    [100, "AcDbSymbolTableRecord"], [100, "AcDbDimStyleTableRecord"], [2, "Standard"], [70, "0"], [0, "ENDTAB"]]);
-  table("BLOCK_RECORD", H.block_record_table, 2);
-  for (const [name, handle] of [["*Model_Space", H.model_record], ["*Paper_Space", H.paper_record]] as const) {
-    record("BLOCK_RECORD", handle, H.block_record_table, "AcDbBlockTableRecord");
-    add(2, name);
-  }
-  add(0, "ENDTAB");
-  add(0, "ENDSEC");
-
-  section("BLOCKS");
-  for (const [name, rec, block, endblk] of [["*Model_Space", H.model_record, H.model_block, H.model_endblk],
-    ["*Paper_Space", H.paper_record, H.paper_block, H.paper_endblk]] as const) {
-    many([[0, "BLOCK"], [5, block], [330, rec], [100, "AcDbEntity"], [8, "0"], [100, "AcDbBlockBegin"], [2, name],
-      [70, "0"], [10, "0.0"], [20, "0.0"], [30, "0.0"], [3, name], [1, ""],
-      [0, "ENDBLK"], [5, endblk], [330, rec], [100, "AcDbEntity"], [8, "0"], [100, "AcDbBlockEnd"]]);
-  }
-  add(0, "ENDSEC");
-
-  section("ENTITIES");
-  let handle = ENTITY_HANDLE;
+  let handle = FIRST_HANDLE;
   for (const piece of splines) {
     const { knots, control } = cadSpline(piece);
-    many([[0, "SPLINE"], [5, hex(handle)], [330, H.model_record], [100, "AcDbEntity"], [8, "CURVE"], [100, "AcDbSpline"],
+    many([[0, "SPLINE"], [5, hex(handle)], [330, MODEL_RECORD], [100, "AcDbEntity"], [8, "CURVE"], [100, "AcDbSpline"],
       [210, "0.0"], [220, "0.0"], [230, "1.0"], [70, "8"], [71, "3"], [72, String(knots.length)],
       [73, String(control.length)], [74, "0"]]);
     for (const k of knots) add(40, num(k, 9));
@@ -127,18 +39,12 @@ export function dxfText(points: readonly Vec2[], corners: readonly number[] = []
     handle++;
   }
   for (const [x, y] of points) {
-    many([[0, "POINT"], [5, hex(handle)], [330, H.model_record], [100, "AcDbEntity"], [8, "CURVE_POINTS"],
+    many([[0, "POINT"], [5, hex(handle)], [330, MODEL_RECORD], [100, "AcDbEntity"], [8, "CURVE_POINTS"],
       [100, "AcDbPoint"], [10, num(x, 6)], [20, num(y, 6)], [30, "0.0"]]);
     handle++;
   }
-  add(0, "ENDSEC");
-
-  section("OBJECTS");
-  many([[0, "DICTIONARY"], [5, H.root_dict], [330, "0"], [100, "AcDbDictionary"], [281, "1"], [3, "ACAD_GROUP"],
-    [350, H.group_dict], [0, "DICTIONARY"], [5, H.group_dict], [330, H.root_dict], [100, "AcDbDictionary"], [281, "1"]]);
-  add(0, "ENDSEC");
-  add(0, "EOF");
-  return tags.map(([c, v]) => `${String(c).padStart(3, " ")}\n${v}\n`).join("");
+  const entities = tags.map(([c, v]) => `${String(c).padStart(3, " ")}\n${v}\n`).join("");
+  return `${HEAD_1}${hex(handle)}${HEAD_2}${entities}${TAIL}`;
 }
 
 function hex(h: number): string {

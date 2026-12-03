@@ -16,6 +16,7 @@ What might be done, in no particular order. Nothing here is needed for the measu
 ## CAD
 
 - ~~**A Fusion add-in that pairs with the phone directly**~~ (was O7): built 2026-11-19 as the add-in's **Add from phone** and the desktop page's `?fusion` mode ([fusion-palette.md](fusion-palette.md)); trying it in Fusion is [open-items.md](open-items.md) item 6. Still here: the palette opening by itself at Fusion's start, and placing the curve by a point and a line.
+- **Screenshots in the add-in's install steps** (the owner, 2026-12-03). On the desktop page's Fusion Add-in steps, hovering a step shows a screenshot of it in a popup: the Run box with the path pasted, the zip open beside the add-ins folder, the Spline Wire icon on the Solid and Sketch toolbars, Insert → Paste from Spline Wire. Wants screenshots from a real Windows and Mac install, so after the Fusion run.
 - **Setting the CAD sketch origin and orientation.** Today the origin is the first pin and the axes follow the photo. Let the person pick them, or align them to something in the photo or the sketch.
 - **CAD packages beyond Fusion.** The DXF (mm) and the 1:1 SVG are a partial fallback for them today.
 
