@@ -1070,7 +1070,7 @@ test("the retired service worker removes itself and the caches it made (D29), an
   }));
   expect((await state()).workers).toBe(0);              // the page registers none
   // What an earlier visit left: the Python engine's cache, under the old service worker's name.
-  // Another site on the same origin (GitHub Pages) keeps its cache.
+  // Another site on the same origin (as on GitHub Pages) keeps its cache.
   await p.evaluate(async () => {
     await (await caches.open("splinewire-core-1-pyodide-314.0.8")).put("pyodide/pyodide.mjs", new Response("x"));
     await (await caches.open("splinewire-meta-1")).put("core-manifest.json", new Response("{}"));

@@ -168,8 +168,8 @@ test("opens without loading any of the measuring engine", async () => {
     const text = await (await page.request.get(name)).text();
     expect(text, name).not.toMatch(/new Worker|the measuring engine was restarted|pointercancel/);
   }
-  // GitHub Pages cannot send the headers for cross-origin isolation (COOP and
-  // COEP), and neither does `vite preview`: everything here runs without it.
+  // The site is served without the headers for cross-origin isolation (COOP and
+  // COEP), and so is `vite preview`: everything here runs without it.
   expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(false);
   await expect(page.locator(".here-offer")).toContainText("Drop it on this page");
   log(`at open: ${js.length} scripts, ${kib(js.reduce((n, s) => n + s.bytes, 0))} (${js.map((s) => path.basename(s.name)).join(", ")})`);

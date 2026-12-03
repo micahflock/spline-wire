@@ -454,7 +454,7 @@ def test_the_logo_button_shows_the_hosted_page_and_toggles_it(phone):
     palette, app, _ = phone
     ui = app.userInterface
     shown = ui.palettes.itemById(palette.PALETTE_ID)
-    assert shown.htmlFileURL == "https://micahflock.github.io/spline-wire/?fusion"   # https: Origin null is refused
+    assert shown.htmlFileURL == "https://splinewire.com/?fusion"   # https: Origin null is refused
     assert shown.isVisible and shown.dockingState == "right" and len(shown.incomingFromHTML.handlers) == 1
     button = ui.commandDefinitions.itemById(palette.SHOW_ID)
     button.execute()

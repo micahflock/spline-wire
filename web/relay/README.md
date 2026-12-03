@@ -98,31 +98,29 @@ runtime), which does not reproduce billing, the free plan's limits, or multi-loc
 
 ## Deploying (owner)
 
+The relay is served at `wss://relay.splinewire.com`, a custom domain on the zone `splinewire.com`
+(`routes` in `wrangler.toml`; D32 in `docs/web-build.md`). It has no `workers.dev` address.
+
 1. **Account.** Sign up at <https://dash.cloudflare.com/sign-up> (free, email only, no card for the
-   Workers Free plan). In the dashboard open *Workers & Pages* once and pick a `workers.dev`
-   subdomain (`wrangler deploy` also asks for one if it is missing).
+   Workers Free plan), and add the zone `splinewire.com` to it (`web/README.md`, "Deploying").
 2. **Log in from this folder.** `cd web/relay && npm install && npx wrangler login` (opens a browser
    to authorise Wrangler). Nothing is written to the repo.
-3. **Allowed origins.** In `wrangler.toml`, set `ALLOWED_ORIGINS` to the origins of the pages,
-   comma-separated, scheme and host only, no path: for GitHub Pages that is
-   `https://<github-user>.github.io` even when the site lives under `/spline-wire/`. Add
-   `http://localhost:5173` while developing the pages against the deployed relay. Leaving it empty
-   allows any origin. It is not a secret; keep it in `wrangler.toml` (a value set in the dashboard
-   is replaced by the file's on the next deploy).
-4. **Deploy.** `npx wrangler deploy`. It prints the address,
-   `https://spline-wire-relay.<subdomain>.workers.dev`. Opening it in a browser shows the one-line
+3. **Allowed origins.** `ALLOWED_ORIGINS` in `wrangler.toml` lists the origins of the pages,
+   comma-separated, scheme and host only, no path: `https://splinewire.com`. Leaving it empty allows
+   any origin (development only). It is not a secret; keep it in `wrangler.toml` (a value set in the
+   dashboard is replaced by the file's on the next deploy).
+4. **Deploy.** `npx wrangler deploy`. Cloudflare makes the DNS record and certificate for
+   `relay.splinewire.com`; opening `https://relay.splinewire.com` in a browser then shows the one-line
    text page. Redeploy the same way after any change; the `[[migrations]]` entry is applied once.
-5. **Tell the pages.** The relay address the pages need is the same with `wss://`:
-   `wss://spline-wire-relay.<subdomain>.workers.dev` (no trailing slash; `LinkOptions.relayUrl`).
-   The site's pages read it at build time as the Vite variable `VITE_RELAY_URL`
+5. **Tell the pages.** The pages read the relay's address, `wss://relay.splinewire.com` (no trailing
+   slash; `LinkOptions.relayUrl`), at build time as the Vite variable `VITE_RELAY_URL`
    (`src/relay/config.ts`), set by the deploy workflow from the repository *variable* `RELAY_URL` (not a
    secret: it is public in every page anyway); in development they default to `ws://<host>:8787`.
    `?relay=` on a page's address overrides it, here in the demo pages too.
 6. **Deploying from CI** instead (`.github/workflows/deploy.yml`, run by hand; `web/README.md`,
    "Deploying"): a Cloudflare API token from the *Edit Cloudflare Workers* template stored as the
    repository secret `CLOUDFLARE_API_TOKEN`, and the account id as `CLOUDFLARE_ACCOUNT_ID`; the
-   workflow runs `npx wrangler deploy` in `web/relay`, and skips the relay without the token. Never
-   commit either.
+   workflow runs `npx wrangler deploy` in `web/relay`. Never commit either.
 
 To watch it: `npx wrangler tail` streams the Worker's logs; the dashboard shows requests and
 Durable Object usage against the free limits.

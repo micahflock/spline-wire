@@ -27,7 +27,7 @@ Tests without Fusion: `e2e/fusion-palette.spec.ts` (Playwright, a dev relay and 
 
 ## For the owner
 
-The page must be live first: it is at `https://micahflock.github.io/spline-wire/spikes/fusion-palette/`
+The page must be live first: it is at `https://splinewire.com/spikes/fusion-palette/`
 once this branch is merged and the Deploy workflow has run. Do the following once in Fusion on Windows
 and once on a Mac. About 10 minutes each.
 

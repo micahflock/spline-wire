@@ -138,7 +138,7 @@ What made this work was a simulator with known answers. Every change could be ch
 
 ## Try it
 
-**Website:** open https://micahflock.github.io/spline-wire/ on the computer and scan its QR code with the phone. On the computer's page, **Fusion Add-in** has the add-in and the steps to install it.
+**Website:** open https://splinewire.com/ on the computer and scan its QR code with the phone. On the computer's page, **Fusion Add-in** has the add-in and the steps to install it.
 
 **From source** (any OS with Python 3.12 and [uv](https://docs.astral.sh/uv/)):
 

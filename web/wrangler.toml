@@ -1,0 +1,20 @@
+# The site: dist/ (npm run assets && npm run build) served as a Worker with
+# static assets at https://splinewire.com (D32 in docs/web-build.md). No script:
+# Cloudflare serves the files itself. The relay is a separate Worker
+# (relay/wrangler.toml). Deployed by .github/workflows/deploy.yml; README.md,
+# "Deploying", has the account steps.
+name = "splinewire-site"
+compatibility_date = "2026-11-01"
+# The zone splinewire.com must be on the same Cloudflare account; Cloudflare
+# makes the DNS record and the certificate. www.splinewire.com is a Redirect
+# Rule in the dashboard, not here. No workers.dev address.
+workers_dev = false
+routes = [{ pattern = "splinewire.com", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+# /phone answers with a redirect to /phone/, so the pages' relative addresses
+# (Vite base "./") resolve; browsers keep the #… part (pairing, chain cards).
+html_handling = "auto-trailing-slash"
+# A missing file is a plain 404, not the desktop page.
+not_found_handling = "none"

@@ -13,7 +13,7 @@ import datetime, json, math, os, sys, traceback
 import adsk.core
 import adsk.fusion
 
-PAGE_URL = "https://micahflock.github.io/spline-wire/spikes/fusion-palette/"
+PAGE_URL = "https://splinewire.com/spikes/fusion-palette/"
 PALETTE_ID, EVENT_ID = "SplineWirePaletteSpike", "SplineWirePaletteSpikeInsert"
 CMD_SHOW, CMD_INSERT, PANEL = "SplineWireSpikeShow", "SplineWireSpikeInsert", "SolidScriptsAddinsPanel"
 MAX_DATA, MAX_POINTS, MAX_MM = 64 * 1024, 2000, 1e5

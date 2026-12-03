@@ -45,7 +45,7 @@
    }
   },
   {
-   "link": "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k",
+   "link": "https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k",
    "parsed": {
     "base": "snap",
     "pitch_mm": 12.987,
@@ -53,14 +53,14 @@
    }
   },
   {
-   "link": "https://micahflock.github.io/spline-wire/phone/#pair=0123456789abcdefghijkl&cal=1;base=snap;p=13.1;k=v",
+   "link": "https://splinewire.com/phone/#pair=0123456789abcdefghijkl&cal=1;base=snap;p=13.1;k=v",
    "parsed": {
     "base": "snap",
     "pitch_mm": 13.1
    }
   },
   {
-   "link": "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=13.1;k=v&pair=0123456789abcdefghijkl",
+   "link": "https://splinewire.com/phone/#cal=1;base=snap;p=13.1;k=v&pair=0123456789abcdefghijkl",
    "parsed": {
     "base": "snap",
     "pitch_mm": 13.1
@@ -191,7 +191,7 @@
    "message": "This chain card's link is cut short (it does not end in a check character, ;k=): scan it again or copy the whole link."
   },
   {
-   "link": "https://micahflock.github.io/spline-wire/phone/#cal=",
+   "link": "https://splinewire.com/phone/#cal=",
    "error": "damaged",
    "message": "This chain card's link is damaged (it does not start with a version number): scan it again or type the pitch in Settings."
   },
@@ -281,12 +281,12 @@
    "message": "This chain card's link is damaged (p has no value): scan it again or type the pitch in Settings."
   },
   {
-   "link": "https://micahflock.github.io/spline-wire/phone/#pair=0123456789abcdefghijkl",
+   "link": "https://splinewire.com/phone/#pair=0123456789abcdefghijkl",
    "error": "not_a_link",
    "message": "This is not a chain card's link (it has no cal=): scan the card's QR code again or type the pitch in Settings."
   },
   {
-   "link": "https://micahflock.github.io/spline-wire/phone/",
+   "link": "https://splinewire.com/phone/",
    "error": "not_a_link",
    "message": "This is not a chain card's link (it has no cal=): scan the card's QR code again or type the pitch in Settings."
   },

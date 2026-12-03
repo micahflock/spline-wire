@@ -12,7 +12,7 @@
 import { createRequire } from "node:module";
 const require = createRequire(process.cwd() + "/package.json");
 const jsQR = require("jsqr"); const qrcode = require("qrcode-generator");
-const text = "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
+const text = "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
 const qr = qrcode(0, "M"); qr.addData(text, "Byte"); qr.make();
 const n = qr.getModuleCount(), size = n + 8;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

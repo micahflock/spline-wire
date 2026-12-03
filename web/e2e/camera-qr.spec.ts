@@ -102,7 +102,7 @@ test("a small code, a seventh of the frame wide: pairs", async () => {
 });
 
 test("a small chain card, a seventh of the frame wide: sets up the chain", async () => {
-  const card = "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
+  const card = "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
   const page = await phoneSeeing("small-card", card, 1 / 7);
   await page.locator("#take-camera").click();
   await expect(page.locator("#toast")).toContainText("pitch 12.94 mm", { timeout: 20_000 });

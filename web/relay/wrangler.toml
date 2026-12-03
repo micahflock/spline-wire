@@ -4,15 +4,16 @@ main = "worker.ts"
 # On or after 2026-04-07 the platform answers a page's close frame itself
 # (web_socket_auto_reply_to_close), which worker.ts relies on.
 compatibility_date = "2026-11-01"
-# Served at https://spline-wire-relay.<your-subdomain>.workers.dev
-workers_dev = true
+# Served at wss://relay.splinewire.com (D32 in docs/web-build.md). The zone
+# splinewire.com must be on the same Cloudflare account; Cloudflare makes the DNS
+# record and the certificate. No workers.dev address.
+workers_dev = false
+routes = [{ pattern = "relay.splinewire.com", custom_domain = true }]
 
 [vars]
-# Comma-separated origins of the pages allowed to connect, e.g.
-# "https://someone.github.io". Empty allows any origin: development only.
-# The site is on GitHub Pages for now (decision D15); when it moves host, add
-# the new origin here (keep both while both serve the site), then deploy.
-ALLOWED_ORIGINS = "https://micahflock.github.io"
+# Comma-separated origins of the pages allowed to connect, scheme and host
+# only. Empty allows any origin: development only.
+ALLOWED_ORIGINS = "https://splinewire.com"
 
 [[durable_objects.bindings]]
 name = "ROOMS"

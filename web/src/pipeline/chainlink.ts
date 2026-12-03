@@ -1,6 +1,6 @@
 // A chain card's link: one chain's calibrated numbers in the phone page's address,
 //
-//   https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
+//   https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
 //
 // The port of splinewire/chainlink.py, which is the reference: the grammar, the
 // check character and worked examples are in docs/chain-link.md (D30), and both
@@ -29,7 +29,7 @@ export const CHANNELS = GRAY_CHANNELS;
 export type { GrayChannel };
 export const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 /** The phone page a card opens. */
-export const PHONE_PAGE = "https://micahflock.github.io/spline-wire/phone/";
+export const PHONE_PAGE = "https://splinewire.com/phone/";
 
 /** Field names in the order the builder writes them, between the version and k. */
 const FIELDS = ["base", "p", "h", "shade", "ch", "n"];

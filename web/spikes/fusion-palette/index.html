@@ -66,7 +66,7 @@
     ? chrome[1] + (qt ? " (QtWebEngine " + qt[1] + ")" : "") + (major >= 89 ? "" : ": older than 89, the site's pages will not run")
     : "not Chromium");
   S.set("browser", "user agent", ua);
-  S.set("browser", "page", location.origin + " (the relay accepts only https://micahflock.github.io)");
+  S.set("browser", "page", location.origin + " (the relay accepts only https://splinewire.com)");
   S.set("browser", "secure context", window.isSecureContext ? "yes" : "NO: WebCrypto is missing outside a secure context");
 
   var firstLook = performance.now(), atStart = !!window.adsk, ticks = 0;
