@@ -746,3 +746,17 @@ def test_spike_page_and_add_in_agree_on_the_actions(spike):
     assert actions == {"spike-echo", "spike-insert", "spike-report", "spike-inserted"}
     assert all(f'"{a}"' in page for a in actions)
     assert module.PAGE_URL.endswith("/spikes/fusion-palette/")
+
+
+def test_the_palettes_paste_points_runs_paste_from_spline_wire_as_a_command(addin, monkeypatch):
+    module, app, _ = addin
+    module.run({})
+    app.userInterface.commandDefinitions.itemById(module.palette.SHOW_ID).execute()
+    monkeypatch.setattr(module.curvedata, "read_clipboard", lambda: TABLE)
+    sketch = app.activeEditObject = FakeSketch(name="Sketch3")
+    assert _request(app, "paste", '{"v": 1}') == {"ok": True, "queued": True}
+    assert sketch.points == []                           # nothing inside the palette's HTML event
+    _deliver(app)
+    assert len(app.userInterface.commandDefinitions.itemById(module.CMD_ID).runs) == 1   # one undo step
+    assert [(p.geometry.x, p.geometry.y) for p in sketch.points] == [(0, 0), (1.0, 0.5), (2.0, 0.3)]
+    assert app.userInterface.messages == []

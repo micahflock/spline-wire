@@ -97,3 +97,7 @@ After the site is deployed (it serves both the page and the add-in's zip):
 4. Close the sketch, measure again: the curve waits in the palette ("waiting"). Press **Insert into a new sketch…**, pick a face or press OK for XY: a new sketch "Spline Wire · …" with the curve.
 5. Hide the palette (the logo again), open a sketch, measure: the curve should still go in.
 6. Check a distance with Inspect → Measure against the curve's numbers in the palette.
+
+## Paste points in the palette (add-in 0.5.0, 2026-12-03)
+
+The owner's request from the Fusion run: a **Paste points** button under Insert in the palette. The page sends `"paste" {v}`; the add-in answers `{ok, queued: true}` and, after the HTML event (a custom event, as inserts), runs its Paste from Spline Wire command on the clipboard: one undo step, its errors in Fusion's own message box. The page shows the button only to an add-in of 0.5.0 or later (`PASTE_ADDIN` in `web/src/desktop/fusion.ts`); an older one would refuse the action.
