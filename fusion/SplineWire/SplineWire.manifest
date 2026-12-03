@@ -6,7 +6,7 @@
   "description": {
     "": "Curves measured with Spline Wire into a sketch: a palette paired with your phone (the Spline Wire button on the Solid and Sketch toolbars) and Paste from Spline Wire (Insert menu)."
   },
-  "version": "0.4.0",
+  "version": "0.5.0",
   "runOnStartup": true,
   "supportedOS": "windows|mac",
   "editEnabled": true

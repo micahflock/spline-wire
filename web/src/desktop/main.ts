@@ -22,7 +22,7 @@ import { pointsTsv, type Curve, type Message } from "../relay/messages";
 import { desktopSecret, forgetPairing, pairingUrl, storedSecret } from "../relay/pairing";
 import { LocalStore, MemoryStore, readJson, type KeyValueStore } from "../relay/store";
 import {
-  AUTO_KEY, FusionBridge, InsertLog, addinHasCorners, autoInsert, fusionMode, markText, waitForSend,
+  AUTO_KEY, FusionBridge, InsertLog, PASTE_ADDIN, addinAtLeast, addinHasCorners, autoInsert, fusionMode, markText, waitForSend,
   type FusionStatus, type How, type Inserted,
 } from "./fusion";
 import { DOWNLOADS, downloadName, type DownloadKind } from "./names";
@@ -76,14 +76,14 @@ function addinHelp(): string {
   const folder = `<span class="path"><code>${esc(path)}</code><button type="button" class="btn small" data-act="copy-path" data-path="${esc(path)}">Copy</button></span>`;
   const steps = mac ? [
     `<a href="SplineWire-fusion-addin.zip" download>Download the add-in</a>. Safari unzips it into a <b>SplineWire</b> folder in Downloads (with another browser, double-click the zip).`,
-    `In Finder: <b>Go</b> → <b>Go to Folder…</b> (<kbd>⇧⌘G</kbd>), paste ${folder} and press <b>Return</b>.`,
+    `In Finder: <b>Go</b> → <b>Go to Folder…</b> (<kbd>⇧⌘G</kbd>), paste ${folder} and press <b>Return</b> to open Fusion's add-ins folder.`,
     `Drag the <b>SplineWire</b> folder into that folder.`,
   ] : [
     `<a href="SplineWire-fusion-addin.zip" download>Download the add-in</a>.`,
-    `Press <kbd>Win</kbd>+<kbd>R</kbd>, paste ${folder} and press <b>Enter</b>: Fusion's add-ins folder opens.`,
-    `Double-click the downloaded zip to open it, and drag the <b>SplineWire</b> folder inside it into the add-ins folder. (Not Extract All: that adds a folder round it.)`,
+    `Press <kbd>Win</kbd>+<kbd>R</kbd>, paste ${folder} and press <b>Enter</b> to open Fusion's add-ins folder.`,
+    `Double-click the downloaded zip to open it, and drag the <b>SplineWire</b> folder inside it into the add-ins folder.`,
   ];
-  steps.push(`Restart Fusion. The Spline Wire logo is on the <b>Solid</b> and <b>Sketch</b> toolbars: it opens the Spline Wire panel. <b>Paste from Spline Wire</b> is in the <b>Insert</b> menu.`);
+  steps.push(`Restart Fusion. The Spline Wire icon is on the <b>Solid</b> and <b>Sketch</b> toolbars: select it to pair directly with your phone. Or use <b>Insert</b> → <b>Paste from Spline Wire</b> to put in the points copied from this page.`);
   return `<details class="addin"${addinOpen ? " open" : ""}><summary>Fusion Add-in</summary>
   <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
   <p>Folder not found? Your Fusion may name it <code>${esc(other)}</code>. Fusion shows its folder in <b>Preferences</b> → <b>General</b> → <b>API</b>.</p>
@@ -485,7 +485,7 @@ async function refreshStatus(): Promise<void> {
   if (!bridge) return;
   try {
     const s = await bridge.status();
-    const changed = s.sketch !== fusionStatus?.sketch || fusionProblem !== null;
+    const changed = s.sketch !== fusionStatus?.sketch || s.addin !== fusionStatus?.addin || fusionProblem !== null;
     fusionStatus = s;
     fusionProblem = null;
     if (changed) renderFusion();
@@ -551,6 +551,7 @@ function renderFusion(): void {
     button.disabled = !bridge;
     button.querySelector("span")!.textContent = insertLabel();
   }
+  for (const el of document.querySelectorAll<HTMLElement>(".paste, .paste-hint")) el.hidden = !canPaste();
   const hint = $("insert-hint");
   if (hint && !markText(marks.get(current()?.id ?? ""))) hint.textContent = insertHint();
   $("addin-name").textContent = fusionStatus ? `add-in ${fusionStatus.addin}` : "";
@@ -569,7 +570,23 @@ function fusionOutHtml(c: Curve): string {
   return `<div class="out">
       <button type="button" class="copy" data-act="insert"${bridge ? "" : " disabled"}><span>${esc(insertLabel())}</span></button>
       <div class="then" id="insert-hint">${esc(said || insertHint())}</div>
+      <button type="button" class="btn paste" data-act="paste"${canPaste() ? "" : " hidden"}>Paste points</button>
+      <div class="then paste-hint"${canPaste() ? "" : " hidden"}>The points on the clipboard, from Copy points.</div>
     </div>`;
+}
+
+/** Whether the add-in takes the palette's Paste points (PASTE_ADDIN on). */
+function canPaste(): boolean {
+  return !!bridge && !!fusionStatus && addinAtLeast(fusionStatus.addin, PASTE_ADDIN);
+}
+
+/** Paste points, in the palette: the add-in's Paste from Spline Wire on the clipboard. */
+async function pastePoints(): Promise<void> {
+  try {
+    await bridge!.paste();
+  } catch (e) {
+    toast(`Not pasted: ${(e as Error).message}`, 6000);
+  }
 }
 
 function rememberPhone(device: string): void {
@@ -1210,6 +1227,7 @@ document.addEventListener("click", (ev) => {
   else if (act === "unpair") void unpair();
   else if (act === "pick") $("pick").click();
   else if (act === "insert" && current()) void insertCurve(current()!, "ask");
+  else if (act === "paste" && canPaste()) void pastePoints();
   else if (act === "corner") toggleCorner(Number(t.dataset.i));
   else if (act === "swap") swapSide();
   else if (act === "undo") undo();

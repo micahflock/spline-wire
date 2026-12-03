@@ -9,6 +9,9 @@ inserts. The contract, version curvedata.PROTOCOL, is written out in web/src/des
     "status" {v}                                -> {ok, v, addin, sketch: name | null}
     "insert" {v, id, photo, points_mm, corners?, how} -> {ok, queued: true}; for how "auto" with no
                                                    sketch being edited, {ok, queued: false, sketch: null}
+    "paste" {v}                                 -> {ok, queued: true}: the palette's Paste points runs
+                                                   Paste from Spline Wire (SplineWire.py) on the clipboard
+                                                   (since 0.5.0; it reports its errors itself)
     anything refused                            -> {ok: false, error: <a message for a person>}
   add-in -> page   palette.sendInfoToHTML("inserted", json)
     {v, id, ok: true, sketch, points} | {v, id, ok: false, error, cancelled}
@@ -27,7 +30,7 @@ import adsk.fusion
 
 from . import curvedata, sketch, toolbar
 
-VERSION = "0.4.0"          # the manifest's; the page shows it
+VERSION = "0.5.0"          # the manifest's; the page shows it
 PAGE_URL = "https://micahflock.github.io/spline-wire/?fusion"
 PALETTE_ID, PALETTE_NAME = "SplineWirePhone", "Spline Wire"
 SHOW_ID, SHOW_NAME = "SplineWireAddFromPhone", "Spline Wire"     # the id from when it was Add from phone
@@ -35,11 +38,12 @@ SHOW_TOOLTIP = ("Show or hide the Spline Wire panel. Pair a phone there once; cu
                 "then go into the sketch being edited.")
 INTO_ID, NEW_ID = "SplineWireInsertIntoSketch", "SplineWireInsertNewSketch"
 EVENT_ID = "SplineWireInsertCurve"
+PASTE_EVENT = "paste:clipboard"        # the custom event's info for a paste: never a curve id (curvedata._ID)
 MAX_PENDING = 20
 
 _handlers = []             # (event, handler) for the add-in's life: Fusion holds handlers weakly
 _command_handlers = []     # the same for the command running now (one at a time)
-_state = {"pending": {}, "current": None, "made": False, "visible": False}
+_state = {"pending": {}, "current": None, "made": False, "visible": False, "paste": None}
 
 
 def _on(event, base, fn, keep=_handlers):
@@ -54,9 +58,11 @@ def _app():
 
 # --- starting and stopping ----------------------------------------------------------------
 
-def start(app):
+def start(app, paste_id=None):
     """Make the logo button's command (it opens the palette; toolbar.py puts it on the toolbars)
-    and the insert commands. Returns the button's command definition."""
+    and the insert commands. `paste_id`: the command the palette's Paste points runs. Returns the
+    button's command definition."""
+    _state["paste"] = paste_id
     ui = app.userInterface
     defs = ui.commandDefinitions
     show = defs.itemById(SHOW_ID) or defs.addButtonDefinition(SHOW_ID, SHOW_NAME, SHOW_TOOLTIP,
@@ -97,7 +103,7 @@ def stop(app):
         cmd = ui.commandDefinitions.itemById(cid)
         if cmd:
             cmd.deleteMe()
-    _state.update(pending={}, current=None, made=False, visible=False)
+    _state.update(pending={}, current=None, made=False, visible=False, paste=None)
 
 
 # --- the palette ------------------------------------------------------------------------
@@ -152,6 +158,11 @@ def answer(app, action, data):
     if action == "status":
         current = sketch.active_sketch(app)
         return {"ok": True, "v": curvedata.PROTOCOL, "addin": VERSION, "sketch": current.name if current else None}
+    if action == "paste":
+        if not _state["paste"]:
+            raise ValueError("This add-in can't paste from here: use Insert → Paste from Spline Wire.")
+        app.fireCustomEvent(EVENT_ID, PASTE_EVENT)  # run as a command, after this event
+        return {"ok": True, "queued": True}
     req = curvedata.parse_insert(msg)
     if req["how"] == "auto" and not sketch.active_sketch(app):
         return {"ok": True, "queued": False, "sketch": None}
@@ -167,6 +178,11 @@ def answer(app, action, data):
 
 def _on_event(args):
     app = _app()
+    if args.additionalInfo == PASTE_EVENT:
+        paste = app.userInterface.commandDefinitions.itemById(_state["paste"] or "")
+        if paste:
+            paste.execute()
+        return
     req = _state["pending"].pop(args.additionalInfo, None)
     if req is None:
         return

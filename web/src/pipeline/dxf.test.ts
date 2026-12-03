@@ -26,7 +26,9 @@ describe("the DXF with sharp corners", () => {
   });
 
   it("has one spline per piece, joined at the corners, and every point", () => {
-    const text = dxfText(pts, [2, 5]);
+    const file = dxfText(pts, [2, 5]);
+    const from = file.indexOf("\nENTITIES\n");
+    const text = file.slice(from, file.indexOf("  0\nENDSEC\n", from));     // the entities, not the template's objects
     expect(text.match(/\nSPLINE\n/g)).toHaveLength(3);
     expect(text.match(/\nPOINT\n/g)).toHaveLength(pts.length);
     // The pieces' control points start and end on the corners.
