@@ -33,27 +33,47 @@ class ObjectCollection(list):
 
 
 class SketchPoint:
-    def __init__(self, geometry):
-        self.geometry = geometry
+    def __init__(self, geometry, sketch=None):
+        self.geometry, self._sketch = geometry, sketch
+
+    def merge(self, other):
+        """Fusion's SketchPoint.merge: `other` goes, and what used it uses this point."""
+        s = self._sketch
+        s.points.remove(other)
+        for fit in s.splines:
+            fit[:] = [self if p is other else p for p in fit]
+        s.lines[:] = [tuple(self if p is other else p for p in line) for line in s.lines]
+        return True
 
 
 class FakeSketch:
-    def __init__(self, accept_sketch_points=True, name="Sketch1"):
+    """A sketch as Fusion's API makes one: a spline from Point3Ds, with a sketch point made for
+    each (its fit points); a line from two sketch points or Point3Ds. self.points: every sketch
+    point; self.splines: each spline's fit points; self.lines: each line's two points."""
+    def __init__(self, name="Sketch1"):
         self.points, self.splines, self.lines, self.name = [], [], [], name
-        self.accept_sketch_points = accept_sketch_points
         sketch = self
         self.sketchPoints = types.SimpleNamespace(add=self._add_point)
 
         class Splines:
             def add(self, fit_points):
-                if isinstance(fit_points[0], SketchPoint) and not sketch.accept_sketch_points:
+                if not all(isinstance(p, Point3D) for p in fit_points):
                     raise RuntimeError("fit points must be Point3D")
-                sketch.splines.append(list(fit_points))
-        lines = types.SimpleNamespace(addByTwoPoints=lambda a, b: sketch.lines.append((a, b)))
+                fit = [sketch._add_point(p) for p in fit_points]
+                sketch.splines.append(fit)
+                return types.SimpleNamespace(fitPoints=types.SimpleNamespace(item=lambda i: fit[i], count=len(fit)))
+
+        def line(a, b):
+            ends = tuple(p if isinstance(p, SketchPoint) else sketch._add_point(p) for p in (a, b))
+            sketch.lines.append(ends)
+            return types.SimpleNamespace(startSketchPoint=ends[0], endSketchPoint=ends[1])
+        lines = types.SimpleNamespace(addByTwoPoints=line)
         self.sketchCurves = types.SimpleNamespace(sketchFittedSplines=Splines(), sketchLines=lines)
+        self.coincident = []
+        self.geometricConstraints = types.SimpleNamespace(addCoincident=lambda a, b: self.coincident.append((a, b)))
 
     def _add_point(self, xyz):
-        p = SketchPoint(xyz)
+        p = SketchPoint(xyz, self)
         self.points.append(p)
         return p
 
@@ -267,12 +287,12 @@ def test_paste_without_an_open_sketch_makes_one_on_xy(addin):
     assert sketch.plane == "XY" and sketch.name == "Spline Wire"
 
 
-def test_spline_falls_back_to_plain_coordinates(addin):
+def test_the_splines_fit_points_are_the_only_points(addin):
+    """No separate point over each fit point (the Fusion run, 2026-12-03: one was picked first when editing)."""
     module, app, _ = addin
-    app.activeEditObject = FakeSketch(accept_sketch_points=False)
-    sketch = module.paste_points(app, TABLE)
-    assert len(sketch.points) == 3                       # the pasted points are still there
-    assert isinstance(sketch.splines[0][0], Point3D)
+    sketch = app.activeEditObject = FakeSketch()
+    module.paste_points(app, TABLE)
+    assert sketch.points == sketch.splines[0]
 
 
 def test_bad_clipboard_or_no_design_is_a_friendly_error(addin):
@@ -365,6 +385,15 @@ def test_paste_with_corners_puts_one_spline_per_piece_joined_at_the_corners(addi
     # 0-1-2 and 3-4-5 are splines; 2-3, two points, is a line; each starts where the last ended.
     assert [[sketch.points.index(p) for p in s] for s in sketch.splines] == [[0, 1, 2], [3, 4, 5]]
     assert [(sketch.points.index(a), sketch.points.index(b)) for a, b in sketch.lines] == [(2, 3)]
+
+
+def test_pieces_are_held_together_where_a_point_will_not_merge(addin, monkeypatch):
+    module, app, _ = addin
+    sketch = app.activeEditObject = FakeSketch()
+    monkeypatch.setattr(SketchPoint, "merge", lambda self, other: False)
+    module.paste_points(app, CORNER_TABLE)
+    # The second spline's first point stays, held on the line's end by a coincident constraint.
+    assert sketch.coincident == [(sketch.lines[0][1], sketch.splines[1][0])]
 
 
 def test_copied_table_round_trips_through_the_addin_parser():
@@ -674,7 +703,7 @@ def test_spike_insert_runs_as_a_command_and_reports_back(spike):
     assert sketch.splines == []                    # nothing inside the HTML event itself
     _deliver(app)
     assert app.userInterface.commandDefinitions.itemById(module.CMD_INSERT).runs.__len__() == 1      # one command: one undo step
-    assert [(p.x, p.y, p.z) for p in sketch.splines[0]] == [(0, 0, 0), (2.0, 1.0, 0), (4.0, 0, 0)]   # mm -> cm
+    assert [(p.geometry.x, p.geometry.y, p.geometry.z) for p in sketch.splines[0]] == [(0, 0, 0), (2.0, 1.0, 0), (4.0, 0, 0)]   # mm -> cm
     palette = app.userInterface.palettes.itemById(module.PALETTE_ID)
     assert palette.sent == [("spike-inserted", '{"ok": true, "sketch": "Sketch1", "points": 3}')]
 
