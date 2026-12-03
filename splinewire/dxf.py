@@ -1,16 +1,13 @@
-"""The curve as a small DXF of our own: one cubic spline through the curve
-points (layer CURVE) and the points themselves (layer CURVE_POINTS), in mm.
+"""The curve as a DXF: one cubic spline through the curve points (layer CURVE) and the
+points themselves (layer CURVE_POINTS), in mm.
 
-DXF R2000 (AC1015), with what CAD programs expect of one and nothing more:
-the header ($ACADVER, $HANDSEED, $INSUNITS = mm so importers don't guess
-the scale), empty CLASSES, the tables (line types ByBlock, ByLayer and
-Continuous; layers 0, CURVE and CURVE_POINTS; the Standard text and dimension
-styles; the ACAD application id; model and paper space), their two blocks,
-the entities, and the root dictionary. Every handle is fixed and nothing
-depends on the time, so the same curve gives the same file, here and in the
-browser (web/src/pipeline/dxf.ts writes it byte for byte; decision D19 in
-docs/web-build.md). It replaced ezdxf's output (an 18 KB file with dates and
-GUIDs) on 2026-11-18.
+DXF R2000 (AC1015). Everything but the entities is ezdxf's R2000 document, made once with
+fixed metadata (splinewire/dxf_template.py, web/scripts/dxf_template.py): $INSUNITS = mm so
+importers don't guess the scale, and nothing that depends on the time, so the same curve gives
+the same file, here and in the browser (web/src/pipeline/dxf.ts writes it byte for byte;
+decision D19 in docs/web-build.md). From 2026-11-18 the rest of the file was a minimal one of
+our own (the tables, two blocks, a root dictionary), which ezdxf read but Fusion's Insert DXF
+refused (the Fusion run, 2026-12-03, experiments/dxf_fusion.py); ezdxf's full document loaded.
 
 The spline is built as CAD programs build one from fit points, so it passes
 through every point: a cubic B-spline by global interpolation, knots at the
@@ -23,19 +20,7 @@ from __future__ import annotations
 
 import numpy as np
 
-# Fixed handles (hex). Tables and their records, then the blocks, then the
-# entities from ENTITY_HANDLE on.
-_H = {
-    "vport_table": "8", "ltype_table": "5", "layer_table": "2", "style_table": "3", "view_table": "6",
-    "ucs_table": "7", "appid_table": "9", "dimstyle_table": "A", "block_record_table": "1",
-    "ltype_byblock": "14", "ltype_bylayer": "15", "ltype_continuous": "16",
-    "layer_0": "10", "layer_curve": "11", "layer_points": "12",
-    "style_standard": "13", "appid_acad": "17", "dimstyle_standard": "18",
-    "model_record": "1F", "paper_record": "1B",
-    "model_block": "20", "model_endblk": "21", "paper_block": "1C", "paper_endblk": "1D",
-    "root_dict": "C", "group_dict": "D",
-}
-ENTITY_HANDLE = 0x100
+from splinewire import dxf_template as T
 
 
 def dxf_text(curve_points_mm) -> str:
@@ -43,109 +28,10 @@ def dxf_text(curve_points_mm) -> str:
     pts = np.asarray(curve_points_mm, dtype=float).reshape(-1, 2)
     tags: list[tuple[int, str]] = []
     add = tags.append
-    h = _H
-
-    def section(name: str) -> None:
-        add((0, "SECTION"))
-        add((2, name))
-
-    def table(name: str, handle: str, count: int) -> None:
-        add((0, "TABLE"))
-        add((2, name))
-        add((5, handle))
-        add((330, "0"))
-        add((100, "AcDbSymbolTable"))
-        add((70, str(count)))
-
-    def record(kind: str, handle: str, owner: str, subclass: str) -> None:
-        add((0, kind))
-        add((5, handle))
-        add((330, owner))
-        add((100, "AcDbSymbolTableRecord"))
-        add((100, subclass))
-
-    entity_count = 1 + len(pts) if len(pts) >= 2 else len(pts)
-    section("HEADER")
-    for name, code, value in (("$ACADVER", 1, "AC1015"), ("$HANDSEED", 5, f"{ENTITY_HANDLE + entity_count:X}"),
-                              ("$INSUNITS", 70, "4"), ("$MEASUREMENT", 70, "1")):
-        add((9, name))
-        add((code, value))
-    add((0, "ENDSEC"))
-    section("CLASSES")
-    add((0, "ENDSEC"))
-
-    section("TABLES")
-    table("VPORT", h["vport_table"], 0)
-    add((0, "ENDTAB"))
-    table("LTYPE", h["ltype_table"], 3)
-    for name, handle, text in (("ByBlock", h["ltype_byblock"], ""), ("ByLayer", h["ltype_bylayer"], ""),
-                               ("Continuous", h["ltype_continuous"], "Solid line")):
-        record("LTYPE", handle, h["ltype_table"], "AcDbLinetypeTableRecord")
-        add((2, name))
-        add((70, "0"))
-        add((3, text))
-        add((72, "65"))
-        add((73, "0"))
-        add((40, "0.0"))
-    add((0, "ENDTAB"))
-    table("LAYER", h["layer_table"], 3)
-    for name, handle, color in (("0", h["layer_0"], "7"), ("CURVE", h["layer_curve"], "7"),
-                                ("CURVE_POINTS", h["layer_points"], "1")):
-        record("LAYER", handle, h["layer_table"], "AcDbLayerTableRecord")
-        add((2, name))
-        add((70, "0"))
-        add((62, color))
-        add((6, "Continuous"))
-        add((370, "-3"))
-    add((0, "ENDTAB"))
-    table("STYLE", h["style_table"], 1)
-    record("STYLE", h["style_standard"], h["style_table"], "AcDbTextStyleTableRecord")
-    for code, value in ((2, "Standard"), (70, "0"), (40, "0.0"), (41, "1.0"), (50, "0.0"), (71, "0"),
-                        (42, "2.5"), (3, "txt"), (4, "")):
-        add((code, value))
-    add((0, "ENDTAB"))
-    for name, key in (("VIEW", "view_table"), ("UCS", "ucs_table")):
-        table(name, h[key], 0)
-        add((0, "ENDTAB"))
-    table("APPID", h["appid_table"], 1)
-    record("APPID", h["appid_acad"], h["appid_table"], "AcDbRegAppTableRecord")
-    add((2, "ACAD"))
-    add((70, "0"))
-    add((0, "ENDTAB"))
-    table("DIMSTYLE", h["dimstyle_table"], 1)
-    add((100, "AcDbDimStyleTable"))
-    add((0, "DIMSTYLE"))
-    add((105, h["dimstyle_standard"]))
-    add((330, h["dimstyle_table"]))
-    add((100, "AcDbSymbolTableRecord"))
-    add((100, "AcDbDimStyleTableRecord"))
-    add((2, "Standard"))
-    add((70, "0"))
-    add((0, "ENDTAB"))
-    table("BLOCK_RECORD", h["block_record_table"], 2)
-    for name, handle, block in (("*Model_Space", h["model_record"], h["model_block"]),
-                                ("*Paper_Space", h["paper_record"], h["paper_block"])):
-        record("BLOCK_RECORD", handle, h["block_record_table"], "AcDbBlockTableRecord")
-        add((2, name))
-    add((0, "ENDTAB"))
-    add((0, "ENDSEC"))
-
-    section("BLOCKS")
-    for name, rec, block, endblk in (("*Model_Space", h["model_record"], h["model_block"], h["model_endblk"]),
-                                     ("*Paper_Space", h["paper_record"], h["paper_block"], h["paper_endblk"])):
-        for code, value in ((0, "BLOCK"), (5, block), (330, rec), (100, "AcDbEntity"), (8, "0"),
-                            (100, "AcDbBlockBegin"), (2, name), (70, "0"), (10, "0.0"), (20, "0.0"), (30, "0.0"),
-                            (3, name), (1, ""),
-                            (0, "ENDBLK"), (5, endblk), (330, rec), (100, "AcDbEntity"), (8, "0"),
-                            (100, "AcDbBlockEnd")):
-            add((code, value))
-    add((0, "ENDSEC"))
-
-    section("ENTITIES")
-    handle = ENTITY_HANDLE
+    handle = T.FIRST_HANDLE
     if len(pts) >= 2:
         knots, control = cad_spline(pts)
-        for code, value in ((0, "SPLINE"), (5, f"{handle:X}"), (330, h["model_record"]), (100, "AcDbEntity"),
+        for code, value in ((0, "SPLINE"), (5, f"{handle:X}"), (330, T.MODEL_RECORD), (100, "AcDbEntity"),
                             (8, "CURVE"), (100, "AcDbSpline"), (210, "0.0"), (220, "0.0"), (230, "1.0"),
                             (70, "8"), (71, "3"), (72, str(len(knots))), (73, str(len(control))), (74, "0")):
             add((code, value))
@@ -157,21 +43,12 @@ def dxf_text(curve_points_mm) -> str:
             add((30, "0.0"))
         handle += 1
     for x, y in pts:
-        for code, value in ((0, "POINT"), (5, f"{handle:X}"), (330, h["model_record"]), (100, "AcDbEntity"),
+        for code, value in ((0, "POINT"), (5, f"{handle:X}"), (330, T.MODEL_RECORD), (100, "AcDbEntity"),
                             (8, "CURVE_POINTS"), (100, "AcDbPoint"), (10, _num(x, 6)), (20, _num(y, 6)), (30, "0.0")):
             add((code, value))
         handle += 1
-    add((0, "ENDSEC"))
-
-    section("OBJECTS")
-    for code, value in ((0, "DICTIONARY"), (5, h["root_dict"]), (330, "0"), (100, "AcDbDictionary"), (281, "1"),
-                        (3, "ACAD_GROUP"), (350, h["group_dict"]),
-                        (0, "DICTIONARY"), (5, h["group_dict"]), (330, h["root_dict"]), (100, "AcDbDictionary"),
-                        (281, "1")):
-        add((code, value))
-    add((0, "ENDSEC"))
-    add((0, "EOF"))
-    return "".join(f"{code:>3}\n{value}\n" for code, value in tags)
+    entities = "".join(f"{code:>3}\n{value}\n" for code, value in tags)
+    return f"{T.HEAD_1}{handle:X}{T.HEAD_2}{entities}{T.TAIL}"
 
 
 def _num(x: float, digits: int) -> str:
