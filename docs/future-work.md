@@ -19,6 +19,7 @@ What might be done, in no particular order. Nothing here is needed for the measu
 - **Screenshots in the add-in's install steps** (the owner, 2026-12-03). On the desktop page's Fusion Add-in steps, hovering a step shows a screenshot of it in a popup: the Run box with the path pasted, the zip open beside the add-ins folder, the Spline Wire icon on the Solid and Sketch toolbars, Insert → Paste from Spline Wire. Wants screenshots from a real Windows and Mac install, so after the Fusion run.
 - **Setting the CAD sketch origin and orientation.** Today the origin is the first pin and the axes follow the photo. Let the person pick them, or align them to something in the photo or the sketch.
 - **CAD packages beyond Fusion.** The DXF (mm) and the 1:1 SVG are a partial fallback for them today. *Assessed 2026-12-03 ([cad-targets.md](cad-targets.md)): Onshape first (a custom feature that takes the copied points), then a FreeCAD port of Paste from Spline Wire; SOLIDWORKS parked.*
+- **Non-CAD software: Inkscape and Blender** (the owner, 2026-12-04, post-release). Inkscape for laser, vinyl and plotter cutting; Blender for organic models and curves to spin or bevel. First sketch in [cad-targets.md](cad-targets.md#beyond-cad-inkscape-and-blender): a *Copy as SVG* on the desktop page that Inkscape pastes with no add-in (to check), and a small Blender add-on that pastes the copied points as a curve (one undo step, mm scaled to the scene). Phone-direct for either only on demand.
 
 ## Chain
 

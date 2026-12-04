@@ -81,7 +81,32 @@ To check in a real FreeCAD (26.3): how an interpolated B-spline behaves in the S
 
 - **Tinkercad:** a large beginner audience, but no sketches. It imports SVG, so the 1:1 SVG is the route, if Tinkercad's SVG import keeps scale (to check).
 - **OpenSCAD:** popular with makers who script. A "Copy as OpenSCAD" (`polygon([[x,y],…])` or a points list) on the desktop page is minutes of work and needs no add-in.
-- **Shapr3D, Plasticity, Blender:** DXF or SVG fallbacks only. No action.
+- **Shapr3D, Plasticity:** DXF or SVG fallbacks only. No action.
+- **Inkscape, Blender:** not CAD, but post-release targets for the add-in (the owner, 2026-12-04). See the next section.
+
+## Beyond CAD: Inkscape and Blender
+
+A post-release target (the owner, 2026-12-04): the same two-click path into software that is not CAD but that makers use for curves. Not researched against live documentation yet; what follows is a first sketch from what is known of each, and every point marked *to check* needs a real install.
+
+**Why these two.** Inkscape is the free vector editor behind most hobby laser cutting, vinyl and plotter cutting and pen plotting, and many 2D CNC jobs: a captured profile there is a cut path. Blender is the free modeller many 3D-printing hobbyists already have for organic shapes: a captured profile there is a curve to spin (Screw modifier), extrude, bevel along, or model against. Both are free on Windows, macOS and Linux, so like FreeCAD they reach people without Fusion.
+
+### Inkscape
+
+- **No-install works today.** The 1:1 SVG declares its size in mm (`width="…mm"` with a viewBox in mm, `splinewire/output.py`), so opening or importing it in Inkscape should give true size. *To check:* that import keeps the scale in a document whose user unit is px, and that the curve and pins groups arrive as editable paths.
+- **Paste tier, possibly with no add-in at all.** Inkscape 1.x pastes SVG markup from the clipboard as objects. A *Copy as SVG* on the desktop page (the curve as one path in mm, and the pins in their own group or left out) would make it Copy, then Ctrl+V in Inkscape: as few clicks as Fusion's Paste, nothing to install. *To check:* that a text/plain clipboard holding SVG markup pastes as objects on all three platforms (Inkscape may want the `image/svg+xml` MIME type, which the browser's async clipboard API may not offer), and at what scale; and whether the path should be smooth Béziers (Catmull-Rom through the points, as cutters want smooth paths) or the points as a polyline.
+- **An extension, if pasting falls short.** Inkscape extensions are Python (`inkex`) run as a separate process on the document; an *Extensions → Spline Wire → Paste* that reads the copied table and adds a path is a port of `curvedata.py` plus a few lines. `inkex` has no clipboard access of its own (*to check* what the extension can use: Gtk is available inside Inkscape's Python on some platforms only).
+- **Phone-direct: unlikely.** Extensions run once and exit; there is no persistent panel or embedded browser to hold a pairing.
+
+### Blender
+
+- **Paste tier: a small add-on, close to `sketch.py`.** An operator (*Add → Curve → From Spline Wire*, also in the Edit-mode Add menu) reads the copied table from `context.window_manager.clipboard`, parses it as `curvedata.py` does, and adds a curve object (a NURBS or poly spline through the points, or a Bézier with auto handles) at the 3D cursor. `bl_options = {'REGISTER', 'UNDO'}` makes it one undo step and gives the redo panel for free: spline type, scale, flip, close. Units: Blender's default is metres, so mm × 0.001 ÷ `unit_settings.scale_length`; a scene set up for 3D printing (scale 0.001, length in mm) then gets the numbers as they are. *To check:* that the scale is right in both setups, and which spline type is most useful (a Bézier is editable with handles; NURBS with endpoint order 4 interpolates less faithfully than Fusion's fitted spline).
+- **Distribution:** Blender 4.2 and later install add-ons as *extensions* (a zip with `blender_manifest.toml`, dragged onto the window or listed on extensions.blender.org after a review). That is as easy as the Fusion zip.
+- **Phone-direct: possible later, unlike FreeCAD's hardest point.** Blender has no embedded browser, so it would need a relay client in Python (WebSocket, HKDF, AES-GCM), the option (b) that fusion-palette.md rejected for Fusion. But extensions may bundle platform wheels (`wheels = [...]` in the manifest), so `cryptography` and `websockets` are allowed where FreeCAD's allow-list has neither. A modal timer or a background thread would poll the relay, and curves would be added on the main thread. Still a second implementation of the link, outbox and crypto to keep in step with the TypeScript, so a design decision (a new D-number), and only if Blender users ask.
+- **No-install today:** the 1:1 SVG through Blender's SVG importer, which is known to scale by its own px conversion (*to check*: the factor, and whether mm-sized SVGs come in true size), or the DXF through the DXF importer extension (*to check*: units).
+
+### Order
+
+After the CAD packages' Paste tiers above, cheapest first: (1) *Copy as SVG* on the desktop page, if the Inkscape paste check passes, since it needs no add-in and also serves anything else that pastes SVG; (2) the Blender Paste add-on; (3) an Inkscape extension only if (1) fails. Phone-direct for either waits for demand.
 
 ## Summary
 
@@ -97,6 +122,7 @@ To check in a real FreeCAD (26.3): how an interpolated B-spline behaves in the S
 1. **Onshape custom feature (Paste tier).** The biggest audience after Fusion, cheapest to build, and no account or server work. It also shows whether Onshape users want more.
 2. **FreeCAD "Paste from Spline Wire".** A cheap port of code we already have, and it reaches Linux users, who have no Fusion.
 3. **"Copy as OpenSCAD"** on the desktop page, if wanted. Trivial.
+   Then the non-CAD targets (section above): *Copy as SVG* for Inkscape, a Blender Paste add-on.
 4. **Onshape phone-direct extension.** Only once (1) is used. Plan the OAuth backend in the Worker and the App Store listing as the bulk of the work, and make the `?fusion` bridge host-neutral then.
 5. **SOLIDWORKS:** park it. First find out whether Makers runs macros; until then the DXF is the answer.
 
@@ -106,3 +132,5 @@ To check in a real FreeCAD (26.3): how an interpolated B-spline behaves in the S
 - FreeCAD: how interpolated B-splines behave in the Sketcher (fit points kept or not), one-step undo, and DXF import units.
 - SOLIDWORKS for Makers: macros, the API and third-party add-ins, allowed or not.
 - Tinkercad: SVG import scale.
+- Inkscape: whether SVG markup on the clipboard (text/plain from the browser) pastes as objects, and at what scale; SVG import scale.
+- Blender: curve scale in the default and the mm scene setup, which spline type suits, SVG and DXF import scale.
