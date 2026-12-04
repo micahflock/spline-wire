@@ -31,7 +31,7 @@ import adsk.fusion
 from . import curvedata, sketch, toolbar
 
 VERSION = "0.5.0"          # the manifest's; the page shows it
-PAGE_URL = "https://micahflock.github.io/spline-wire/?fusion"
+PAGE_URL = "https://splinewire.com/?fusion"
 PALETTE_ID, PALETTE_NAME = "SplineWirePhone", "Spline Wire"
 SHOW_ID, SHOW_NAME = "SplineWireAddFromPhone", "Spline Wire"     # the id from when it was Add from phone
 SHOW_TOOLTIP = ("Show or hide the Spline Wire panel. Pair a phone there once; curves measured on it "

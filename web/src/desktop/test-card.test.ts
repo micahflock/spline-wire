@@ -9,7 +9,7 @@ const P = (JSON.parse(new TextDecoder().decode(readFileSync(VECTORS))) as { pres
 describe("the test chain card (debug mode)", () => {
   it("starts at the owner's chain, the link splinewire chain-link makes", () => {
     const r = testCardLink(TEST_CARD.base, TEST_CARD.pitch, TEST_CARD.halfWidth, P);
-    expect(r).toEqual({ url: "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l" });
+    expect(r).toEqual({ url: "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l" });
     const html = testCardHtml(TEST_CARD.pitch, TEST_CARD.halfWidth, P);
     expect(html).toContain('<svg class="qr"');
     expect(html).toContain("k=l");

@@ -1,6 +1,6 @@
 """A chain card's link: one chain's calibrated numbers in the phone page's address.
 
-    https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.987;h=4.39;k=7
+    https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=7
 
 The grammar, the check character and worked examples are in docs/chain-link.md
 (decision D30 in docs/web-build.md); this module and its TypeScript port,
@@ -32,7 +32,7 @@ MIN_PINS, MAX_PINS = 3, 200
 CHANNELS = GRAY_CHANNELS
 ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
 # The phone page a card opens.
-PHONE_PAGE = "https://micahflock.github.io/spline-wire/phone/"
+PHONE_PAGE = "https://splinewire.com/phone/"
 
 # Field names in the order the builder writes them, between the version and k.
 FIELDS = ("base", "p", "h", "shade", "ch", "n")

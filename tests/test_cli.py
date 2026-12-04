@@ -117,7 +117,7 @@ def test_chain_link_command_makes_the_link_and_card(tmp_path, capsys):
     card = tmp_path / "card.svg"
     assert main(["chain-link", "--pitch", "12.987", "--half-width", "4.39", "--qr", str(card)]) == 0
     out = capsys.readouterr().out
-    assert out.splitlines()[0] == "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k"
+    assert out.splitlines()[0] == "https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k"
     assert card.read_text().startswith("<?xml") and "pitch 12.987 mm" in card.read_text()
     assert main(["chain-link", "--pitch", "13", "--shade", "dark", "--channel", "b", "--pins", "20",
                  "--page", "https://example.org/phone/"]) == 0
@@ -147,7 +147,7 @@ def test_a_chain_off_its_pitch_measured_with_its_card(tmp_path, capsys):
     by_pitch = measured("--pitch", "13.2")
     assert by_pitch["truth_comparison"]["max_error_mm"] < 0.05
     capsys.readouterr()
-    card = "https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=13.2;k=" + check_character("1;base=snap;p=13.2")
+    card = "https://splinewire.com/phone/#cal=1;base=snap;p=13.2;k=" + check_character("1;base=snap;p=13.2")
     by_card = measured("--chain-link", card)
     assert by_card["truth_comparison"] == by_pitch["truth_comparison"]
     assert "pitch 13.2 mm, half width 4.39 mm (calibrated, from the chain card)" in capsys.readouterr().out

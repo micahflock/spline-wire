@@ -90,7 +90,7 @@ describe("chain card link", () => {
 
   it("makes the card's address, and reads it back", () => {
     const url = linkUrl({ base: "snap", pitch_mm: 12.987, half_width_mm: 4.39 }, P);
-    expect(url).toBe("https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k");
+    expect(url).toBe("https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k");
     expect(linkUrl({ base: "snap", pitch_mm: 13 }, P, "https://example.org/phone/#pair=x")).toBe("https://example.org/phone/#cal=1;base=snap;p=13;k=1");
     expect(parseLink(new URL(url).hash, P)).toEqual({ base: "snap", pitch_mm: 12.987, half_width_mm: 4.39 });
     expect(hasLink(new URL(url).hash)).toBe(true);

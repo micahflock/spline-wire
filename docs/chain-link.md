@@ -9,7 +9,7 @@ The link is built and read by `splinewire/chainlink.py` and its TypeScript port 
 ## The link
 
 ```
-https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
+https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
 ```
 
 One fragment parameter, `cal`, beside any others in the fragment (`#pair=…&cal=…` and `#cal=…&pair=…` both work; each reader strips only its own key). Being in the fragment, it never reaches a server. Its value is `;`-separated fields, the version first and the check character last:
@@ -88,7 +88,7 @@ The same algorithm over the alphabet `abcdef` gives `e` for `abcdef`, the exampl
 
 ```bash
 uv run splinewire chain-link --pitch 12.987 --half-width 4.39 --qr out/card.svg
-# https://micahflock.github.io/spline-wire/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
+# https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
 ```
 
 `--shade dark`, `--channel b`, `--pins 20` and `--base` add the other fields; `--page` sets the phone page (the default is the live site's; until 2026-11-30 it carried `?debug`, and those cards still work). The card is 85.6 × 54 mm (a bank card): the QR code (error correction M, with its 4-module quiet zone), the numbers in words and the link in small type for a person to type. Print it at 100% scale.

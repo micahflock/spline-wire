@@ -6,8 +6,7 @@ import pkg from "./package.json";
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 
 // Two pages, no framework: the desktop page at / and the phone page at /phone/.
-// base "./" keeps every URL relative, so the site works under any path
-// (GitHub Pages serves a project site from /<repo>/).
+// base "./" keeps every URL relative, so the site works under any path.
 export default defineConfig({
   base: "./",
   build: {

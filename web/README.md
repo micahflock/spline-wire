@@ -47,7 +47,7 @@ camera ─▶ overlay ─▶ still      relay/outbox ══ relay ══▶ rela
 | `src/photo/` | The photo editor both pages show: `view.ts` wires an SVG (the photo as its `<image>`, the markers of `draw.ts` over it) to `src/editor/`, for touch and mouse alike; `preview.ts` makes the downscaled copy it draws (for a HEIC the browser cannot decode, the engine makes it instead, with `downscale.ts`, and `CoreClient.onPreviews` hands it over); `photo.css` the markers' look. | Through both pages' end-to-end tests; `draw.ts` also in Node. |
 | `e2e/`, `scripts/` | The Playwright tests (`core.spec.ts` the worker through the desktop page's `desktop.engine()`, `desktop.spec.ts`, `phone.spec.ts`; `native.py` makes the photos and the native reference) and the assets script. | |
 | `src/relay/` | Pairing and delivery between the phone and desktop pages: `crypto.ts` (one secret → room id + AES-GCM key), `messages.ts` (the versioned curve message, the phone's chain as a card link, checked on arrival, and the clipboard table), `link.ts` (the reconnecting socket), `outbox.ts` / `inbox.ts` (at-least-once sending of each curve's latest revision, the desktop keeping the highest), `sync.ts` (stars, names and deletions kept in step: the later star or name wins, a deletion stays), `pairing.ts` (the QR link; it strips only `pair` from the fragment, which a chain card's `cal` may share), `store.ts`. | Written; tested against `relay/memory-relay.ts` (`delivery.test.ts`; `sync.test.ts` with a model phone, the pages open together and apart), and over real sockets against both relays and in two Chromium pages (`relay/README.md`). |
-| `relay/` | The relay server, its own package (`relay/README.md`). `rules.ts` is its whole behaviour as pure functions; `memory-relay.ts` runs them in memory for tests; `worker.ts` is the Cloudflare Worker (a Durable Object per room, hibernating), `dev-relay.ts` the same in Node. | Written and tested locally, the Worker under `wrangler dev`. **Not deployed: needs the owner's Cloudflare account.** |
+| `relay/` | The relay server, its own package (`relay/README.md`). `rules.ts` is its whole behaviour as pure functions; `memory-relay.ts` runs them in memory for tests; `worker.ts` is the Cloudflare Worker (a Durable Object per room, hibernating), `dev-relay.ts` the same in Node. | Deployed by `deploy.yml`, at `wss://relay.splinewire.com` (D32). |
 | `src/pipeline/` | The pipeline in TypeScript (D18), with no Python and no OpenCV: what `engine.ts` runs. `decode.ts` (the browser decodes, Pillow's gray formula, or one colour channel alone: the chain's `gray_channel`, which the engine reads a photo again for); `cv.ts` (the OpenCV operations detection uses, as OpenCV 5.0 computes them); `detect.ts` (dots, the snap-fit chain's thin rims, a click snapped to one); `order.ts`, `rectify.ts` (with `lm.ts`, MINPACK's Levenberg–Marquardt as SciPy runs it), `contact.ts`, `chain.ts`, `chainlink.ts` (a chain card's link, `#cal=…`: docs/chain-link.md), `edits.ts`, `measure.ts` (`pipeline.measure`); `session.ts` (`PhotoSession`: options, the document, the editor's view with `drawing.ts`, the truth comparison in `truth.ts`); the files in `output.ts`, `pyjson.ts` and `dxf.ts` (the same small DXF as `splinewire/dxf.py`); `live.ts` with `live-worker.ts` and `live-client.ts` (the overlay's analysis). Not ported: thick ring fiducials (no preset uses them). | Against Python, cv2 and Pillow: `cv.test.ts`, `detect.test.ts` (all 191 scenes from pixels with `SPLINEWIRE_FULL_GOLDEN=1`), `golden.test.ts`, `edits.test.ts`, `live.test.ts`, `session.test.ts` (documents and every file), `dxf.test.ts` (byte for byte), `chainlink.test.ts` (the vectors `tests/test_chainlink.py` reads too), and in Chromium `e2e/decode.spec.ts`. `npm run golden` and `scripts/golden_*.py` write the files. |
 | `src/overlay/`, `src/camera/` | The live camera overlay: `blobs.ts` (fast dot and rim detector for video frames), `region.ts` (which part of the frame it reads and how finely: the region round the tracked chain, its rims a set size, else the whole frame or a quarter of it), `reading.ts`, `coach.ts` (what to tell the person, when to take the still; limits calibrated on S5's renders, `minSpan` on the snap-fit chain), `session.ts` (the loop), `words.ts` (what the camera view says), `trace.ts` (the chain drawn over the video), `animate.ts` (the arrow eased and faded, the lock-on rings closing on the pins as the hold fills). `snap-frames.ts` draws the snap-fit chain into any region of a phone's frame, for the tests. `camera/qr-scan.ts` with `qr-worker.ts` (jsQR) looks for the desktop page's pairing code or a chain card in a frame once a second while no chain of 6 or more pins is tracked or has been for 3 s, read at the stream's resolution (up to 2048 px) and then at half, and `qr.ts` says whether a code is one for this page (it pairs without leaving the camera). `camera/choose.ts` picks the camera (O10), `camera/stream.ts` the stream's size (the full sensor, or 1440×1920 once the focal length is known), `camera/focal.ts` carries focal lengths between stills and frames, `camera/grab.ts` with `grab-worker.ts` grabs frames and finds their blobs in a worker (a VideoFrame handed over, drawn into the faster of two kinds of canvas; checked against the page's own grab first, and the page grabs where that fails or with `?grab=main`). The chain's order and tilt come from `src/pipeline/live.ts` in its own small worker, so coaching starts with the first frame. | Tested in Node, and in Chromium with a fake camera (`e2e/camera.spec.ts`, `e2e/camera-snap.spec.ts` at three distances, `e2e/camera-qr.spec.ts` pairing from a code). Not tried on a phone. |
 | `spikes/phone-capabilities/` | The S2/S3 test page for a real phone. | Done and tried on four phones. |
@@ -72,12 +72,11 @@ camera ─▶ overlay ─▶ still      relay/outbox ══ relay ══▶ rela
 
 ## Deploying
 
-`.github/workflows/deploy.yml` builds the site and deploys it to GitHub Pages, and deploys the relay
-to Cloudflare Workers (`relay/README.md`, "Deploying", has the account steps). It runs only when
-started by hand (Actions, Deploy, Run workflow), after the Web workflow has passed on the same commit. The site job
-waits until GitHub lists the uploaded site before deploying it, and deploys once more a minute later if
-GitHub Pages fails; if it still fails, start a new run (not Re-run, which leaves two uploads that
-GitHub Pages refuses to choose between).
+`.github/workflows/deploy.yml` builds the site and deploys it, and the relay, to Cloudflare Workers
+(D32 in `docs/web-build.md`): the site at `https://splinewire.com` (`wrangler.toml` in this folder:
+`dist/` as static assets, no script), the relay at `wss://relay.splinewire.com` (`relay/wrangler.toml`;
+`relay/README.md`, "Deploying", has the account steps). It runs only when started by hand (Actions,
+Deploy, Run workflow), after the Web workflow has passed on the same commit.
 There is no staging address (D31 in `docs/web-build.md`). New things that can be switched off ship
 behind debug mode (`?debug`) and are tried there on the live site; what cannot be switched off (the
 pipeline, shared layout and CSS, the camera view's drawing, the relay) is deployed only after the Web
@@ -85,34 +84,37 @@ workflow passes. To undo a bad deploy, revert the change on `main` and run Deplo
 
 Before the first run the owner sets up, once:
 
-1. **Pages source.** Repository Settings, Pages, Build and deployment, Source: **GitHub Actions**.
-   The site is then at `https://<github-user>.github.io/spline-wire/`. The deploy job uses the
-   `github-pages` environment, which may accept deployments from the default branch only: run the
-   workflow from it, or allow the branch under Settings, Environments, `github-pages`.
-2. **Relay origins.** In `relay/wrangler.toml`, set `ALLOWED_ORIGINS = "https://<github-user>.github.io"`
-   (scheme and host only, no `/spline-wire/` path) and commit it: the relay refuses pages from other
-   origins, and an empty value allows any.
-3. **Secrets** (Settings, Secrets and variables, Actions, Secrets): `CLOUDFLARE_API_TOKEN`, a token
+1. **The domain on Cloudflare.** Add `splinewire.com` to the Cloudflare account that runs the relay
+   (free plan) and point its nameservers there at the registrar. Both Workers attach to it as custom
+   domains (`routes` in each `wrangler.toml`); Cloudflare makes their DNS records and certificates.
+   A deploy fails until the zone is active. `www.splinewire.com` is a Redirect Rule in the dashboard
+   (Rules, Redirect Rules: `www.splinewire.com/*` to `https://splinewire.com/${1}`, 301, query kept),
+   with a proxied DNS record for `www` so the rule sees its requests.
+2. **Secrets** (Settings, Secrets and variables, Actions, Secrets): `CLOUDFLARE_API_TOKEN`, a token
    made from Cloudflare's *Edit Cloudflare Workers* template, and `CLOUDFLARE_ACCOUNT_ID`, the
-   account id shown in the Cloudflare dashboard. Without the token the relay job is skipped and only
-   the site is deployed.
-4. **Variable** (same page, Variables): `RELAY_URL`, the relay's address as the first deploy prints
-   it, with `wss://`: `wss://spline-wire-relay.<subdomain>.workers.dev`, no trailing slash. The build
-   bakes it into the pages as `VITE_RELAY_URL` (`src/relay/config.ts`). It is not a secret: every page
-   carries it. Without it the pages say they have no relay. The relay must be deployed once before
-   this address exists: run the workflow, set the variable, run it again.
+   account id shown in the Cloudflare dashboard. If a deploy is refused when it attaches a custom
+   domain, give the token *Zone, DNS, Edit* on `splinewire.com` as well. Both jobs fail without the
+   token.
+3. **Variable** (same page, Variables): `RELAY_URL = wss://relay.splinewire.com`, no trailing slash.
+   The build bakes it into the pages as `VITE_RELAY_URL` (`src/relay/config.ts`). It is not a secret:
+   every page carries it. Without it the pages say they have no relay.
+
+The relay accepts pages from `ALLOWED_ORIGINS` in `relay/wrangler.toml` only (`https://splinewire.com`;
+scheme and host, no path). Pages served from anywhere else, `localhost` included, are refused: point a
+development page at a local relay instead (`npm run relay` in `relay/`, which the pages use by default in development).
 
 The site needs no server configuration:
 
 - **Paths.** `vite.config.ts` has `base: "./"`, so every address in the built pages is relative and
-  the site works under the project site's path `/spline-wire/` (or any other) without a rebuild.
-  The phone page is `phone/` under it. `sw.js` at the site's root is the retired service worker
-  (it cached Pyodide): it removes itself and its caches from browsers that installed it, and no page
-  registers it (`src/phone/sw.ts`, D29).
-- **Headers.** GitHub Pages cannot send custom headers, so the site cannot be cross-origin isolated
-  (COOP/COEP). It does not need to be: nothing in it uses `SharedArrayBuffer` (checked in `src/`, the
-  built pages and libheif's `libheif.js`, a build without threads), and
-  the end-to-end tests run against `vite preview`, which sends no such headers either
-  (`e2e/desktop.spec.ts` asserts `crossOriginIsolated` is false).
-- **Size.** `dist/` is about 4.4 MB, the largest files libheif's wasm (1.5 MB, fetched only for a HEIC
-  photo) and the decode-check spike's test image (1.5 MB), well within the 1 GB GitHub Pages documents for a published site.
+  the site works under any path without a rebuild. The phone page is `phone/` under it; `/phone`
+  answers with a redirect to `/phone/` (`html_handling` in `wrangler.toml`), and browsers keep the
+  `#…` part of a pairing or chain card's link across it. A missing file is a plain 404. `sw.js` at
+  the site's root is the retired service worker (it cached Pyodide): it removes itself and its caches
+  from browsers that installed it, and no page registers it (`src/phone/sw.ts`, D29).
+- **Headers.** The site is not cross-origin isolated (COOP/COEP), and does not need to be: nothing in
+  it uses `SharedArrayBuffer` (checked in `src/`, the built pages and libheif's `libheif.js`, a build
+  without threads), and the end-to-end tests run against `vite preview`, which sends no such headers
+  either (`e2e/desktop.spec.ts` asserts `crossOriginIsolated` is false).
+- **Size.** `dist/` is about 4.5 MB in about 50 files, the largest libheif's wasm (1.5 MB, fetched only
+  for a HEIC photo) and the decode-check spike's test image (1.5 MB), well within Workers static
+  assets' limits (25 MiB a file, 20,000 files on the free plan).

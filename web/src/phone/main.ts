@@ -519,7 +519,7 @@ function footer(extra = ""): void {
 
 /** The site no longer has a service worker (it kept Pyodide's 40 MB on the phone; D29).
  * Remove one an earlier visit installed, with its caches. sw.js does the same when the
- * browser updates it. Only this site's: other sites can share the origin (GitHub Pages). */
+ * browser updates it. Only this site's: other sites can share an origin (as on GitHub Pages). */
 async function retireServiceWorker(): Promise<void> {
   // The site's root, the folder above assets/ where this script is (written so
   // that Vite does not take it for an asset of its own to bundle).

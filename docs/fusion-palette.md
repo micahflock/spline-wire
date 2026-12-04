@@ -6,13 +6,13 @@ Research of 2026-11-18. The spike below ran in Fusion on Windows on 2026-11-19 (
 
 ## Recommendation
 
-The add-in opens an **HTML palette that loads the hosted desktop page in a trimmed `?fusion` mode** (`https://micahflock.github.io/spline-wire/?fusion`). The page reuses the relay client, the pairing, the crypto and the inbox unchanged; Python only validates and inserts. **First step: a spike** (below) that the owner runs once in Fusion on Windows and on a Mac, before anything else is built.
+The add-in opens an **HTML palette that loads the hosted desktop page in a trimmed `?fusion` mode** (`https://splinewire.com/?fusion`). The page reuses the relay client, the pairing, the crypto and the inbox unchanged; Python only validates and inserts. **First step: a spike** (below) that the owner runs once in Fusion on Windows and on a Mac, before anything else is built.
 
 ## Today's pairing and relay (what is reused)
 
 - **Pairing secret.** The desktop page makes one 128-bit secret on first use (localStorage, `splinewire-desktop:`; `web/src/relay/pairing.ts:127-133`, `web/src/desktop/main.ts:55,60`). The QR is the phone page's URL with `#pair=<secret>` (`pairing.ts:140-142`). The phone stores it and strips it from the URL; it holds one pairing at a time (`pairing.ts:153-161`). No expiry; Unpair makes a new secret (`desktop/main.ts:505-516`).
 - **Crypto.** HKDF gives a room id (seen by the relay) and an AES-GCM key (not seen). Frames are `{"v":1,"s":role,"n","c"}` with room and role bound in (`relay/crypto.ts:10-14,59-104`).
-- **Relay.** Both pages open `wss://…/room/<room>`; the relay forwards sealed frames, answers pings and announces peer counts (`web/relay/` `rules.ts:15-20`). Limits: 4 sockets a room, 64 KB a frame, 60 frames per 10 s (`rules.ts:25-32`). Only the origin `https://micahflock.github.io` is accepted, and no Origin header is refused (`worker.ts:45-47`, `rules.ts:117-119`).
+- **Relay.** Both pages open `wss://…/room/<room>`; the relay forwards sealed frames, answers pings and announces peer counts (`web/relay/` `rules.ts:15-20`). Limits: 4 sockets a room, 64 KB a frame, 60 frames per 10 s (`rules.ts:25-32`). Only the origin `https://splinewire.com` is accepted, and no Origin header is refused (`worker.ts:45-47`, `rules.ts:117-119`).
 - **Delivery.** Messages `hello`, `curve`, `ack` (`relay/messages.ts:302-307`); a curve has points and pins in mm, object side, diagnostics and gzipped files, validated on arrival (≤ 2000 points, |coord| ≤ 1e5 mm; `messages.ts:268,317-380`). The phone resends until acked (`outbox.ts:153-182`); the desktop stores by id and always acks (`inbox.ts:41-55`). Reconnect with backoff 1–30 s and jitter, ping every 25 s (`link.ts:61-71,171-218`).
 
 ## Options considered
