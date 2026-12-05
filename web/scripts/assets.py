@@ -4,6 +4,8 @@
 
 - data/chain*.yaml as one JSON file -> public/chains.json
 - fusion/SplineWire as a zip -> public/SplineWire-fusion-addin.zip
+- the chain's model files and their license (models/) -> public/models/, with
+  public/models/files.json listing them for the /print/ page
 
 First it checks that web/package.json's version (what the pages show) is
 splinewire's __version__: one product, one number.
@@ -48,6 +50,30 @@ def addin_zip(dest: Path) -> None:
             z.writestr(info, p.read_bytes())
 
 
+# The models /print/ offers, in the order it lists them (models/README.md says which is which).
+# The mesh models/snap-link.stl.gz is not one: it is the reference link, for fixed-chain.
+MODEL_FILES = [
+    ("3DP_Link_Ver_MF_deskew.step", "The file to print: the link, the start link and the end pin, the sleeve tilted 1° to correct the print"),
+    ("3DP_Link_Ver_MF.step", "The reference link, untilted: for CAD and remixes"),
+]
+
+
+def models(dest: Path) -> list[dict]:
+    """Copy the model files and their license into dest and list them (files.json):
+    the site serves what the repo holds."""
+    src = ROOT / "models"
+    if dest.is_dir():
+        shutil.rmtree(dest)
+    dest.mkdir()
+    listed = []
+    for name, what in MODEL_FILES:
+        shutil.copyfile(src / name, dest / name)
+        listed.append({"file": name, "bytes": (src / name).stat().st_size, "what": what})
+    shutil.copyfile(src / "LICENSE", dest / "LICENSE.txt")
+    (dest / "files.json").write_text(json.dumps({"files": listed, "license": "LICENSE.txt"}, indent=2) + "\n")
+    return listed
+
+
 def chains() -> dict:
     sys.path.insert(0, str(ROOT))
     from splinewire.chain import chain_presets, load_chain_spec
@@ -76,8 +102,9 @@ def main() -> None:
             path.unlink()
     (PUBLIC / "chains.json").write_text(json.dumps(chains(), indent=2) + "\n")
     addin_zip(PUBLIC / ADDIN_ZIP)
+    models(PUBLIC / "models")
     total = sum(p.stat().st_size for p in PUBLIC.rglob("*") if p.is_file())
-    print(f"public/: {total / 2**10:.0f} KiB (chains.json, {ADDIN_ZIP})")
+    print(f"public/: {total / 2**10:.0f} KiB (chains.json, {ADDIN_ZIP}, models/)")
 
 
 if __name__ == "__main__":

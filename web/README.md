@@ -7,8 +7,8 @@ The website that replaced `SplineWire.exe` (retired 2026-11-18). The plan, decis
 npm install
 npm test            # vitest: relay, overlay and core client logic, no browser needed
 npm run typecheck
-npm run assets      # chains.json and the Fusion add-in's zip -> public/ (needs uv)
-npm run dev         # the desktop page at /, the phone page at /phone/ (relay: cd relay && npm run relay)
+npm run assets      # chains.json, the Fusion add-in's zip and the chain's model files -> public/ (needs uv)
+npm run dev         # the desktop page at /, the phone page at /phone/, /print/ and /buy/ (relay: cd relay && npm run relay)
 npm run build       # dist/
 npm run golden      # Python's detections and measurements on 191 scenes (the 167 benchmark renders
                     # and 24 snap-fit renders) -> src/pipeline/golden/scenes.json.gz, for the
@@ -23,7 +23,7 @@ npm run e2e         # Playwright: builds, serves dist/, measures synthetic photo
 ```
 
 `npm run assets` (`scripts/assets.py`) must run before `dev`, `build` or `e2e`, and again after a
-change to `data/` or `fusion/SplineWire/`. It also checks that `package.json`'s version, which the
+change to `data/`, `fusion/SplineWire/` or `models/`. It also checks that `package.json`'s version, which the
 pages show, is `splinewire.__version__`: bump both together. (Until 2026-11-25 it also put Pyodide,
 its packages and the splinewire wheel under `public/` for a Python engine; D29 removed it, and the
 script deletes what an earlier run left.) CI: `.github/workflows/web.yml` runs every check
@@ -57,6 +57,7 @@ camera ─▶ overlay ─▶ still      relay/outbox ══ relay ══▶ rela
 | `spikes/decode-check/` | A test page for a real phone: does the browser decode a phone's JPEG to Pillow's pixels (Safari uses its own decoder), and how fast is the TypeScript engine there. | In Chromium: Pillow's pixels and Python's pins exactly (`e2e/decode-check.spec.ts`). Waiting for a phone. |
 | `spikes/fusion-palette/` | The Fusion palette spike (S6, docs/fusion-palette.md): what a Fusion palette's browser can do, opened by the throwaway add-in `fusion/SplineWirePaletteSpike/`. A classic-script watchdog (user agent, Chromium, `adsk`, errors, the summary) and a module with the site's crypto, the live relay, localStorage across restarts and the add-in's round trips. | In Chromium with a stubbed `adsk.fusionSendData` (`e2e/fusion-palette.spec.ts`); the add-in in pytest with a fake `adsk`. Waiting for the owner's runs in Fusion on Windows and macOS. |
 | `spikes/accuracy/`, `src/testbench/` | The accuracy test page for the real-world test series (docs/real-world-tests.md): a photo of a fixed-chain plaque or a contact gauge measured and scored at once against its known shape (`src/pipeline/scoring.ts` and `targets.ts`, ports of `splinewire/scoring.py` and `targets.py`), kept on the phone with its photo, and a report `splinewire score --report` reads. | In Node (`scoring.test.ts` against Python's scores, `bench.test.ts`) and in Chromium (`e2e/accuracy.spec.ts`). Waiting for the owner's phones. |
+| `print/`, `buy/`, `src/print/`, `src/buy/`, `src/pages/` | The small pages beside the tool (D33), in the tool's look (`src/pages/pages.css`) and with none of its code. **`/print/`**, print your own: the model files `npm run assets` copies from `models/` (with `models/files.json`, which the page lists, and the license), the print guide (one recipe: PETG, black and white, 0.4 mm nozzle, 0.2 mm layers), and the calibration calculator (`src/print/calibrate.ts`: the pitch from the outside and inside spans over N rims, the half width from widths across the chain, the checks with what most likely went wrong), which ends in a chain card's link and QR code (`pipeline/chainlink.ts`, `desktop/qr.ts`), Print a card (an 85 × 55 mm card, `@media print`) and, on a phone, Use this chain. **`/buy/`**, a calibrated chain: the open run's checkout button, from the build's `VITE_BUY_URL` (`src/buy/buy.ts`), else "no run is open"; no price in the code. Linked from the desktop page's footer in debug mode only (`renderSiteLinks`). | In Node (`calibrate.test.ts`, the owner's measurements; `buy.test.ts`) and in Chromium (`e2e/pages.spec.ts`, a phone included). The print guide's settings and photos wait for the frozen link. |
 
 ## Rules of the road
 
@@ -101,6 +102,9 @@ Before the first run the owner sets up, once:
 3. **Variable** (same page, Variables): `RELAY_URL = wss://relay.splinewire.com`, no trailing slash.
    The build bakes it into the pages as `VITE_RELAY_URL` (`src/relay/config.ts`). It is not a secret:
    every page carries it. Without it the pages say they have no relay.
+   `BUY_URL`, optional: the open run's checkout link (https), baked into `/buy/` as `VITE_BUY_URL`
+   (`src/buy/buy.ts`). Unset, the page says no run is open. A new run changes the variable and is
+   deployed again; nothing is committed.
 
 The relay accepts pages from `ALLOWED_ORIGINS` in `relay/wrangler.toml` only (`https://splinewire.com`;
 scheme and host, no path). Pages served from anywhere else, `localhost` included, are refused: point a
