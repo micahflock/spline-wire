@@ -483,6 +483,7 @@ test("debug mode, from ?debug, shows the settings for testing until left, and th
   await expand();                                                      // the photo's details, above it in debug mode
   await expect(page.locator("#x-details")).toBeVisible();
   await expect(page.locator("#r-meta")).toContainText("pipe.jpg");
+  await expect(page.locator("#r-meta")).toContainText(/measured \d+\.\d s \(.*measure \d+\.\d s\)/);   // how long, and where the time went
   await collapse();
   await page.locator("#s-override").fill("25");
   await page.locator("#s-override").blur();

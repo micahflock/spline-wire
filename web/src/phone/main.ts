@@ -37,7 +37,7 @@ import { cardCrop, cardSvg, clampBox, curveDrawing, fitBox, stripSvg, type Box }
 import { TapFilter } from "./taps";
 import { NO_EXIF, exifOfFile, type Exif } from "./exif";
 import { cameraLines, isFront, learn, lensFocal, lensName, mainLens, savedFocal } from "./lenses";
-import { Measurer, type Update } from "./measurer";
+import { Measurer, measureTimingText, type Update } from "./measurer";
 import {
   KEEP_CURVES, PHOTO_FILES, PhotoStore, cleanupPlan, hasCurve, newPhotoId, type BlobKind, type PhotoFocal, type PhotoRecord,
 } from "./photos";
@@ -160,6 +160,7 @@ function onUpdate(r: PhotoRecord, u: Update): void {
   const finished = u.status === "done" || u.status === "error";
   if (finished) {
     if (u.ms !== undefined) timings.push({ id: r.id, status: u.status, ms: Math.round(u.ms) });
+    if (u.timing) r.timing = u.timing;
     if (u.doc) {
       r.doc = u.doc;
       r.failure = null;
@@ -802,7 +803,8 @@ function renderResult(): void {
   // How long the still took, and where it went (camera-view.ts StillSteps).
   const took = r.via === "camera" && r.camera ? `still ${r.camera.ms} ms${r.camera.steps ? ` (${stillStepsText(r.camera.steps)})` : ""}` : "";
   const channel = r.channel && r.channel !== "luma" ? `${CHANNEL_TEXT[r.channel].toLowerCase()} channel` : "";
-  $("r-meta").textContent = [r.name, size, focal, photoChainLabel(r), channel, via, fov, took].filter(Boolean).join(" · ");
+  const measured = r.timing ? measureTimingText(r.timing) : "";
+  $("r-meta").textContent = [r.name, size, focal, photoChainLabel(r), channel, via, fov, took, measured].filter(Boolean).join(" · ");
 
   const v = doc?.view;
   svg.classList.toggle("wait", busy);

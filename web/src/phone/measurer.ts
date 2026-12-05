@@ -16,13 +16,20 @@
 // newest options, and the result in between is not shown. The photo the
 // person is editing goes ahead of photos picked in bulk from the library.
 
-import type { PhotoSource } from "../core/client";
+import type { MeasureSteps, PhotoSource } from "../core/client";
 import { CoreError, type Failure } from "../core/protocol";
 import type { MeasureOptions, MeasurementDocument } from "../core/types";
 import type { Status } from "./photos";
 
 export interface CoreLike {
-  measure(photo: string, options: MeasureOptions, source: PhotoSource): Promise<MeasurementDocument>;
+  measure(photo: string, options: MeasureOptions, source: PhotoSource, steps?: MeasureSteps): Promise<MeasurementDocument>;
+}
+
+/** How long a measurement took, ms (debug mode's photo details): in all, the
+ * wait for the photos ahead of it, and the core's steps (core/client.ts). */
+export interface MeasureTiming extends MeasureSteps {
+  ms: number;
+  waited: number;
 }
 
 export interface Update {
@@ -31,6 +38,8 @@ export interface Update {
   failure?: Failure | null;
   /** How long the measurement took, ms. */
   ms?: number;
+  /** And where the time went. */
+  timing?: MeasureTiming;
 }
 
 export interface MeasurerDeps {
@@ -47,6 +56,8 @@ export class Measurer {
   private readonly waiting: string[] = [];
   private running: string | null = null;
   private readonly again = new Set<string>();
+  /** When each waiting photo was first asked for (its wait, for MeasureTiming). */
+  private readonly asked = new Map<string, number>();
   private readonly now: () => number;
 
   constructor(private readonly deps: MeasurerDeps) {
@@ -75,6 +86,7 @@ export class Measurer {
     }
     const at = this.waiting.indexOf(id);
     if (at >= 0) this.waiting.splice(at, 1);
+    if (!this.asked.has(id)) this.asked.set(id, this.now());
     if (urgent) this.waiting.unshift(id);
     else this.waiting.push(id);
     this.deps.update(id, { status: this.ready ? "queued" : "loading" });
@@ -86,6 +98,7 @@ export class Measurer {
     const at = this.waiting.indexOf(id);
     if (at >= 0) this.waiting.splice(at, 1);
     this.again.delete(id);
+    this.asked.delete(id);
   }
 
   /** Whether a measurement of this photo is waiting or under way: the page
@@ -119,15 +132,27 @@ export class Measurer {
     if (!options) return null;
     this.deps.update(id, { status: "measuring" });
     const t0 = this.now();
+    const waited = t0 - (this.asked.get(id) ?? t0);
+    this.asked.delete(id);
+    const steps: MeasureSteps = {};
     let update: Update;
     try {
-      const doc = await this.deps.core.measure(id, options, this.deps.source(id));
-      update = { status: doc.ok ? "done" : "error", doc, failure: null, ms: this.now() - t0 };
+      const doc = await this.deps.core.measure(id, options, this.deps.source(id), steps);
+      update = { status: doc.ok ? "done" : "error", doc, failure: null };
     } catch (err) {
-      update = { status: "error", failure: toFailure(err), ms: this.now() - t0 };
+      update = { status: "error", failure: toFailure(err) };
     }
+    update.ms = this.now() - t0;
+    update.timing = { ms: update.ms, waited, ...steps };
     return update;
   }
+}
+
+/** For debug mode's photo details: "measured 3.4 s (read 0.1, open 1.2, measure 2.1 s), waited 0.5 s". */
+export function measureTimingText(t: MeasureTiming): string {
+  const s = (ms: number) => (ms / 1000).toFixed(1);
+  const parts = (["read", "open", "measure"] as const).filter((k) => t[k] !== undefined).map((k) => `${k} ${s(t[k]!)}`);
+  return `measured ${s(t.ms)} s${parts.length ? ` (${parts.join(", ")} s)` : ""}${t.waited >= 50 ? `, waited ${s(t.waited)} s` : ""}`;
 }
 
 export function toFailure(err: unknown): Failure {
