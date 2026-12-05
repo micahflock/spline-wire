@@ -2,6 +2,7 @@
 // the chain. See that file for the geometry; this follows it line for line.
 
 import { DEG, clip, norm2, type Vec2 } from "./numeric";
+import { decide, key } from "./trace";
 import type { Side } from "./types";
 
 // Bends smaller than this (radians) count as straight.
@@ -22,7 +23,7 @@ export function turns(pins: readonly Vec2[]): number[] {
 export function objectSign(pins: readonly Vec2[], side: Side): number {
   let net = 0;
   for (const t of turns(pins)) net += t;       // np.sum adds in another order: only the sign is used
-  const toward = net >= 0 ? 1 : -1;
+  const toward = decide("contact", "net_turn", [], net, ">=", 0, "rad") ? 1 : -1;
   return side === "inside" ? toward : -toward;
 }
 
@@ -34,14 +35,14 @@ export function signFromPhotoPoint(pinsPx: readonly Vec2[], p: Vec2): number {
     const dx = b[0] - a[0], dy = b[1] - a[1];
     const t = clip(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / Math.max(dx * dx + dy * dy, 1e-12), 0, 1);
     const d = norm2(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
-    if (d < bestD) {
+    if (decide("contact", "side_point_nearest", key(k), d, "<", bestD, "px")) {
       bestD = d;
       best = k;
       cross = dx * (p[1] - a[1]) - dy * (p[0] - a[0]);
     }
   }
   if (best < 0) return 1;
-  return cross >= 0 ? -1 : 1;
+  return decide("contact", "side_point", key(best), cross, ">=", 0, "px") ? -1 : 1;
 }
 
 export function sideName(pins: readonly Vec2[], sign: number): Side {
@@ -62,7 +63,8 @@ export function contactPoints(
   }
   const offset = sign * halfWidthMm;
   const t = turns(pins);
-  const away = [false, ...t.map((v) => v * sign < -STRAIGHT_TOL), false];
+  // Each interior pin's place on the chain.
+  const away = [false, ...t.map((v, i) => decide("contact", "away", key(i + 1), v * sign, "<", -STRAIGHT_TOL, "rad")), false];
   if (away.length > 2) {
     away[0] = away[1]!;
     away[away.length - 1] = away[away.length - 2]!;

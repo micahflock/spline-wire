@@ -21,6 +21,7 @@ import { measureDetections, type Measurement } from "./measure";
 import { fixed, median, type Vec2 } from "./numeric";
 import { csvText, fusionCsvText, jsonText, pointsTsv, pyRound, svgText } from "./output";
 import { pyFloat } from "./pyjson";
+import { decide, stage } from "./trace";
 import { compareToTruth, type TruthComparison } from "./truth";
 import type { ChainSpec, Fiducial, GrayChannel, Side } from "./types";
 
@@ -222,8 +223,9 @@ export class PhotoSession {
         if (!(err instanceof PipelineError)) throw err;
         m = null;
       }
-      if (m && m.order.indices.length < options.spec.n_pins) m = null;
+      if (m && decide("session", "box_short", [], m.order.indices.length, "<", options.spec.n_pins, "count")) m = null;
     }
+    stage("session", () => ({ focal_px: focalPx, focal_source: source, search_box: options.search_px, from_box: m !== null }));
     m ??= measureDetections(this.detections(options.spec), size, options.spec, focalPx, options.side, options.edits, this.image, this.grayf);
     let comparison: TruthComparison | null = null;
     let status: Measured["truth_status"] = null;
@@ -379,7 +381,8 @@ function compare(m: Measurement, truth: Truth, spec: ChainSpec, compareTruth: bo
     return { t: null, status: "pins", why: `not compared to ${truth.name}: it has ${truth.pins_mm.length} pins and this chain ${pins.length}` };
   }
   const t = compareToTruth(pins, truth.pins_mm);
-  if ((compareTruth === null || compareTruth === undefined) && t.max_error_scaled_mm > NOT_THE_TEST_PART_PITCHES * spec.pitch_mm) {
+  if ((compareTruth === null || compareTruth === undefined)
+    && decide("session", "not_the_test_part", [], t.max_error_scaled_mm, ">", NOT_THE_TEST_PART_PITCHES * spec.pitch_mm, "mm")) {
     return {
       t: null, status: "shape",
       why: `not compared to ${truth.name}: a different shape (pins up to ${fixed(t.max_error_scaled_mm, 1)} mm apart), so not the test part`,

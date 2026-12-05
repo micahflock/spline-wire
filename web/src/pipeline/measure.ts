@@ -10,6 +10,7 @@ import { PipelineError } from "./errors";
 import { fixed, median, norm2, type Vec2 } from "./numeric";
 import { orderChain } from "./order";
 import { minLinks, rectifyChain } from "./rectify";
+import { decide, key, stage } from "./trace";
 import type { ChainOrder, ChainSpec, Fiducial, Rectification, Side } from "./types";
 
 const MISFIT_ROUNDS = 4;
@@ -57,7 +58,7 @@ export function measureDetections(
   if (fids.length < 3) throw new PipelineError(`found ${fids.length} fiducials; need the whole chain in view`);
   const keep = new Set(manual.map((mp) => mp.fiducial));
   const byClick = new Set(manual.filter((mp) => !mp.snapped).map((mp) => mp.fiducial));
-  const busy = fids.length > BUSY
+  const busy = decide("measure", "busy", [], fids.length, ">", BUSY, "count")
     ? `the background has ${fids.length} dot-like spots (fabric, terrazzo, print?) that can pass `
       + "for pins: lay the chain on a plain surface"
     : "";
@@ -70,7 +71,7 @@ export function measureDetections(
     // Fit the plane from links between pins that were measured, not clicked.
     const links = measuredLinks(order, byClick);
     const need = minLinks(focalPx !== null);
-    if (links.length < need) {
+    if (decide("measure", "enough_links", key(attempt), links.length, "<", need, "count")) {
       throw new PipelineError(
         `found ${order.indices.length} pins in a row, joined by ${links.length} links; taking the `
         + `perspective out needs at least ${need} links (${need + 1} pins)`
@@ -78,8 +79,13 @@ export function measureDetections(
         + ". Is the whole chain in the photo?" + (busy ? ` Also, ${busy}.` : ""));
     }
     rect = rectifyChain(order.indices.map((i) => centers[i]!), links, spec.pitch_mm, imageSize, focalPx);
-    if (attempt === MISFIT_ROUNDS) break;
+    const round = { attempt, excluded: [...excluded], indices: order.indices, links, gaps: order.gaps, rejected: order.rejected };
+    if (attempt === MISFIT_ROUNDS) {
+      stage("measure.round", () => round);
+      break;
+    }
     const bad = misfits(fids, { ...order, links }, rect, spec, keep);
+    stage("measure.round", () => ({ ...round, misfits: [...bad] }));
     if (bad.size === 0) break;
     for (const b of bad) excluded.add(b);
   }
@@ -120,7 +126,7 @@ export function measureDetections(
       "no focal length (none in the photo's EXIF, and none set); estimating it from the chain, "
       + "which is unreliable for nearly straight chains");
   }
-  const offPitch = rect.residual_max_mm > 0.05 * spec.pitch_mm;
+  const offPitch = decide("measure", "off_pitch_warning", [], rect.residual_max_mm, ">", 0.05 * spec.pitch_mm, "mm");
   if (offPitch) {
     warnings.push(
       `link lengths deviate from the pitch by up to ${fixed(rect.residual_max_mm, 2)} mm; `
@@ -138,6 +144,10 @@ export function measureDetections(
     sign = signFromPhotoPoint(pinsPx, sidePx);
   }
   const contacts = contactPoints(rect.pins_mm, spec.half_width_mm, sign, spec.contact === "round", order.gaps);
+  stage("measure.result", () => ({
+    indices: order.indices, links: order.links, gaps: order.gaps, rejected: order.rejected, pins_mm: rect.pins_mm,
+    object_sign: sign, contacts_mm: contacts, warnings, notes,
+  }));
   return {
     fiducials: fids, order, rectification: rect, object_side: sideName(rect.pins_mm, sign), object_sign: sign,
     side_px: sidePx, contacts_mm: contacts, warnings, notes, pins_px: pinsPx, manual,
@@ -153,7 +163,7 @@ function canOrder(fids: readonly Fiducial[]): boolean {
 function measuredLinks(order: ChainOrder, byClick: ReadonlySet<number>): [number, number][] {
   const clicked = new Set(order.indices.flatMap((i, k) => (byClick.has(i) ? [k] : [])));
   const measured = order.links.filter(([a, b]) => !clicked.has(a) && !clicked.has(b));
-  return measured.length >= 6 ? measured : order.links;
+  return decide("measure", "measured_links", [], measured.length, ">=", 6, "count") ? measured : order.links;
 }
 
 /** Clicked pins moved onto the pitch, and the link errors recomputed over
@@ -180,6 +190,7 @@ export function orderFiducials(fids: readonly Fiducial[], spec: ChainSpec, exclu
       if (f.polarity === polarity && !excluded.has(i)) idx.push(i);
     });
     if (idx.length < 3) continue;
+    stage("order.polarity", () => ({ polarity, detections: idx }));
     const o = orderChain(idx.map((i) => fids[i]!.center_px), {
       axesPx: idx.map((i) => fids[i]!.outer_axes_px),
       pitchPerDiameter: spec.pitch_mm / spec.fiducial_mm,
@@ -209,9 +220,11 @@ function misfits(
   for (let k = 0; k < idx.length; k++) {
     const nb: number[] = [];
     for (let j = Math.max(0, k - 2); j < Math.min(idx.length, k + 3); j++) if (j !== k) nb.push(sizeMm[j]!);
-    if (Math.abs(sizeMm[k]! / median(nb) - 1.0) > 0.12 && !keep.has(idx[k]!)) bad.add(idx[k]!);
+    const c = fids[idx[k]!]!.center_px;
+    if (decide("measure", "misfit_size", key(c[0], c[1]), Math.abs(sizeMm[k]! / median(nb) - 1.0), ">", 0.12, "ratio")
+      && !keep.has(idx[k]!)) bad.add(idx[k]!);
   }
-  if (bad.size === 0 && idx.length + order.gaps.length > spec.n_pins) {
+  if (bad.size === 0 && decide("measure", "too_many_pins", [], idx.length + order.gaps.length, ">", spec.n_pins, "count")) {
     // More pins than the chain has: drop the end that stands out more by what
     // surrounds it, and by size, compared with its neighbours only.
     const surround = idx.map((i) => fids[i]!.surround);
@@ -225,20 +238,26 @@ function misfits(
     if (ends.length) {
       // max() keeps the first of equals, as Python's.
       let worst = ends[0]!;
-      for (const k of ends.slice(1)) if (oddness(k) > oddness(worst)) worst = k;
+      for (const k of ends.slice(1)) {
+        const c = fids[idx[k]!]!.center_px;
+        if (decide("measure", "odd_end", key(c[0], c[1]), oddness(k), ">", oddness(worst), "ratio")) worst = k;
+      }
       bad.add(idx[worst]!);
     }
     return bad;
   }
   const res = rect.link_residuals_mm;
   const links = order.links;
-  if (links.length >= 6) {
+  if (decide("measure", "end_links", [], links.length, ">=", 6, "count")) {
     let worst = 0;
     for (const r of res) worst = Math.max(worst, Math.abs(r));
     for (const [endLink, endPin] of [[0, 0], [links.length - 1, idx.length - 1]] as const) {
       const [a, b] = links[endLink]!;
       if ((endPin !== a && endPin !== b) || keep.has(idx[endPin]!)) continue;   // across a gap, or added by hand
-      if (Math.abs(res[endLink]!) > 0.08 * spec.pitch_mm && Math.abs(res[endLink]!) >= 0.999 * worst) {
+      const c = fids[idx[endPin]!]!.center_px;
+      const id = key(c[0], c[1]);
+      if (decide("measure", "end_residual", id, Math.abs(res[endLink]!), ">", 0.08 * spec.pitch_mm, "mm")
+        && decide("measure", "end_worst", id, Math.abs(res[endLink]!), ">=", 0.999 * worst, "mm")) {
         bad.add(idx[endPin]!);
       }
     }
@@ -272,13 +291,16 @@ function pastTheEnds(
     if (norm2(...dPx) < 1e-9 || norm2(...dMm) < 1e-9) continue;
     for (const c of [...candidates].sort((a, b) => a - b)) {
       const f = fids[c]!;
-      if (f.polarity !== e.polarity || Math.abs(f.outer_axes_px[0] / e.outer_axes_px[0] - 1.0) > 0.25) continue;
-      if (Math.abs(f.surround - (e.surround + q.surround) / 2) > 3.0 * spread) continue;
+      const id = key(f.center_px[0], f.center_px[1], e.center_px[0], e.center_px[1]);
+      if (f.polarity !== e.polarity
+        || decide("measure", "beyond_size", id, Math.abs(f.outer_axes_px[0] / e.outer_axes_px[0] - 1.0), ">", 0.25, "ratio")) continue;
+      if (decide("measure", "beyond_surround", id, Math.abs(f.surround - (e.surround + q.surround) / 2), ">", 3.0 * spread, "gray")) continue;
       const v: Vec2 = [f.center_px[0] - e.center_px[0], e.center_px[1] - f.center_px[1]];
       const step = cdiv(cmul(v, dMm), dPx);
       const rel = cdiv(step, dMm);
       const turn = Math.abs((Math.atan2(rel[1], rel[0]) * 180) / Math.PI);
-      if (Math.abs(norm2(...step) / spec.pitch_mm - 1.0) < 0.15 && turn <= spec.max_bend_deg + 10.0) {
+      if (decide("measure", "beyond_pitch", id, Math.abs(norm2(...step) / spec.pitch_mm - 1.0), "<", 0.15, "ratio")
+        && decide("measure", "beyond_turn", id, turn, "<=", spec.max_bend_deg + 10.0, "deg")) {
         found++;
         break;
       }

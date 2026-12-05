@@ -8,6 +8,7 @@
 import { PipelineError } from "./errors";
 import { leastSquaresLM, NotFinite } from "./lm";
 import { clip, median, norm2, type Vec2 } from "./numeric";
+import { decide, key, stage, tracing } from "./trace";
 import type { Rectification } from "./types";
 
 /** Fewest links rectifyChain accepts: two more than its unknowns. */
@@ -44,22 +45,29 @@ export function rectifyChain(
     });
 
   let best: { x: number[]; cost: number; f0: number; d0: number } | null = null;
-  for (const f0 of guesses) {
+  // Every solve, for the trace: the guess and start it came from (their
+  // numbers, the key of its decision), its cost and solution.
+  const solves: { guess: number; start: number; cost: number | null; x: number[] | null; f0: number; d0: number }[] = [];
+  for (const [guess, f0] of guesses.entries()) {
     const d0 = (f0 * pitchMm) / pxPitch;        // the distance if the photo were straight on
     const residuals = (p: readonly number[]): number[] => {
       const X = lift([p[0]! / d0, p[1]! / d0, p[2]! / d0], focalOf(p, f0));
       return links.map(([a, b]) => dist3(X[b]!, X[a]!) - pitchMm);
     };
-    for (const q0 of planeStarts()) {
+    for (const [start, q0] of planeStarts().entries()) {
       const p0 = solveF ? [...q0, 0] : [...q0];
       let sol;
       try {
         sol = leastSquaresLM(residuals, p0, { maxNfev: 400 });
       } catch (err) {
-        if (err instanceof NotFinite) continue;
+        if (err instanceof NotFinite) {
+          if (tracing()) solves.push({ guess, start, cost: null, x: null, f0, d0 });
+          continue;
+        }
         throw err;
       }
-      if (best === null || sol.cost < best.cost) best = { x: sol.x, cost: sol.cost, f0, d0 };
+      if (tracing()) solves.push({ guess, start, cost: sol.cost, x: sol.x, f0, d0 });
+      if (best === null || decide("rectify", "best_cost", key(guess, start), sol.cost, "<", best.cost, "cost")) best = { x: sol.x, cost: sol.cost, f0, d0 };
     }
   }
   if (best === null) {
@@ -68,7 +76,8 @@ export function rectifyChain(
   let m = [best.x[0]! / best.d0, best.x[1]! / best.d0, best.x[2]! / best.d0];
   const f = focalOf(best.x, best.f0);
   let X = lift(m, f);
-  if (X.some((p) => p[2] <= 0)) {           // m and -m fit alike: keep the plane in front of the camera
+  const flip = X.some((p, k) => decide("rectify", "behind_camera", key(k), p[2], "<=", 0, "mm"));
+  if (flip) {           // m and -m fit alike: keep the plane in front of the camera
     m = m.map((v) => -v);
     X = X.map(([a, b, c]) => [-a, -b, -c]);
   }
@@ -87,6 +96,13 @@ export function rectifyChain(
     sq += r * r;
     worst = Math.max(worst, Math.abs(r));
   }
+  const chosen = best;
+  stage("rectify", () => ({
+    focal_px: f, focal_estimated: focalPx === null, guess: chosen.f0, cost: chosen.cost, x: chosen.x, flipped: flip,
+    normal: n, tilt_deg: (Math.acos(Math.min(1, Math.abs(n[2]!))) * 180) / Math.PI, pins_mm: pins, link_residuals_mm: res,
+    costs: solves.map((s) => [s.guess, s.start, s.cost]),
+    runner_up: runnerUp(solves, n, f, (s) => planeOf(s.x!, s.d0, focalOf(s.x!, s.f0))),
+  }));
   return {
     pins_mm: pins,
     focal_px: f,
@@ -98,6 +114,32 @@ export function rectifyChain(
     depth_mm: X.map((p) => p[2]),
     normal: [n[0]!, n[1]!, n[2]!],
   };
+}
+
+/** A solve's plane normal (either sign) and focal length. */
+function planeOf(x: readonly number[], d0: number, f: number): { n: number[]; f: number } {
+  const m = [x[0]! / d0, x[1]! / d0, x[2]! / d0];
+  const mn = Math.sqrt(m[0]! ** 2 + m[1]! ** 2 + m[2]! ** 2);
+  return { n: m.map((v) => v / mn), f };
+}
+
+/** The cheapest solve that found another minimum than the chosen one: its
+ * plane more than 0.01 degrees off, or its focal length 1e-4 apart. For the trace. */
+function runnerUp<S extends { cost: number | null; x: number[] | null; guess: number; start: number }>(
+  solves: readonly S[], n: readonly number[], f: number, plane: (s: S) => { n: number[]; f: number },
+): { guess: number; start: number; cost: number; x: number[]; normal: number[]; focal_px: number } | null {
+  let best: S | null = null, bestPlane: { n: number[]; f: number } | null = null;
+  for (const s of solves) {
+    if (s.cost === null || (best !== null && s.cost >= best.cost!)) continue;
+    const p = plane(s);
+    const cos = Math.abs(p.n[0]! * n[0]! + p.n[1]! * n[1]! + p.n[2]! * n[2]!);
+    if (cos > Math.cos((0.01 * Math.PI) / 180) && Math.abs(p.f / f - 1) <= 1e-4) continue;
+    best = s;
+    bestPlane = p;
+  }
+  return best && bestPlane
+    ? { guess: best.guess, start: best.start, cost: best.cost!, x: best.x!, normal: bestPlane.n, focal_px: bestPlane.f }
+    : null;
 }
 
 // Keep the focal-length search within a plausible range for phone cameras.
