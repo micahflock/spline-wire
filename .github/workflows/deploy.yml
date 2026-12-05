@@ -8,7 +8,9 @@ name: Deploy
 # is green.
 #
 # The site is built with the relay's address from the repository variable
-# RELAY_URL (wss://…; not a secret, every page carries it). Both jobs need the
+# RELAY_URL (wss://…; not a secret, every page carries it), and the /buy/ page's
+# checkout from BUY_URL (the open run's https checkout link; unset, the page says
+# no run is open). Both jobs need the
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets.
 
 on:
@@ -56,12 +58,14 @@ jobs:
             exit 1
           fi
 
-      - name: Build id and relay address
+      - name: Build id, relay address and checkout
         env:
           RELAY_URL: ${{ vars.RELAY_URL }}
+          BUY_URL: ${{ vars.BUY_URL }}
         run: |
           echo "BUILD_ID=${{ github.run_number }}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
           echo "VITE_RELAY_URL=$RELAY_URL" >> "$GITHUB_ENV"
+          echo "VITE_BUY_URL=$BUY_URL" >> "$GITHUB_ENV"
           if [ -z "$RELAY_URL" ]; then
             echo "::warning::The repository variable RELAY_URL is not set: the pages will say they have no relay, and phones cannot send curves to a computer."
           fi

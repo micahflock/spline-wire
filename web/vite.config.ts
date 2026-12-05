@@ -5,7 +5,8 @@ import pkg from "./package.json";
 // globalThis because this file is checked without Node's types.
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 
-// Two pages, no framework: the desktop page at / and the phone page at /phone/.
+// Two pages, no framework: the desktop page at / and the phone page at /phone/; beside them the small
+// pages /print/ (print your own, the calibration calculator) and /buy/ (a calibrated chain).
 // base "./" keeps every URL relative, so the site works under any path.
 export default defineConfig({
   base: "./",
@@ -14,6 +15,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         desktop: "index.html", phone: "phone/index.html", sw: "src/phone/sw.ts",
+        print: "print/index.html", buy: "buy/index.html",
         // The S2/S3 test page, for the owner to open on a phone at spikes/phone-capabilities/.
         capabilities: "spikes/phone-capabilities/index.html",
         // The decoding check (spikes/decode-check/README.md): the TypeScript engine on a phone.

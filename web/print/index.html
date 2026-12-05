@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Print your own chain · Spline Wire</title>
+<!-- Print your own chain (/print/): the model files and their license, the print guide, and the calibration
+     calculator (src/print/calibrate.ts), which ends in the same chain-card link a calibrated chain's card
+     carries (docs/chain-link.md). Loads none of the tool's code. Not linked from the tool's pages outside
+     debug mode until it is finished. -->
+<link rel="stylesheet" href="../src/pages/pages.css">
+<link rel="stylesheet" href="../src/print/print.css">
+<script type="module" src="../src/print/main.ts"></script>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="../" aria-label="Spline Wire, the tool">spline<span>·</span>wire</a>
+  <nav><a href="../">The tool</a><a href="./" aria-current="page">Print your own</a><a href="../buy/">Buy a calibrated chain</a></nav>
+</header>
+
+<main class="doc">
+  <h1>Print your own chain</h1>
+  <p class="lede">The chain is free to print and use. Print it, snap it together, measure it once with calipers, and
+    the tool measures with your chain's own numbers. Or <a href="../buy/">buy one ready-made</a>, measured and with its own card.</p>
+  <p class="draft">Draft: the print settings, assembly photos and a ready-to-print 3MF come with the launch version of the link.</p>
+
+  <h2 id="need">What you need</h2>
+  <ul class="plain">
+    <li>A 3D printer with a <strong>0.4 mm nozzle</strong> that can change filament mid-print (a multi-material unit, or a pause to swap by hand).</li>
+    <li><strong>PETG, black and white.</strong> The links are black, the rim on top of each head white: the rims are what the tool finds in the photo.</li>
+    <li><strong>Calipers</strong>, to calibrate the chain. Without them the tool assumes the design's 13 mm pitch, and a print a little off reads every curve a little large or small.</li>
+  </ul>
+  <p class="note">This is the one recipe we test: PETG, black links with white rims, a 0.4 mm nozzle and 0.2 mm layers.
+    Other materials, colours, nozzles or layer heights may work, but they're untested: your mileage may vary.</p>
+
+  <h2 id="files">Download</h2>
+  <ul class="files" id="file-list"><li class="small">Loading the file list…</li></ul>
+  <p class="small">An STL and a 3MF with the colour change already set come with the launch version of the link.</p>
+  <p class="small"><strong>License:</strong> free to print, remix and use, including at work, under
+    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> with an extra permission. Not to sell as prints, kits
+    or files, and not under the Spline Wire name. The <a href="../models/LICENSE.txt" id="license-link">license in full</a>.</p>
+
+  <h2 id="print">Print</h2>
+  <table class="kv">
+    <tr><th>Nozzle</th><td>0.4 mm</td></tr>
+    <tr><th>Layer height</th><td>0.2 mm</td></tr>
+    <tr><th>Material</th><td>PETG: black, then white for the rims</td></tr>
+    <tr><th>Colour change</th><td>To white where the rim on top of each head starts (check the layer in your slicer's preview)</td></tr>
+    <tr><th>Parts for one chain</th><td>1 start link, 11 links, 1 end pin: 13 rims</td></tr>
+    <tr><th>Walls, infill, speeds, temperatures</th><td class="tbd">To come</td></tr>
+    <tr><th>Orientation and supports</th><td class="tbd">To come</td></tr>
+  </table>
+
+  <h2 id="assemble">Assemble</h2>
+  <p>Snap each link's sleeve round the next link's pin, under its head, from the start link to the end pin.</p>
+  <p class="tbd">To come: how to snap a joint, how a good joint feels, and what to do about one that is too loose or too tight.</p>
+  <p>Keep bends under about 105°: bent tighter than that, two pins come close enough to look like neighbours, and the tool reads the chain as cut there.</p>
+
+  <h2 id="calibrate">Calibrate</h2>
+  <p>The pitch, the distance from one pin to the next, is the one number the measurement depends on, and a printer gets it slightly wrong:
+    a pitch 0.1 mm off reads every curve about 0.8% too large or too small. Measure it once, and the calculator turns your numbers into a chain card:
+    scan its code with your phone and the tool measures with your chain.</p>
+  <form id="calc" class="calc" novalidate>
+    <div class="field">
+      <label for="c-rims">Rims spanned</label>
+      <input id="c-rims" name="rims" inputmode="numeric" value="10" autocomplete="off">
+      <p class="hint">Lay the chain straight and span several rims: 10 is good.</p>
+    </div>
+    <div class="field">
+      <label for="c-outside">Outside span, mm</label>
+      <input id="c-outside" name="outside" inputmode="decimal" placeholder="125.16" autocomplete="off">
+      <p class="hint">Outer jaws: from the outer edge of the first rim to the outer edge of the last.</p>
+    </div>
+    <div class="field">
+      <label for="c-inside">Inside span, mm <span class="opt">recommended</span></label>
+      <input id="c-inside" name="inside" inputmode="decimal" placeholder="107.74" autocomplete="off">
+      <p class="hint">Inner jaws, between the facing edges of the same two rims. With both spans the rims' size drops out.</p>
+    </div>
+    <div class="field">
+      <label for="c-widths">Widths across the chain, mm <span class="opt">optional</span></label>
+      <textarea id="c-widths" name="widths" rows="3" placeholder="8.89&#10;8.91&#10;8.87" autocomplete="off"></textarea>
+      <p class="hint">Outer jaws across the chain at its widest (the sleeve or the head) at several joints, one per line. Gives the half width, where the chain touches the object.</p>
+    </div>
+  </form>
+  <div id="calc-out" class="calc-out" aria-live="polite"></div>
+
+  <h2 id="measure">Measure</h2>
+  <ol>
+    <li>Scan your chain's card (above) with your phone's camera: the tool opens set up for your chain.</li>
+    <li>Open <a href="../">splinewire.com</a> on your computer and scan its pairing code with the phone.</li>
+    <li>Wrap the chain round the object, lift it off, lay it flat, and photograph it with the phone. The curve arrives on the computer.</li>
+  </ol>
+</main>
+
+<!-- What Print a card prints: the code and the numbers on a card-sized area (src/print/print.css, @media print). -->
+<div id="print-card" class="print-card" aria-hidden="true"></div>
+
+<footer class="foot"><span id="build"></span></footer>
+</body>
+</html>

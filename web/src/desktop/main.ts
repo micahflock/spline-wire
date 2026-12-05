@@ -177,6 +177,7 @@ renderAll();
 if (FUSION) void startFusion();
 else void renderChainMark();
 void loadPresets().then(() => { renderList(); renderMain(); renderTestCard(); }, () => {});
+renderSiteLinks();
 if (hasLink(location.hash)) void readCard(location.hash);
 addEventListener("hashchange", () => { if (hasLink(location.hash)) void readCard(location.hash); });
 
@@ -213,6 +214,12 @@ async function phoneChainArrived(link: string | null): Promise<void> {
     // A chain this build cannot read (a newer phone's preset): Measure a photo keeps its own.
     console.warn("the phone's chain:", (e as Error).message);
   }
+}
+
+/** Debug mode only for now: the footer's links to /print/ and /buy/, never in the Fusion palette (a tool panel). */
+function renderSiteLinks(): void {
+  const show = !FUSION && debugFromQuery(location.search) === true;
+  $("foot-print").hidden = $("foot-buy").hidden = !show;
 }
 
 /** Debug mode only: a chain card on the screen, to scan without printing one (test-card.ts). */
