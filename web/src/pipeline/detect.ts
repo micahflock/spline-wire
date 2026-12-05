@@ -18,6 +18,7 @@ import {
 } from "./cv";
 import { PipelineError } from "./errors";
 import type { Vec2 } from "./numeric";
+import { decide, key, stage } from "./trace";
 import type { ChainSpec, Fiducial } from "./types";
 
 const BLOCK = 25;             // local threshold window at each pyramid level, px
@@ -60,6 +61,7 @@ export function detectFiducials(image: Gray, spec: ChainSpec, region: readonly n
   const box = region ? searchBox(image.width, image.height, region) : null;
   if (!box) return detectIn(image, spec, null);
   const [x0, y0, x1, y1] = box;
+  stage("detect.box", () => ({ box }));
   const found = detectIn(crop(image, box), spec, Math.min(image.width, image.height));
   return found.map((f) => ({ ...f, center_px: [f.center_px[0] + x0, f.center_px[1] + y0] as Vec2 }));
 }
@@ -120,17 +122,17 @@ export function detectDots(gray: Gray, minDiameterPx = 8.0, pyramidSide: number 
   const candidates: Candidate[] = [];
   for (const [g, scale] of pyramid(gray, pyramidSide)) {
     const binary = adaptiveMeanThreshold(g, BLOCK, -4);
-    for (const mask of [binary, brightMask(g, BLOCK)]) {
-      candidates.push(...dotCandidates(mask, g.width, g.height, scale === 1 ? minDiameterPx : 10.0, scale, 1));
-    }
+    [binary, brightMask(g, BLOCK)].forEach((mask, m) => {
+      candidates.push(...dotCandidates(mask, g.width, g.height, scale === 1 ? minDiameterPx : 10.0, scale, 1, m));
+    });
   }
   const grayf = toFloat(gray);
   const dots: Fiducial[] = [];
-  for (const c of dedupeCandidates(candidates).slice(0, MAX_CANDIDATES)) {
+  for (const c of refinable(candidates)) {
     const d = refineDot(grayf, c);
     if (d) dots.push(d);
   }
-  return dedupe(dots);
+  return found(dots);
 }
 
 /** Thin light rings found by their holes (detect.detect_rims). */
@@ -139,16 +141,34 @@ export function detectRims(gray: Gray, innerOuterRatio: number, minDiameterPx = 
   for (const [g, scale] of pyramid(gray, pyramidSide)) {
     const binary = adaptiveMeanThreshold(g, BLOCK, -4);
     const below = invert8(binary);
-    candidates.push(...dotCandidates(below, g.width, g.height, scale === 1 ? minDiameterPx : 10.0, scale, -1));
+    candidates.push(...dotCandidates(below, g.width, g.height, scale === 1 ? minDiameterPx : 10.0, scale, -1, 0));
   }
   const grayf = toFloat(gray);
   const inverted = invertF(grayf);
   const rims: Fiducial[] = [];
-  for (const c of dedupeCandidates(candidates).slice(0, MAX_CANDIDATES)) {
+  for (const c of refinable(candidates)) {
     const r = refineRim(grayf, inverted, c, innerOuterRatio);
     if (r) rims.push(r);
   }
-  return dedupe(rims);
+  return found(rims);
+}
+
+/** The candidates to refine: one per blob, at most MAX_CANDIDATES. */
+function refinable(candidates: Candidate[]): Candidate[] {
+  const kept = dedupeCandidates(candidates);
+  const out = decide("detect", "candidate_cap", [], kept.length, ">", MAX_CANDIDATES, "count") ? kept.slice(0, MAX_CANDIDATES) : kept;
+  stage("detect.candidates", () => ({
+    found: candidates.length, kept: kept.length,
+    candidates: out.map((c) => [c.cx, c.cy, c.outer.width, c.outer.height, c.outer.angle, c.polarity]),
+  }));
+  return out;
+}
+
+/** The refined fiducials, one per pin. */
+function found(refined: Fiducial[]): Fiducial[] {
+  const out = dedupe(refined);
+  stage("detect.fiducials", () => ({ refined: refined.length, fiducials: out }));
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -179,8 +199,10 @@ export function snapFiducial(gray: Gray, point: readonly [number, number], spec:
   }
   if (found === null) return null;
   const [major, minor] = like.outer_axes_px;
-  if (Math.hypot(found.center_px[0] - point[0], found.center_px[1] - point[1]) > 0.5 * minor) return null;
-  if (!(0.6 < found.outer_axes_px[0] / major && found.outer_axes_px[0] / major < 1.6)) return null;
+  const id = key(point[0], point[1]);
+  if (decide("snap", "distance", id, Math.hypot(found.center_px[0] - point[0], found.center_px[1] - point[1]), ">", 0.5 * minor, "px")) return null;
+  if (!(decide("snap", "size_min", id, found.outer_axes_px[0] / major, ">", 0.6, "ratio")
+    && decide("snap", "size_max", id, found.outer_axes_px[0] / major, "<", 1.6, "ratio"))) return null;
   return found;
 }
 
@@ -213,14 +235,16 @@ function blobUnder(gray: Gray, point: readonly [number, number], like: Fiducial,
         best = l;
       }
     }
-    if (best < 0 || bestD > 0.7 * minor) return null;
+    if (best < 0 || decide("snap", "nearest_blob", key(point[0], point[1]), bestD, ">", 0.7 * minor, "px")) return null;
     label = best;
   }
   const expected = (Math.PI / 4) * major * minor * (1.0 - ringRatio ** 2);
   const area = c.area[label]!;
-  if (!(0.35 * expected < area && area < 2.5 * expected)) return null;
+  const id = key(point[0], point[1]);
+  if (!(decide("snap", "area_min", id, area, ">", 0.35 * expected, "ratio")
+    && decide("snap", "area_max", id, area, "<", 2.5 * expected, "ratio"))) return null;
   const contour = outerContour(c, cw, ch, label);
-  if (contour.length / 2 < 12) return null;
+  if (decide("snap", "contour_points", id, contour.length / 2, "<", 12, "count")) return null;
   const e = fitEllipse(contour);
   const cx = e.cx + x0, cy = e.cy + y0;
   return { cx, cy, outer: { ...e, cx, cy }, polarity: like.polarity };
@@ -246,26 +270,40 @@ function invertF(img: GrayF): GrayF {
 }
 
 /** Blobs that could be a dot: components of a plausible size and shape whose
- * outline follows an ellipse (detect._dot_candidates). */
-function dotCandidates(mask: Uint8Array, w: number, h: number, minDiameterPx: number, scale: number, polarity: number): Candidate[] {
+ * outline follows an ellipse (detect._dot_candidates). `mask` numbers the
+ * mask at its level, for the trace: a component's key is (scale, mask, its
+ * box's left and top at that level). */
+function dotCandidates(mask: Uint8Array, w: number, h: number, minDiameterPx: number, scale: number, polarity: number, maskNo: number): Candidate[] {
   const c = connectedComponents(mask, w, h);
   const off = (scale - 1) / 2;
   const found: Candidate[] = [];
   for (let k = 1; k < c.count; k++) {
     const lo = Math.min(c.w[k]!, c.h[k]!), hi = Math.max(c.w[k]!, c.h[k]!);
-    if (!(lo >= minDiameterPx && hi <= Math.max(w, h) / 4 && hi <= 4 * lo)) continue;
+    const id = key(scale, maskNo, c.x[k]!, c.y[k]!);
+    if (!(decide("detect", "blob_min_side", id, lo, ">=", minDiameterPx, "px")
+      && decide("detect", "blob_max_side", id, hi, "<=", Math.max(w, h) / 4, "px")
+      && decide("detect", "blob_aspect", id, hi, "<=", 4 * lo, "px"))) continue;
     const contour = outerContour(c, w, h, k);
-    if (contour.length / 2 < 12) continue;
+    if (decide("detect", "blob_contour_points", id, contour.length / 2, "<", 12, "count")) continue;
     const e = fitEllipse(contour);
-    if (Math.min(e.width, e.height) < minDiameterPx || !ellipseLike(contour, e)) continue;
+    if (decide("detect", "blob_fit_min_side", id, Math.min(e.width, e.height), "<", minDiameterPx, "px") || !ellipseLike(contour, e, id)) continue;
     const cx = e.cx * scale + off, cy = e.cy * scale + off;
     found.push({ cx, cy, outer: { cx, cy, width: e.width * scale, height: e.height * scale, angle: e.angle }, polarity });
   }
+  stage("detect.mask", () => ({
+    scale, mask: maskNo, polarity, width: w, height: h, on: countOn(mask), components: c.count - 1, candidates: found.length,
+  }));
   return found;
 }
 
+function countOn(mask: Uint8Array): number {
+  let n = 0;
+  for (let i = 0; i < mask.length; i++) if (mask[i]) n++;
+  return n;
+}
+
 /** The outline follows the fitted ellipse, but for a few stray points (detect._ellipse_like). */
-function ellipseLike(contour: Int32Array, e: Ellipse): boolean {
+function ellipseLike(contour: Int32Array, e: Ellipse, id: readonly number[]): boolean {
   const a = e.width, b = e.height;
   if (Math.min(a, b) <= 0) return false;
   const t = (e.angle * Math.PI) / 180;
@@ -281,7 +319,8 @@ function ellipseLike(contour: Int32Array, e: Ellipse): boolean {
   }
   const tol = Math.max(1.5, (0.06 * Math.min(a, b)) / 2);
   dev.sort();
-  return percentile(dev, 90) < tol && dev[n - 1]! < 3 * tol;
+  return decide("detect", "outline_p90", id, percentile(dev, 90), "<", tol, "px")
+    && decide("detect", "outline_max", id, dev[n - 1]!, "<", 3 * tol, "px");
 }
 
 /** np.percentile (linear) of sorted values. */
@@ -305,7 +344,9 @@ function dedupeCandidates(cands: Candidate[]): Candidate[] {
     const sc = size(c);
     const merges = claims.near(c.cx, c.cy).some((k) => {
       const sk = size(k);
-      return !(Math.hypot(c.cx - k.cx, c.cy - k.cy) > 0.25 * Math.min(sc, sk) || c.polarity !== k.polarity || sk > 1.3 * sc);
+      const id = key(c.cx, c.cy, k.cx, k.cy);
+      return !(decide("detect", "merge_distance", id, Math.hypot(c.cx - k.cx, c.cy - k.cy), ">", 0.25 * Math.min(sc, sk), "px")
+        || c.polarity !== k.polarity || decide("detect", "merge_larger", id, sk, ">", 1.3 * sc, "px"));
     });
     if (!merges) {
       kept.push(c);
@@ -324,7 +365,9 @@ function dedupe(found: Fiducial[]): Fiducial[] {
   for (const r of sorted) {
     const [x, y] = r.center_px;
     const merges = claims.near(x, y).some((k) =>
-      !(Math.hypot(x - k.center_px[0], y - k.center_px[1]) > 0.5 * k.outer_axes_px[1] || r.polarity !== k.polarity));
+      !(decide("detect", "dedupe_distance", key(x, y, k.center_px[0], k.center_px[1]),
+        Math.hypot(x - k.center_px[0], y - k.center_px[1]), ">", 0.5 * k.outer_axes_px[1], "px")
+        || r.polarity !== k.polarity));
     if (!merges) {
       kept.push(r);
       claims.add(x, y, 0.5 * r.outer_axes_px[1], r);
@@ -410,9 +453,12 @@ function refineDot(gray: GrayF, cand: Candidate, passes = 2, margin: [number, nu
   let res = 0;
   let contrastMed = 0, outsideMed = 0;
   for (let k = 0; k < passes; k++) {
+    // The candidate's centre and the pass.
+    const id = key(cand.cx, cand.cy, k);
     const need = k < passes - 1 ? 0.55 : 0.7;
     const R = Math.max(e.width, e.height) / 2;
-    if (!Number.isFinite(R) || R < 3 || R > 0.25 * Math.max(gray.width, gray.height)) return null;
+    if (!Number.isFinite(R) || decide("refine", "radius_min", id, R, "<", 3, "px")
+      || decide("refine", "radius_max", id, R, ">", 0.25 * Math.max(gray.width, gray.height), "px")) return null;
     const nRays = Math.trunc(Math.min(180, Math.max(32, Math.PI * R)));
     const { q, ex, ey, nS, ds, sample } = rays(gray, e, nRays, 1.5, R);
     const idx = (v: number) => Math.min(nS - 1, Math.max(0, roundHalfEven(v / ds)));
@@ -425,12 +471,14 @@ function refineDot(gray: GrayF, cand: Candidate, passes = 2, margin: [number, nu
     }
     const contrast = inside.map((v, i) => f32(v - outside[i]!));
     contrastMed = median32(contrast, 0, nRays);
-    if (contrastMed < 15 || count(contrast, (v) => v > 6.0) / nRays < 0.85) return null;
+    if (decide("refine", "contrast", id, contrastMed, "<", 15, "gray")
+      || decide("refine", "contrast_rays", id, count(contrast, (v) => v > 6.0) / nRays, "<", 0.85, "ratio")) return null;
     // The margin a steady fraction of the dot on most rays.
     const ratio = inside.map((v, i) => f32(f32(outside[i]! + 4) / f32(v + 4)));
     const mr = median32(ratio, 0, nRays);
     const close = f32(0.15);
-    if (mr > 0.92 || count(ratio, (v) => Math.abs(f32(v - mr)) < close) / nRays < 0.6) return null;
+    if (decide("refine", "margin_ratio", id, mr, ">", 0.92, "ratio")
+      || decide("refine", "margin_steady_rays", id, count(ratio, (v) => Math.abs(f32(v - mr)) < close) / nRays, "<", 0.6, "ratio")) return null;
     const level = inside.map((v, i) => f32(f32(v + outside[i]!) / 2));
     sample(idx(0.7), Math.max(idx(1.3), idx(0.7) + 1) + 1);
     const edge = crossings(q, level, idx(0.7), idx(1.3), 1.0 / ds, ds, false);
@@ -438,14 +486,14 @@ function refineDot(gray: GrayF, cand: Candidate, passes = 2, margin: [number, nu
     for (let i = 0; i < nRays; i++) {
       if (Number.isFinite(edge[i]!)) pts.push(e.cx + edge[i]! * ex[i]!, e.cy + edge[i]! * ey[i]!);
     }
-    if (pts.length / 2 < need * nRays) return null;
+    if (decide("refine", "edge_points", id, pts.length / 2, "<", need * nRays, "count")) return null;
     const fit = robustEllipse(pts);
-    if (fit === null || fit.inliers < need * nRays) return null;
+    if (fit === null || decide("refine", "inliers", id, fit.inliers, "<", need * nRays, "count")) return null;
     e = fit.ellipse;
     res = fit.rms;
     outsideMed = median32(outside, 0, nRays);
   }
-  if (res > Math.max(0.6, 0.04 * Math.min(e.width, e.height))) return null;
+  if (decide("refine", "residual", key(cand.cx, cand.cy), res, ">", Math.max(0.6, 0.04 * Math.min(e.width, e.height)), "px")) return null;
   return {
     center_px: [e.cx, e.cy],
     outer_axes_px: [Math.max(e.width, e.height), Math.min(e.width, e.height)],

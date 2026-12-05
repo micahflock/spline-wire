@@ -6,6 +6,7 @@
 
 import { PipelineError } from "./errors";
 import { fsum, median, medianSorted, norm2, roundHalfEven, type Vec2 } from "./numeric";
+import { decide, key, stage } from "./trace";
 import type { ChainOrder } from "./types";
 
 export interface OrderOptions {
@@ -47,13 +48,10 @@ export function orderChain(pointsPx: readonly Vec2[], opts: OrderOptions = {}): 
     const [off, gaps] = offPitch(path, pts);
     // fsum: walks over the same detections in another order tie exactly.
     const standsOut = strength ? (fsum(path.map((i) => strength[i]!)) * length) / path.length : 0;
-    // Least turning last, and only by more than rounding: the two directions
-    // along one chain turn alike, and which adds up a hair less depends on
-    // the platform's atan2 (V8's and glibc's differ in the last bit).
-    const key = [length, standsOut, -off, -gaps];
-    if (bestKey === null || greater(key, bestKey) || (equal(key, bestKey) && turnTotal < bestTurn - TURN_TIE)) {
+    const walkKey = [length, standsOut, -off, -gaps];
+    if (bestKey === null || better(walkKey, bestKey, turnTotal, bestTurn, key(pts[start]![0], pts[start]![1]))) {
       bestPath = path;
-      bestKey = key;
+      bestKey = walkKey;
       bestTurn = turnTotal;
     }
   }
@@ -71,26 +69,32 @@ export function orderChain(pointsPx: readonly Vec2[], opts: OrderOptions = {}): 
     } else {
       local = Math.min(window, nnPitch * 1.3);
     }
-    if (s > 1.5 * local) gapList.push(k);
+    const a = pts[path[k]!]!, b = pts[path[k + 1]!]!;
+    if (decide("order", "link_gap", key(a[0], a[1], b[0], b[1]), s, ">", 1.5 * local, "px")) gapList.push(k);
     else links.push([k, k + 1]);
   });
   const on = new Set(path);
   const rejected: number[] = [];
   for (let i = 0; i < n; i++) if (!on.has(i)) rejected.push(i);
+  stage("order.chain", () => ({ n, nn_pitch: nnPitch, starts: starts.length, key: bestKey, turn: bestTurn, indices: path, links, gaps: gapList }));
   return { indices: path, links, gaps: gapList, rejected };
 }
 
-function equal(a: readonly number[], b: readonly number[]): boolean {
-  return a.every((v, i) => v === b[i]);
-}
+const WALK_KEY: readonly [string, "count" | "gray"][] = [
+  ["walk_length", "count"], ["walk_stands_out", "gray"], ["walk_off_pitch", "count"], ["walk_gaps", "count"],
+];
 
-/** Python's tuple comparison a > b. */
-function greater(a: readonly number[], b: readonly number[]): boolean {
+/** Whether a walk's key beats the best so far: Python's tuple comparison
+ * a > b, then, on equal keys, least turning, and only by more than rounding:
+ * the two directions along one chain turn alike, and which adds up a hair
+ * less depends on the platform's atan2 (V8's and glibc's differ in the last
+ * bit). `id`: the walk's start. */
+function better(a: readonly number[], b: readonly number[], turn: number, bestTurn: number, id: readonly number[]): boolean {
   for (let i = 0; i < a.length; i++) {
-    if (a[i]! > b[i]!) return true;
-    if (a[i]! < b[i]!) return false;
+    if (a[i]! > b[i]! || a[i]! < b[i]!) return decide("order", WALK_KEY[i]![0], id, a[i]!, ">", b[i]!, WALK_KEY[i]![1]);
   }
-  return false;
+  if (!a.every((v, i) => v === b[i])) return false;
+  return decide("order", "walk_turn", id, turn, "<", bestTurn - TURN_TIE, "rad");
 }
 
 /** The detections to start walks from, in increasing order (order._starts). */
@@ -200,14 +204,15 @@ class Sizes {
   /** Whether a step from i to j of image length d (gap: over a missing pin)
    * has a plausible length, joins look-alikes and stays within 1.6x of the
    * walk's median size `band`. */
-  fits(i: number, j: number, d: number, gap: boolean, band: number): boolean {
+  fits(i: number, j: number, d: number, gap: boolean, band: number, id: readonly number[]): boolean {
     const [lo, hi] = this.stepRange(i, gap ? 2 : 1);
     const major = this.major[j]!, minor = this.minor[j]!;
     const r = this.major[i]! / major;
     const aspect = Math.abs(this.minor[i]! / this.major[i]! - minor / major);
-    return lo <= d && d <= hi && 1 / 1.35 < r && r < 1.35
-      && aspect < 0.15 + 2.0 / Math.min(this.minor[i]!, minor)
-      && band / 1.6 < major && major < band * 1.6;
+    return decide("order", "size_step_min", id, d, ">=", lo, "px") && decide("order", "size_step_max", id, d, "<=", hi, "px")
+      && decide("order", "size_ratio_min", id, r, ">", 1 / 1.35, "ratio") && decide("order", "size_ratio_max", id, r, "<", 1.35, "ratio")
+      && decide("order", "size_aspect", id, aspect, "<", 0.15 + 2.0 / Math.min(this.minor[i]!, minor), "ratio")
+      && decide("order", "size_band_min", id, major, ">", band / 1.6, "px") && decide("order", "size_band_max", id, major, "<", band * 1.6, "px");
   }
 }
 
@@ -217,6 +222,7 @@ function walk(
 ): [number[], number] {
   const path = [start];
   const visited = new Set([start]);
+  const ps = pts[start]!;
   let pitch = sizes ? sizes.k * 0.5 * (sizes.major[start]! + sizes.minor[start]!) : nnPitch;
   let heading: Vec2 | null = null;
   const singleSteps: number[] = [];
@@ -230,35 +236,41 @@ function walk(
     const band = sizes ? medianSorted(pathSizes) : 0;
     const sel: number[] = [];
     const ok: boolean[] = new Array<boolean>(idx.length).fill(false);   // all but the turn
+    // Whether the step to idx[k] is over a missing pin: set for each k in sel.
+    const gap: boolean[] = new Array<boolean>(idx.length).fill(false);
     for (let k = 0; k < idx.length; k++) {
       const d = dist[k]!;
-      if (!(d > 0.5 * pitch && d < 2.4 * pitch)) continue;
-      if (sizes && !sizes.fits(cur, idx[k]!, d, d / pitch > 1.5, band)) continue;
+      // The walk's start, where it is and where it might step to.
+      const q = pts[idx[k]!]!;
+      const id = key(ps[0], ps[1], pc[0], pc[1], q[0], q[1]);
+      if (!(decide("order", "step_min", id, d, ">", 0.5 * pitch, "px") && decide("order", "step_max", id, d, "<", 2.4 * pitch, "px"))) continue;
+      gap[k] = decide("order", "step_gap", id, d / pitch, ">", 1.5, "ratio");
+      if (sizes && !sizes.fits(cur, idx[k]!, d, gap[k]!, band, id)) continue;
       ok[k] = true;
       if (heading !== null) {
-        const q = pts[idx[k]!]!;
         const cos = ((q[0] - pc[0]) * heading[0] + (q[1] - pc[1]) * heading[1]) / (d * Math.hypot(heading[0], heading[1]));
-        if (!(cos >= cosMax - 1e-9)) continue;
+        if (!decide("order", "bend", id, cos, ">=", cosMax - 1e-9, "ratio")) continue;
       }
       sel.push(k);
     }
-    const over = passesOver(idx, dist, sel.filter((k) => !(dist[k]! / pitch > 1.5)), pts, pitch, visited);
+    const over = passesOver(idx, dist, sel.filter((k) => !gap[k]), pts, pitch, visited, null, pc);
     // A step over a missing pin is not taken where a detection that would
     // pass for the next pin (all but the turn) lies where that pin would be.
-    const skips = passesOver(idx, dist, sel.filter((k) => dist[k]! / pitch > 1.5), pts, pitch, visited, ok);
+    const skips = passesOver(idx, dist, sel.filter((k) => gap[k]), pts, pitch, visited, ok, pc);
     let best = -1, bestScore = Infinity, bestTurn = 0, bestLen = 0;
     for (const k of sel) {
       const j = idx[k]!, d = dist[k]!;
       const ratio = d / pitch;
-      const isGap = ratio > 1.5;
+      const isGap = gap[k]!;
       if (visited.has(j)) continue;
       if (isGap && skips.get(k)) continue;
       const step: Vec2 = [pts[j]![0] - pc[0], pts[j]![1] - pc[1]];
       const turn = heading === null ? 0 : Math.abs(angle(heading, step));
-      if (turn > maxTurn) continue;
+      const id = key(ps[0], ps[1], pc[0], pc[1], pts[j]![0], pts[j]![1]);
+      if (decide("order", "turn", id, turn, ">", maxTurn, "rad")) continue;
       let score = turn + 2.0 * Math.abs(ratio - (isGap ? 2.0 : 1.0)) + (isGap ? 1.0 : 0.0);
       if (!isGap && over.get(k)) score += 1.0;
-      if (score < bestScore) {
+      if (decide("order", "score", id, score, "<", bestScore, "rad")) {
         best = j;
         bestScore = score;
         bestTurn = turn;
@@ -266,7 +278,7 @@ function walk(
       }
     }
     if (best < 0) return [path, turnTotal];
-    if (bestLen <= 1.5 * pitch) {
+    if (decide("order", "single_step", key(ps[0], ps[1], pc[0], pc[1], pts[best]![0], pts[best]![1]), bestLen, "<=", 1.5 * pitch, "px")) {
       singleSteps.push(bestLen);
       pitch = median(singleSteps.slice(-5));
     }
@@ -304,10 +316,11 @@ function offPitch(path: readonly number[], pts: readonly Vec2[]): [number, numbe
   if (steps.length === 0) return [0, 0];
   const med = median(steps);
   let off = 0, two = 0;
-  for (const s of steps) {
+  for (const [k, s] of steps.entries()) {
     const ratio = s / med;
     const whole = Math.min(2, Math.max(1, roundHalfEven(ratio)));
-    if (Math.abs(ratio - whole) > 0.1) off++;
+    if (decide("order", "off_pitch", key(pts[path[k]!]![0], pts[path[k]!]![1], pts[path[k + 1]!]![0], pts[path[k + 1]!]![1]),
+      Math.abs(ratio - whole), ">", 0.1, "ratio")) off++;
     if (whole === 2) two++;
   }
   return [off, two];
@@ -317,16 +330,18 @@ function offPitch(path: readonly number[], pts: readonly Vec2[]): [number, numbe
  * detection is about one pitch from both its ends, and nearer to each than
  * they are to each other (order._passes_over). For a step over a missing
  * pin, that is the pin it would skip. like: only detections idx[m] with
- * like[m] count (those that pass for a step from cur). */
+ * like[m] count (those that pass for a step from cur). pc: where cur is, for the trace. */
 function passesOver(
   idx: readonly number[], dist: readonly number[], steps: readonly number[], pts: readonly Vec2[], pitch: number,
-  visited: ReadonlySet<number>, like: readonly boolean[] | null = null,
+  visited: ReadonlySet<number>, like: readonly boolean[] | null, pc: Vec2,
 ): Map<number, boolean> {
   const out = new Map<number, boolean>();
   for (const k of steps) out.set(k, false);
   const mid: number[] = [];
   for (let m = 0; m < idx.length; m++) {
-    if (Math.abs(dist[m]! / pitch - 1.0) < 0.25 && (like === null || like[m]) && !visited.has(idx[m]!)) mid.push(m);
+    const q = pts[idx[m]!]!;
+    if (decide("order", "over_mid_pitch", key(pc[0], pc[1], q[0], q[1]), Math.abs(dist[m]! / pitch - 1.0), "<", 0.25, "ratio")
+      && (like === null || like[m]) && !visited.has(idx[m]!)) mid.push(m);
   }
   if (mid.length === 0 || steps.length === 0) return out;
   for (const k of steps) {
@@ -335,7 +350,11 @@ function passesOver(
     out.set(k, mid.some((m) => {
       const q = pts[idx[m]!]!;
       const toJ = norm2(q[0] - pj[0], q[1] - pj[1]);
-      return dist[m]! < d && idx[m] !== j && Math.abs(toJ / pitch - 1.0) < 0.25 && toJ < d;
+      // Where cur is, the detection in between and the step's end.
+      const id = key(pc[0], pc[1], q[0], q[1], pj[0], pj[1]);
+      return idx[m] !== j && decide("order", "over_nearer", id, dist[m]!, "<", d, "px")
+        && decide("order", "over_end_pitch", id, Math.abs(toJ / pitch - 1.0), "<", 0.25, "ratio")
+        && decide("order", "over_shorter", id, toJ, "<", d, "px");
     }));
   }
   return out;

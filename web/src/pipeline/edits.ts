@@ -9,6 +9,7 @@ import { snapFiducial } from "./detect";
 import { PipelineError } from "./errors";
 import { leastSquaresLM } from "./lm";
 import { fixed, median, norm2, type Vec2 } from "./numeric";
+import { decide, key } from "./trace";
 import type { ChainSpec, Fiducial } from "./types";
 
 export const MAX_EDITS = 300;
@@ -93,13 +94,14 @@ export function addPins(
     }
     const pin: Fiducial = { ...like, center_px: center };
     // Two clicks on one pin make one pin.
-    if (made.some(([, q]) => Math.hypot(pin.center_px[0] - q.center_px[0], pin.center_px[1] - q.center_px[1])
-      < 0.5 * q.outer_axes_px[1])) return;
+    if (made.some(([, q]) => decide("edits", "same_pin", key(pin.center_px[0], pin.center_px[1], q.center_px[0], q.center_px[1]),
+      Math.hypot(pin.center_px[0] - q.center_px[0], pin.center_px[1] - q.center_px[1]), "<", 0.5 * q.outer_axes_px[1], "px"))) return;
     made.push([j, pin, snapped]);
   });
   const kept = fiducials.filter((f) => !made.some(([, q]) =>
-    Math.hypot(f.center_px[0] - q.center_px[0], f.center_px[1] - q.center_px[1])
-      < 0.5 * Math.min(f.outer_axes_px[1], q.outer_axes_px[1])));
+    decide("edits", "replaced", key(f.center_px[0], f.center_px[1], q.center_px[0], q.center_px[1]),
+      Math.hypot(f.center_px[0] - q.center_px[0], f.center_px[1] - q.center_px[1]), "<",
+      0.5 * Math.min(f.outer_axes_px[1], q.outer_axes_px[1]), "px")));
   const manual = made.map(([j, , snapped], n) => ({ fiducial: kept.length + n, edit: j, snapped }));
   return [[...kept, ...made.map(([, q]) => q)], manual];
 }
@@ -115,7 +117,7 @@ function detectionAt(p: Vec2, fiducials: readonly Fiducial[]): number | null {
       best = i;
     }
   });
-  return bestD <= Math.max(0.6 * fiducials[best]!.outer_axes_px[0], 4.0) ? best : null;
+  return decide("edits", "on_detection", key(p[0], p[1]), bestD, "<=", Math.max(0.6 * fiducials[best]!.outer_axes_px[0], 4.0), "px") ? best : null;
 }
 
 /** A fiducial standing in for one at p: the nearest chain pin's shape, with
