@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { PhotoSource } from "../core/client";
 import { CoreError } from "../core/protocol";
 import type { MeasureOptions, MeasurementDocument } from "../core/types";
-import { Measurer, type CoreLike, type Update } from "./measurer";
+import { Measurer, measureTimingText, type CoreLike, type Update } from "./measurer";
 
 /** A core whose measurements finish when the test says so. */
 class FakeCore implements CoreLike {
   calls: { photo: string; options: MeasureOptions; finish(doc?: Partial<MeasurementDocument>, err?: Error): void }[] = [];
-  measure(photo: string, options: MeasureOptions, _source: PhotoSource): Promise<MeasurementDocument> {
+  measure(photo: string, options: MeasureOptions, _source: PhotoSource, steps?: { measure?: number }): Promise<MeasurementDocument> {
+    if (steps) steps.measure = 7;
     return new Promise((resolve, reject) => {
       this.calls.push({
         photo, options,
@@ -21,6 +22,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 function setup() {
   const core = new FakeCore();
+  let clock = 0;
   const opts = new Map<string, MeasureOptions>();
   const log: [string, Update][] = [];
   const m = new Measurer({
@@ -28,11 +30,11 @@ function setup() {
     options: (id) => opts.get(id) ?? null,
     source: (id) => ({ name: id, bytes: async () => new ArrayBuffer(0) }),
     update: (id, u) => log.push([id, u]),
-    now: () => 0,
+    now: () => clock,
   });
   const set = (id: string, side: "inside" | "outside" = "inside") => opts.set(id, { chain: { pitch_mm: 10, half_width_mm: 4, fiducial_mm: 5, n_pins: 13 }, side });
   const statuses = (id: string) => log.filter(([x]) => x === id).map(([, u]) => u.status);
-  return { core, m, log, set, opts, statuses };
+  return { core, m, log, set, opts, statuses, advance: (ms: number) => void (clock += ms) };
 }
 
 describe("Measurer", () => {
@@ -133,5 +135,31 @@ describe("Measurer", () => {
     m.coreReady();
     await tick();
     expect(core.calls.map((c) => c.photo)).toEqual(["a", "c"]);
+  });
+
+  it("times each measurement: in all, the wait for the photo ahead of it, and the core's steps", async () => {
+    const { core, m, log, set, advance } = setup();
+    m.coreReady();
+    set("a");
+    set("b");
+    m.request("a");
+    m.request("b");
+    await tick();
+    advance(3000);
+    core.calls[0]!.finish();
+    await tick();
+    advance(1200);
+    core.calls[1]!.finish();
+    await tick();
+    const timing = (id: string) => log.find(([x, u]) => x === id && u.timing)![1].timing;
+    expect(timing("a")).toEqual({ ms: 3000, waited: 0, measure: 7 });
+    expect(timing("b")).toEqual({ ms: 1200, waited: 3000, measure: 7 });
+    expect(log.find(([x, u]) => x === "b" && u.ms !== undefined)![1].ms).toBe(1200);
+  });
+
+  it("says the timing in words for debug mode", () => {
+    expect(measureTimingText({ ms: 3420, waited: 0, read: 80, open: 1200, measure: 2140 }))
+      .toBe("measured 3.4 s (read 0.1, open 1.2, measure 2.1 s)");
+    expect(measureTimingText({ ms: 900, waited: 4500, measure: 900 })).toBe("measured 0.9 s (measure 0.9 s), waited 4.5 s");
   });
 });

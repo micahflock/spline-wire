@@ -30,6 +30,15 @@ export interface PhotoSource {
   bytes(): Promise<ArrayBuffer>;
 }
 
+/** Where a measurement's time went, ms: the photo's bytes read from the page's
+ * store, the photo opened in the worker (decoded, its previews made), and the
+ * pipeline itself (with a first, refused try while the photo was not open). */
+export interface MeasureSteps {
+  read?: number;
+  open?: number;
+  measure?: number;
+}
+
 export class CoreClient {
   onProgress: (progress: Progress) => void = () => {};
   /** Set it to have the engine make the previews of photos the browser cannot draw
@@ -56,19 +65,34 @@ export class CoreClient {
     return this.call("load", {});
   }
 
-  /** Measure a photo, opening it in the worker first if it is not (or no longer) open there. */
-  async measure(photo: string, options: MeasureOptions, source: PhotoSource): Promise<MeasurementDocument> {
+  /** Measure a photo, opening it in the worker first if it is not (or no longer) open there.
+   * `steps`, if given, is filled in with where the time went (debug mode's photo details). */
+  async measure(photo: string, options: MeasureOptions, source: PhotoSource, steps?: MeasureSteps): Promise<MeasurementDocument> {
+    let t = performance.now();
+    const lap = (key: keyof MeasureSteps) => {
+      const now = performance.now();
+      if (steps) steps[key] = (steps[key] ?? 0) + (now - t);
+      t = now;
+    };
     try {
       return await this.call("measure", { photo, options });
     } catch (err) {
       if (!(err instanceof CoreError) || err.failure.kind !== "closed") throw err;
+    } finally {
+      lap("measure");
     }
     const data = await source.bytes();
+    lap("read");
     const opened = await this.call("open", {
       photo, name: source.name, data, previews: !!this.onPreviews, channel: options.chain.gray_channel ?? "luma",
     }, [data]);
+    lap("open");
     if (opened.previews) this.onPreviews?.(photo, opened.previews);
-    return this.call("measure", { photo, options });
+    try {
+      return await this.call("measure", { photo, options });
+    } finally {
+      lap("measure");
+    }
   }
 
   /** For "measure the latest options only": returns a function that says

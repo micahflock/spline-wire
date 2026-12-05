@@ -91,6 +91,27 @@ describe("CoreClient", () => {
     await expect(result).resolves.toBe(doc);
   });
 
+  it("says where a measurement's time went: read, open and measure, or measure alone for an open photo", async () => {
+    const { core, workers } = setup();
+    const source = { name: "a.jpg", bytes: async () => new ArrayBuffer(8) };
+    const reopened = {};
+    const p = core.measure("p", options, source, reopened);
+    const w = workers[0]!;
+    w.fail(0, "closed");
+    await flush();
+    w.ok(1, { info: {} });
+    await flush();
+    w.ok(2, doc);
+    await p;
+    expect(Object.keys(reopened).sort()).toEqual(["measure", "open", "read"]);
+    for (const ms of Object.values(reopened)) expect(ms).toBeGreaterThanOrEqual(0);
+    const open = {};
+    const q = core.measure("p", options, source, open);
+    w.ok(3, doc);
+    await q;
+    expect(Object.keys(open)).toEqual(["measure"]);
+  });
+
   it("asks for previews when the page takes them, and hands over the ones the engine made", async () => {
     const { core, workers } = setup();
     const got: [string, unknown][] = [];

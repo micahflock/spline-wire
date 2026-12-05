@@ -16,6 +16,7 @@
 //
 // The IDBFactory is passed in, so tests run against fake-indexeddb.
 
+import type { MeasureTiming } from "./measurer";
 import type { Failure } from "../core/protocol";
 import type { Edits, MeasurementDocument, Point, Side } from "../core/types";
 import type { Exif } from "./exif";
@@ -92,6 +93,8 @@ export interface PhotoRecord {
   focal?: PhotoFocal | null;
   /** For a photo from the page's camera. */
   camera?: CameraNote | null;
+  /** How long its latest measurement took, and where the time went (shown in debug mode's photo details). */
+  timing?: MeasureTiming;
   /** When its photo was deleted to save space (ms since 1970): the curve stays, from its outputs. */
   photoDeleted?: number;
 }
