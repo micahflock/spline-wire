@@ -1,6 +1,6 @@
 // A minimal PNG reader for the tests: 8-bit grayscale, non-interlaced, as
 // cv2.imwrite writes a gray image, or 8-bit RGB, as Pillow writes a colour
-// one. Not used by the pages.
+// one, or 8-bit RGBA. Not used by the pages.
 
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
@@ -12,10 +12,12 @@ export function readGrayPng(path: string | URL): Gray {
   return { width: png.width, height: png.height, data: png.data };
 }
 
-/** An 8-bit RGB PNG (as Pillow writes an RGB image) as RGBA bytes, as a canvas's getImageData gives them. */
+/** An 8-bit RGB PNG (as Pillow writes an RGB image) as RGBA bytes, as a canvas's getImageData gives them;
+ * an 8-bit RGBA one as it is. */
 export function readRgbaPng(path: string | URL): { width: number; height: number; data: Uint8Array } {
   const png = readPng(path);
-  if (png.channels !== 3) throw new Error("only 8-bit RGB, non-interlaced PNGs");
+  if (png.channels === 4) return { width: png.width, height: png.height, data: png.data };
+  if (png.channels !== 3) throw new Error("only 8-bit RGB or RGBA, non-interlaced PNGs");
   const n = png.width * png.height, data = new Uint8Array(4 * n);
   for (let i = 0; i < n; i++) {
     data[4 * i] = png.data[3 * i]!;
@@ -26,7 +28,7 @@ export function readRgbaPng(path: string | URL): { width: number; height: number
   return { width: png.width, height: png.height, data };
 }
 
-/** An 8-bit gray (1 channel) or RGB (3) PNG, non-interlaced, its samples row by row. */
+/** An 8-bit gray (1 channel), RGB (3) or RGBA (4) PNG, non-interlaced, its samples row by row. */
 function readPng(path: string | URL): { width: number; height: number; channels: number; data: Uint8Array } {
   const buf = readFileSync(path as URL);
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
@@ -39,8 +41,8 @@ function readPng(path: string | URL): { width: number; height: number; channels:
     if (type === "IHDR") {
       width = view.getUint32(pos + 8);
       height = view.getUint32(pos + 12);
-      channels = body[9] === 0 ? 1 : body[9] === 2 ? 3 : 0;
-      if (body[8] !== 8 || !channels || body[12] !== 0) throw new Error("only 8-bit gray or RGB, non-interlaced PNGs");
+      channels = body[9] === 0 ? 1 : body[9] === 2 ? 3 : body[9] === 6 ? 4 : 0;
+      if (body[8] !== 8 || !channels || body[12] !== 0) throw new Error("only 8-bit gray, RGB or RGBA, non-interlaced PNGs");
     } else if (type === "IDAT") {
       idat.push(body);
     }
