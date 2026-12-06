@@ -30,12 +30,12 @@ import adsk.fusion
 
 from . import curvedata, sketch, toolbar
 
-VERSION = "0.5.0"          # the manifest's; the page shows it
+VERSION = "0.5.1"          # the manifest's; the page shows it
 PAGE_URL = "https://splinewire.com/?fusion"
 PALETTE_ID, PALETTE_NAME = "SplineWirePhone", "Spline Wire"
 SHOW_ID, SHOW_NAME = "SplineWireAddFromPhone", "Spline Wire"     # the id from when it was Add from phone
-SHOW_TOOLTIP = ("Show or hide the Spline Wire panel. Pair a phone there once; curves measured on it "
-                "then go into the sketch being edited.")
+SHOW_TOOLTIP = ("Shows or hides the Spline Wire palette. Pair your phone in it once; then each curve "
+                "you measure goes into the sketch you are editing.")
 INTO_ID, NEW_ID = "SplineWireInsertIntoSketch", "SplineWireInsertNewSketch"
 EVENT_ID = "SplineWireInsertCurve"
 PASTE_EVENT = "paste:clipboard"        # the custom event's info for a paste: never a curve id (curvedata._ID)
@@ -69,8 +69,8 @@ def start(app, paste_id=None):
                                                                     toolbar.icons("SplineWire"))
     _on(show.commandCreated, adsk.core.CommandCreatedEventHandler, lambda a: _on(
         a.command.execute, adsk.core.CommandEventHandler, lambda _: toggle(_app()), _fresh()))
-    for cid, name, created in ((INTO_ID, "Insert the curve from the phone", _into_created),
-                               (NEW_ID, "Insert the curve from the phone", _new_created)):
+    for cid, name, created in ((INTO_ID, "Insert Spline Wire curve", _into_created),
+                               (NEW_ID, "Insert Spline Wire curve in a new sketch", _new_created)):
         cmd = defs.itemById(cid) or defs.addButtonDefinition(cid, name, "")
         _on(cmd.commandCreated, adsk.core.CommandCreatedEventHandler, created)
     try:
@@ -214,7 +214,8 @@ def _new_created(args):
     """A new sketch: a dialog asks for a plane or planar face, XY if none is picked."""
     req, _state["current"] = _state["current"], None
     cmd = args.command
-    pick = cmd.commandInputs.addSelectionInput("plane", "Plane", "A plane or planar face for the new sketch (XY if none)")
+    pick = cmd.commandInputs.addSelectionInput("plane", "Sketch plane",
+                                              "Select a plane or planar face, or click OK for the XY plane")
     pick.addSelectionFilter("ConstructionPlanes")
     pick.addSelectionFilter("PlanarFaces")
     pick.setSelectionLimits(0, 1)
@@ -247,7 +248,7 @@ def _insert(args, req, target):
         sketch.add_curve(made, req["points"], req.get("corners", []))
         _report(app, req, into=made.name)
     except Exception as err:
-        message = str(err) if isinstance(err, ValueError) else "Inserting failed:\n" + traceback.format_exc()
+        message = str(err) if isinstance(err, ValueError) else "The Spline Wire add-in failed:\n" + traceback.format_exc()
         args.executeFailed = True                  # Fusion undoes what the command did
         args.executeFailedMessage = message
         _report(app, req, error=message)

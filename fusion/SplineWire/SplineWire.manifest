@@ -4,9 +4,9 @@
   "id": "289dec98-32c8-4a36-8bde-fca909fd50eb",
   "author": "Spline Wire",
   "description": {
-    "": "Curves measured with Spline Wire into a sketch: a palette paired with your phone (the Spline Wire button on the Solid and Sketch toolbars) and Paste from Spline Wire (Insert menu)."
+    "": "Puts curves measured with a Spline Wire chain into your sketch. The Spline Wire logo on the Solid and Sketch toolbars pairs with your phone; Insert > Paste from Spline Wire pastes points copied on splinewire.com."
   },
-  "version": "0.5.0",
+  "version": "0.5.1",
   "runOnStartup": true,
   "supportedOS": "windows|mac",
   "editEnabled": true

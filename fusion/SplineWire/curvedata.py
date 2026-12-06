@@ -50,8 +50,8 @@ def parse_table(text: str) -> tuple[list[tuple[float, float]], list[int]]:
         points.append((values[0] * scale, values[1] * scale))
     if len(points) < 2:
         raise ValueError(
-            "The clipboard doesn't hold a list of points. In Spline Wire, select a "
-            "processed photo and click \u201cCopy points\u201d, then try again."
+            "The clipboard has no points. On the Spline Wire page, select a curve "
+            "and click Copy points, then try again."
         )
     return points, [i for i in corners if 0 < i < len(points) - 1]
 
@@ -128,8 +128,8 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 def parse_request(action, data) -> dict:
     """The palette's message for `action`, checked; ValueError (for a person) otherwise."""
     if action not in ACTIONS:
-        raise ValueError(f"The Spline Wire page asked for {str(action)[:40]!r}, which this add-in "
-                         "doesn't know. Download the add-in again from the Spline Wire website.")
+        raise ValueError(f"This add-in doesn't know the page's request {str(action)[:40]!r}: it is older "
+                         "than the page. Download it again from splinewire.com, then restart Fusion.")
     if not isinstance(data, str) or len(data) > MAX_REQUEST_CHARS:
         raise ValueError("The Spline Wire page sent too much data, or none.")
     try:
@@ -138,7 +138,7 @@ def parse_request(action, data) -> dict:
         raise ValueError("The Spline Wire page sent something that isn't JSON.") from None
     if not isinstance(msg, dict) or msg.get("v") != PROTOCOL:
         raise ValueError("The Spline Wire page and this add-in don't match: download the add-in "
-                         "again from the Spline Wire website, and reload the palette.")
+                         "again from splinewire.com, then restart Fusion.")
     return msg
 
 
@@ -152,7 +152,8 @@ def parse_insert(msg: dict) -> dict:
         raise ValueError("The curve has no usable id.")
     how = msg.get("how")
     if how not in ("auto", "ask"):
-        raise ValueError("The Spline Wire page asked for an insert this add-in doesn't know.")
+        raise ValueError("This add-in doesn't know the page's kind of insert: it is older than the page. "
+                         "Download it again from splinewire.com, then restart Fusion.")
     photo = msg.get("photo")
     photo = _CONTROL.sub(" ", photo).strip()[:MAX_NAME_CHARS] if isinstance(photo, str) else ""
     points = points_mm(msg.get("points_mm"))

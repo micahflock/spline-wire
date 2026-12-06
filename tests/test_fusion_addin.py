@@ -141,8 +141,9 @@ class ToolbarPanels:
 
 
 class SelectionInput:
-    def __init__(self, chosen):
+    def __init__(self, chosen, name="", prompt=""):
         self.filters, self.limits, self._chosen = [], None, chosen
+        self.name, self.prompt = name, prompt
 
     def addSelectionFilter(self, name):
         self.filters.append(name)
@@ -173,7 +174,8 @@ class CommandDefinitions:
             inputs = []
             command = types.SimpleNamespace(execute=Event(), destroy=Event())
             command.commandInputs = types.SimpleNamespace(
-                addSelectionInput=lambda *a: inputs.append(SelectionInput(defs.dialog.get("pick", []))) or inputs[-1])
+                addSelectionInput=lambda cid, name, prompt: inputs.append(
+                    SelectionInput(defs.dialog.get("pick", []), name, prompt)) or inputs[-1])
             cmd.commandCreated.fire(types.SimpleNamespace(command=command))
             ran = None
             if not (inputs and defs.dialog.get("cancel")):
@@ -475,6 +477,19 @@ def test_the_manifest_carries_the_add_in_version(phone):
     palette, _, _ = phone
     manifest = json.loads((ADDIN_DIR / "SplineWire" / "SplineWire.manifest").read_text(encoding="utf-8"))
     assert manifest["version"] == palette.VERSION
+    # Fusion's Add-Ins dialog shows the description: it names both commands, in plain ASCII.
+    description = manifest["description"][""]
+    assert description.isascii() and "Paste from Spline Wire" in description and "logo" in description
+
+
+def test_the_commands_are_named_for_what_they_do(phone):
+    """Names and tooltips a person sees (the 2026-12-06 Log entry in web-build.md lists each text)."""
+    palette, app, _ = phone
+    defs = app.userInterface.commandDefinitions
+    names = {cid: defs.itemById(cid).name for cid in (palette.SHOW_ID, palette.INTO_ID, palette.NEW_ID)}
+    assert names == {palette.SHOW_ID: "Spline Wire", palette.INTO_ID: "Insert Spline Wire curve",
+                     palette.NEW_ID: "Insert Spline Wire curve in a new sketch"}
+    assert "palette" in palette.SHOW_TOOLTIP and "panel" not in palette.SHOW_TOOLTIP
 
 
 def test_a_curve_goes_into_the_sketch_being_edited_as_one_command(phone):
@@ -522,6 +537,7 @@ def test_insert_with_no_sketch_asks_for_a_plane_xy_if_none(phone):
     [run] = app.userInterface.commandDefinitions.itemById(palette.NEW_ID).runs
     [pick] = run.inputs
     assert pick.filters == ["ConstructionPlanes", "PlanarFaces"] and pick.limits == (0, 1)
+    assert pick.name == "Sketch plane" and "OK for the XY plane" in pick.prompt
     [made] = app.activeProduct.created
     assert made.plane == "XY" and made.name == "Spline Wire · IMG_0042" and len(made.splines) == 1
     assert _pushed(app)[0][1]["sketch"] == "Spline Wire · IMG_0042"

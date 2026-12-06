@@ -8,7 +8,7 @@ SKETCH_NAME = "Spline Wire"
 def design_of(app):
     design = adsk.fusion.Design.cast(app.activeProduct)
     if not design:
-        raise ValueError("Open a design (not a drawing or CAM setup), then try again.")
+        raise ValueError("Open a design in the Design workspace, then try again.")
     return design
 
 
