@@ -128,3 +128,18 @@ test("the desktop page's footer links: only with ?debug, never in ?fusion", asyn
   await page.locator("#foot-privacy").click();
   await expect(page).toHaveURL(/\/privacy\/$/);
 });
+
+test("every page links the logo's icons (brand/, npm run icons), and each is served", async ({ request, baseURL }) => {
+  const TYPES: Record<string, RegExp> = { ico: /image\/(x-icon|vnd\.microsoft\.icon)/, svg: /image\/svg\+xml/, png: /image\/png/ };
+  for (const at of ["", "phone/", "print/", "buy/", "start/", "privacy/"]) {
+    const url = new URL(at, baseURL).href;
+    const html = await (await request.get(url)).text();
+    const links = [...html.matchAll(/<link rel="(icon|apple-touch-icon)" href="([^"]+)"/g)].map((m) => [m[1]!, m[2]!]);
+    expect(links.map(([rel]) => rel).sort(), at || "/").toEqual(["apple-touch-icon", "icon", "icon"]);
+    for (const [, href] of links) {
+      const r = await request.get(new URL(href, url).href);
+      expect(r.status(), `${at || "/"} ${href}`).toBe(200);
+      expect(r.headers()["content-type"], href).toMatch(TYPES[href.split(".").pop()!]!);
+    }
+  }
+});

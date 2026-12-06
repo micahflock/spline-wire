@@ -12,6 +12,7 @@ nothing copied into the repo, and a zip of it to upload:
       PackageContents.xml
       Contents/
         LICENSE.txt
+        Resources/           app-store-icon-120.png, the store's icon (brand/generated/)
         SplineWire/          fusion/SplineWire, the same folder the desktop page's zip holds
           SplineWire.manifest, SplineWire.py, palette.py, toolbar.py, sketch.py, curvedata.py,
           resources/...
@@ -57,7 +58,9 @@ SUPPORT_EMAIL = "support@splinewire.com"
 PRODUCT = "Fusion360"
 OS = "Win64|MacOS"
 MODULE = "./Contents/SplineWire/SplineWire.manifest"
-ICON = "./Contents/SplineWire/resources/SplineWire/32x32.png"
+# The store's icon (120 px, opaque, framed), rendered from the master logo (brand/README.md).
+ICON_SOURCE = ROOT / "brand" / "generated" / "app-store-icon-120.png"
+ICON = "./Contents/Resources/app-store-icon-120.png"
 
 
 def manifest() -> dict:
@@ -124,6 +127,9 @@ def build(out: Path) -> tuple[Path, Path]:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest)
     shutil.copyfile(ROOT / "LICENSE", contents / "LICENSE.txt")
+    icon = bundle / ICON
+    icon.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ICON_SOURCE, icon)
     (bundle / "PackageContents.xml").write_bytes(package_contents(meta))
 
     archive = out / f"{BUNDLE}.zip"

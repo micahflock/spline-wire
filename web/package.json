@@ -10,7 +10,8 @@
     "test": "vitest run",
     "assets": "uv run python scripts/assets.py",
     "e2e": "playwright test --trace off",
-    "golden": "uv run python scripts/golden.py"
+    "golden": "uv run python scripts/golden.py",
+    "icons": "vite-node scripts/icons.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

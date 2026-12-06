@@ -19,7 +19,7 @@ FALLBACK_PANELS = ["SolidCreatePanel", "SketchCreatePanel"]
 
 
 def icons(name):
-    """A command's resource folder: 16x16.png, 32x32.png, 64x64.png, @2x and -dark (web/scripts/fusion_icons.ts)."""
+    """A command's resource folder: 16x16.png, 32x32.png, 64x64.png, @2x and -dark (web/scripts/icons.ts)."""
     return os.path.join(RESOURCES, name)
 
 
