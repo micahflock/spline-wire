@@ -18,7 +18,7 @@ export const PROBLEM_WORDS: Record<Problem, Say> = {
   "too-far": { title: "Move closer", detail: "Let the chain fill more of the view." },
   "tilted": { title: "Tilt the phone flatter over the chain", detail: "Look straight down on it." },
   "moving": { title: "Hold still", detail: "" },
-  "blurred": { title: "Out of focus", detail: "Move back a little, or wait for it to focus." },
+  "blurred": { title: "Too blurry", detail: "Hold steadier, or add light: in a dim room any movement smears. Or move back a little to let it focus." },
 };
 
 /** The tilt's detail while the arrow over the chain shows the way. */

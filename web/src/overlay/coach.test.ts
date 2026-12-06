@@ -38,6 +38,16 @@ describe("coach", () => {
     expect(run(coach, 800, 1100, { chain: part })).toMatchObject({ problems: ["pins-missing"], pinsFound: 9 });
   });
 
+  it("says the pins left are blurred before that pins are missing: the blur is the likely reason", () => {
+    const coach = new Coach();
+    const part = reading(0).chain.slice(0, 9);
+    expect(run(coach, 0, 300, { chain: part, sharpness: 0.4 })).toMatchObject({ problems: ["blurred", "pins-missing"], pinsFound: 9 });
+    // Sharp pins with some missing: glare, a shadow, or out of view, as before.
+    expect(run(coach, 400, 700, { chain: part, sharpness: 0.9 }).problems).toEqual(["pins-missing"]);
+    // Blur after the other problems otherwise.
+    expect(run(coach, 800, 1100, { tiltDeg: 40, sharpness: 0.4 }).problems).toEqual(["tilted", "blurred"]);
+  });
+
   it("waits PROBLEM_MS before saying the chain is lost, keeping what it said and the arrow", () => {
     const coach = new Coach();
     const tilted = { tiltDeg: 40, tiltDir: [0, 1] as Point };
