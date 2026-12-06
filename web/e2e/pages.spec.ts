@@ -1,6 +1,6 @@
 // The small pages beside the tool: /print/ (the model files, the calibration calculator and the card it
-// makes) and /buy/ (the run's checkout, or "no run is open"), and the desktop page's footer links to
-// them, in debug mode only for now.
+// makes), /buy/ (the run's checkout, or "no run is open"), /start/ (getting started) and /privacy/, their
+// footers' links to each other, and the desktop page's footer links to them, in debug mode only for now.
 //
 //   npm run e2e -- pages      (after npm run assets)
 //
@@ -73,12 +73,58 @@ test("/buy/: with no checkout in the build, no run is open", async ({ page }) =>
   await page.screenshot({ path: path.join(SHOTS, "buy.png"), fullPage: true });
 });
 
-test("the desktop page's footer links: only with ?debug", async ({ page }) => {
+test("/start/ and /privacy/: served, nothing loaded from elsewhere, the add-in's zip there", async ({ page, request, baseURL }) => {
+  await page.setViewportSize({ width: 1100, height: 1400 });
+  // The privacy page says every page loads only from this site: no request goes elsewhere.
+  const origin = new URL(baseURL!).origin, elsewhere: string[] = [];
+  page.on("request", (r) => { if (new URL(r.url()).origin !== origin) elsewhere.push(r.url()); });
+  for (const [where, title] of [["start", "Get started"], ["privacy", "Privacy"]] as const) {
+    await page.goto(`./${where}/`, { waitUntil: "networkidle" });
+    await expect(page.locator("h1")).toHaveText(title);
+    await expect(page.locator("#build")).toContainText("SplineWire");
+    await page.screenshot({ path: path.join(SHOTS, `${where}.png`), fullPage: true });
+  }
+  await expect(page.locator('a[href="mailto:contact@splinewire.com"]')).toHaveCount(1);
+  expect(elsewhere).toEqual([]);
+  await page.goto("./start/");
+  const href = await page.locator('a[href$="SplineWire-fusion-addin.zip"]').getAttribute("href");
+  expect((await request.get(new URL(href!, page.url()).href)).status()).toBe(200);
+});
+
+test("the small pages' footers link to each other", async ({ page }) => {
+  const PAGES = ["start", "print", "buy", "privacy"];
+  for (const from of PAGES) {
+    await page.goto(`./${from}/`);
+    const links = page.locator("footer nav.site a");
+    await expect(links).toHaveCount(PAGES.length);
+    await expect(page.locator('footer nav.site a[aria-current="page"]')).toHaveAttribute("href", "./");
+    for (const to of PAGES.filter((p) => p !== from)) {
+      await expect(page.locator(`footer nav.site a[href="../${to}/"]`)).toHaveCount(1);
+    }
+  }
+  await page.goto("./start/");
+  await page.locator('footer a[href="../privacy/"]').click();
+  await expect(page).toHaveURL(/\/privacy\/$/);
+  await page.locator('footer a[href="../start/"]').click();
+  await expect(page).toHaveURL(/\/start\/$/);
+});
+
+test("the desktop page's footer links: only with ?debug, never in ?fusion", async ({ page }) => {
+  const FOOT = ["#foot-start", "#foot-print", "#foot-buy", "#foot-privacy"];
   await page.goto("./");
   await expect(page.locator("#chain-mark svg")).toBeVisible();
-  await expect(page.locator("#foot-print")).toBeHidden();
+  for (const id of FOOT) await expect(page.locator(id)).toBeHidden();
+  await page.goto("./?debug&fusion");
+  await expect(page.locator("body")).toHaveClass(/fusion/);
+  for (const id of FOOT) await expect(page.locator(id)).toBeHidden();
   await page.goto("./?debug");
-  await expect(page.locator("#foot-print")).toBeVisible();
+  for (const id of FOOT) await expect(page.locator(id)).toBeVisible();
   await page.locator("#foot-buy").click();
   await expect(page).toHaveURL(/\/buy\/$/);
+  await page.goto("./?debug");
+  await page.locator("#foot-start").click();
+  await expect(page).toHaveURL(/\/start\/$/);
+  await page.goto("./?debug");
+  await page.locator("#foot-privacy").click();
+  await expect(page).toHaveURL(/\/privacy\/$/);
 });

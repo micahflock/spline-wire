@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Privacy · SplineWire</title>
+<!-- Privacy (/privacy/): what the site and the relay see and keep. Every statement is checked against the
+     code it describes (docs/web-build.md, Log 2026-12-06): the photo stays on the phone (src/phone/,
+     src/relay/messages.ts Curve), the curve is sealed with AES-GCM from the pairing secret in the QR
+     link's #fragment (src/relay/crypto.ts), the relay forwards and stores nothing (relay/rules.ts,
+     relay/worker.ts), the pages keep their data in localStorage and IndexedDB, no third-party requests.
+     Change it when any of that changes. Loads none of the tool's code. Not linked from the tool's
+     pages outside debug mode until it is promoted. -->
+<link rel="stylesheet" href="../src/pages/pages.css">
+<script type="module" src="../src/pages/main.ts"></script>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="../" aria-label="SplineWire, the tool">spline<span>·</span>wire</a>
+  <nav><a href="../">The tool</a><a href="../print/">Print your own</a><a href="../buy/">Buy a calibrated chain</a></nav>
+</header>
+
+<main class="doc">
+  <h1>Privacy</h1>
+  <p class="lede">SplineWire measures your photo on your phone and keeps it there. Only the curve travels, encrypted, to the
+    computer you paired. There are no accounts, no analytics and no tracking.</p>
+  <p class="small">Updated 2026-12-06.</p>
+
+  <h2 id="photo">Your photo stays on your phone</h2>
+  <p>The phone page measures the photo in the phone's browser. The photo is never uploaded: not to us, not to the relay, not to the
+    computer you paired. A photo you measure on the computer instead (<b>Measure a photo…</b>) is measured in that computer's
+    browser in the same way, and isn't sent anywhere either.</p>
+
+  <h2 id="curve">The curve goes to your computer, encrypted</h2>
+  <p>When the phone is paired, it sends each measured curve to the paired computer through a small relay, a server whose only job
+    is to pass messages between the two. What it sends:</p>
+  <ul class="plain">
+    <li>the curve: its points and its files (DXF, SVG, CSV), with any corners you mark and the name you give it;</li>
+    <li>the chain's numbers (pitch, width, pins) and a few details of the measurement, such as the camera's tilt and focal length;</li>
+    <li>the photo's file name, to tell curves apart;</li>
+    <li>the kind of phone and browser, such as "iPhone, Safari", so the computer can show who's connected.</li>
+  </ul>
+  <p>All of it is encrypted end to end. Pairing makes a random secret on the computer, which reaches the phone in the QR code. It is
+    in the part of the link after the <code>#</code>, which browsers never send to a server. From that secret both pages make an
+    encryption key (AES-GCM) that the relay never sees, and a room name that the relay uses to route messages. The relay can't
+    read what it passes on, and it keeps nothing: it stores no messages and writes no logs of its own. A curve the computer
+    hasn't received yet waits on the phone, not on the relay.</p>
+
+  <h2 id="device">What's kept on your devices</h2>
+  <p>Everything SplineWire keeps is in the browser's own storage on your device (<code>localStorage</code> and IndexedDB), for this
+    site only:</p>
+  <ul class="plain">
+    <li><strong>On the phone:</strong> your photos and their curves, your settings (the chain, the camera, focal lengths learned per
+      lens) and the pairing.</li>
+    <li><strong>On the computer:</strong> the curves it received or measured, the pairing and the chain you set up.</li>
+  </ul>
+  <p>You can clear it whenever you like. On the phone, Settings, Photos: <b>Delete photos, keep curves</b> or <b>Clear
+    history</b> (and <b>Photos kept</b> deletes older photos as new ones come); <b>Forget this computer</b> ends the pairing. On
+    the computer, each curve has <b>Delete…</b>, and <b>Unpair…</b> makes a new pairing code. Clearing this site's data in your
+    browser's settings removes all of it. Curves already sent to the computer stay there until you delete them there.</p>
+
+  <h2 id="none">No accounts, no tracking</h2>
+  <ul class="plain">
+    <li>No accounts and no sign-in.</li>
+    <li>No cookies: the site sets none.</li>
+    <li>No analytics, no ads, no third-party scripts or fonts: every page loads only from splinewire.com, and the phone and
+      computer talk only to the relay at relay.splinewire.com.</li>
+  </ul>
+
+  <h2 id="fusion">The Fusion add-in</h2>
+  <p>The add-in's palette in Autodesk Fusion shows this same site (<code>splinewire.com/?fusion</code>), paired with your phone
+    in the same way, with the same encryption. The add-in itself sends nothing anywhere: it puts the curves the palette receives
+    into your sketch. What Fusion itself collects is up to Autodesk.</p>
+
+  <h2 id="host">What our host sees</h2>
+  <p>The site and the relay run on Cloudflare. Like any web host, Cloudflare handles every request to them, and with it your IP
+    address, your browser's description of itself and the address of the page asked for; for the relay, also when you connect
+    and how large the encrypted messages are. Cloudflare may keep records of this for security and operation under its own
+    <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a>. We don't use them to track anyone.</p>
+  <p>Buying a chain, when a run is open, happens on our payment provider's checkout page, under its own privacy policy, not on
+    this site.</p>
+
+  <h2 id="contact">Questions</h2>
+  <p>Email <a href="mailto:contact@splinewire.com">contact@splinewire.com</a>. The site's code, including everything this page
+    describes, is open source: <a href="https://github.com/micahflock/spline-wire">github.com/micahflock/spline-wire</a>.</p>
+</main>
+
+<footer class="foot"><span id="build"></span><span class="spacer"></span>
+  <nav class="site" aria-label="SplineWire pages"><a href="../start/">Get started</a><a href="../print/">Print your own</a><a
+    href="../buy/">Buy a calibrated chain</a><a href="./" aria-current="page">Privacy</a></nav></footer>
+</body>
+</html>

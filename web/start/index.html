@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Get started · SplineWire</title>
+<!-- Get started (/start/): a new person's path from getting a chain to a curve in CAD, naming the tool's
+     own buttons (src/phone/, phone/index.html, src/desktop/main.ts: welcomeHtml, addinHelp). Change it
+     when those change. Loads none of the tool's code. Not linked from the tool's pages outside debug
+     mode until it is promoted. -->
+<link rel="stylesheet" href="../src/pages/pages.css">
+<script type="module" src="../src/pages/main.ts"></script>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="../" aria-label="SplineWire, the tool">spline<span>·</span>wire</a>
+  <nav><a href="../">The tool</a><a href="../print/">Print your own</a><a href="../buy/">Buy a calibrated chain</a></nav>
+</header>
+
+<main class="doc">
+  <h1>Get started</h1>
+  <p class="lede">Wrap a chain round the object, photograph it with your phone, and the curve appears on your computer, ready for
+    CAD. You need the chain, a phone and a computer. Nothing to install but the Fusion add-in, if you want it.</p>
+
+  <h2 id="chain">1. Get a chain</h2>
+  <ul class="plain">
+    <li><strong><a href="../print/">Print your own</a>:</strong> free. The page has the files, the print guide, and a calculator
+      that turns a few caliper measurements into your chain's card.</li>
+    <li><strong><a href="../buy/">Buy a calibrated chain</a>:</strong> ready to use, measured, with its own card.</li>
+  </ul>
+
+  <h2 id="pair">2. Pair your phone with your computer</h2>
+  <ol class="steps">
+    <li>On the computer, open <a href="../">splinewire.com</a>. It shows a QR code under <b>Pair your phone</b>.</li>
+    <li>Scan the code with the phone's Camera app and open the page. The phone page opens, paired with that computer.</li>
+  </ol>
+  <p>You do this once per phone: both remember the pairing. The phone and the computer can be on different networks.</p>
+
+  <h2 id="card">3. Tell the phone your chain</h2>
+  <ul class="plain">
+    <li><strong>Have a card?</strong> Scan it with the phone's Camera app: the tool opens set up for your chain.</li>
+    <li><strong>Measured a home print with calipers but have no card?</strong> On the phone page, in <b>Settings</b>, <b>Chain</b>:
+      put the pitch in <b>Type a pitch, mm</b> (and, if you measured it, the half width) and tap <b>Use</b>.</li>
+  </ul>
+  <p>Once is enough: the phone keeps it, and tells the paired computer. Without either, the tool uses the design's 13 mm pitch, and a
+    print slightly off reads every curve slightly large or small.</p>
+
+  <h2 id="measure">4. Measure</h2>
+  <ol class="steps">
+    <li><strong>Wrap</strong> the chain round the object and press it on, so each link touches. The joints hold the shape.</li>
+    <li><strong>Lift it off</strong> and <strong>lay it flat</strong> on a plain table or a sheet of paper, white rims up.</li>
+    <li>On the phone, tap <b>Scan</b> and hold the phone over the chain, at 1× (no zoom), straight down. The camera takes the photo
+      once the chain has been still for a moment. A photo you already took? Tap <b>Upload</b>.</li>
+    <li>The phone measures the photo, and the curve appears on the computer.</li>
+  </ol>
+  <p>If a pin was missed, open the photo on the phone (the arrows in its corner) and tap the rim: a pin is added there. If the curve
+    is on the wrong side of the chain, tap <b>Swap side</b>. The computer gets the corrected curve.</p>
+
+  <h2 id="cad">5. Into CAD</h2>
+  <ul class="plain">
+    <li><strong>Autodesk Fusion, two clicks:</strong> on the computer's page, click <b>Copy points</b>; in Fusion, with a sketch
+      open, <b>Insert</b> → <b>Paste from Spline Wire</b>. The points and a spline through them go into the sketch, in mm.
+      Needs the add-in (below).</li>
+    <li><strong>Fusion, no clicks:</strong> with the add-in installed, select the SplineWire icon on the <b>Solid</b> or <b>Sketch</b> toolbar and scan
+      its code with the phone. Each curve you measure then goes straight into the open sketch, in under 5 seconds. A phone pairs
+      with one place at a time: pairing it with Fusion replaces its pairing with the website.</li>
+    <li><strong>Anything else:</strong> the computer's page has the curve as <b>DXF</b>, <b>SVG</b> (1:1) and <b>CSV</b>, under
+      <b>Save as</b>.</li>
+  </ul>
+  <p>Has the object a sharp corner, a step or a ledge, that the chain rounds off? Click the point at the corner on the computer's
+    drawing: the curve gets a real corner there.</p>
+
+  <h3 id="addin">Install the Fusion add-in</h3>
+  <p>The computer's page has the add-in and its steps under <b>Copy points</b>, in <b>Fusion Add-in</b> (they show once a curve is
+    there). In short:</p>
+  <ol class="steps">
+    <li><a href="../SplineWire-fusion-addin.zip" download>Download the add-in</a>.</li>
+    <li>Open Fusion's add-ins folder. On Windows, press <kbd>Win</kbd>+<kbd>R</kbd> and paste
+      <code>%APPDATA%\Autodesk\Autodesk Fusion 360\API\AddIns</code>. On a Mac, in Finder, <b>Go</b> → <b>Go to Folder…</b> and paste
+      <code>~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns</code>.</li>
+    <li>Drag the <b>SplineWire</b> folder from the zip into it (Safari unzips it into Downloads for you).</li>
+    <li>Restart Fusion. The SplineWire icon is on the <b>Solid</b> and <b>Sketch</b> toolbars.</li>
+  </ol>
+  <p class="small">Folder not found? Newer installs may say <code>Autodesk Fusion</code> without the 360; Fusion shows its folder in
+    <b>Preferences</b> → <b>General</b> → <b>API</b>. No icon after the restart? <b>Utilities</b> → <b>Add-Ins</b>: select
+    <b>SplineWire</b>, tick <b>Run on Startup</b>, click <b>Run</b>.</p>
+
+  <h2 id="tips">For a good measurement</h2>
+  <ul class="plain">
+    <li><strong>Shoot near straight on.</strong> The tool takes the tilt out, but straight down is the most accurate.</li>
+    <li><strong>Keep the chain near the middle of the frame</strong>, filling most of it. Near the edges the lens bends the picture
+      a little.</li>
+    <li><strong>Keep bends under about 105°.</strong> Bent tighter, two pins come close enough to look like neighbours, and the tool
+      reads the chain as cut there.</li>
+    <li><strong>A plain surface, even light.</strong> Avoid glare and hard shadows on the chain.</li>
+    <li><strong>Calibrate a home print</strong> (<a href="../print/#calibrate">the calculator</a>): a pitch 0.1 mm off reads every
+      curve about 0.8% too large or too small.</li>
+  </ul>
+  <p>How well it measures: sub-millimetre. On a 60.4 mm cylinder, with the chain's card, the radius came out within 0.33 mm on every
+    photo, and every point of the curve within about 0.6 mm of the true circle.</p>
+</main>
+
+<footer class="foot"><span id="build"></span><span class="spacer"></span>
+  <nav class="site" aria-label="SplineWire pages"><a href="./" aria-current="page">Get started</a><a href="../print/">Print your own</a><a
+    href="../buy/">Buy a calibrated chain</a><a href="../privacy/">Privacy</a></nav></footer>
+</body>
+</html>
