@@ -26,8 +26,9 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parents[1]
 ROOT = WEB.parent
 PUBLIC = WEB / "public"
-# What the Python engine used to need (D29): removed from public/ if an earlier run left it.
-RETIRED = ["pyodide", "wheels", "core-manifest.json"]
+# What the Python engine used to need (D29), and the add-in zip under its name before 2026-12-06:
+# removed from public/ if an earlier run left it.
+RETIRED = ["pyodide", "wheels", "core-manifest.json", "SplineWire-fusion-addin.zip"]
 
 
 ADDIN_ZIP = "splinewire-fusion-addin.zip"
