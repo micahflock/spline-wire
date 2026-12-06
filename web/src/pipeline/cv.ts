@@ -272,9 +272,13 @@ export function adaptiveMeanThreshold(img: Gray, block: number, c: number): Uint
   const mean = new Uint8Array(block * block * 255 + 1);
   for (let s = 0; s < mean.length; s++) mean[s] = roundEven(s * inv);
   const out = new Uint8Array(w * h);
+  // pixel - mean > -idelta, i.e. pixel - mean + idelta - 1 >= 0: 255 where its
+  // sign bit is clear. Without a branch: on a textured table the answers are
+  // too ragged for the CPU to guess (experiments/live_view/README.md, 2026-12-06).
+  const d1 = idelta - 1;
   boxSumRows(data, w, h, block >> 1, "replicate", false, (y, sums) => {
     const o = y * w;
-    for (let x = 0; x < w; x++) out[o + x] = data[o + x]! - mean[sums[x]!]! > -idelta ? 255 : 0;
+    for (let x = 0; x < w; x++) out[o + x] = ~((data[o + x]! - mean[sums[x]!]! + d1) >> 31) & 255;
   });
   return out;
 }

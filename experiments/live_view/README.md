@@ -11,6 +11,7 @@ Measures the phone page's live detector (`web/src/overlay/blobs.ts`), the region
 - `motion.ts`: the tracker against a moving picture: the snap-fit chain sliding back and forth at 0.25–3 links per processed frame, and jumping 1–8 links in one frame, with the analysis every frame (a known focal length) or one in 15 (none); frames with all 13 pins, and frames that fell back to scanning.
 - `coach_clip.ts`: the tracker, the analysis and the coach on a real phone clip (the Camera app's video, read as gray frames by ffmpeg), frame by frame, next to what the whole frame at full resolution orders; findings in [docs/web-build.md](../../docs/web-build.md)'s Log (2026-12-01, the coach on the Camera app's own video; 2026-12-02, a second clip: `REGIONS.target.ring` 18 → 34 and faint look-alikes left out). `--pins N` for another chain, `--faint R` and `--target PX` to compare settings.
 - `fused_threshold.ts`: the first prototype of the one-pass threshold (now `thresholds()` in `blobs.ts`).
+- `make_texture_frames.py`, `texture_frames.ts`, `texture.ts`, `texture_ab.ts`, `texture_still.ts`: the detector on textured tables (the 2026-12-05 Android reading). `make_texture_frames.py` puts the chain on scene.py's tables (wood twice, cutting mat, fabric, graph paper, terrazzo, plain grey and paper) and on a flat one, at the Android phone's 1440×1920 video and spans 0.40 and 0.25, with sensor noise σ 1, 3 and 6 (`--still`: 12 MP stills). `texture.ts` draws the regions the camera view reads from each (the tracked region; the scan's full frame and quarters), and from the real iPhone frame with noise added, and times `detectBlobs` stage by stage (thresholds, components, ring tests, with the candidates' counts); `--json`/`--compare` check that a change leaves every region's blobs the same. `texture_ab.ts` times an earlier revision's `blobs.ts` and today's by turns in one process and compares their blobs. `texture_still.ts` times the still's `detectFiducials`.
 
 ## Findings (2026-11-19, live view resolution)
 
@@ -32,6 +33,25 @@ The live detector read the whole frame scaled to 800 px on the long side, and th
 - **Coach** (`coach.ts`): `minSpan` 0.40 / 0.33 → 0.26 / 0.22 (enter / keep, of the pins' bounding box, at least 0.23 in the span above). The still measures its worst pin to 0.003–0.004 mm from span 0.40 to 0.26 and 0.007 mm at 0.22, and loses a pin at 0.18 (`still_by_span.py`, four poses, clean renders). Nothing else in the coach depends on the work size.
 - **Tests**: `blobs.test.ts` (masks bit for bit; windows; spans 0.30 and 0.22 on three tables, ordered by the real analysis), `region.test.ts`, `session.test.ts` (the trace lands on the pins in video pixels), `grab.test.ts`; `e2e/camera-snap.spec.ts` at spans 0.55 (page grab), 0.30 (tracked, the still taken and measured) and 0.22 (tracked, all 13 pins, "Move closer", no still).
 
+## Findings (2026-12-06, textured tables)
+
+The 2026-12-05 Android reading (Chrome 158, a grained wooden table indoors): frame 69+329 to 167+585 ms, the detector (Y) the bottleneck, against the iPhone's 20+3. `texture.ts` on `make_texture_frames.py`'s frames and the real iPhone frame (Node, this container's Xeon, busy with other jobs: times are the fastest of 9–15 runs, before and after taken by turns in one process by `texture_ab.ts`):
+
+- **Where the time goes.** On a flat table with little noise the tracked region (0.09–0.23 MP) costs 1–3 ms; on texture 6–15 ms, the real wood frame's region (0.32 MP) 13–15 ms. Sensor noise alone does much of it: on the flat table σ 6 makes the tracked region 12 ms against 3.5 at σ 1, as the masks fill with specks (3,600 candidates against 24). Before, on the wood renders' tracked region (0.23 MP): thresholds 1.8–2.2 ms, components 2.8–3.7, ring tests 7.6–10.8 (400 of ~1,100 dark candidates and ~300 bright ones tested, 20–40 passing); the real frame: 2.4–4.0, 2.8–5.1, 5.0–8.1. The scan's full frame (1.08 MP) on wood: 10 + 15 + 18 ms.
+- **The ring tests** (`ringAt`, `dotAt`): the rays' first readings (hole and rim; a dot's inside and margin) are read first, spread round the circle (0, 8, 4, 12, ...), and a candidate is dropped as soon as so many rays have failed that its share or median cannot pass; the margins, the hole's edges and the widths only for those that pass. A thin rim's edge read from the rim (`holeEdge`) only where the rim is a bright band, and the roundness rays stop once too few are left. A failing candidate now reads ~9 of its 16 rays. Ring tests per tracked region, before → after: real wood 5.7 → 2.0 ms, wood 7.3 → 4.1, terrazzo 5.7 → 1.9, grey (σ 3) 5.5 → 1.4; least on the cutting mat (8.7 → 7.9), whose grid squares pass as rims (100 blobs; the ordering rejects them).
+- **The thresholds** without a branch (`thresholds()`): each test is the sign bit of an integer difference. On texture the answers are too ragged for the CPU to predict, so the threshold cost twice as long on wood as on a flat table: now the same on both, tracked region on wood 2.0 → 1.1 ms, the scan's full frame 9.9 → 5.4 ms, the real frame 2.8 → 1.5 ms. The still's `adaptiveMeanThreshold` (`pipeline/cv.ts`) the same way: on a 12 MP still on wood 98–112 → 83 ms, on the flat table 81–89 → 83–85.
+- **Tried and dropped** (no faster in Node): a fast path in `sample()` (it stops V8 inlining it: the cutting mat's tracked region 7.3 → 12.2 ms), the same rays read through a clamp-free sampler, a run-length union-find for `components` (1.1× slower on noise), a branch-free flood fill (1.15× slower), the flood fill without a division per pixel (no change). `components` is now the largest stage on texture (~3–4 ms of a tracked region, 15 ms of the full frame on wood).
+- **Same detections.** Every region of every frame (342: 9 tables, 2 spans, 3 noise levels, the real frame at 3 noise levels; tracked, full and quarters) gives the same blobs to the last digit before and after, and the dot test on the same regions (228, light and dark dots); `real_frame.ts` the same counts at every work size, and `regions.ts` the same pins, regions and sharpness at every scale, frame and span (all but the times); `blobs.test.ts` and `cv.test.ts` (OpenCV's masks) pass; the still's `detectFiducials` the same fiducials on the 12 MP stills (`texture_still.ts`).
+
+| Tracked region, ms (median over spans and noise) | flat | paper | grey | wood | wood 2 | cutting mat | fabric | graph | terrazzo | real wood |
+|---|---|---|---|---|---|---|---|---|---|---|
+| before | 5.1 | 7.4 | 7.6 | 12.2 | 9.3 | 12.1 | 7.1 | 8.8 | 9.3 | 13.5 |
+| after | 3.4 | 3.5 | 3.5 | 8.2 | 7.5 | 10.8 | 3.5 | 5.4 | 5.2 | 8.1 |
+| scan region, before | 19.4 | 21.0 | 22.3 | 42.0 | 32.8 | 43.5 | 21.2 | 30.8 | 29.8 | 22.3 |
+| scan region, after | 13.7 | 15.4 | 15.9 | 33.4 | 24.1 | 40.2 | 15.0 | 22.1 | 21.2 | 15.9 |
+
+On the phone, by the real frame's ratio (1.6–1.7× on its tracked region) the detector's 329–585 ms would be ~200–360 ms: better, not fixed. The tracked region on the real wood frame costs 8–10 ms here, so the phone is running the detector ~25–40× slower than this machine, more than texture explains (5–10×, and the phone's region, 722×605, is 1.4× the frame's): a slow phone, its noise, or something else. Its reading on plain paper tells which.
+
 Before and after a change: run the same script in a worktree of the old revision (`git worktree add --detach ../before <rev>`, with `web/node_modules` linked in).
 
 ```bash
@@ -52,6 +72,19 @@ npx esbuild ../experiments/live_view/coach_clip.ts --bundle --platform=node --fo
 ffmpeg -v error -i CLIP.mov -f rawvideo -pix_fmt gray - | node ../out/live_view/coach_clip.mjs 1080 1920 30 [--focal estimate|PX] [--latency 3]   # a phone clip, frame by frame
 cd .. && uv run python experiments/live_view/still_by_span.py             # the still's accuracy by span (~1 min)
 uv run python experiments/live_view/tilt_direction.py arrow               # the arrow through the coach's limits (~10 min; no argument: one reading too, ~25 min)
+```
+
+```bash
+uv run python experiments/live_view/make_texture_frames.py out/live_view/texture           # 1440×1920 frames on 9 tables (~20 s)
+uv run python experiments/live_view/make_texture_frames.py out/live_view/texture-still --still   # 12 MP stills, flat and wood
+cd web
+npx esbuild ../experiments/live_view/texture.ts --bundle --platform=node --format=esm --outfile=../out/live_view/texture.mjs
+node ../out/live_view/texture.mjs ../out/live_view/texture [--json FILE] [--compare FILE] [--quick]   # stage by stage (~2 min)
+git show REV:web/src/overlay/blobs.ts | sed -e 's#"\.\./pipeline/#"../../web/src/pipeline/#; s#"\./types"#"../../web/src/overlay/types"#' > ../out/live_view/blobs-baseline.ts
+npx esbuild ../experiments/live_view/texture_ab.ts --bundle --platform=node --format=esm --outfile=../out/live_view/texture_ab.mjs
+node ../out/live_view/texture_ab.mjs ../out/live_view/texture [--track] [--runs N]                  # REV against today, by turns (~10 min)
+npx esbuild ../experiments/live_view/texture_still.ts --bundle --platform=node --format=esm --outfile=../out/live_view/texture_still.mjs
+node ../out/live_view/texture_still.mjs ../out/live_view/texture-still                              # the still's detector
 ```
 
 `fused_threshold.ts` checks that its masks equal `localThreshold`'s; `blobs.test.ts` checks `thresholds()`'s.
