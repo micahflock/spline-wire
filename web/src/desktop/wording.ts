@@ -1,5 +1,4 @@
-// Plain words for what the measurement reports, as the retired Windows
-// app's readWarning said them. For a curve
+// Plain words for what the measurement reports. For a curve
 // from the phone the photo is on the phone, so the advice points there; for
 // one measured here (`here`, a photo dropped on this page) it points back to
 // measuring the photo again, since the page does not keep it.
@@ -51,11 +50,11 @@ export function readWarning(w: string, here = false): Reading {
   }
   if ((m = w.match(/^found (\d+) pins on the chain(?:,| but)[^\d]*(\d+)/))) {
     return warn(`Found ${m[1]} pins, expected ${m[2]}`,
-      `Is the whole chain in the photo, with no glare on the links? If the chain has a different number of pins, ${fix("change it on the phone.", "drop the photo again and change Pins.")}`);
+      `Is the whole chain in the photo, with no glare on the links? If the chain has a different number of pins, ${fix("change it on the phone.", "drop the photo again and change Pins in the chain.")}`);
   }
   if (/^no focal length/.test(w)) {
     return warn("Focal length estimated",
-      `The photo had no camera data, so the focal length was worked out from the chain. ${fix("Set the phone's focal length in its settings", "Give the camera's focal length when you measure")} for a better measurement.`);
+      `The photo had no camera data, so the focal length was worked out from the chain. ${fix("Set the phone's focal length in its settings", "Type the camera's focal length and measure the photo again")} for a better measurement.`);
   }
   if ((m = w.match(/^link lengths deviate from the pitch by up to ([\d.]+) mm/))) {
     return warn(`A link is ${m[1]} mm off its length`,

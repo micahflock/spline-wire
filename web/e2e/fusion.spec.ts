@@ -182,7 +182,7 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
 test("opened outside Fusion, the page says where it belongs", async ({ page }) => {
   test.setTimeout(30_000);
   await page.goto(`./?fusion&relay=${encodeURIComponent(relay.url)}`);
-  await expect(page.locator("#fusion-note")).toContainText("Open it there: the Spline Wire logo", { timeout: 10_000 });
+  await expect(page.locator("#fusion-note")).toContainText("Open it there: the SplineWire logo", { timeout: 10_000 });
   await expect(page.locator("#fusion-bar")).toBeHidden();
 });
 

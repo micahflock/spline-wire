@@ -51,7 +51,7 @@ import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, esc, plural, readNote, readWarning } f
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-const APP = `Spline Wire ${import.meta.env.APP_VERSION}`;
+const APP = `SplineWire ${import.meta.env.APP_VERSION}`;
 const BUILD = import.meta.env.BUILD_ID;
 // This page is the site's root (index.html); the phone page is phone/ under it.
 /** Under the drawing: how to mark a corner (corners.ts). */
@@ -83,7 +83,7 @@ function addinHelp(): string {
     `Press <kbd>Win</kbd>+<kbd>R</kbd>, paste ${folder} and press <b>Enter</b> to open Fusion's add-ins folder.`,
     `Double-click the downloaded zip to open it, and drag the <b>SplineWire</b> folder inside it into the add-ins folder.`,
   ];
-  steps.push(`Restart Fusion. The Spline Wire icon is on the <b>Solid</b> and <b>Sketch</b> toolbars: select it to pair directly with your phone. Or use <b>Insert</b> → <b>Paste from Spline Wire</b> to put in the points copied from this page.`);
+  steps.push(`Restart Fusion. The SplineWire icon is on the <b>Solid</b> and <b>Sketch</b> toolbars: select it to pair directly with your phone. Or use <b>Insert</b> → <b>Paste from Spline Wire</b> to put in the points copied from this page.`);
   return `<details class="addin"${addinOpen ? " open" : ""}><summary>Fusion Add-in</summary>
   <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
   <p>Folder not found? Your Fusion may name it <code>${esc(other)}</code>. Fusion shows its folder in <b>Preferences</b> → <b>General</b> → <b>API</b>.</p>
@@ -123,7 +123,7 @@ const persistent = storageWorks();
 const store: KeyValueStore = persistent ? new LocalStore(PREFIX) : new MemoryStore();
 const relayUrl = relayAddress(pageRelaySetting());
 const selection = new Selection();
-const unseen = new UnseenTitle("Spline Wire");
+const unseen = new UnseenTitle("SplineWire");
 
 let secret = desktopSecret(store);
 let link: RelayLink | null = null;
@@ -479,7 +479,7 @@ function toggleStar(): void {
 async function startFusion(): Promise<void> {
   const send = await waitForSend(window as { adsk?: { fusionSendData?: unknown } }, 5000);
   if (!send) {
-    fusionProblem = "This is the page for Fusion's Spline Wire palette. Open it there: the Spline Wire logo on the Solid or Sketch toolbar.";
+    fusionProblem = "This page belongs in Fusion's SplineWire palette. Open it there: the SplineWire logo on the Solid or Sketch toolbar.";
     renderFusion();
     return;
   }
@@ -517,7 +517,7 @@ async function insertCurve(c: Curve, how: How): Promise<void> {
     const named = inbox.nameOf(c.id);
     const s = shapedOf(c);
     if (s.corners.length && fusionStatus && !addinHasCorners(fusionStatus.addin)) {
-      toast("This add-in puts in one smooth spline, without the sharp corners: download it again from the Spline Wire website.", 7000);
+      toast("This add-in ignores sharp corners and puts in one smooth spline. Download the current add-in from splinewire.com.", 7000);
     }
     const shaped = { ...c, points_mm: s.points, corners: s.corners };
     if (await bridge.insert(named ? { ...shaped, photo: `${named}.` } : shaped, how) === "no-sketch") {
@@ -724,7 +724,7 @@ function renderList(): void {
   const focused = (document.activeElement as HTMLElement | null)?.dataset?.id;
   const draftItem = draft ? `<li><button type="button" class="tile draft" data-draft aria-current="${showingDraft}"
       title="${esc(`${draft.name} · ${draft.state}`)}" aria-label="${esc(`${draft.name}, not added: ${draft.state}`)}">
-      <span class="wait" aria-hidden="true">…</span><span class="badge here">not added</span></button></li>` : "";
+      <span class="wait" aria-hidden="true">…</span><span class="badge unadded">not added</span></button></li>` : "";
   list.innerHTML = draftItem + inbox.curves.map((raw) => {
     const c = shown(raw);
     return `<li><button type="button" class="tile${c.id === flashId ? " flash" : ""}" data-id="${esc(c.id)}"
@@ -784,7 +784,7 @@ function renderPairing(): void {
     <div class="body">
       ${phone?.device ? `<p>Paired with ${esc(phone.device)}.</p>` : ""}
       ${qrSvg(url, "QR code: the phone page, paired with this computer")}
-      <p>Scan it with the phone's Camera app. Any number of phones can pair with this computer.</p>
+      <p>Scan with the phone's Camera app. Any number of phones can pair.</p>
       <div class="url" data-pair-link>${esc(url)}</div>
       <div class="row">${FUSION ? "" : `<button type="button" class="btn small" data-act="copy-link">Copy link</button>`}
         ${paired() ? `<button type="button" class="btn small plain" data-act="unpair">Unpair…</button>` : ""}</div>
@@ -826,8 +826,8 @@ function welcomeHtml(): string {
     <div><h2 id="welcome-title">Pair your phone</h2>
       <ol><li>Scan this code with the phone's Camera app and open the page.</li>
         <li>Open a sketch here, and photograph the chain on the phone.</li>
-        <li>The curve goes straight into the sketch, as one undo step.</li></ol>
-      <p class="then">Done once per phone. A phone pairs with one place at a time: pairing it here replaces its pairing with the Spline Wire website on a computer.</p>
+        <li>The curve goes into the sketch as one undo step.</li></ol>
+      <p class="then">Done once per phone. A phone pairs with one place at a time: pairing it here unpairs it from the SplineWire website on your computer.</p>
       <div class="url" data-pair-link>${esc(link)}</div>
     </div>
   </section>`;
@@ -836,12 +836,11 @@ function welcomeHtml(): string {
     ${qrSvg(link, "QR code: the phone page, paired with this computer")}
     <div><h2 id="welcome-title">Pair your phone</h2>
       <ol><li>Scan this code with the phone's Camera app and open the page.</li>
-        <li>Photograph the chain there. The phone measures it.</li>
-        <li>The curve shows up here, ready for <b>Copy points</b> and Fusion's <b>Paste from Spline Wire</b>.</li></ol>
-      <p class="then">Done once per phone: both remember the pairing. The phone and this computer can be on different networks.</p>
+        <li>Photograph the chain with the phone. It measures the curve and sends it here.</li>
+        <li><b>Copy points</b>, then in Fusion: <b>Insert</b> → <b>Paste from Spline Wire</b>.</li></ol>
+      <p class="then">Done once per phone. The phone and this computer need not be on the same network.</p>
       <div class="url" data-pair-link>${esc(link)}</div>
       <button type="button" class="btn small" data-act="copy-link">Copy link</button>
-      ${measureHereHtml()}
     </div>
   </section>`;
 }
@@ -850,21 +849,15 @@ function waitingHtml(): string {
   if (FUSION) {
     return `<section class="welcome waiting" aria-labelledby="welcome-title">
     <div><h2 id="welcome-title">Waiting for a curve</h2>
-      <p>Open a sketch, then measure the chain on the paired phone: the curve goes straight into the sketch.</p>
-      <p class="then">With no sketch open, curves wait here for Insert. If the phone measures while Fusion is closed, it keeps the curve and sends it when the palette is open again.</p></div>
+      <p>Open a sketch, then measure the chain on the paired phone: the curve goes into the sketch.</p>
+      <p class="then">With no sketch open, curves wait here for Insert. Curves measured while Fusion is closed arrive when the palette is next open.</p></div>
   </section>`;
   }
   return `<section class="welcome waiting" aria-labelledby="welcome-title">
     <div><h2 id="welcome-title">Waiting for a curve</h2>
-      <p>Measure the chain on the paired phone. Each curve shows up here within seconds, and stays on this computer until you delete it.</p>
-      <p class="then">If the phone measures while this page is closed, it keeps the curve and sends it when the page is open again.</p>
-      ${measureHereHtml()}</div>
+      <p>Measure the chain on the paired phone. Each curve appears here and stays until you delete it.</p>
+      <p class="then">Curves measured while this page is closed arrive when it is next open.</p></div>
   </section>`;
-}
-
-function measureHereHtml(): string {
-  return `<p class="then here-offer">Have the photo on this computer? Drop it on this page, or
-    <button type="button" class="btn small" data-act="pick">Choose a photo…</button>, to measure it here.</p>`;
 }
 
 /** The curve with the corners marked on it made sharp (corners.ts). */
@@ -943,7 +936,7 @@ function curveHtml(c: Curve): string {
         ? `<span class="tag chk" title="${plural(c.warnings.length, "warning")}">CHECK</span>` : `<span class="tag ok">OK</span>`}</div>
       <div class="fl bl">
         <button type="button" class="swap" data-act="swap" aria-pressed="${swappedHere}"${canSwap ? "" : " disabled"}
-          title="${canSwap ? (swappedHere ? "Swapped here; the phone keeps its side. Click to swap back." : "Put the curve on the other side of the chain (here only; the phone keeps its side)")
+          title="${canSwap ? (swappedHere ? "Swapped here; the phone keeps its side. Click to swap back." : "Put the curve on the other side of the chain. Here only: the phone keeps its side.")
             : "This curve's other side can't be worked out here: swap it on the phone"}">${SWAP_SVG}Swap side</button>
       </div>
     </div>
@@ -970,7 +963,7 @@ function curveHtml(c: Curve): string {
     </div>
     ${FUSION ? fusionOutHtml(c) : `<div class="out">
       <button type="button" class="copy" data-act="copy"><span>Copy points</span><kbd>${IS_MAC ? "⌘ C" : "Ctrl C"}</kbd></button>
-      <div class="then">then <b>Paste from Spline Wire</b> (Insert menu) in Fusion</div>
+      <div class="then">then in Fusion: <b>Insert</b> → <b>Paste from Spline Wire</b></div>
       ${addinHelp()}
       <div class="exp" id="exp"><span class="lg">Save as …</span></div>
     </div>`}
@@ -1001,8 +994,8 @@ async function fillDownloads(c: Curve): Promise<void> {
     return `<a class="btn" href="${url}" download="${esc(name)}" data-kind="${d.kind}" title="${esc(name)}">${d.label}</a>`;
   });
   const notes = [
-    swappedHere ? "Swapped here: no JSON, which is the phone's measurement of the other side." : "",
-    s.corners.length ? "With sharp corners: no SVG or Fusion CSV, which hold one smooth spline." : "",
+    swappedHere ? "Swapped here, so no JSON: it is the phone's measurement of the other side." : "",
+    s.corners.length ? "Sharp corners, so no SVG or Fusion CSV: they hold one smooth spline." : "",
     !swappedHere && !c.files ? `The phone sent this curve without its files (too long for one message): only ${s.corners.length ? "the files of points" : "the points"} can be saved.` : "",
   ].filter(Boolean).map((n) => `<span>${n}</span>`).join("");
   $("exp").innerHTML = `<span class="lg">Save as</span><div class="keys">${links.join("")}</div>${notes}`;
@@ -1127,7 +1120,7 @@ const draftHost: DraftHost = {
     renderList();
     renderPairing();
     renderMain();
-    toast(`Added ${curve.photo}. Copy points, then in Fusion Insert → Paste from Spline Wire.`);
+    toast(`Added ${curve.photo}.`);
   },
   discard() {
     draft = null;
@@ -1154,8 +1147,8 @@ async function remove(): Promise<void> {
   const c = current();
   if (!c) return;
   const sure = await confirmBox(`Delete ${title(c)}?`, inbox.isLocal(c.id)
-    ? "Its points and files go from this computer. Save them first if you need them."
-    : "Its points and files go from this computer, and the photo goes from the phone too (when the phone's page next opens, if it is closed). Save them first if you need them.",
+    ? "Its points and files go from this computer. Save the files first if you need them."
+    : "Its points and files go from this computer, and the photo goes from the phone too (when the phone's page next opens). Save the files first if you need them.",
     "Delete");
   if (!sure) return;
   const at = ids().indexOf(c.id);
@@ -1233,7 +1226,6 @@ document.addEventListener("click", (ev) => {
   else if (act === "star") toggleStar();
   else if (act === "rename") startRename();
   else if (act === "unpair") void unpair();
-  else if (act === "pick") $("pick").click();
   else if (act === "insert" && current()) void insertCurve(current()!, "ask");
   else if (act === "paste" && canPaste()) void pastePoints();
   else if (act === "corner") toggleCorner(Number(t.dataset.i));
@@ -1290,7 +1282,7 @@ document.addEventListener("drop", (ev) => {
   ev.preventDefault();
   dragDepth = 0;
   $("drop-hint").hidden = true;
-  if (FUSION) toast("Measure photos on the phone; the Spline Wire website measures them on a computer.");
+  if (FUSION) toast("Measure photos on the phone, or on the SplineWire website on a computer.");
   else void measureHere([...ev.dataTransfer!.files]);
 });
 window.addEventListener("resize", () => draft?.refit());

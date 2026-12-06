@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Spline Wire</title>
+<title>SplineWire</title>
 <!-- The desktop page of the hosted site, at its root (web-build.md, step 3):
      curves arrive here from a paired phone, and a photo dropped here is
      measured on this computer (D9). With ?fusion it is the page inside the
@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="top">
-  <h1 class="mark" aria-label="Spline Wire">spline<span>·</span>wire</h1>
+  <h1 class="mark" aria-label="SplineWire">spline<span>·</span>wire</h1>
   <!-- the newest curve's chain, one pin per pin (drawing/chain-art.ts), running on to the link's pill and
        wrapping back there, as the phone's strip does; drawn once the presets are in -->
   <div id="chain-mark"></div>
@@ -23,20 +23,20 @@
   <button class="btn small" id="retry" type="button" hidden>Retry now</button>
   <label class="btn cap" id="pick-label" title="Or drop a photo anywhere on this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Measure a photo…<input type="file" id="pick" accept="image/*,.heic,.heif" hidden></label>
 </header>
-<p class="banner chk" id="storage-note" hidden>This browser isn't keeping anything for this site (a private window?), so the pairing
-  and the curves will be forgotten when this tab closes. Open the page in a normal window to keep them.</p>
+<p class="banner chk" id="storage-note" hidden>This browser isn't saving anything for this site (a private window?): the pairing and
+  the curves go when this tab closes. Open the page in a normal window to keep them.</p>
 <div class="fusion-bar" id="fusion-bar" hidden>
   <span id="fusion-sketch" role="status"></span>
   <label><input type="checkbox" id="auto-insert"> Put new curves into the open sketch</label>
 </div>
 <p class="banner bad" id="fusion-note" hidden></p>
-<p class="banner bad" id="relay-note" hidden>This build of the site has no relay address, so phones can't send curves to it.</p>
+<p class="banner bad" id="relay-note" hidden>This build of the site has no relay address: phones can't send curves to it.</p>
 
 <div class="layout">
   <aside class="log" aria-labelledby="list-title">
     <div class="sec"><h2 id="list-title">Curves</h2><span class="mono" id="count"></span></div>
     <ul class="list" id="list" aria-labelledby="list-title"></ul>
-    <p class="none" id="none">Curves measured on the phone appear here.</p>
+    <p class="none" id="none">No curves yet.</p>
     <div id="pair-side"></div>
     <div id="card-side" hidden></div>
   </aside>

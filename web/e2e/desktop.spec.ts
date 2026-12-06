@@ -171,7 +171,7 @@ test("opens without loading any of the measuring engine", async () => {
   // The site is served without the headers for cross-origin isolation (COOP and
   // COEP), and so is `vite preview`: everything here runs without it.
   expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(false);
-  await expect(page.locator(".here-offer")).toContainText("Drop it on this page");
+  await expect(page.locator("#pick-label")).toContainText("Measure a photo");     // the one way in, besides dropping a photo
   log(`at open: ${js.length} scripts, ${kib(js.reduce((n, s) => n + s.bytes, 0))} (${js.map((s) => path.basename(s.name)).join(", ")})`);
 });
 
@@ -309,7 +309,7 @@ test("Swap side, Undo and Reset on a curve in the list; the star names it", asyn
   await expect(swap).toHaveAttribute("aria-pressed", "true");
   // The files are made here from the other side's points; the JSON, the measurement of the side measured, goes.
   await expect(page.locator("#exp a[data-kind]")).toHaveCount(5);
-  await expect(page.locator("#exp")).toContainText("Swapped here: no JSON");
+  await expect(page.locator("#exp")).toContainText("Swapped here, so no JSON");
   const other = await page.locator('#exp a[data-kind="csv"]').evaluate(async (a: HTMLAnchorElement) => (await fetch(a.href)).text());
   expect(other.split("\r\n").length).toBe(measured.split("\r\n").length);
   expect(other).not.toBe(measured);

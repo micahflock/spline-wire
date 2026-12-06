@@ -137,7 +137,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .tile .dot.chk { background: var(--chk); }
 .tile .badge { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: 600 9.5px/1 var(--f-data); letter-spacing: .04em; border-radius: 2px; padding: 3px 4px 2px; }
-.tile .badge.here { color: var(--muted); border: 1px solid var(--rule-2); background: var(--card); padding: 2px 4px 1px; }
+.tile .badge.unadded { color: var(--muted); border: 1px solid var(--rule-2); background: var(--card); padding: 2px 4px 1px; }
 .tile.draft { border-style: dashed; }
 .tile .wait { position: absolute; inset: 0; display: grid; place-items: center; font: 500 16px/1 var(--f-data); color: var(--muted); }
 .tile:focus-visible { outline-offset: -2px; }
@@ -170,7 +170,6 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .welcome .url { margin: 12px 0 8px; }
 .welcome.waiting { grid-template-columns: 1fr; max-width: 540px; text-align: center; color: var(--muted); }
 .welcome.waiting h2 { color: var(--ink); }
-.welcome .here-offer { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--rule-2); }
 
 /* the curve */
 .view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

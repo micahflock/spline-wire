@@ -55,14 +55,14 @@ describe("which curve is shown", () => {
 
 describe("the tab title", () => {
   it("counts curves that arrive while the tab is hidden, until it is seen", () => {
-    const t = new UnseenTitle("Spline Wire");
+    const t = new UnseenTitle("SplineWire");
     t.arrived(false);
-    expect(t.title).toBe("Spline Wire");
+    expect(t.title).toBe("SplineWire");
     t.arrived(true);
     t.arrived(true);
-    expect(t.title).toBe("(2) Spline Wire");
+    expect(t.title).toBe("(2) SplineWire");
     t.seen();
-    expect(t.title).toBe("Spline Wire");
+    expect(t.title).toBe("SplineWire");
   });
 });
 

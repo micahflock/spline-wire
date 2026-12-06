@@ -145,7 +145,7 @@ try {
   if (pairUrl.searchParams.get("relay") !== relay.url) throw new Error(`the pairing link does not carry the relay override: ${pairing}`);
   if (!(await desktop.innerHTML("#main")).includes('class="qr"')) throw new Error("no QR code on a first visit");
   const footer = (await desktop.textContent("#build"))!;
-  if (!/^Spline Wire \S+ · build \S+$/.test(footer)) throw new Error(`footer: ${footer}`);
+  if (!/^SplineWire \S+ · build \S+$/.test(footer)) throw new Error(`footer: ${footer}`);
   step(`first visit: QR code and link to ${pairUrl.pathname} with the relay passed on; status "connected, no phone"; footer "${footer}"`);
   if (SHOTS) {
     await desktop.screenshot({ path: join(SHOTS, "desktop-welcome-light.png") });

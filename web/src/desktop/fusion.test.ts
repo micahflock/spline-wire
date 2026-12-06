@@ -63,7 +63,7 @@ describe("FusionBridge", () => {
 
   it("says so when Fusion answers nothing, garbage, throws, or speaks another version", async () => {
     for (const send of [() => Promise.resolve(""), () => "not json", () => Promise.resolve(undefined)] as Send[]) {
-      await expect(new FusionBridge(send, () => {}).status()).rejects.toThrow(/is the Spline Wire add-in running/);
+      await expect(new FusionBridge(send, () => {}).status()).rejects.toThrow(/is the SplineWire add-in running/);
     }
     await expect(new FusionBridge(() => Promise.reject(new Error("gone")), () => {}).status()).rejects.toThrow(/didn't answer \(gone\)/);
     const { send } = addin(() => ({ ok: true, v: 2 }));
