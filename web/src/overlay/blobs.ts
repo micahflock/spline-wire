@@ -220,6 +220,12 @@ export function thresholds(frame: GrayFrame, withDark: boolean): { bright: Uint8
   }
   const cols = scratch.cols, mb = scratch.bright, md = scratch.dark;
   const r = (BLOBS.block - 1) / 2, off = BLOBS.offset;
+  // Each test, pixel > mean + offset (dark: pixel < mean - offset), is written
+  // without dividing and without a branch, as the sign bit of a difference:
+  // (v - off) × area > sum is sum - (v - off) × area < 0, (that) >>> 31. On a
+  // textured table the answers are too ragged for the CPU to guess, and the
+  // branches cost the thresholds twice as long as on a plain one
+  // (experiments/live_view/texture.ts). The sums are integers well inside 2³¹.
   // Column sums over rows 0..r: the window of row 0.
   cols.fill(0, 0, w);
   for (let y = 0; y <= r && y < h; y++) for (let x = 0, d = y * w; x < w; x++) cols[x] = cols[x]! + data[d + x]!;
@@ -245,13 +251,13 @@ export function thresholds(frame: GrayFrame, withDark: boolean): { bright: Uint8
           for (; x < midB; x++) {
             sum += cols[x + r]! - cols[x - r - 1]!;
             const v = data[d + x]!;
-            mb[m + x] = (v - off) * area > sum ? 1 : 0;
-            md[m + x] = (v + off) * area < sum ? 1 : 0;
+            mb[m + x] = (sum - (v - off) * area) >>> 31;
+            md[m + x] = ((v + off) * area - sum) >>> 31;
           }
         } else {
           for (; x < midB; x++) {
             sum += cols[x + r]! - cols[x - r - 1]!;
-            mb[m + x] = (data[d + x]! - off) * area > sum ? 1 : 0;
+            mb[m + x] = (sum - (data[d + x]! - off) * area) >>> 31;
           }
         }
         if (x >= w) break;
@@ -259,9 +265,8 @@ export function thresholds(frame: GrayFrame, withDark: boolean): { bright: Uint8
       if (x + r < w) sum += cols[x + r]!;
       if (x - r - 1 >= 0) sum -= cols[x - r - 1]!;
       const area = ((x + r + 1 > w ? w : x + r + 1) - (x - r < 0 ? 0 : x - r)) * rows, v = data[d + x]!;
-      // pixel > mean + offset (dark: pixel < mean - offset), without dividing
-      mb[m + x] = (v - off) * area > sum ? 1 : 0;
-      if (withDark) md[m + x] = (v + off) * area < sum ? 1 : 0;
+      mb[m + x] = (sum - (v - off) * area) >>> 31;
+      if (withDark) md[m + x] = ((v + off) * area - sum) >>> 31;
     }
   }
   // The zero border (the buffers may hold an earlier frame of another size).
@@ -279,7 +284,7 @@ export function thresholds(frame: GrayFrame, withDark: boolean): { bright: Uint8
  * least `minAspect` times as wide as long. All of them: largest() chooses
  * which are tested. The mask is laid out as thresholds() makes it (a zero
  * border round a w × h frame) and is used up (visited pixels are set to 2). */
-function components(mask: Uint8Array, w: number, h: number, minAspect = 0): Box[] {
+export function components(mask: Uint8Array, w: number, h: number, minAspect = 0): Box[] {
   const out: Box[] = [];
   const W = w + 2;
   if (scratch.stack.length < w * h) scratch.stack = new Int32Array(w * h);
@@ -370,25 +375,44 @@ export function localThreshold(frame: GrayFrame, dark = false): Uint8Array {
  * (cx, cy) is the box's centre and (rx, ry) its half-sizes, in work pixels. */
 export function dotAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry: number): Omit<Blob, never> | null {
   const n = BLOBS.rays;
-  const contrasts: number[] = [], ratios: number[] = [], widths: number[] = [];
-  let insideSum = 0, outsideSum = 0;
-  for (let k = 0; k < n; k++) {
-    const a = (2 * Math.PI * k) / n;
-    const ex = rx * Math.cos(a), ey = ry * Math.sin(a);      // the box's ellipse, axis-aligned
+  const { cos, sin, order } = rayDirections(n);
+  // The tests below, read ray by ray (spread round the circle, as ringAt reads
+  // them), and the candidate dropped as soon as enough rays have failed one
+  // that it cannot pass: too few with contrast, a median contrast too low, or
+  // a median margin too light. The edges' widths only for what passes.
+  const contrasts: number[] = new Array(n), ratios: number[] = new Array(n);
+  const insides: number[] = new Array(n), outsides: number[] = new Array(n);
+  let need = 0;
+  while (need < BLOBS.minRaysWithContrast * n) need++;
+  const half = (n >> 1) + 1;
+  let flat = 0, weak = 0, light = 0;
+  for (let i = 0; i < n; i++) {
+    const k = order[i]!;
+    const ex = rx * cos[k]!, ey = ry * sin[k]!;              // the box's ellipse, axis-aligned
     const len = Math.hypot(ex, ey);
     const inside = meanAlong(frame, cx, cy, ex, ey, BLOBS.inside[0], BLOBS.inside[1], len);
     const outside = meanAlong(frame, cx, cy, ex, ey, BLOBS.margin[0], BLOBS.margin[1], len);
-    insideSum += inside;
-    outsideSum += outside;
-    contrasts.push(inside - outside);
-    ratios.push((outside + 4) / (inside + 4));
-    const width = edgeWidth(frame, cx, cy, ex, ey, len, inside, outside);
-    if (width !== null) widths.push(width);
+    insides[k] = inside;
+    outsides[k] = outside;
+    contrasts[k] = inside - outside;
+    ratios[k] = (outside + 4) / (inside + 4);
+    if (!(inside - outside > BLOBS.minRayContrast) && ++flat > n - need) return null;
+    if (inside - outside < BLOBS.minContrast && ++weak >= half) return null;
+    if (ratios[k]! > BLOBS.maxMarginRatio && ++light >= half) return null;
   }
   const contrast = median(contrasts);
   if (contrast < BLOBS.minContrast) return null;
   if (contrasts.filter((c) => c > BLOBS.minRayContrast).length < BLOBS.minRaysWithContrast * n) return null;
   if (median(ratios) > BLOBS.maxMarginRatio) return null;
+  let insideSum = 0, outsideSum = 0;
+  const widths: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const ex = rx * cos[k]!, ey = ry * sin[k]!, len = Math.hypot(ex, ey);
+    insideSum += insides[k]!;
+    outsideSum += outsides[k]!;
+    const width = edgeWidth(frame, cx, cy, ex, ey, len, insides[k]!, outsides[k]!);
+    if (width !== null) widths.push(width);
+  }
 
   // Brightness-weighted centroid over the dot and its margin: weight 0 at the
   // margin's level, 1 at the inside's. Works for a mask that came out hollow.
@@ -429,43 +453,61 @@ export function dotAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry: 
 export function ringAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry: number, inner: number): Blob | null {
   const n = BLOBS.rays;
   const thin = inner >= THIN_RING;
-  const rims: number[] = [], holes: number[] = [], margins: number[] = [];
-  const rimHole: number[] = [], rimMargin: number[] = [], ratios: number[] = [];
-  let rimSum = 0, marginSum = 0, holeSum = 0;
+  // A rim's hole is round, or an ellipse no narrower than a 60 degree tilt
+  // makes it: not a dark arm between two rims.
+  if (thin && Math.min(rx, ry) < BLOBS.minRimAspect * Math.max(rx, ry)) return null;
+  const { cos, sin, order } = rayDirections(n);
   const ray = (k: number) => {
-    const a = (2 * Math.PI * k) / n, ex = rx * Math.cos(a), ey = ry * Math.sin(a);
+    const ex = rx * cos[k]!, ey = ry * sin[k]!;
     return { ex, ey, len: Math.hypot(ex, ey) };
   };
-  for (let k = 0; k < n; k++) {
-    const { ex, ey, len } = ray(k);
+  // The hole is what makes a ring (detect.py finds rims by it): it must show on
+  // nearly every ray, the rim brighter than the hole by BLOBS.minRayContrast on
+  // BLOBS.minRaysWithContrast of them and by BLOBS.minContrast on the median ray.
+  // Most candidates on a textured table fail this, so it is read first, ray by
+  // ray, and a candidate is dropped as soon as enough rays have failed that it
+  // cannot pass: the same candidates are dropped as when every ray was read
+  // (experiments/live_view/texture.ts). The rays are read spread round the
+  // circle (0, 8, 4, 12, ...), as a streak of grain fails the rays on one side.
+  const rims: number[] = new Array(n), holes: number[] = new Array(n), rimHole: number[] = new Array(n);
+  let need = 0;                                              // rays with contrast it must show: share >= minRaysWithContrast
+  while (need / n < BLOBS.minRaysWithContrast) need++;
+  const half = (n >> 1) + 1;                                 // rays below minContrast that put the median below it
+  let flat = 0, weak = 0;
+  for (let i = 0; i < n; i++) {
+    const k = order[i]!, ex = rx * cos[k]!, ey = ry * sin[k]!, len = Math.hypot(ex, ey);
     const hole = meanAlong(frame, cx, cy, ex, ey, 0.1, Math.max(0.15, 0.7 * inner), len);
     const rim = maxAlong(frame, cx, cy, ex, ey, 0.85 * inner, 1.05, len);
-    // Read the link just outside the rim: on a ring's chain the link may be
-    // barely wider than the ring, so the dot's margin band (1.15-1.45) would
-    // reach the table.
+    rims[k] = rim;
+    holes[k] = hole;
+    rimHole[k] = rim - hole;
+    if (!(rim - hole > BLOBS.minRayContrast) && ++flat > n - need) return null;
+    if (rim - hole < BLOBS.minContrast && ++weak >= half) return null;
+  }
+  // Read the link just outside the rim: on a ring's chain the link may be
+  // barely wider than the ring, so the dot's margin band (1.15-1.45) would
+  // reach the table.
+  const margins: number[] = [], rimMargin: number[] = [], ratios: number[] = [];
+  let rimSum = 0, marginSum = 0, holeSum = 0;
+  for (let k = 0; k < n; k++) {
+    const { ex, ey, len } = ray(k);
+    const rim = rims[k]!, hole = holes[k]!;
     const margin = meanAlong(frame, cx, cy, ex, ey, BLOBS.ringMargin[0], BLOBS.ringMargin[1], len);
-    rims.push(rim);
-    holes.push(hole);
     margins.push(margin);
     rimSum += rim;
     marginSum += margin;
     holeSum += hole;
-    rimHole.push(rim - hole);
     rimMargin.push(rim - margin);
     ratios.push((margin + 4) / (rim + 4));
   }
-  // The hole is what makes a ring (detect.py finds rims by it): it must show on
-  // nearly every ray. A wide-banded ring's dark link outside the rim must show
-  // on most, as glare or a tilt can wash out one side. The readings along the
-  // rays (the hole's edge, the edges' widths) are taken only for what passes
-  // these: most candidates do not.
+  // A wide-banded ring's dark link outside the rim must show on most rays, as
+  // glare or a tilt can wash out one side. The readings along the rays (the
+  // hole's edge, the edges' widths) are taken only for what passes these: most
+  // candidates do not.
   const share = (v: number[]) => v.filter((c) => c > BLOBS.minRayContrast).length / n;
   if (median(rimHole) < BLOBS.minContrast || share(rimHole) < BLOBS.minRaysWithContrast) return null;
   const contrast = thin ? median(rimHole) : median(rimMargin);
   if (thin) {
-    // A rim's hole is round, or an ellipse no narrower than a 60 degree tilt
-    // makes it: not a dark arm between two rims.
-    if (Math.min(rx, ry) < BLOBS.minRimAspect * Math.max(rx, ry)) return null;
     // Some dark link lies just outside the rim somewhere (an arm, at least):
     // a dark speck of the hole's size on a plain table has no rim round it.
     if (share(rimMargin) * n < BLOBS.minRimBandRays) return null;
@@ -473,21 +515,26 @@ export function ringAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry:
     // misses, inwards from the rim (roundFromRim), where light inside the hole
     // (sheen on the head's top, catching its printed lines) cannot end the
     // reading early.
-    let round = 0, roundFromRim = 0;
-    const near = (e: number | null) => e !== null && Math.abs(e / inner - 1) < BLOBS.holeRoundness;
-    for (let k = 0; k < n; k++) {
-      const { ex, ey, len } = ray(k), level = (rims[k]! + holes[k]!) / 2;
-      if (near(crossing(frame, cx, cy, ex, ey, len, level, 0.3 * inner, 1.05))) round++;
-      else if (near(holeEdge(frame, cx, cy, ex, ey, len, level, inner))) roundFromRim++;
-    }
     // Round read outwards, as always; or, with the hole's edge read from the rim
     // where light inside the hole spoilt that (2026-11-30: the owner's chain
     // under a dim lamp reflected in the heads' tops, 6 of 13 pins), only if the
     // rim is a bright band, brighter than what lies outside it on most rays as a
     // wide ring's must be, and by as much as the hole: a dark patch with lighter
-    // surroundings is not.
-    if (round < BLOBS.minRaysWithContrast * n && (round + roundFromRim < BLOBS.minRaysWithContrast * n
-      || share(rimMargin) < BLOBS.ringMarginRays || median(rimMargin) < BLOBS.minContrast)) return null;
+    // surroundings is not. So the edge is read from the rim only for such a
+    // band, and the rays stop once too few are left to make the hole round.
+    const band = !(share(rimMargin) < BLOBS.ringMarginRays || median(rimMargin) < BLOBS.minContrast);
+    let needRound = 0;
+    while (needRound < BLOBS.minRaysWithContrast * n) needRound++;
+    let round = 0, roundFromRim = 0, missed = 0;
+    const near = (e: number | null) => e !== null && Math.abs(e / inner - 1) < BLOBS.holeRoundness;
+    for (let i = 0; i < n; i++) {
+      const k = order[i]!, ex = rx * cos[k]!, ey = ry * sin[k]!, len = Math.hypot(ex, ey);
+      const level = (rims[k]! + holes[k]!) / 2;
+      if (near(crossing(frame, cx, cy, ex, ey, len, level, 0.3 * inner, 1.05))) round++;
+      else if (band && near(holeEdge(frame, cx, cy, ex, ey, len, level, inner))) roundFromRim++;
+      else if (++missed > n - needRound) return null;
+    }
+    if (round < BLOBS.minRaysWithContrast * n && (!band || round + roundFromRim < BLOBS.minRaysWithContrast * n)) return null;
   }
   if (!thin) {
     if (contrast < BLOBS.minContrast || share(rimMargin) < BLOBS.ringMarginRays) return null;
@@ -531,6 +578,31 @@ export function ringAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry:
   if (sw <= 0) return null;
   // The rim's area says little about the ring's size; its outer edge, the box, does.
   return { x: sx / sw, y: sy / sw, d: rx + ry, contrast, sharpness: sharpnessOf(widths) };
+}
+
+/** The rays' directions, (cos, sin) of 2πk/n, and an order that spreads them
+ * round the circle (k by its bits reversed: 0, 8, 4, 12, 2, ... of 16),
+ * computed once for each n. */
+const directions = new Map<number, { cos: Float64Array; sin: Float64Array; order: Int32Array }>();
+function rayDirections(n: number): { cos: Float64Array; sin: Float64Array; order: Int32Array } {
+  let d = directions.get(n);
+  if (!d) {
+    d = { cos: new Float64Array(n), sin: new Float64Array(n), order: new Int32Array(n) };
+    for (let k = 0; k < n; k++) {
+      const a = (2 * Math.PI * k) / n;
+      d.cos[k] = Math.cos(a);
+      d.sin[k] = Math.sin(a);
+    }
+    const bits = Math.max(1, Math.ceil(Math.log2(n)));
+    const reversed = (k: number) => {
+      let r = 0;
+      for (let b = 0; b < bits; b++) r |= ((k >> b) & 1) << (bits - 1 - b);
+      return r;
+    };
+    d.order.set(Array.from({ length: n }, (_, k) => k).sort((a, b) => reversed(a) - reversed(b)));
+    directions.set(n, d);
+  }
+  return d;
 }
 
 /** Where along a ray (in radii) the gray level first reaches `level`, reading outwards from `from` to `to`. */
