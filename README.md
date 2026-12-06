@@ -182,7 +182,7 @@ What's open, in risk order: [docs/open-items.md](docs/open-items.md).
 | [`models/`](models/) | The snap-fit link's model files: the STEP to print, the reference STEP and its mesh (CC BY-NC-SA 4.0, [models/LICENSE](models/LICENSE)) |
 | [`tests/`](tests/) | pytest suite, end to end on synthetic photos |
 | [`experiments/`](experiments/) | Standalone studies: detection benchmark, fiducial designs, lens distortion, deskew accuracy |
-| [`docs/`](docs/) | [Architecture](docs/architecture.md) · [Detection robustness](docs/cv-robustness.md) · [Chain designs](docs/printed-chain.md) · [Fusion import](docs/fusion-import.md) · [Website build](docs/web-build.md) · [Chain card links](docs/chain-link.md) · [Open items](docs/open-items.md) · [Test plan](docs/real-world-tests.md) · [Future work](docs/future-work.md) |
+| [`docs/`](docs/) | [Architecture](docs/architecture.md) · [Detection robustness](docs/cv-robustness.md) · [Chain designs](docs/printed-chain.md) · [Fusion import](docs/fusion-import.md) · [Fusion App Store](docs/fusion-app-store.md) · [Website build](docs/web-build.md) · [Chain card links](docs/chain-link.md) · [Open items](docs/open-items.md) · [Test plan](docs/real-world-tests.md) · [Future work](docs/future-work.md) |
 
 ## License
 
