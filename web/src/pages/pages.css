@@ -1,4 +1,4 @@
-/* The site's small pages (/print/, /buy/): the tool's look (src/desktop/style.css's tokens and fonts) for a page
+/* The site's small pages (/print/, /buy/, /start/, /privacy/): the tool's look (src/desktop/style.css's tokens and fonts) for a page
    that is read rather than worked in: one column, plain headings, the tool's keys. None of the tool's code. */
 @font-face { font-family: "Plex Cond"; font-weight: 400; src: url("../fonts/plex-sans-condensed-400.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Plex Cond"; font-weight: 600; src: url("../fonts/plex-sans-condensed-600.woff2") format("woff2"); font-display: swap; }
@@ -60,7 +60,15 @@ table.kv th { font-weight: 600; width: 38%; }
 .files li { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
 .files .what { color: var(--muted); font-size: 14px; flex-basis: 100%; }
 
-.foot { display: flex; gap: 12px; padding: 8px 20px; border-top: 1px solid var(--rule-2); font: 11px/1.3 var(--f-data); color: var(--muted); }
+.foot { display: flex; gap: 12px; padding: 8px 20px; border-top: 1px solid var(--rule-2); font: 11px/1.3 var(--f-data); color: var(--muted); flex-wrap: wrap; }
+.foot .spacer { flex: 1; }
+.foot nav { display: flex; gap: 12px; flex-wrap: wrap; }
+.foot a { color: var(--muted); }
+.foot a:hover, .foot a[aria-current] { color: var(--ink); }
+ol.steps { padding-left: 1.4em; }
+ol.steps li { margin: 6px 0; }
+kbd { font: .85em var(--f-data); border: 1px solid var(--rule-2); border-bottom-width: 2px; border-radius: 2px; padding: 0 4px; background: var(--card); }
+code { overflow-wrap: anywhere; }
 
 .buy-box { border: 1px solid var(--rule-2); background: var(--card); padding: 16px; border-radius: 2px; margin: 20px 0; }
 .buy-box p { margin: 8px 0 0; }

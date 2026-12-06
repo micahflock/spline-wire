@@ -216,10 +216,11 @@ async function phoneChainArrived(link: string | null): Promise<void> {
   }
 }
 
-/** Debug mode only for now: the footer's links to /print/ and /buy/, never in the Fusion palette (a tool panel). */
+/** Debug mode only for now: the footer's links to /start/, /print/, /buy/ and /privacy/, never in the Fusion
+ * palette (a tool panel). */
 function renderSiteLinks(): void {
   const show = !FUSION && debugFromQuery(location.search) === true;
-  $("foot-print").hidden = $("foot-buy").hidden = !show;
+  for (const id of ["foot-start", "foot-print", "foot-buy", "foot-privacy"]) $(id).hidden = !show;
 }
 
 /** Debug mode only: a chain card on the screen, to scan without printing one (test-card.ts). */
