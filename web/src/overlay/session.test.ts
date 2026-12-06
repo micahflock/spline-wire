@@ -7,6 +7,7 @@ import { extraEnd, FAINT, motionBase, OverlaySession, withoutFaint, type Overlay
 import { SNAP_SPEC, snapScene, VIDEO } from "./snap-frames";
 import { followChain } from "./trace";
 import type { Blob, FrameReading, GrayFrame, Point } from "./types";
+import { AUTO, WORK_SIZES } from "./work-size";
 
 /** A 640×360 work frame with a 9-pin chain: dark links, light dots, drawn without antialiasing. */
 function workFrame(shift = 0): { frame: GrayFrame; pins: Point[] } {
@@ -222,5 +223,34 @@ describe("faint look-alikes", () => {
     expect(withoutFaint(arcs.slice(0, 2), 14)).toHaveLength(2);         // too few to judge
     expect(withoutFaint([...rims, ...arcs], 14, 0)).toHaveLength(17);    // 0: every blob
     expect(FAINT.ratio).toBe(0.3);
+  });
+
+  it("draws its regions at the work size chosen: standard by default, auto stepping down on slow frames", () => {
+    const make = (workSize?: "standard" | "small" | "auto") => new OverlaySession({
+      chain: SNAP_SPEC, focalPx: () => null, analyse: async () => ({ order: [], gaps: [], tilt_deg: null, link_residual_max_mm: null, tilt_dir: null }),
+      show: () => {}, capture: async () => {}, ...(workSize ? { workSize } : {}),
+    });
+    const scan = (o: OverlaySession) => Array.from({ length: 5 }, () => o.region(3024, 4032));
+    const byDefault = make();
+    expect(byDefault.work.text).toBe("work standard");
+    expect(scan(byDefault)).toEqual(scan(make("standard")));
+    const small = scan(make("small"));
+    expect(small[0]!.workHeight).toBe(Math.round(scan(make())[0]!.workHeight * WORK_SIZES.small));
+    // Auto: slow scan frames do not count; slow tracked frames step it down.
+    const auto = make("auto");
+    for (let i = 0; i < 3 * AUTO.frames; i++) {
+      auto.region(3024, 4032);
+      auto.found([], 3024, 4032, i * 33, 400);
+    }
+    expect(auto.work.current).toBe("standard");
+    const pins = Array.from({ length: 13 }, (_, k) => ({ x: 1000 + 150 * k, y: 2000, d: 60, contrast: 100, sharpness: 1 }));
+    // A chain to track (the analysis would report it: here the tracker is told through chainFound's caller, the session).
+    (auto as unknown as { regions: { chainFound(c: Point[], d: number[], m: number): void } }).regions
+      .chainFound(pins.map((p) => [p.x, p.y] as Point), pins.map((p) => p.d), 0);
+    for (let i = 0; i < AUTO.frames; i++) {
+      expect(auto.region(3024, 4032).kind).toBe("track");
+      auto.found(pins, 3024, 4032, 2000 + i * 33, 400);
+    }
+    expect(auto.work.text).toBe(`work auto: small ×${WORK_SIZES.small}`);
   });
 });

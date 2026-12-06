@@ -457,7 +457,7 @@ test("settings learn a focal length per lens, not from a selfie, and take the ma
   // The chain and its pitch are everyone's; the settings for testing wait for debug mode.
   await expect(page.locator("#s-chain")).toHaveValue("snap");
   for (const id of ["#s-chain", "#s-cal-pitch", "#s-cal-add"]) await expect(page.locator(id)).toBeVisible();
-  for (const id of ["#debug-box", "#s-live", "#s-override", "#keep-data", "#debug-note"]) await expect(page.locator(id)).toBeHidden();
+  for (const id of ["#debug-box", "#s-live", "#s-work", "#s-override", "#keep-data", "#debug-note"]) await expect(page.locator(id)).toBeHidden();
   expect(await page.locator("#s-view option").evaluateAll((o) => o.filter((x) => !(x as HTMLOptionElement).hidden).map((x) => (x as HTMLOptionElement).value)))
     .toEqual(["grey", "color"]);
   await page.locator("#settings").scrollIntoViewIfNeeded();
@@ -494,6 +494,10 @@ test("debug mode, from ?debug, shows the settings for testing until left, and th
   await page.locator("#s-override").fill("25");
   await page.locator("#s-override").blur();
   await page.selectOption("#s-view", "chain");
+  // The live view's work size: standard until chosen, kept, and not named outside debug mode (it does not apply there).
+  await expect(page.locator("#s-work")).toHaveValue("standard");
+  await page.selectOption("#s-work", "small");
+  await expect(page.locator("#toast")).toContainText("×0.75 the standard size");
   await page.locator("#debug-box").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(SHOTS, "settings-debug.png"), fullPage: true });
   await page.goto("phone/");                                           // remembered without the address
@@ -505,6 +509,8 @@ test("debug mode, from ?debug, shows the settings for testing until left, and th
     "Debug settings still on: focal override 25 mm, chain-only live view. Open the page with ?debug to change them.");
   await expect(page.locator("#s-view")).toHaveValue("chain");          // still shown while chosen
   await page.goto("phone/?debug");
+  await expect(page.locator("#s-work")).toHaveValue("small");          // kept for debug mode
+  await page.selectOption("#s-work", "standard");
   await page.locator("#s-override").fill("");
   await page.locator("#s-override").blur();
   await page.selectOption("#s-view", "grey");

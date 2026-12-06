@@ -4,6 +4,7 @@ import { analyse } from "../pipeline/live";
 import { detectBlobs, shapeOf } from "./blobs";
 import { REGIONS, RegionTracker, bestShift, fullRegion, region, type Region } from "./region";
 import { SNAP_SPEC, snapScene, VIDEO } from "./snap-frames";
+import { WORK_SIZES } from "./work-size";
 import type { Blob, Point } from "./types";
 
 const RING = shapeOf(SNAP_SPEC);
@@ -203,5 +204,50 @@ describe("regions", { timeout: 120_000 }, () => {
     }
     expect(fullRegion(480, 640, 800)).toMatchObject({ workWidth: 480, workHeight: 640, scaleX: 1, refScale: 1 });
     expect(region(10.4, 20.6, 100, 100, 2, 2, 480, 640, "track")).toMatchObject({ x: 10, y: 21, workWidth: 50, width: 100 });
+  });
+
+  it("draws every region at the work scale: rims, the finest scale and the scan; 1 is as measured", () => {
+    const pins: Point[] = Array.from({ length: 13 }, (_, k) => [600 + 200 * k, 2000 + 20 * k] as Point);
+    const regionsAt = (k: number | null) => {
+      const t = new RegionTracker(RING, 13);
+      if (k !== null) t.workScale = k;
+      const scan = Array.from({ length: 5 }, () => t.next(VW, VH));
+      t.chainFound(pins, Array(13).fill(100), 0);
+      return { scan, track: t.next(VW, VH) };
+    };
+    const standard = regionsAt(null);
+    expect(regionsAt(WORK_SIZES.standard)).toEqual(standard);           // the default, unchanged
+    expect(standard.track.scaleX).toBeCloseTo(100 / REGIONS.target.ring, 1);
+    for (const k of [WORK_SIZES.small, WORK_SIZES.smaller]) {
+      const { scan, track } = regionsAt(k);
+      scan.forEach(wellFormed);
+      wellFormed(track);
+      expect(100 / track.scaleX).toBeCloseTo(REGIONS.target.ring * k, 0);   // rims k × the target across
+      expect(track.workWidth * track.workHeight).toBeLessThan(standard.track.workWidth * standard.track.workHeight * k * k * 1.1);
+      expect(scan[0]!.workHeight).toBe(Math.round(REGIONS.fullLongSide.ring * k));
+      expect(scan[1]!.scaleX).toBeCloseTo(VH / (REGIONS.tileLongSide.ring * k), 2);
+    }
+  });
+
+  it("leaves the dot chain's regions as they are (the work size was measured for rims)", () => {
+    const DOT = shapeOf({ fiducial_mm: 5 });
+    const at = (k: number) => {
+      const t = new RegionTracker(DOT, 13);
+      t.workScale = k;
+      return Array.from({ length: 5 }, () => t.next(VW, VH));
+    };
+    expect(at(WORK_SIZES.smaller)).toEqual(at(1));
+  });
+
+  it("finds every rim of a chain spanning 0.30 at each work size", () => {
+    const sc = snapScene(0.3, 128);
+    for (const k of Object.values(WORK_SIZES)) {
+      const t = new RegionTracker(RING, 13);
+      t.workScale = k;
+      const frames = run(t, (r) => detectBlobs(sc.draw(r), r, RING), 4);
+      const tracked = frames.filter((f) => f.r.kind === "track");
+      expect(tracked.length).toBeGreaterThanOrEqual(2);
+      for (const f of tracked) expect(found(sc.pins, f.blobs)).toBe(13);
+    }
   });
 });

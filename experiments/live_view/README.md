@@ -11,6 +11,7 @@ Measures the phone page's live detector (`web/src/overlay/blobs.ts`), the region
 - `motion.ts`: the tracker against a moving picture: the snap-fit chain sliding back and forth at 0.25–3 links per processed frame, and jumping 1–8 links in one frame, with the analysis every frame (a known focal length) or one in 15 (none); frames with all 13 pins, and frames that fell back to scanning.
 - `coach_clip.ts`: the tracker, the analysis and the coach on a real phone clip (the Camera app's video, read as gray frames by ffmpeg), frame by frame, next to what the whole frame at full resolution orders; findings in [docs/web-build.md](../../docs/web-build.md)'s Log (2026-12-01, the coach on the Camera app's own video; 2026-12-02, a second clip: `REGIONS.target.ring` 18 → 34 and faint look-alikes left out). `--pins N` for another chain, `--faint R` and `--target PX` to compare settings.
 - `fused_threshold.ts`: the first prototype of the one-pass threshold (now `thresholds()` in `blobs.ts`).
+- `work_size.ts`: the work size for slow phones (debug mode's Live work size, `overlay/work-size.ts`): the regions scaled by k on the texture frames and the real wood frame, with fresh noise drawn several times: work pixels, detector time, pins found, and whether the scan finds the chain; findings below (2026-12-06, work size).
 - `make_texture_frames.py`, `texture_frames.ts`, `texture.ts`, `texture_ab.ts`, `texture_still.ts`: the detector on textured tables (the 2026-12-05 Android reading). `make_texture_frames.py` puts the chain on scene.py's tables (wood twice, cutting mat, fabric, graph paper, terrazzo, plain grey and paper) and on a flat one, at the Android phone's 1440×1920 video and spans 0.40 and 0.25, with sensor noise σ 1, 3 and 6 (`--still`: 12 MP stills). `texture.ts` draws the regions the camera view reads from each (the tracked region; the scan's full frame and quarters), and from the real iPhone frame with noise added, and times `detectBlobs` stage by stage (thresholds, components, ring tests, with the candidates' counts); `--json`/`--compare` check that a change leaves every region's blobs the same. `texture_ab.ts` times an earlier revision's `blobs.ts` and today's by turns in one process and compares their blobs. `texture_still.ts` times the still's `detectFiducials`.
 
 ## Findings (2026-11-19, live view resolution)
@@ -52,6 +53,27 @@ The 2026-12-05 Android reading (Chrome 158, a grained wooden table indoors): fra
 
 On the phone, by the real frame's ratio (1.6–1.7× on its tracked region) the detector's 329–585 ms would be ~200–360 ms: better, not fixed. The tracked region on the real wood frame costs 8–10 ms here, so the phone is running the detector ~25–40× slower than this machine, more than texture explains (5–10×, and the phone's region, 722×605, is 1.4× the frame's): a slow phone, its noise, or something else. Its reading on plain paper tells which.
 
+## Findings (2026-12-06, work size for slow phones)
+
+Even 1.4–2× faster, the detector would take ~200–360 ms a frame on the Android phone. The next lever is fewer work pixels. `work_size.ts` scales the regions by a factor k (`RegionTracker.workScale`, the debug setting **Live work size**, `overlay/work-size.ts`): the tracked rims' size (`REGIONS.target`, 34 px) and the scan's full frame and quarters (`fullLongSide`, `tileLongSide`), on the texture frames (9 tables, 1440×1920 like the phone's fast stream, spans 0.40 and 0.25, three fresh noise draws each at σ 3 and 6: 54 frames a span) and the real wood frame (σ 0, 3, 6: 7 frames). Pins found: renders, true pins with a rim found on them; the real frame, pins the analysis orders (13 on the whole frame). Times are the fastest of 7 runs in Node on this container's Xeon, still noisy (±20%: k 0.75 at span 0.25 draws the very region k 1 does, 4.8 against 5.6 ms); work pixels are exact.
+
+| k | rims, work px (0.40 / 0.25) | tracked region at 0.40: px, ms (wood) | at 0.25 | real wood frame | all pins found (0.40 / 0.25 / real) | scan: largest region, ms | scan finds the chain (0.40 / 0.25) |
+|---|---|---|---|---|---|---|---|
+| **1 (Standard)** | 33.6 / 21.0 | 229k, 10.7 (17.0) | 90k, 5.6 | 324k, 17.0 | 54/54, 52/54, 7/7 | 1.08 MP, 35.5 | 16/18, 14/18 |
+| 0.85 | 28.9 / 21.0 | 169k, 8.9 (9.8) | 90k, 6.2 | 249k, 10.9 | 51/54, 52/54, 7/7 | 0.79 MP, 30.8 | 16/18, 14/18 |
+| **0.75 (Small)** | 25.5 / 21.0 | 132k, 5.8 (7.8) | 90k, 4.8 | 194k, 8.5 | 54/54, 52/54, 7/7 | 0.62 MP, 19.1 | 16/18, 14/18 |
+| **0.6 (Smaller)** | 20.4 / 20.4 | 84k, 3.5 (7.3) | 85k, 4.4 | 124k, 5.5 | 53/54, 54/54, 7/7 | 0.39 MP, 13.0 | 16/18, 12/18 |
+| 0.5 | 17.0 / 17.0 | 59k, 2.4 (5.5) | 59k, 2.9 | 86k, 2.8 | 53/54, 45/54, 7/7 | 0.27 MP, 7.9 | 16/18, 8/18 |
+| 0.75, finest too | 25.5 / 16.6 | 132k, 5.6 (7.2) | 56k, 3.2 | 194k, 5.7 | 54/54, 45/54, 7/7 | 0.62 MP, 17.8 | 16/18, 14/18 |
+| 0.6, finest too | 20.4 / 13.3 | 84k, 3.9 (5.6) | 36k, 1.5 | 124k, 3.7 | 53/54, 27/54, 7/7 | 0.39 MP, 12.7 | 16/18, 12/18 |
+
+("Scan finds the chain": one of the scan's five regions lets the analysis order 3 or more pins, enough to start tracking; per table, span and noise level.)
+
+- **Where the pins go.** Today's losses are the cutting mat's (4/6 at 0.25: its grid squares pass as rims), as are k 0.85's (3/6 at 0.40) and k 0.6's one at 0.40 (a draw with 11 pins). Rims drawn at 17 px (k 0.5 at 0.25) lose a pin on every draw on paper and half on graph paper; shrinking the finest scale too (rims 16.6 and 13.3 px at 0.25) loses every draw on paper, and at 13.3 px on the flat table, graph paper and terrazzo too. So the work size scales the rims and the scan but not the finest scale (`finestLongSide`): on the 1440×1920 stream the rims are ~21 video px at span 0.25 and are drawn at ~21 px (1:1) there at every size offered, as today.
+- **Offered** (debug mode, Settings, Debug, **Live work size**): **Standard** (k 1, as today and the default); **Small** (0.75: rims 25.5 px, the tracked region at ~25 cm 0.58× the work pixels, the scan 0.57×, no pin lost on the renders that Standard keeps); **Smaller** (0.6: rims 20.4 px, the tracked region at ~25 cm 0.37× and on the real frame 0.38×, the scan 0.37×; one draw of 54 lost two pins on the cutting mat; the scan found the chain on 12 of 18 at 0.25 against 14). Not 0.5: paper at 0.25. Not 0.85: 0.74× for a loss on the cutting mat. At ~45 cm the tracked region is about the same at every size offered (its rims are ~21 video px, under Small's 25.5 already); only the scan shrinks there, and the tracked region at ~45 cm has ~0.4 of the work pixels it has at ~25 cm anyway.
+- **Auto** (off unless chosen): starts at Standard and steps down a size each time the detector's median over the last 6 tracked frames is over 40 ms, never back up while the view is open. The iPhone's tracked frames cost ~3 ms (build 24), so it never steps; the Android phone's would step twice in a few seconds. Scan frames do not count (their regions are several times larger by design: 1.08 MP against 0.09–0.32).
+- **On the phone**, if its detector time goes with the work pixels as here (the real frame: 17.0 → 8.5 → 5.5 ms), the expected ~200–360 ms at ~25 cm would be ~120–210 ms at Small and ~75–140 ms at Smaller. The renders' rims are cleaner than a real one's soft white line: on the owner's clip of 2026-12-02 rims drawn at ~27 px lost a pin in one reading in nine and no hold completed (34 px: 1, three holds), which is why Standard draws them at 34. So whether the hold completes at Small and Smaller is the phone's question, not the renders'.
+
 Before and after a change: run the same script in a worktree of the old revision (`git worktree add --detach ../before <rev>`, with `web/node_modules` linked in).
 
 ```bash
@@ -85,6 +107,8 @@ npx esbuild ../experiments/live_view/texture_ab.ts --bundle --platform=node --fo
 node ../out/live_view/texture_ab.mjs ../out/live_view/texture [--track] [--runs N]                  # REV against today, by turns (~10 min)
 npx esbuild ../experiments/live_view/texture_still.ts --bundle --platform=node --format=esm --outfile=../out/live_view/texture_still.mjs
 node ../out/live_view/texture_still.mjs ../out/live_view/texture-still                              # the still's detector
+npx esbuild ../experiments/live_view/work_size.ts --bundle --platform=node --format=esm --outfile=../out/live_view/work_size.mjs
+node ../out/live_view/work_size.mjs ../out/live_view/texture [--seeds 3] [--runs 7] [--only "k 0.6"]   # work size against pins (~25 min)
 ```
 
 `fused_threshold.ts` checks that its masks equal `localThreshold`'s; `blobs.test.ts` checks `thresholds()`'s.

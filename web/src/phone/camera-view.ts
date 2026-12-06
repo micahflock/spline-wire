@@ -34,11 +34,12 @@ import { ArrowAnimator, HoldAnimator, lockAlpha, lockRadius } from "../overlay/a
 import { COACH } from "../overlay/coach";
 import type { Region } from "../overlay/region";
 import { OverlaySession, type OverlayView } from "../overlay/session";
+import { regionLine } from "../overlay/work-size";
 import { followChain } from "../overlay/trace";
 import { pinsText, sayFor } from "../overlay/words";
 import { browserInfo, uaData, type UAData } from "./browser";
 import { frameFocal, ultraWides, type FrameFocal } from "./lenses";
-import type { LiveView, Settings } from "./settings";
+import { liveWorkSize, type LiveView, type Settings } from "./settings";
 
 export interface Still {
   file: File;
@@ -142,6 +143,8 @@ export interface CameraStats {
   /** Frames drawn from each kind of region (overlay/region.ts), and the last region drawn. */
   regions: Record<Region["kind"], number>;
   region: string;
+  /** The work size the regions are drawn at (overlay/work-size.ts): "work standard", "work auto: small ×0.75". */
+  workSize: string;
   /** Where frames are grabbed (camera/grab.ts): "worker", "check" (trying it), or "main: why". */
   grab: string;
   /** The worker's canvas and its trial (camera/grab.ts, CanvasTrial.describe). */
@@ -427,6 +430,8 @@ export class CameraView {
       capture: () => this.shoot(),
       // Estimating the focal length costs 400-640 ms an analysis (step 1's log): once a second is enough.
       minIntervalMs: () => (this.focal() ? 0 : 1000),
+      // Standard unless chosen in debug mode (Settings, Live work size).
+      workSize: liveWorkSize(this.deps.settings()),
     });
     this.grab = new FrameGrab(() => new Worker(new URL("../camera/grab-worker.ts", import.meta.url), { type: "module" }) as unknown as GrabWorkerLike,
       whyNotWorker(location.search), undefined, canvasAsked(location.search));
@@ -748,6 +753,7 @@ export class CameraView {
     st.frames++;
     st.regions[r.kind]++;
     st.region = `${r.kind} ${r.workWidth}×${r.workHeight}`;
+    st.workSize = this.session?.work.text ?? "";
     push(st.grabMs, grabMs);
     push(st.blobMs, blobMs);
     push(st.pageMs, pageMs);
@@ -1031,7 +1037,7 @@ export class CameraView {
       st.size + (this.fast || !st.stream ? "" : `, ${st.stream}`) + (st.shows === "chain" ? ", video hidden" : st.shows === "grey" ? ", video grey" : ""), focal,
       `frame ${st.grabMs.length ? `${median(st.grabMs.slice(-30)).toFixed(0)}+${median(st.blobMs.slice(-30)).toFixed(0)} ms` : "–"}`
         + (st.loop.startsWith("animation") ? `, ${st.loop}` : ""),
-      `region ${st.region || "–"}`,
+      regionLine(st.region, st.workSize),
       `analysis ${st.analyseMs.length ? `${Math.round(median(st.analyseMs))} ms` : "–"}`,
       `sharpness ${sharp !== null ? sharp.toFixed(2) : "–"}`,
       `holds broken ${st.breaks || "–"}`,
@@ -1285,6 +1291,6 @@ function median(v: number[]): number {
 }
 
 function blankStats(): CameraStats {
-  return { camera: "", size: "", grabMs: [], blobMs: [], regions: { full: 0, tile: 0, track: 0 }, region: "", grab: "", canvas: "", pageMs: [], frames: 0, skipped: 0, analysed: 0, analyseMs: [], focal: "", work: "", qr: "",
+  return { camera: "", size: "", grabMs: [], blobMs: [], regions: { full: 0, tile: 0, track: 0 }, region: "", workSize: "", grab: "", canvas: "", pageMs: [], frames: 0, skipped: 0, analysed: 0, analyseMs: [], focal: "", work: "", qr: "",
     imageCapture: false, takePhotoMs: null, takePhotoError: null, still: null, stillSize: null, stream: "", closedBy: null, browser: "", arrow: null, breaks: "", loop: "", shows: "grey", opening: "" };
 }

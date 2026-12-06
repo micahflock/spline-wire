@@ -44,7 +44,7 @@ test.afterEach(async () => {
  * stream's landscape 1920×1440, where a phone gives a portrait 1440×1920
  * (camera/stream.ts); `fast` streams a landscape scene and leaves Settings as they are. */
 async function phoneAt(span: number, query = "", dark = false, tilt?: number, fast = false, liveView?: string, noPhoto = false,
-  colour: { orange?: boolean; channel?: string } = {}): Promise<Page> {
+  colour: { orange?: boolean; channel?: string; liveWork?: string } = {}): Promise<Page> {
   const out = sceneDir(span, dark, tilt, fast, colour.orange);
   fs.mkdirSync(out, { recursive: true });
   execFileSync("uv", ["run", "python", "web/e2e/camera_scene.py", out, fast ? "4032x3024" : "3024x4032", "snap", String(span), ...(dark ? ["dark"] : []),
@@ -55,9 +55,10 @@ async function phoneAt(span: number, query = "", dark = false, tilt?: number, fa
   });
   const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] });
   // The snap preset chosen, and the scene's focal length saved, as a person would have it.
-  await context.addInitScript(([shade, liveSize, liveView, channel]) => localStorage.setItem("splinewire-phone:phone-settings",
-    JSON.stringify({ savedFocal35: 24, chain: "snap", shade, liveSize, ...(liveView ? { liveView } : {}), ...(channel ? { channel } : {}) })),
-    [dark ? "dark" : "light", fast ? "fast" : "full", liveView ?? "", colour.channel ?? ""]);
+  await context.addInitScript(([shade, liveSize, liveView, channel, liveWork]) => localStorage.setItem("splinewire-phone:phone-settings",
+    JSON.stringify({ savedFocal35: 24, chain: "snap", shade, liveSize, ...(liveView ? { liveView } : {}), ...(channel ? { channel } : {}),
+      ...(liveWork ? { liveWork } : {}) })),
+    [dark ? "dark" : "light", fast ? "fast" : "full", liveView ?? "", colour.channel ?? "", colour.liveWork ?? ""]);
   // takePhoto refused, as on the owner's iPhone with the fast stream (build 25).
   if (noPhoto) await context.addInitScript(() => {
     const IC = (globalThis as { ImageCapture?: { prototype: { takePhoto(): Promise<Blob> } } }).ImageCapture;
@@ -181,6 +182,33 @@ test("orange rims on off-white links: lost in gray, tracked through the blue cha
   await expect(page.locator("#cam")).toBeHidden({ timeout: 30_000 });     // the coach took the still
   await measured(page);                                                    // and it measured, through blue
   await expect(page.locator("#r-meta")).toContainText("blue channel");
+});
+
+test("debug mode's Live work size: standard until chosen; Smaller draws fewer work pixels, every rim tracked, the still taken and measured", async () => {
+  // Standard in debug mode until chosen, and the info line says so (overlay/work-size.ts).
+  let page = await phoneAt(0.3, "?debug");
+  await expect(page.locator("#s-work")).toHaveValue("standard");
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
+  await expect(page.locator("#cam-info")).toContainText(/region track \d+×\d+, work standard/, { timeout: 5000 });
+  const standard = await stats(page);
+  log(`work standard 0.30: ${costs(standard)}`);
+  const px = (st: CameraStats) => st.region.match(/(\d+)×(\d+)/)!.slice(1).reduce((a, b) => a * Number(b), 1);
+  await browser?.close();
+  // Smaller: the same chain, fewer work pixels, still every rim and the still.
+  page = await phoneAt(0.3, "?debug", false, undefined, false, undefined, false, { liveWork: "smaller" });
+  await expect(page.locator("#s-work")).toHaveValue("smaller");
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
+  await expect(page.locator("#cam-info")).toContainText(/region track \d+×\d+, work smaller ×0\.\d+/, { timeout: 5000 });
+  const smaller = await stats(page);
+  log(`work smaller 0.30: ${costs(smaller)}`);
+  expect(smaller.workSize).toMatch(/^work smaller ×/);
+  // Rims 20 work px against 34, but at this span the standard region is already drawn at its finest
+  // (rims ~28 px, REGIONS.finestLongSide) and its margins are links: ~0.6 of the work pixels.
+  expect(px(smaller)).toBeLessThan(0.75 * px(standard));
+  await expect(page.locator("#cam")).toBeHidden({ timeout: 30_000 });     // the coach took the still
+  await measured(page);
 });
 
 test("tilted 32 degrees: no still, and an arrow the way to move the phone", async () => {
