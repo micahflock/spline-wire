@@ -32,7 +32,7 @@ Step by step, with tips for a good photo: [splinewire.com/start/](https://spline
 
 ## How well it measures
 
-Sub-millimetre. On a 60.4 mm cylinder, wrapped, lifted and laid flat three times and photographed with an iPhone, the measured radius came within 0.33 mm of the true one on every photo, and every contact point within 0.5 mm of the true circle ([docs/real-world-tests.md](docs/real-world-tests.md#phase-3-wrap-lift-lay-flat-handling), phase 3). Most of the spread comes from handling the chain (about 0.3 mm in the radius), little from the camera (about 0.1 mm). That makes it a ruler for curves, not calipers.
+Sub-millimetre. On a 60.4 mm cylinder, wrapped, lifted and laid flat three times and photographed with an iPhone, the measured radius came out within 0.33 mm of the true one on every photo, and every contact point within about 0.6 mm of the true circle (0.50–0.61 mm worst; within 0.40 mm of the circle fitted to it) ([docs/real-world-tests.md](docs/real-world-tests.md#phase-3-wrap-lift-lay-flat-handling), phase 3). Most of the spread comes from handling the chain (about 0.3 mm in the radius), little from the camera (about 0.1 mm). That makes it a ruler for curves, not calipers.
 
 For the best results: shoot near straight on, keep the chain near the middle of the frame, and keep bends under about 105°. Calibrate a home print once with calipers ([splinewire.com/print/](https://splinewire.com/print/)): a pitch 0.1 mm off reads every curve about 0.8% large or small.
 
