@@ -158,7 +158,7 @@
   {
    "link": "2;base=snap;p=13;zz=1;k=v",
    "error": "version",
-   "message": "This chain card was made for a newer version of Spline Wire (link version 2): reload the page to update it."
+   "message": "This chain card was made for a newer version of splinewire (link version 2): reload the page to update it."
   },
   {
    "link": "0;base=snap;p=13;k=2",
@@ -168,7 +168,7 @@
   {
    "link": "002;base=snap;p=13;k=0",
    "error": "version",
-   "message": "This chain card was made for a newer version of Spline Wire (link version 2): reload the page to update it."
+   "message": "This chain card was made for a newer version of splinewire (link version 2): reload the page to update it."
   },
   {
    "link": "01;base=snap;p=13;k=1",
@@ -203,12 +203,12 @@
   {
    "link": "1;base=snap;p=13;zz=1;k=x",
    "error": "unknown_field",
-   "message": "This chain card's link has a field this version of Spline Wire does not know (zz=1): reload the page to update it, or type the pitch in Settings."
+   "message": "This chain card's link has a field this version of splinewire does not know (zz=1): reload the page to update it, or type the pitch in Settings."
   },
   {
    "link": "1;base=snap;p=13;serial=42;k=0",
    "error": "unknown_field",
-   "message": "This chain card's link has a field this version of Spline Wire does not know (serial=42): reload the page to update it, or type the pitch in Settings."
+   "message": "This chain card's link has a field this version of splinewire does not know (serial=42): reload the page to update it, or type the pitch in Settings."
   },
   {
    "link": "1;base=snap;k=r",
@@ -223,7 +223,7 @@
   {
    "link": "1;base=bolt;p=13;k=8",
    "error": "unknown_preset",
-   "message": "Spline Wire has no chain preset named \"bolt\" (there are snap, oring): if the card is new, reload the page to update Spline Wire."
+   "message": "splinewire has no chain preset named \"bolt\" (there are snap, oring): if the card is new, reload the page to update splinewire."
   },
   {
    "link": "1;base=snap;p=13.0001;k=z",
@@ -390,7 +390,7 @@
     "pitch_mm": 13.0
    },
    "error": "unknown_preset",
-   "message": "Spline Wire has no chain preset named \"nope\" (there are snap, oring): if the card is new, reload the page to update Spline Wire."
+   "message": "splinewire has no chain preset named \"nope\" (there are snap, oring): if the card is new, reload the page to update splinewire."
   },
   {
    "fields": {

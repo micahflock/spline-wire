@@ -1,4 +1,4 @@
-"""Spline Wire palette spike (docs/fusion-palette.md, "The spike"): a throwaway, not the add-in.
+"""splinewire palette spike (docs/fusion-palette.md, "The spike"): a throwaway, not the add-in.
 
 Opens the hosted spike page (web/spikes/fusion-palette/) in a palette, from its https URL: a
 local file would send Origin null, which the relay refuses. Answers the page's
@@ -34,8 +34,8 @@ def run(context):
     try:
         _state.update(made=0, switches=0, lost=0, started=datetime.datetime.now().isoformat())
         defs = ui.commandDefinitions
-        show = defs.itemById(CMD_SHOW) or defs.addButtonDefinition(CMD_SHOW, "Spline Wire spike", "Open the palette spike.")
-        insert = defs.itemById(CMD_INSERT) or defs.addButtonDefinition(CMD_INSERT, "Spline Wire spike: insert", "")
+        show = defs.itemById(CMD_SHOW) or defs.addButtonDefinition(CMD_SHOW, "splinewire spike", "Open the palette spike.")
+        insert = defs.itemById(CMD_INSERT) or defs.addButtonDefinition(CMD_INSERT, "splinewire spike: insert", "")
         for cmd, fn in ((show, lambda a: _palette(ui)), (insert, _insert)):
             _on(cmd.commandCreated, adsk.core.CommandCreatedEventHandler,
                 lambda a, fn=fn: _on(a.command.execute, adsk.core.CommandEventHandler, fn))
@@ -46,7 +46,7 @@ def run(context):
         _on(ui.workspaceActivated, adsk.core.WorkspaceEventHandler, lambda a: _switched(ui))
         _palette(ui)
     except Exception:
-        ui.messageBox("Spline Wire spike failed to start:\n" + traceback.format_exc())
+        ui.messageBox("splinewire spike failed to start:\n" + traceback.format_exc())
 
 
 def stop(context):
@@ -69,7 +69,7 @@ def stop(context):
 def _palette(ui):
     palette = ui.palettes.itemById(PALETTE_ID)
     if not palette:
-        palette = ui.palettes.add(PALETTE_ID, "Spline Wire spike", PAGE_URL, True, True, True, 380, 720)
+        palette = ui.palettes.add(PALETTE_ID, "splinewire spike", PAGE_URL, True, True, True, 380, 720)
         _on(palette.incomingFromHTML, adsk.core.HTMLEventHandler, _incoming)
         _state["made"] += 1
     palette.isVisible = True
@@ -142,7 +142,7 @@ def _insert(args):
         if not sketch:
             root = design.rootComponent
             sketch = root.sketches.add(root.xYConstructionPlane)
-            sketch.name = "Spline Wire spike"
+            sketch.name = "splinewire spike"
         fit = adsk.core.ObjectCollection.create()
         for x, y in points:
             fit.add(adsk.core.Point3D.create(x / 10.0, y / 10.0, 0.0))   # mm -> the API's cm

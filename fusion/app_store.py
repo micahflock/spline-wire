@@ -1,19 +1,19 @@
-"""The Spline Wire add-in as an Autodesk App Store bundle (docs/fusion-app-store.md).
+"""The splinewire add-in as an Autodesk App Store bundle (docs/fusion-app-store.md).
 
-    uv run python fusion/app_store.py            # -> out/app-store/SplineWire.bundle/ and SplineWire.bundle.zip
+    uv run python fusion/app_store.py            # -> out/app-store/splinewire.bundle/ and splinewire.bundle.zip
     uv run python fusion/app_store.py --out DIR
 
 The store installs a Fusion add-in from a `.bundle` folder: PackageContents.xml, which says what
 it is, and Contents/ with the add-in. Autodesk's own installers (Windows and Mac) copy it into
-ApplicationPlugins, where Fusion finds it. This builds that folder from fusion/SplineWire as it is,
+ApplicationPlugins, where Fusion finds it. This builds that folder from fusion/splinewire as it is,
 nothing copied into the repo, and a zip of it to upload:
 
-    SplineWire.bundle/
+    splinewire.bundle/
       PackageContents.xml
       Contents/
         LICENSE.txt
-        SplineWire/          fusion/SplineWire, the same folder the desktop page's zip holds
-          SplineWire.manifest, SplineWire.py, palette.py, toolbar.py, sketch.py, curvedata.py,
+        splinewire/          fusion/splinewire, the same folder the desktop page's zip holds
+          splinewire.manifest, splinewire.py, palette.py, toolbar.py, sketch.py, curvedata.py,
           resources/...
 
 The version is the add-in manifest's; the desktop page's zip (web/scripts/assets.py) is unchanged.
@@ -33,8 +33,8 @@ from pathlib import Path
 
 FUSION = Path(__file__).resolve().parent
 ROOT = FUSION.parent
-ADDIN = FUSION / "SplineWire"
-BUNDLE = "SplineWire.bundle"
+ADDIN = FUSION / "splinewire"
+BUNDLE = "splinewire.bundle"
 
 # The App Store recognises the add-in by its UpgradeCode, across every version: an install of a
 # newer version replaces the older one only if this is the same. Generated once (2026-12-06).
@@ -43,12 +43,13 @@ UPGRADE_CODE = "8578D15B-607C-443B-BFF4-EB397AEED377"
 
 # Autodesk's plug-in format wants a new ProductCode with every AppVersion. It is derived from the
 # UpgradeCode and the version, so it is fixed for a version and never has to be stored or typed.
-# NEVER CHANGE HOW: a published version must keep the ProductCode it shipped with.
+# NEVER CHANGE HOW: a published version must keep the ProductCode it shipped with. ("SplineWire" is
+# the add-in's folder name when this was written, kept as it is for that reason.)
 def product_code(version: str) -> str:
     return str(uuid.uuid5(uuid.UUID(UPGRADE_CODE), f"SplineWire {version}")).upper()
 
 
-NAME = "Spline Wire"
+NAME = "splinewire"
 SITE = "https://splinewire.com/"
 SUPPORT_EMAIL = "support@splinewire.com"
 # Fusion's names in PackageContents.xml, as Autodesk's own Fusion bundles write them
@@ -56,16 +57,16 @@ SUPPORT_EMAIL = "support@splinewire.com"
 # (unchanged since the product dropped "360"), 64-bit Windows and macOS.
 PRODUCT = "Fusion360"
 OS = "Win64|MacOS"
-MODULE = "./Contents/SplineWire/SplineWire.manifest"
-ICON = "./Contents/SplineWire/resources/SplineWire/32x32.png"
+MODULE = "./Contents/splinewire/splinewire.manifest"
+ICON = "./Contents/splinewire/resources/splinewire/32x32.png"
 
 
 def manifest() -> dict:
-    """fusion/SplineWire/SplineWire.manifest, checked against the version palette.py reports."""
-    data = json.loads((ADDIN / "SplineWire.manifest").read_text(encoding="utf-8"))
+    """fusion/splinewire/splinewire.manifest, checked against the version palette.py reports."""
+    data = json.loads((ADDIN / "splinewire.manifest").read_text(encoding="utf-8"))
     reported = re.search(r'^VERSION = "([^"]+)"', (ADDIN / "palette.py").read_text(encoding="utf-8"), re.M)
     if not reported or reported.group(1) != data["version"]:
-        raise SystemExit(f"SplineWire.manifest has version {data['version']}, palette.py's VERSION "
+        raise SystemExit(f"splinewire.manifest has version {data['version']}, palette.py's VERSION "
                          f"{reported.group(1) if reported else '(none found)'}: make them the same")
     if not re.fullmatch(r"\d+\.\d+\.\d+", data["version"]):
         raise SystemExit(f"version {data['version']!r}: the store wants major.minor.patch")
@@ -103,7 +104,7 @@ def package_contents(meta: dict) -> bytes:
     components = ET.SubElement(package, "Components", {"Description": NAME})
     ET.SubElement(components, "RuntimeRequirements", requirements)
     ET.SubElement(components, "ComponentEntry", {
-        "AppName": "SplineWire",
+        "AppName": "splinewire",
         "Version": version,
         "ModuleName": MODULE,
         "AppDescription": description,
@@ -113,14 +114,14 @@ def package_contents(meta: dict) -> bytes:
 
 
 def build(out: Path) -> tuple[Path, Path]:
-    """out/SplineWire.bundle/ (made afresh) and out/SplineWire.bundle.zip. Returns both."""
+    """out/splinewire.bundle/ (made afresh) and out/splinewire.bundle.zip. Returns both."""
     meta = manifest()
     bundle = out / BUNDLE
     if bundle.exists():
         shutil.rmtree(bundle)
     contents = bundle / "Contents"
     for src in addin_files():
-        dest = contents / "SplineWire" / src.relative_to(ADDIN)
+        dest = contents / "splinewire" / src.relative_to(ADDIN)
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest)
     shutil.copyfile(ROOT / "LICENSE", contents / "LICENSE.txt")

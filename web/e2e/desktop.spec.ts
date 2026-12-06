@@ -348,18 +348,18 @@ test("the Fusion add-in can be downloaded from beside Copy points", async () => 
   const download = page.waitForEvent("download");
   await page.locator('.addin a[download]').click();
   const zip = await download;
-  expect(zip.suggestedFilename()).toBe("SplineWire-fusion-addin.zip");
-  // The add-in folder as Fusion wants it: SplineWire/ holding SplineWire.py and its manifest.
+  expect(zip.suggestedFilename()).toBe("splinewire-fusion-addin.zip");
+  // The add-in folder as Fusion wants it: splinewire/ holding splinewire.py and its manifest.
   const listing = execFileSync("python3", ["-c",
     "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", (await zip.path())!]).toString();
   const files = listing.split("\n").filter(Boolean);
   expect(files.filter((f) => !f.includes("/resources/")).sort()).toEqual(
-    ["SplineWire/SplineWire.manifest", "SplineWire/SplineWire.py", "SplineWire/curvedata.py", "SplineWire/palette.py",
-      "SplineWire/sketch.py", "SplineWire/toolbar.py"]);
+    ["splinewire/curvedata.py", "splinewire/palette.py", "splinewire/sketch.py", "splinewire/splinewire.manifest",
+      "splinewire/splinewire.py", "splinewire/toolbar.py"]);
   // The toolbar icons, light and dark (web/scripts/fusion_icons.ts).
-  for (const icon of ["SplineWire", "PasteFromSplineWire"])
+  for (const icon of ["splinewire", "paste-from-splinewire"])
     for (const f of ["16x16.png", "32x32.png", "32x32@2x.png", "64x64.png", "16x16-dark.png"])
-      expect(files).toContain(`SplineWire/resources/${icon}/${f}`);
+      expect(files).toContain(`splinewire/resources/${icon}/${f}`);
 });
 
 test("the add-in's steps copy Fusion's add-ins folder, for this system or the other", async () => {

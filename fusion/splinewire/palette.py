@@ -1,4 +1,4 @@
-"""The Spline Wire palette (the logo button): curves measured on a paired phone go straight into a sketch (docs/fusion-palette.md).
+"""The splinewire palette (the logo button): curves measured on a paired phone go straight into a sketch (docs/fusion-palette.md).
 
 A palette loads the website's desktop page in its ?fusion mode from PAGE_URL. It must be the
 https page: a local file sends Origin null, which the relay refuses. The page pairs with the phone,
@@ -10,7 +10,7 @@ inserts. The contract, version curvedata.PROTOCOL, is written out in web/src/des
     "insert" {v, id, photo, points_mm, corners?, how} -> {ok, queued: true}; for how "auto" with no
                                                    sketch being edited, {ok, queued: false, sketch: null}
     "paste" {v}                                 -> {ok, queued: true}: the palette's Paste points runs
-                                                   Paste from Spline Wire (SplineWire.py) on the clipboard
+                                                   Paste from splinewire (splinewire.py) on the clipboard
                                                    (since 0.5.0; it reports its errors itself)
     anything refused                            -> {ok: false, error: <a message for a person>}
   add-in -> page   palette.sendInfoToHTML("inserted", json)
@@ -30,11 +30,11 @@ import adsk.fusion
 
 from . import curvedata, sketch, toolbar
 
-VERSION = "0.5.1"          # the manifest's; the page shows it
+VERSION = "0.5.2"          # the manifest's; the page shows it
 PAGE_URL = "https://splinewire.com/?fusion"
-PALETTE_ID, PALETTE_NAME = "SplineWirePhone", "Spline Wire"
-SHOW_ID, SHOW_NAME = "SplineWireAddFromPhone", "Spline Wire"     # the id from when it was Add from phone
-SHOW_TOOLTIP = ("Shows or hides the Spline Wire palette. Pair your phone in it once; then each curve "
+PALETTE_ID, PALETTE_NAME = "SplineWirePhone", "splinewire"
+SHOW_ID, SHOW_NAME = "SplineWireAddFromPhone", "splinewire"     # the id from when it was Add from phone
+SHOW_TOOLTIP = ("Shows or hides the splinewire palette. Pair your phone in it once; then each curve "
                 "you measure goes into the sketch you are editing.")
 INTO_ID, NEW_ID = "SplineWireInsertIntoSketch", "SplineWireInsertNewSketch"
 EVENT_ID = "SplineWireInsertCurve"
@@ -66,11 +66,11 @@ def start(app, paste_id=None):
     ui = app.userInterface
     defs = ui.commandDefinitions
     show = defs.itemById(SHOW_ID) or defs.addButtonDefinition(SHOW_ID, SHOW_NAME, SHOW_TOOLTIP,
-                                                                    toolbar.icons("SplineWire"))
+                                                                    toolbar.icons("splinewire"))
     _on(show.commandCreated, adsk.core.CommandCreatedEventHandler, lambda a: _on(
         a.command.execute, adsk.core.CommandEventHandler, lambda _: toggle(_app()), _fresh()))
-    for cid, name, created in ((INTO_ID, "Insert Spline Wire curve", _into_created),
-                               (NEW_ID, "Insert Spline Wire curve in a new sketch", _new_created)):
+    for cid, name, created in ((INTO_ID, "Insert splinewire curve", _into_created),
+                               (NEW_ID, "Insert splinewire curve in a new sketch", _new_created)):
         cmd = defs.itemById(cid) or defs.addButtonDefinition(cid, name, "")
         _on(cmd.commandCreated, adsk.core.CommandCreatedEventHandler, created)
     try:
@@ -148,7 +148,7 @@ def _incoming(args):
     except ValueError as err:
         reply = {"ok": False, "error": str(err)}
     except Exception:
-        reply = {"ok": False, "error": "The Spline Wire add-in failed:\n" + traceback.format_exc()}
+        reply = {"ok": False, "error": "The splinewire add-in failed:\n" + traceback.format_exc()}
     html.returnData = json.dumps(reply)
 
 
@@ -160,7 +160,7 @@ def answer(app, action, data):
         return {"ok": True, "v": curvedata.PROTOCOL, "addin": VERSION, "sketch": current.name if current else None}
     if action == "paste":
         if not _state["paste"]:
-            raise ValueError("This add-in can't paste from here: use Insert → Paste from Spline Wire.")
+            raise ValueError("This add-in can't paste from here: use Insert → Paste from splinewire.")
         app.fireCustomEvent(EVENT_ID, PASTE_EVENT)  # run as a command, after this event
         return {"ok": True, "queued": True}
     req = curvedata.parse_insert(msg)
@@ -233,7 +233,7 @@ def _new_created(args):
 
 
 def sketch_name(photo):
-    """'Spline Wire · IMG_0042' for a new sketch."""
+    """'splinewire · IMG_0042' for a new sketch."""
     stem = os.path.splitext(photo or "")[0].strip()[:60]
     return f"{sketch.SKETCH_NAME} · {stem}" if stem else sketch.SKETCH_NAME
 
@@ -248,7 +248,7 @@ def _insert(args, req, target):
         sketch.add_curve(made, req["points"], req.get("corners", []))
         _report(app, req, into=made.name)
     except Exception as err:
-        message = str(err) if isinstance(err, ValueError) else "The Spline Wire add-in failed:\n" + traceback.format_exc()
+        message = str(err) if isinstance(err, ValueError) else "The splinewire add-in failed:\n" + traceback.format_exc()
         args.executeFailed = True                  # Fusion undoes what the command did
         args.executeFailedMessage = message
         _report(app, req, error=message)

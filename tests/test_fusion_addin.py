@@ -256,16 +256,28 @@ def fake_fusion(monkeypatch, panel_ids, tab_ids=("SolidTab", "SketchTab")):
     return app, panels
 
 
-def _import(package, module):
+# The add-in's folder, fusion/splinewire, has the name of this repo's pipeline package, so the tests
+# import it under another name: its modules import each other relatively, whatever the package's name.
+ADDIN = "splinewire"
+ADDIN_PACKAGE = "splinewire_addin"
+
+
+def _import(folder, module, package=None):
+    """fusion/<folder>/<module>.py, imported as Fusion does it: a package named after the folder
+    (or `package`), made afresh."""
+    package = package or folder
     for name in [n for n in sys.modules if n == package or n.startswith(package + ".")]:
         sys.modules.pop(name, None)
+    pkg = types.ModuleType(package)
+    pkg.__path__ = [str(ADDIN_DIR / folder)]
+    sys.modules[package] = pkg
     return importlib.import_module(f"{package}.{module}")
 
 
 @pytest.fixture
 def addin(monkeypatch):
     app, panels = fake_fusion(monkeypatch, ["InsertPanel", "SolidCreatePanel", "SketchCreatePanel"])
-    module = _import("SplineWire", "SplineWire")
+    module = _import(ADDIN, ADDIN, ADDIN_PACKAGE)
     yield module, app, panels
     module.palette.stop(app)            # the palette module's state lives across tests otherwise
 
@@ -286,7 +298,7 @@ def test_paste_without_an_open_sketch_makes_one_on_xy(addin):
     module, app, _ = addin
     sketch = module.paste_points(app, TABLE)
     assert app.activeProduct.created == [sketch]
-    assert sketch.plane == "XY" and sketch.name == "Spline Wire"
+    assert sketch.plane == "XY" and sketch.name == "splinewire"
 
 
 def test_the_splines_fit_points_are_the_only_points(addin):
@@ -313,12 +325,12 @@ def test_run_puts_the_logo_on_the_solid_and_sketch_toolbars_and_paste_in_the_ins
     assert ui.messages == []
     for tab_id, panel_id in module.toolbar.TABS.items():
         panel = ui.tabs[tab_id].toolbarPanels.itemById(panel_id)
-        assert panel.name == "Spline Wire"
+        assert panel.name == "splinewire"
         assert panel.controls.itemById(module.palette.SHOW_ID).isPromoted        # the logo, on the toolbar
         assert not panel.controls.itemById(module.CMD_ID).isPromoted             # paste, in its dropdown
     paste = panels["InsertPanel"].controls.itemById(module.CMD_ID)
     assert paste is not None and not paste.isPromoted                            # in the Insert menu
-    assert ui.commandDefinitions.itemById(module.CMD_ID).name == "Paste from Spline Wire"
+    assert ui.commandDefinitions.itemById(module.CMD_ID).name == "Paste from splinewire"
     assert panels["SketchCreatePanel"].controls.items == {} and panels["SolidCreatePanel"].controls.items == {}
     module.stop({})
     assert all(t.toolbarPanels.items == {} for t in ui.tabs.values())
@@ -338,7 +350,7 @@ def test_both_buttons_have_icons_for_every_size_and_theme(addin):
 
 def test_without_the_solid_and_sketch_tabs_the_logo_goes_on_the_create_panels(monkeypatch):
     app, panels = fake_fusion(monkeypatch, ["InsertPanel", "SolidCreatePanel", "SketchCreatePanel"], tab_ids=())
-    module = _import("SplineWire", "SplineWire")
+    module = _import(ADDIN, ADDIN, ADDIN_PACKAGE)
     module.run({})
     for panel_id in ("SolidCreatePanel", "SketchCreatePanel"):
         assert panels[panel_id].controls.itemById(module.palette.SHOW_ID).isPromoted
@@ -349,7 +361,7 @@ def test_without_the_solid_and_sketch_tabs_the_logo_goes_on_the_create_panels(mo
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("x_mm\ty_mm\n1\t2\n3\t4\n", [(1, 2), (3, 4)]),              # what Spline Wire copies
+    ("x_mm\ty_mm\n1\t2\n3\t4\n", [(1, 2), (3, 4)]),              # what splinewire copies
     ("x_cm,y_cm,z_cm\n1,2,0\n3,4,0\n", [(10, 20), (30, 40)]),    # cm header, xyz
     ("1.5 -2e1\n.5 3\n", [(1.5, -20), (0.5, 3)]),                # spaces, exponents
     ("X (in);Y (in)\n1;0\n0;1\n", [(25.4, 0), (0, 25.4)]),       # inches, semicolons
@@ -361,7 +373,7 @@ def test_without_the_solid_and_sketch_tabs_the_logo_goes_on_the_create_panels(mo
 def test_parse_points_formats(addin, text, expected):
     import numpy as np
 
-    from SplineWire import curvedata
+    from splinewire_addin import curvedata
     np.testing.assert_allclose(curvedata.parse_points(text), expected)
 
 
@@ -370,7 +382,7 @@ CORNER_TABLE = ("x_mm\ty_mm\tcorner\n0.0000\t0.0000\t0\n10.0000\t0.0000\t0\n20.0
 
 
 def test_a_corner_column_breaks_the_curve(addin):
-    from SplineWire import curvedata
+    from splinewire_addin import curvedata
     points, corners = curvedata.parse_table(CORNER_TABLE)
     assert len(points) == 6 and corners == [2, 3]
     # Without the header's "corner" a third number is z, and the ends are never corners.
@@ -402,7 +414,7 @@ def test_copied_table_round_trips_through_the_addin_parser():
     import numpy as np
 
     from splinewire.output import points_tsv
-    sys.path.insert(0, str(ADDIN_DIR / "SplineWire"))
+    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
     try:
         import curvedata
     finally:
@@ -411,7 +423,7 @@ def test_copied_table_round_trips_through_the_addin_parser():
     np.testing.assert_allclose(curvedata.parse_points(points_tsv(pts)), pts, atol=1e-4)
 
 
-# --- the palette (fusion/SplineWire/palette.py, docs/fusion-palette.md) -----------------------
+# --- the palette (fusion/splinewire/palette.py, docs/fusion-palette.md) -----------------------
 
 FUSION_PAGE = Path(__file__).parent.parent / "web" / "src" / "desktop" / "fusion.ts"
 CURVE = '{"v": 1, "id": "0mi4x2-ab12", "photo": "IMG_0042.jpg", "points_mm": [[0, 0], [10, 5], [20, 3]], "how": "%s"}'
@@ -475,11 +487,11 @@ def test_status_names_the_sketch_being_edited_and_the_add_in(phone):
 def test_the_manifest_carries_the_add_in_version(phone):
     import json
     palette, _, _ = phone
-    manifest = json.loads((ADDIN_DIR / "SplineWire" / "SplineWire.manifest").read_text(encoding="utf-8"))
+    manifest = json.loads((ADDIN_DIR / "splinewire" / "splinewire.manifest").read_text(encoding="utf-8"))
     assert manifest["version"] == palette.VERSION
     # Fusion's Add-Ins dialog shows the description: it names both commands, in plain ASCII.
     description = manifest["description"][""]
-    assert description.isascii() and "Paste from Spline Wire" in description and "logo" in description
+    assert description.isascii() and "Paste from splinewire" in description and "logo" in description
 
 
 def test_the_commands_are_named_for_what_they_do(phone):
@@ -487,8 +499,8 @@ def test_the_commands_are_named_for_what_they_do(phone):
     palette, app, _ = phone
     defs = app.userInterface.commandDefinitions
     names = {cid: defs.itemById(cid).name for cid in (palette.SHOW_ID, palette.INTO_ID, palette.NEW_ID)}
-    assert names == {palette.SHOW_ID: "Spline Wire", palette.INTO_ID: "Insert Spline Wire curve",
-                     palette.NEW_ID: "Insert Spline Wire curve in a new sketch"}
+    assert names == {palette.SHOW_ID: "splinewire", palette.INTO_ID: "Insert splinewire curve",
+                     palette.NEW_ID: "Insert splinewire curve in a new sketch"}
     assert "palette" in palette.SHOW_TOOLTIP and "panel" not in palette.SHOW_TOOLTIP
 
 
@@ -539,8 +551,8 @@ def test_insert_with_no_sketch_asks_for_a_plane_xy_if_none(phone):
     assert pick.filters == ["ConstructionPlanes", "PlanarFaces"] and pick.limits == (0, 1)
     assert pick.name == "Sketch plane" and "OK for the XY plane" in pick.prompt
     [made] = app.activeProduct.created
-    assert made.plane == "XY" and made.name == "Spline Wire · IMG_0042" and len(made.splines) == 1
-    assert _pushed(app)[0][1]["sketch"] == "Spline Wire · IMG_0042"
+    assert made.plane == "XY" and made.name == "splinewire · IMG_0042" and len(made.splines) == 1
+    assert _pushed(app)[0][1]["sketch"] == "splinewire · IMG_0042"
 
 
 def test_insert_on_a_picked_face(phone):
@@ -614,8 +626,8 @@ def test_a_photo_name_is_cleaned_for_the_sketch(phone):
     palette, app, _ = phone
     _request(app, "insert", (CURVE % "ask").replace("IMG_0042.jpg", r"a\u0000b\nc.jpeg"))
     _deliver(app)
-    assert app.activeProduct.created[0].name == "Spline Wire · a b c"
-    assert palette.sketch_name("") == "Spline Wire"
+    assert app.activeProduct.created[0].name == "splinewire · a b c"
+    assert palette.sketch_name("") == "splinewire"
 
 
 def test_too_many_curves_waiting_is_refused(phone):
@@ -654,7 +666,7 @@ def test_the_page_and_the_add_in_agree_on_the_contract(phone):
     import re
     palette, _, _ = phone
     page = FUSION_PAGE.read_text(encoding="utf-8")
-    from SplineWire import curvedata
+    from splinewire_addin import curvedata
     assert re.search(rf"FUSION_PROTOCOL = {curvedata.PROTOCOL};", page)
     for name in (*curvedata.ACTIONS, "inserted"):
         assert f'"{name}"' in page

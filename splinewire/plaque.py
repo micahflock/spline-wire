@@ -105,7 +105,7 @@ def write_plaque(out_dir: Path, name: str, pins_mm: np.ndarray, spec: ChainSpec)
 
 def print_instructions(name: str, plaque: Plaque) -> str:
     x0, y0, x1, y1 = plaque.plate.bounds
-    return f"""Spline Wire test plaque: {name}
+    return f"""splinewire test plaque: {name}
 Size {x1 - x0:.0f} x {y1 - y0:.0f} mm, {PLATE_MM + BLACK_MM:.1f} mm thick, about {plaque_volume_cm3(plaque):.1f} cm3.
 
 Single extruder, manual filament swap (black + white PLA):

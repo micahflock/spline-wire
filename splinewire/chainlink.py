@@ -125,9 +125,9 @@ def _number(field: str, what: str, text: str) -> float:
 
 def _nominal(presets: Mapping[str, ChainSpec], base: str) -> ChainSpec:
     if base not in presets:
-        raise ChainLinkError("unknown_preset", f'Spline Wire has no chain preset named "{base}" '
+        raise ChainLinkError("unknown_preset", f'splinewire has no chain preset named "{base}" '
                                                f"(there are {', '.join(presets)}): if the card is new, "
-                                               "reload the page to update Spline Wire.")
+                                               "reload the page to update splinewire.")
     return presets[base]
 
 
@@ -225,7 +225,7 @@ def parse_link(text: str, presets: Mapping[str, ChainSpec]) -> ChainLink:
                                         f"a version number): {_RETRY}.")
     version = int(fields[0])
     if version > VERSION:
-        raise ChainLinkError("version", "This chain card was made for a newer version of Spline Wire "
+        raise ChainLinkError("version", "This chain card was made for a newer version of splinewire "
                                         f"(link version {fields[0].lstrip('0')}): reload the page to update it.")
     if fields[0] != str(VERSION):
         raise ChainLinkError("damaged", f"This chain card's link is damaged (version {fields[0]}): {_RETRY}.")
@@ -250,7 +250,7 @@ def parse_link(text: str, presets: Mapping[str, ChainSpec]) -> ChainLink:
         given[name] = v
     unknown = [n for n in given if n not in FIELDS]
     if unknown:
-        raise ChainLinkError("unknown_field", "This chain card's link has a field this version of Spline Wire "
+        raise ChainLinkError("unknown_field", "This chain card's link has a field this version of splinewire "
                                               f"does not know ({unknown[0]}={given[unknown[0]]}): reload the page "
                                               "to update it, or type the pitch in Settings.")
     if "base" not in given:
@@ -316,7 +316,7 @@ def card_svg(link: ChainLink, url: str, presets: Mapping[str, ChainSpec]) -> str
                     f'width="{cell:.4f}" height="{cell:.4f}"/>'
                     for r, row in enumerate(m) for c, v in enumerate(row) if v)
     nominal = presets[link.base]
-    lines = [("Spline Wire", 4.2, True), (f"{link.base} chain", 3.4, True), ("", 2.0, False),
+    lines = [("splinewire", 4.2, True), (f"{link.base} chain", 3.4, True), ("", 2.0, False),
              (f"pitch {fmt_mm(link.pitch_mm)} mm", 3.4, False)]
     if link.half_width_mm is not None:
         lines.append((f"half width {fmt_mm(link.half_width_mm)} mm", 3.4, False))

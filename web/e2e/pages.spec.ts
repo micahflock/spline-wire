@@ -81,13 +81,13 @@ test("/start/ and /privacy/: served, nothing loaded from elsewhere, the add-in's
   for (const [where, title] of [["start", "Get started"], ["privacy", "Privacy"]] as const) {
     await page.goto(`./${where}/`, { waitUntil: "networkidle" });
     await expect(page.locator("h1")).toHaveText(title);
-    await expect(page.locator("#build")).toContainText("SplineWire");
+    await expect(page.locator("#build")).toContainText("splinewire");
     await page.screenshot({ path: path.join(SHOTS, `${where}.png`), fullPage: true });
   }
   await expect(page.locator('a[href="mailto:contact@splinewire.com"]')).toHaveCount(1);
   expect(elsewhere).toEqual([]);
   await page.goto("./start/");
-  const href = await page.locator('a[href$="SplineWire-fusion-addin.zip"]').getAttribute("href");
+  const href = await page.locator('a[href$="splinewire-fusion-addin.zip"]').getAttribute("href");
   expect((await request.get(new URL(href!, page.url()).href)).status()).toBe(200);
 });
 

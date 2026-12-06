@@ -2,14 +2,14 @@
 
 [← Back to the README](../README.md) · [fusion-import.md](fusion-import.md) · [fusion-palette.md](fusion-palette.md) · [future-work.md](future-work.md)
 
-Research of 2026-12-03, done from documentation only. Nothing here has been run in the CAD packages, and the claims that still need a check are listed at the end. The question: which CAD packages besides Fusion deserve a Spline Wire integration? Each is judged on (1) how common it is among home 3D-printing hobbyists, and (2) how smoothly Spline Wire would fit into it, with today's Fusion add-in as the benchmark.
+Research of 2026-12-03, done from documentation only. Nothing here has been run in the CAD packages, and the claims that still need a check are listed at the end. The question: which CAD packages besides Fusion deserve a splinewire integration? Each is judged on (1) how common it is among home 3D-printing hobbyists, and (2) how smoothly splinewire would fit into it, with today's Fusion add-in as the benchmark.
 
 ## The benchmark: what the Fusion integration does
 
 | Tier | Fusion today | What it relies on |
 |---|---|---|
-| **Phone-direct** | The Spline Wire logo opens a palette that loads the hosted page (`?fusion`). Once it is paired with the phone, each curve goes into the sketch being edited as one command, undone with one Ctrl+Z. | An embedded browser that loads an https URL (so the relay accepts its Origin, and the relay client, pairing and crypto are reused unchanged), a JS → Python bridge, and an API that adds a fitted spline to the *open* sketch |
-| **Paste** | Copy points on the desktop page, then Insert → Paste from Spline Wire. The spline lands in the open sketch. | A scripting language with clipboard access and the same sketch API |
+| **Phone-direct** | The splinewire logo opens a palette that loads the hosted page (`?fusion`). Once it is paired with the phone, each curve goes into the sketch being edited as one command, undone with one Ctrl+Z. | An embedded browser that loads an https URL (so the relay accepts its Origin, and the relay client, pairing and crypto are reused unchanged), a JS → Python bridge, and an API that adds a fitted spline to the *open* sketch |
+| **Paste** | Copy points on the desktop page, then Insert → Paste from splinewire. The spline lands in the open sketch. | A scripting language with clipboard access and the same sketch API |
 | **No install** | Insert DXF (`-curve.dxf`, mm) or the ImportSplineCSV script | DXF import that honours units |
 
 Fusion is also the easiest market fit: a free personal-use licence, Windows and macOS, and the default recommendation in most "CAD for 3D printing" guides.
@@ -40,9 +40,9 @@ What the platform offers:
 - **FeatureScript custom features can take a string parameter** (a text box) and a CSV table (`TableData`). The sketch library has `skFitSpline` ("an interpolated spline through the given points"). ([UI spec](https://cad.onshape.com/FsDoc/uispec.html), [imports](https://cad.onshape.com/FsDoc/imports.html), [library](https://cad.onshape.com/FsDoc/library.html))
 - **Insert DXF/DWG into a sketch** exists, with the units picked in the dialog. The file must be uploaded to the document first, and the units must be set *before* picking the file, because picking it closes the dialog. ([help](https://cad.onshape.com/help/Content/Sketch/insert_dwg_or_dxf.htm))
 
-How Spline Wire would fit:
+How splinewire would fit:
 
-1. **Paste, as a custom feature (recommended first step).** A public Onshape document holds a "Spline Wire curve" FeatureScript feature: a sketch plane, a text box, and `skFitSpline` through the parsed points (mm, with the same parsing rules as `curvedata.py`). The workflow is Copy points on the desktop page, then in Onshape the feature button (added to the toolbar once from the public document), a plane, Ctrl+V and OK. That is about the same number of clicks as Fusion's Paste, with **no backend, no OAuth and no App Store**. It works on the Free plan, any OS and a Chromebook, and is **parametric**: the points live in the feature and can be pasted again later. To check: the string parameter's length limit (2000 points of copied text is about 32 KB) and whether pasting into the feature dialog is comfortable.
+1. **Paste, as a custom feature (recommended first step).** A public Onshape document holds a "splinewire curve" FeatureScript feature: a sketch plane, a text box, and `skFitSpline` through the parsed points (mm, with the same parsing rules as `curvedata.py`). The workflow is Copy points on the desktop page, then in Onshape the feature button (added to the toolbar once from the public document), a plane, Ctrl+V and OK. That is about the same number of clicks as Fusion's Paste, with **no backend, no OAuth and no App Store**. It works on the Free plan, any OS and a Chromebook, and is **parametric**: the points live in the feature and can be pasted again later. To check: the string parameter's length limit (2000 points of copied text is about 32 KB) and whether pasting into the feature dialog is comfortable.
 2. **Phone-direct, as an extension.** A right-panel extension loads a `?onshape` page (fusion.ts's contract made host-neutral). When a curve arrives, the backend adds an instance of the custom feature above with the points filled in. It needs OAuth through the Worker, an App Store listing, and handling for Onshape's API limits. To check: whether a REST call can instantiate a *custom* feature (the docs show only built-in ones; the documented way to learn the JSON is to make the feature in the UI and read it back), whether Free-plan accounts can use App Store apps, and how the step shows in undo history.
 3. **No install: the DXF works today.** Upload it, open a sketch, Insert DXF, set mm, pick the file: about 6 steps.
 
@@ -60,9 +60,9 @@ What the platform offers:
 - **Distribution:** the Addon Manager's index (an issue or forum post, then a review, and the add-on must be "substantially complete"), or a custom repository URL that users add in settings. Macros go through the FreeCAD-macros repository. ([indexed add-ons](https://www.freecad.org/dev/academy/guides/indexed/), [manifest](https://www.freecad.org/dev/academy/topics/manifest/))
 - **DXF import** can create sketches, but it needs an external DXF library from the Addon Manager first, and its unit handling was not confirmed. ([importDXF.py](https://github.com/FreeCAD/FreeCAD/blob/main/src/Mod/Draft/importDXF.py))
 
-How Spline Wire would fit:
+How splinewire would fit:
 
-1. **Paste, as a small workbench or macro (recommended).** "Paste from Spline Wire" in the Sketcher, a port of `sketch.py` and `curvedata.py` sharing their tests' inputs. Same clicks as Fusion's Paste. Effort about 1–2 days, plus the Addon Manager review.
+1. **Paste, as a small workbench or macro (recommended).** "Paste from splinewire" in the Sketcher, a port of `sketch.py` and `curvedata.py` sharing their tests' inputs. Same clicks as Fusion's Paste. Effort about 1–2 days, plus the Addon Manager review.
 2. **Phone-direct:** only if FreeCAD users ask for it, and then preferably through a relay feature that needs no client crypto beyond what the allow-list offers. That would be a design decision (a new D-number), not a port.
 3. **No install:** the DXF, if the importer keeps mm (to check).
 
@@ -94,12 +94,12 @@ A post-release target (the owner, 2026-12-04): the same two-click path into soft
 
 - **No-install works today.** The 1:1 SVG declares its size in mm (`width="…mm"` with a viewBox in mm, `splinewire/output.py`), so opening or importing it in Inkscape should give true size. *To check:* that import keeps the scale in a document whose user unit is px, and that the curve and pins groups arrive as editable paths.
 - **Paste tier, possibly with no add-in at all.** Inkscape 1.x pastes SVG markup from the clipboard as objects. A *Copy as SVG* on the desktop page (the curve as one path in mm, and the pins in their own group or left out) would make it Copy, then Ctrl+V in Inkscape: as few clicks as Fusion's Paste, nothing to install. *To check:* that a text/plain clipboard holding SVG markup pastes as objects on all three platforms (Inkscape may want the `image/svg+xml` MIME type, which the browser's async clipboard API may not offer), and at what scale; and whether the path should be smooth Béziers (Catmull-Rom through the points, as cutters want smooth paths) or the points as a polyline.
-- **An extension, if pasting falls short.** Inkscape extensions are Python (`inkex`) run as a separate process on the document; an *Extensions → Spline Wire → Paste* that reads the copied table and adds a path is a port of `curvedata.py` plus a few lines. `inkex` has no clipboard access of its own (*to check* what the extension can use: Gtk is available inside Inkscape's Python on some platforms only).
+- **An extension, if pasting falls short.** Inkscape extensions are Python (`inkex`) run as a separate process on the document; an *Extensions → splinewire → Paste* that reads the copied table and adds a path is a port of `curvedata.py` plus a few lines. `inkex` has no clipboard access of its own (*to check* what the extension can use: Gtk is available inside Inkscape's Python on some platforms only).
 - **Phone-direct: unlikely.** Extensions run once and exit; there is no persistent panel or embedded browser to hold a pairing.
 
 ### Blender
 
-- **Paste tier: a small add-on, close to `sketch.py`.** An operator (*Add → Curve → From Spline Wire*, also in the Edit-mode Add menu) reads the copied table from `context.window_manager.clipboard`, parses it as `curvedata.py` does, and adds a curve object (a NURBS or poly spline through the points, or a Bézier with auto handles) at the 3D cursor. `bl_options = {'REGISTER', 'UNDO'}` makes it one undo step and gives the redo panel for free: spline type, scale, flip, close. Units: Blender's default is metres, so mm × 0.001 ÷ `unit_settings.scale_length`; a scene set up for 3D printing (scale 0.001, length in mm) then gets the numbers as they are. *To check:* that the scale is right in both setups, and which spline type is most useful (a Bézier is editable with handles; NURBS with endpoint order 4 interpolates less faithfully than Fusion's fitted spline).
+- **Paste tier: a small add-on, close to `sketch.py`.** An operator (*Add → Curve → From splinewire*, also in the Edit-mode Add menu) reads the copied table from `context.window_manager.clipboard`, parses it as `curvedata.py` does, and adds a curve object (a NURBS or poly spline through the points, or a Bézier with auto handles) at the 3D cursor. `bl_options = {'REGISTER', 'UNDO'}` makes it one undo step and gives the redo panel for free: spline type, scale, flip, close. Units: Blender's default is metres, so mm × 0.001 ÷ `unit_settings.scale_length`; a scene set up for 3D printing (scale 0.001, length in mm) then gets the numbers as they are. *To check:* that the scale is right in both setups, and which spline type is most useful (a Bézier is editable with handles; NURBS with endpoint order 4 interpolates less faithfully than Fusion's fitted spline).
 - **Distribution:** Blender 4.2 and later install add-ons as *extensions* (a zip with `blender_manifest.toml`, dragged onto the window or listed on extensions.blender.org after a review). That is as easy as the Fusion zip.
 - **Phone-direct: possible later, unlike FreeCAD's hardest point.** Blender has no embedded browser, so it would need a relay client in Python (WebSocket, HKDF, AES-GCM), the option (b) that fusion-palette.md rejected for Fusion. But extensions may bundle platform wheels (`wheels = [...]` in the manifest), so `cryptography` and `websockets` are allowed where FreeCAD's allow-list has neither. A modal timer or a background thread would poll the relay, and curves would be added on the main thread. Still a second implementation of the link, outbox and crypto to keep in step with the TypeScript, so a design decision (a new D-number), and only if Blender users ask.
 - **No-install today:** the 1:1 SVG through Blender's SVG importer, which is known to scale by its own px conversion (*to check*: the factor, and whether mm-sized SVGs come in true size), or the DXF through the DXF importer extension (*to check*: units).
@@ -112,7 +112,7 @@ After the CAD packages' Paste tiers above, cheapest first: (1) *Copy as SVG* on 
 
 | | Market (3DP hobbyists) | Paste tier vs Fusion | Phone-direct vs Fusion | No-install fallback |
 |---|---|---|---|---|
-| **Fusion** (benchmark) | Highest | ✔ Paste from Spline Wire | ✔ palette, into the open sketch | DXF, ImportSplineCSV |
+| **Fusion** (benchmark) | Highest | ✔ Paste from splinewire | ✔ palette, into the open sketch | DXF, ImportSplineCSV |
 | **Onshape** | High | ✔ **About equal:** a public custom feature, paste into a text box, and the curve is parametric | ◐ An iframe extension like the palette, but the curve lands as a new sketch feature, not the open sketch, and it needs OAuth, a backend and an App Store listing | DXF (units chosen first) |
 | **FreeCAD** | Medium (strong on Linux) | ✔ **Equal:** a near-direct Python port, mm natively | ✘ No embedded browser. A Python relay client would be a second crypto/link implementation | DXF (needs a library add-on; units to check) |
 | **SOLIDWORKS** | Low (Windows, paid) | ◐ A VBA macro, untested; Makers may block macros | ◐ C# add-in plus WebView2 task pane: heavy, Windows only, no licence to test | DXF |
@@ -120,7 +120,7 @@ After the CAD packages' Paste tiers above, cheapest first: (1) *Copy as SVG* on 
 **Recommended order** (after open items 4 and 5, the real-phone checks and the end-to-end Fusion run):
 
 1. **Onshape custom feature (Paste tier).** The biggest audience after Fusion, cheapest to build, and no account or server work. It also shows whether Onshape users want more.
-2. **FreeCAD "Paste from Spline Wire".** A cheap port of code we already have, and it reaches Linux users, who have no Fusion.
+2. **FreeCAD "Paste from splinewire".** A cheap port of code we already have, and it reaches Linux users, who have no Fusion.
 3. **"Copy as OpenSCAD"** on the desktop page, if wanted. Trivial.
    Then the non-CAD targets (section above): *Copy as SVG* for Inkscape, a Blender Paste add-on.
 4. **Onshape phone-direct extension.** Only once (1) is used. Plan the OAuth backend in the Worker and the App Store listing as the bulk of the work, and make the `?fusion` bridge host-neutral then.

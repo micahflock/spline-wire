@@ -1,10 +1,10 @@
-"""Spline Wire add-in for Autodesk Fusion: measured curves into a sketch.
+"""splinewire add-in for Autodesk Fusion: measured curves into a sketch.
 
 Adds two commands (where they go: toolbar.py):
 
-- The Spline Wire logo, on the Solid and Sketch toolbars (palette.py), shows a palette with the
-  Spline Wire page: pair a phone once, and each curve measured on it goes into the sketch being edited.
-- Paste from Spline Wire, in the Insert menu, reads the table the desktop page's Copy points puts
+- The splinewire logo, on the Solid and Sketch toolbars (palette.py), shows a palette with the
+  splinewire page: pair a phone once, and each curve measured on it goes into the sketch being edited.
+- Paste from splinewire, in the Insert menu, reads the table the desktop page's Copy points puts
   on the clipboard (or any pasted x/y table in mm).
 
 Both add, as sketch.py does it, a fitted spline through the curve's points to the sketch being
@@ -20,8 +20,8 @@ import adsk.fusion
 from . import curvedata, palette, sketch, toolbar
 
 CMD_ID = "SplineWirePastePoints"
-CMD_NAME = "Paste from Spline Wire"
-CMD_TOOLTIP = ("Adds the points from the Spline Wire page's Copy points to the sketch you are editing, "
+CMD_NAME = "Paste from splinewire"
+CMD_TOOLTIP = ("Adds the points from the splinewire page's Copy points to the sketch you are editing, "
                "as a spline. With no sketch open, makes a new sketch on the XY plane.")
 
 _handlers = []   # Fusion only holds weak references to event handlers
@@ -31,14 +31,14 @@ def run(context):
     ui = adsk.core.Application.get().userInterface
     try:
         cmd_def = ui.commandDefinitions.itemById(CMD_ID) or ui.commandDefinitions.addButtonDefinition(
-            CMD_ID, CMD_NAME, CMD_TOOLTIP, toolbar.icons("PasteFromSplineWire"))
+            CMD_ID, CMD_NAME, CMD_TOOLTIP, toolbar.icons("paste-from-splinewire"))
         handler = _CommandCreated()
         cmd_def.commandCreated.add(handler)
         _handlers.append(handler)
         show = palette.start(adsk.core.Application.get(), CMD_ID)
         toolbar.add(ui, show, cmd_def)
     except Exception:
-        ui.messageBox("The Spline Wire add-in failed to start:\n" + traceback.format_exc(), "Spline Wire")
+        ui.messageBox("The splinewire add-in failed to start:\n" + traceback.format_exc(), "splinewire")
 
 
 def stop(context):
@@ -67,7 +67,7 @@ class _Execute(adsk.core.CommandEventHandler):
         except ValueError as err:
             app.userInterface.messageBox(str(err), CMD_NAME)
         except Exception:
-            app.userInterface.messageBox("Paste from Spline Wire failed:\n" + traceback.format_exc(), CMD_NAME)
+            app.userInterface.messageBox("Paste from splinewire failed:\n" + traceback.format_exc(), CMD_NAME)
 
 
 def paste_points(app, clipboard_text):

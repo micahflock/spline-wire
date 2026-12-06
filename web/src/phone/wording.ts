@@ -94,7 +94,7 @@ export function errorAdvice(message: string, fixable: boolean, input: Input = "t
 export function failureText(f: Failure): { title: string; text: string; bug: boolean } {
   if (f.kind === "person") return { title: errorTitle(f.message), text: f.message, bug: false };
   return {
-    title: "Something went wrong in Spline Wire.",
+    title: "Something went wrong in splinewire.",
     text: `${f.type ?? "Error"}: ${f.message}`,
     bug: true,
   };

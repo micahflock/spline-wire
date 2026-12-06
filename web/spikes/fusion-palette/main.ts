@@ -47,7 +47,7 @@ const STORE = "splinewire-fusion-spike";
 await Promise.resolve();                         // top-level await: Chromium 89 or later
 S.module = true;
 S.set("browser", "page script", "ran (an es2022 module with top-level await, as the site's pages are)");
-const version = `Spline Wire ${import.meta.env.APP_VERSION} (build ${import.meta.env.BUILD_ID})`;
+const version = `splinewire ${import.meta.env.APP_VERSION} (build ${import.meta.env.BUILD_ID})`;
 $("version").textContent = version;
 S.set("browser", "site", version);
 

@@ -247,7 +247,7 @@ export function report(tests: readonly TestRecord[], version: string, userAgent:
 
 /** The report as text to paste into a message: a line per test, then the JSON. */
 export function reportText(r: Report): string {
-  const lines = [`Spline Wire test page ${r.version}, ${r.tests.length} test(s), ${r.created}`, r.user_agent, ""];
+  const lines = [`splinewire test page ${r.version}, ${r.tests.length} test(s), ${r.created}`, r.user_agent, ""];
   for (const t of r.tests) {
     const res = t.results;
     if (!res) {

@@ -28,17 +28,17 @@ def built(app_store, tmp_path_factory):
 
 
 def _manifest():
-    return json.loads((FUSION / "SplineWire" / "SplineWire.manifest").read_text(encoding="utf-8"))
+    return json.loads((FUSION / "splinewire" / "splinewire.manifest").read_text(encoding="utf-8"))
 
 
 def test_the_bundle_holds_package_contents_and_the_add_in_unchanged(built, app_store):
     _, bundle, _ = built
-    assert bundle.name == "SplineWire.bundle"
+    assert bundle.name == "splinewire.bundle"
     assert (bundle / "PackageContents.xml").is_file() and (bundle / "Contents" / "LICENSE.txt").is_file()
     sources = app_store.addin_files()
-    copied = sorted(p for p in (bundle / "Contents" / "SplineWire").rglob("*") if p.is_file())
-    assert [p.relative_to(bundle / "Contents" / "SplineWire") for p in copied] == \
-        [p.relative_to(FUSION / "SplineWire") for p in sources]
+    copied = sorted(p for p in (bundle / "Contents" / "splinewire").rglob("*") if p.is_file())
+    assert [p.relative_to(bundle / "Contents" / "splinewire") for p in copied] == \
+        [p.relative_to(FUSION / "splinewire") for p in sources]
     assert all(a.read_bytes() == b.read_bytes() for a, b in zip(copied, sources))
     assert not any("__pycache__" in p.parts or p.suffix == ".pyc" for p in copied)
 
@@ -65,10 +65,10 @@ def test_package_contents_lists_what_the_store_needs(built, app_store):
         assert requirements.get("Platform") == "Fusion360"
         assert set(requirements.get("OS").lower().split("|")) == {"win64", "macos"}
     [entry] = root.findall("Components/ComponentEntry")
-    assert entry.get("AppName") == "SplineWire" and entry.get("Version") == version
+    assert entry.get("AppName") == "splinewire" and entry.get("Version") == version
     for path in (entry.get("ModuleName"), a["Icon"]):                         # each names a file in the bundle
         assert path.startswith("./Contents/") and (bundle / path).is_file()
-    assert entry.get("ModuleName").endswith("/SplineWire/SplineWire.manifest")
+    assert entry.get("ModuleName").endswith("/splinewire/splinewire.manifest")
 
 
 def test_the_product_code_is_fixed_for_a_version_and_new_for_the_next(app_store):
@@ -82,17 +82,17 @@ def test_the_zip_is_the_bundle_and_the_same_bytes_every_time(built, app_store, t
     out, bundle, archive = built
     with zipfile.ZipFile(archive) as z:
         names = z.namelist()
-        assert all(n.startswith("SplineWire.bundle/") for n in names)
+        assert all(n.startswith("splinewire.bundle/") for n in names)
         assert sorted(names) == sorted(p.relative_to(out).as_posix() for p in bundle.rglob("*") if p.is_file())
-        assert z.read("SplineWire.bundle/PackageContents.xml") == (bundle / "PackageContents.xml").read_bytes()
+        assert z.read("splinewire.bundle/PackageContents.xml") == (bundle / "PackageContents.xml").read_bytes()
     _, again = app_store.build(tmp_path)
     assert again.read_bytes() == archive.read_bytes()
 
 
 def test_the_version_must_agree_with_palette_py(app_store, monkeypatch, tmp_path):
-    addin = tmp_path / "SplineWire"
+    addin = tmp_path / "splinewire"
     addin.mkdir()
-    (addin / "SplineWire.manifest").write_text(json.dumps({"version": "9.9.9", "author": "x",
+    (addin / "splinewire.manifest").write_text(json.dumps({"version": "9.9.9", "author": "x",
                                                             "description": {"": "x"}}))
     (addin / "palette.py").write_text('VERSION = "0.5.1"\n')
     monkeypatch.setattr(app_store, "ADDIN", addin)
