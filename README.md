@@ -1,6 +1,6 @@
-# Spline Wire
+# SplineWire
 
-**Measure any curve with a 3D-printed chain and a phone photo, then paste it into CAD.**
+**Measure any curve with a 3D-printed chain and a phone photo, then put it into CAD.**
 
 [![Web](https://github.com/micahflock/spline-wire/actions/workflows/web.yml/badge.svg)](https://github.com/micahflock/spline-wire/actions/workflows/web.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -8,14 +8,46 @@
 
 > Hardware design, direction and testing by me; the software was written with Opus 5.5 in [Claude Code](https://claude.com/claude-code). [How it was built](#how-it-was-built).
 
+**Use it:** [splinewire.com](https://splinewire.com) · **Get a chain:** [print your own](https://splinewire.com/print/) or [buy one](https://splinewire.com/buy/)
+
 ![A phone photo of the printed chain with the pins the software found, the curve the app measured from it in millimetres, and the same curve pasted into a Fusion sketch](docs/img/hero.jpg)
-<sub>The printed chain on a mousepad, photographed with an iPhone at a 24.5° tilt, with the app's overlay: the 13 pins in order (green), dots in the mousepad pattern it ignored (red) and the edge that touched the object (pink). Then the curve the app measured from it; the same curve in a Fusion sketch after Copy points → Paste points. More on this photo [below](#results-so-far).</sub>
+<sub>From photo to sketch, shown with an earlier chain (the O-ring chain, 10 mm pitch) on a mousepad, photographed with an iPhone at a 24.5° tilt: the 13 pins found in order (green), dots in the mousepad's pattern it ignored (red) and the edge that touched the object (pink); the curve in millimetres; the same curve in a Fusion sketch. The snap-fit chain in use now goes the same way.</sub>
 
 ## The problem
 
 Pipe bends, moldings, door handles, the inside of a hollow: curves like these are easy to touch and hard to measure. Calipers give one distance at a time. A profile gauge only works on shallow shapes and still has to be traced. A 3D scan is overkill for one curve, and none of these hands you geometry you can use in a CAD sketch.
 
-Spline Wire aims to get from object to sketch in under a minute: wrap a chain around the object, take a photo, paste the curve.
+SplineWire gets from object to sketch in well under a minute: wrap a chain around the object, take a photo, and the curve is in your sketch.
+
+## How you use it
+
+1. **Wrap.** Press the chain around the curve. Its joints hold the shape.
+2. **Lift and lay flat.** Take it off and lay it on a table, white rims up.
+3. **Photograph.** Open [splinewire.com](https://splinewire.com) on the computer and scan its pairing code with the phone, once. Then take the photo on the phone. The phone measures it in the browser and sends only the curve to the computer; the photo stays on the phone. There is no app to install.
+4. **Into CAD.** With the Autodesk Fusion add-in's palette open, the curve lands in the sketch you're editing, as points and a fitted spline in millimetres: under 5 seconds from photo to sketch. Without it, **Copy points** on the computer's page and **Insert → Paste from Spline Wire** in Fusion, or download DXF, SVG (1:1) or CSV for any other CAD tool.
+
+No ruler or reference card goes in the photo: the chain is its own scale. Where the object has a sharp corner (a step, a ledge) that the chain rounds off, click the point at the corner on the computer's page and the curve gets a real corner there.
+
+Step by step, with tips for a good photo: [splinewire.com/start/](https://splinewire.com/start/).
+
+## How well it measures
+
+Sub-millimetre. On a 60.4 mm cylinder, wrapped, lifted and laid flat three times and photographed with an iPhone, the measured radius came within 0.33 mm of the true one on every photo, and every contact point within 0.5 mm of the true circle ([docs/real-world-tests.md](docs/real-world-tests.md#phase-3-wrap-lift-lay-flat-handling), phase 3). Most of the spread comes from handling the chain (about 0.3 mm in the radius), little from the camera (about 0.1 mm). That makes it a ruler for curves, not calipers.
+
+For the best results: shoot near straight on, keep the chain near the middle of the frame, and keep bends under about 105°. Calibrate a home print once with calipers ([splinewire.com/print/](https://splinewire.com/print/)): a pitch 0.1 mm off reads every curve about 0.8% large or small.
+
+## The chain
+
+The chain is the measuring instrument. It rests on a few design rules:
+
+- **The pitch is the only critical dimension.** Every link is 13 mm from pin to pin. From that alone the software works out the camera's angle and distance, and so the true scale ([below](#how-the-software-works)). A chain card (a QR code) or a typed pitch gives the software one chain's measured pitch.
+- **No labels.** Each pin carries the same white rim, printed on a black link. The software works out their order from geometry alone.
+- **Friction, not springs.** Each joint is a printed clip that grips the next link's pin and holds its angle. Anything elastic would spring back when the chain comes off the object.
+- **Round where it touches.** The sleeves and heads around each pin are what touch the object, so the contact point is the pin offset by a known radius.
+
+The snap-fit chain is one printed part per link, no hardware: a start link, 11 links and an end pin, 13 rims, about 18 cm long. The model files are in [`models/`](models/), free to print and remix ([license](#license)); [splinewire.com/print/](https://splinewire.com/print/) has them with a print guide and the calibration calculator. Design and numbers: [docs/snap-chain.md](docs/snap-chain.md).
+
+Two earlier designs, an assembled chain with O-rings and a print-in-place chain, both with a 10 mm pitch, are recorded in [docs/printed-chain.md](docs/printed-chain.md).
 
 ## Where the idea came from
 
@@ -26,97 +58,35 @@ It was also slow and manual. I had to put something of known size in the photo t
 So I set out to keep what worked and engineer out the friction:
 
 - **The wire became a chain** that holds its shape by friction instead of springing back.
-- **The chain is its own ruler.** Its links are exactly 10 mm, so nothing else has to go in the photo.
-- **Software does the scaling and tracing.** From photo to sketch is two clicks: Copy points, then Paste from Spline Wire.
+- **The chain is its own ruler.** Its links are all the same length, so nothing else has to go in the photo.
+- **Software does the scaling and tracing**, and puts the curve into the sketch.
 
 Writing that software (computer vision, perspective geometry, a web app, a CAD add-in) was a bigger stack than my programming background covers. I wanted to see how far I could get by directing an AI coding agent to build it, while I kept the problem, the design decisions and the hardware.
 
-## How you use it
-
-1. **Wrap.** Press the chain around the curve. Its joints are stiff enough to keep the shape.
-2. **Lift and lay flat.** Take it off and lay it on any table, dots up.
-3. **Photograph.** Open the website on the phone (scan the QR code on the computer's page to pair them) and take one photo, straight on or tilted. The phone measures it and sends only the curve to the computer's page; the photo stays on the phone, and there is no phone app to install.
-4. **Paste into CAD.** Click **Copy points** on the computer's page, then **Insert → Paste from Spline Wire** in Autodesk Fusion. The add-in drops the points and a fitted spline into the sketch you're editing, in millimetres. Where the object has a sharp corner (a step, a ledge) that the curve rounds off, click the point at the corner on the computer's page first: the curve gets a real corner there. DXF, SVG (1:1) and CSV files are there for other CAD tools or LLM integration.
-
-No ruler or reference card goes in the photo. The chain is its own scale.
-
-## The chain
-
-The chain is the measuring instrument, and the whole system rests on a few design rules:
-
-- **The pitch is the only critical dimension.** Every link is exactly 10 mm pin to pin. From that, the software works out the camera's angle and distance, and so the true scale (see [below](#how-the-software-works)).
-- **No labels.** The dots are identical 5 mm circles, chosen because they print cleanly with a 0.4 mm nozzle. The software works out their order from geometry alone.
-- **Friction, not springs.** The joints hold their pose by friction. Anything elastic springs back when the chain comes off the object and spoils the shape.
-- **Bike chain-shaped links** (8 mm wide, round ends centred on the pins), so the point where the object touches the chain is predictable.
-
-The chain in use now is the snap-fit chain: one printed part per link, no hardware ([docs/snap-chain.md](docs/snap-chain.md)). The two designs below came first. Both were generated by code; those generators were retired on 2026-11-18 and are in git history.
-
-### Assembled O-ring chain (PETG)
-
-![Exploded view of a two-joint test piece: outer links, inner link, screws, washers and O-rings](docs/img/oring-chain-exploded.png)
-
-Printed links, screwed together. Each joint uses an M3 countersunk screw, a 4 × 1.5 O-ring and a steel washer, about $0.05 of hardware.
-
-- **No play.** The O-ring presses the inner link's countersink onto the screw head's cone, which centres it whatever size the hole printed.
-- **No springback.** The joint turns on steel-on-plastic surfaces to avoid springback from compliant materials.
-- **A built-in stop at 74°.** It keeps the pins on either side of a joint at least 1.2 pitches apart, so the software never mistakes a neighbour's neighbour for the next pin.
-- **Easy to print.** Everything prints dots up on one bed, without supports, and one filament change. Each dot is a 0.4 mm window in the black top layer onto white below. Printable in a single color - just sharpie the top of the links to get your second color.
-
-### Print-in-place chain
-
-![Section through one print-in-place joint](docs/img/printed-chain-joint.svg)
-
-Draft design of a print-in-place chain, done by Opus 5.5. I judged it unlikely to work well and not worth the fiddling to fine tune at this point - I will revisit a print in place chain at a later date. 
-
-### The wire
-
-Going back to [where the idea started](#where-the-idea-came-from), I considered running copper wire through the chain to hold its shape, and rejected it on the numbers. Elastic springback of 0.1–0.2° per joint added up to 0.15–0.6 mm of error in simulation, and the wire would fatigue at tight bends.
-
-Design notes, fits and risks of both: [docs/printed-chain.md](docs/printed-chain.md).
-
 ## How the software works
 
-The software runs in four steps, each tested on its own:
+Four steps, each tested on its own:
 
-1. **Find the dots.** Classical computer vision (OpenCV) finds each dot's centre to about 0.1–0.2 pixels. It is built to cope with shadows, glare, wood grain, printed text and look-alike washers on the table.
-2. **Put them in order.** Starting from each dot in turn, the software walks one pitch at a time, turning as little as possible. The longest walk is the chain.
-3. **Remove the perspective.** All the pins lie on one plane, and each pair of neighbours is exactly one pitch apart. Thirteen pins give twelve equations for three unknowns, so the solution is well over-determined.
-4. **Offset to the contact edge.** The object touches the edge of the chain, not its pin line. Where the chain wraps around the object, the contact is near each link's middle. Where it's pressed into a hollow, the contact is at the pins. Users can easily swap the contact side in the phone UI or desktop UI.
-
-![Where the object touches the chain: link middles when wrapped around, pins when pressed into a hollow](docs/img/contact-offset.svg)
+1. **Find the pins.** Classical computer vision finds each rim's centre to about 0.1–0.2 pixels, through shadows, glare, wood grain, printed text and look-alike shapes on the table. No AI vision model: those locate points to several pixels at best.
+2. **Put them in order.** Starting from each pin in turn, the software walks one pitch at a time, turning as little as possible. The longest walk is the chain.
+3. **Remove the perspective.** All the pins lie on one plane, and neighbours are exactly one pitch apart. With the focal length from the photo's EXIF data, thirteen pins give twelve equations for three unknowns (the plane's tilt and distance), well over-determined.
+4. **Offset to the contact.** The object touches the round sleeves and heads, not the pin line: each curve point is its pin offset by their radius, toward the object. A tap on the phone, or a click on the computer's page, swaps the side.
 
 A cubic spline through the contact points is the measured curve.
 
-The app is a website: the phone page measures the photo in the browser, with a TypeScript port of the Python pipeline, and sends the curve to the paired computer's page through a small relay, end-to-end encrypted. If the detector misses a pin, you tap it in the photo: the click snaps to the dot underneath, and if there's no dot to snap to, the pin is placed to fit the chain's pitch.
+The app is a website. The phone page measures the photo in the browser, with a TypeScript port of the Python pipeline, and sends the curve to the paired computer through a small relay, end-to-end encrypted. If a pin is missed, tap it on the photo: the tap snaps to the rim underneath. Privacy: [splinewire.com/privacy/](https://splinewire.com/privacy/).
 
 More detail: [docs/architecture.md](docs/architecture.md).
 
-## Results so far
+## Results
 
-**First real photo** (printed test plaque, iPhone, indoors on a cluttered desk, camera tilted 25°):
-
-| Pins found | Worst pin error | RMS error | Look-alikes ignored |
-|---|---|---|---|
-| 13 / 13 | **0.098 mm** | 0.063 mm | 329 |
-
-The target is under 1 mm, so this passes about 10 times over, and it's close to the plaque's own print tolerance. One photo is not a test series: different angles, lighting, shapes and phones are next.
-
-**First photos of the real chain** (the 13-pin O-ring chain in PETG, iPhone, on a mousepad covered in printed dots):
-
-![The app with a photo of the real chain: the measured curve in millimetres on the left, the pins found on the photo on the right](docs/img/real-chain-app.jpg)
-<sub>Left: the measured curve (white) offset from the pin line (grey) to the edge that touched the object. Right: the 13 pins it found (green); red marks are look-alike dots in the mousepad pattern that it left out.</sub>
-
-Both photos found all 13 pins, among 580 and 534 look-alike dots. After the perspective is removed, every link should come out exactly 10 mm. In the photo above, taken at a 24.5° tilt, they came out within **0.122 mm RMS, 0.213 mm worst**. That one number includes the dot detection, the focal length and the printed chain's own pitch accuracy. It is a consistency check, not yet a comparison with a measured object. The phone upload stripped the photo's EXIF data, so the focal length came from the app's iPhone setting (24 mm). The website's in-page camera keeps it.
-
-Copy points, then Paste points, put the curve into a Fusion sketch as points with a fitted spline through them:
-
-![The measured curve pasted into an Autodesk Fusion sketch](docs/img/real-chain-fusion.png)
-
-**Simulated photos.** Before anything was printed, I built a photo simulator: realistic FDM print defects, nine table surfaces, clutter, lamp glare, shadows, defocus, hand shake, lens distortion, sensor noise and JPEG compression. Testing against it raised whole-chain detection from 77 to 155 of 167 photos, with a ring-shaped fiducial. The plain dot the chain now uses gets 143 of 167, the price of being easier to print. When the chain is found, the median worst-pin error is 0.023 mm. The remaining failures are one case: a lamp reflected in shiny filament. Easy to avoid in the real world.
+- **Real objects** (snap-fit chain, iPhone): sub-millimetre on a 60.4 mm cylinder, [above](#how-well-it-measures). Photo to curve in a Fusion sketch: under 5 s through the add-in's palette, about 10 s through Copy points and Paste from Spline Wire ([docs/open-items.md](docs/open-items.md)).
+- **Camera and detection alone** (rigid printed plaques with known pin positions, no chain): worst pin 0.12–0.24 mm with the plaque centred in the frame, at tilts up to 37° ([docs/real-world-tests.md](docs/real-world-tests.md), phase 1).
+- **Simulated photos.** Before anything was printed, I had a photo simulator built: FDM print defects, nine table surfaces, clutter, lamp glare, shadows, defocus, hand shake, lens distortion, sensor noise and JPEG compression. Every change to the detector is measured against it ([docs/cv-robustness.md](docs/cv-robustness.md), with a comparison of seven fiducial designs for a 0.4 mm nozzle).
 
 ![A grid of simulated phone photos under different tables, lighting and clutter](docs/img/environments.jpg)
 
-Details, and a comparison of seven fiducial designs for a 0.4 mm nozzle: [docs/cv-robustness.md](docs/cv-robustness.md).
+What's open, in risk order (Android and Mac checks among them): [docs/open-items.md](docs/open-items.md).
 
 ## My role and process
 
@@ -124,66 +94,45 @@ Details, and a comparison of seven fiducial designs for a 0.4 mm nozzle: [docs/c
 
 I came up with the idea, set the requirements (sub-millimetre accuracy, any curve, minimal clicks from object to CAD sketch), made the hardware decisions, and do the printing and physical testing. The project went through three big turns:
 
-- **Labels to no labels.** The first design (April 2026) gave each link a printed ring plus a 7-segment digit, so an AI vision model could read which link was which. Working through the accuracy showed the problem: AI vision models locate points to several pixels at best, which costs a millimetre or more on the curve. Classical computer vision is accurate to fractions of a pixel, so I restarted around unlabeled dots. The chain's own pitch then replaced the reference object.
-- **Simulate before printing.** Rather than print and photograph dozens of parts, I had a photo simulator built first. Every change to the detector was measured against 167 simulated photos with known answers. The same simulator settled the fiducial design: a plain 5 mm dot, the easiest to print reliably.
-- **Two chain designs.** The print-in-place chain came first, but it relies on thin, finely toleranced spring parts. PETG strings across print-in-place gaps. So I added an assembled design that uses cheap hardware for the precise parts, and that's the one I built first.
+- **Labels to no labels.** The first design (April 2026) gave each link a printed ring plus a 7-segment digit, so an AI vision model could read which link was which. Working through the accuracy showed the problem: AI vision models locate points to several pixels at best, which costs a millimetre or more on the curve. Classical computer vision is accurate to fractions of a pixel, so I restarted around unlabeled fiducials. The chain's own pitch then replaced the reference object.
+- **Simulate before printing.** Rather than print and photograph dozens of parts, I had a photo simulator built first. Every change to the detector was measured against simulated photos with known answers.
+- **Three chain designs.** A print-in-place chain came first, then an assembled one with O-rings and screws, and now a snap-fit chain I designed by hand in Fusion: one printed part per link, no hardware.
 
 Every decision, with the numbers behind it, is recorded in [docs/](docs/). [docs/open-items.md](docs/open-items.md) lists what's still open, and [docs/future-work.md](docs/future-work.md) what might come later.
 
 ## How it was built
 
-I directed the project. Opus 5.5 wrote the software, the simulator and the chain generators, working in cloud sessions on branches that I review and merge. My part was the problem, the requirements, the design calls and trade-offs, and all the physical work: printing, assembly, photos and measurement.
+I directed the project. Opus 5.5 wrote the software and the simulator, working in cloud sessions on branches that I review and merge. My part was the problem, the requirements, the design calls and trade-offs, and all the physical work: design, printing, assembly, photos and measurement.
 
-What made this work was a simulator with known answers. Every change could be checked by a number (pin error in millimetres, chains found out of 167) rather than by eye. The test suite has over 300 tests, most of them end to end on synthetic photos with known geometry. [CLAUDE.md](CLAUDE.md) is the project brief the agent works from.
+What made this work was a simulator with known answers. Every change could be checked by a number (pin error in millimetres, chains found) rather than by eye. Most tests run end to end on synthetic photos with known geometry. [CLAUDE.md](CLAUDE.md) is the project brief the agent works from.
 
-## Try it
+## For developers
 
-**Website:** open https://splinewire.com/ on the computer and scan its QR code with the phone. On the computer's page, **Fusion Add-in** has the add-in and the steps to install it.
-
-**From source** (any OS with Python 3.12 and [uv](https://docs.astral.sh/uv/)):
+Python 3.12 and [uv](https://docs.astral.sh/uv/) for the reference pipeline; Node for the website.
 
 ```bash
 uv sync
-uv run splinewire measure photo.jpg       # one photo of the snap-fit chain (the default) -> JSON, CSV, DXF, SVG;
-                                          # --chain data/chain.yaml for the O-ring chain
+uv run splinewire measure photo.jpg       # one photo of the snap-fit chain -> JSON, CSV, DXF, SVG
+uv run splinewire synth --shape pipe      # a synthetic photo with its truth -> out/synth/
 uv run pytest                             # tests (~2 min)
+cd web && npm install && npm test         # the website's unit tests
 ```
 
-**Print your own:** the snap-fit link is designed in Fusion; print [`models/3DP_Link_Ver_MF_deskew.step`](models/3DP_Link_Ver_MF_deskew.step) (free to print and remix, [CC BY-NC-SA 4.0](models/LICENSE)). Its parameters live in [data/chain-snap.yaml](data/chain-snap.yaml) ([docs/snap-chain.md](docs/snap-chain.md)). To check accuracy:
-
-```bash
-uv run splinewire test-plaque             # a flat test plaque with known geometry (STLs, PRINTING.txt, truth file)
-```
-
-## Status
-
-| | |
-|---|---|
-| ✅ | Detection, ordering, perspective removal and contact offset, validated on simulated photos |
-| ✅ | Website: measuring and pin editing on the phone, the curve relayed to the computer's page; DXF/SVG/CSV export |
-| ✅ | Fusion add-in, tested in Fusion: Copy points → Paste points lands the curve in the sketch in under 5 s |
-| ✅ | First real photo of the printed test plaque: 0.098 mm worst pin |
-| 🔄 | Real-photo accuracy with the snap-fit chain: early tests on the live site look good; a revised test series (including an object of known size) is being planned, figures to come |
-| ✅ | O-ring chain (13 pins) printed, assembled and photographed: all 13 pins found in both first photos, links within 0.12 mm RMS of the 10 mm pitch |
-| ✅ | First run with the real chain from photo to Fusion sketch |
-| 🔄 | End to end on a real object: the path works; still to check the curve against an object of known size, and the time (target under 30 s) |
-
-What's open, in risk order: [docs/open-items.md](docs/open-items.md).
-
-## Repository
+More commands (test plaques, gauges, scoring, the benchmark): [CLAUDE.md](CLAUDE.md). The website's code map, development server, end-to-end tests and deploy: [web/README.md](web/README.md).
 
 | Path | What's there |
 |---|---|
-| [`splinewire/`](splinewire/) | The pipeline (`detect` → `order` → `rectify` → `contact`), the photo simulator (`scene`) and the test plaque generator (`plaque`) |
+| [`splinewire/`](splinewire/) | The pipeline (`detect` → `order` → `rectify` → `contact`), the photo simulators and the test-part generators |
 | [`web/`](web/) | The website: phone and desktop pages, the TypeScript port of the pipeline, the relay |
-| [`fusion/SplineWire/`](fusion/SplineWire/) | The Fusion add-in (the Spline Wire palette, Paste from Spline Wire) |
-| [`data/chain-snap.yaml`](data/chain-snap.yaml) | The snap-fit chain's physical parameters: the default chain ([docs/snap-chain.md](docs/snap-chain.md)) |
-| [`data/chain.yaml`](data/chain.yaml) | The O-ring dot chain's (preset `oring`; the CAD generators and the benchmark use it) |
-| [`models/`](models/) | The snap-fit link's model files: the STEP to print, the reference STEP and its mesh (CC BY-NC-SA 4.0, [models/LICENSE](models/LICENSE)) |
+| [`fusion/SplineWire/`](fusion/SplineWire/) | The Fusion add-in: the palette paired with the phone, and Paste from Spline Wire |
+| [`data/`](data/) | Chain presets: [`chain-snap.yaml`](data/chain-snap.yaml) is the default; `chain.yaml` is the earlier O-ring chain, kept for the benchmark and tests |
+| [`models/`](models/) | The snap-fit link's model files |
 | [`tests/`](tests/) | pytest suite, end to end on synthetic photos |
 | [`experiments/`](experiments/) | Standalone studies: detection benchmark, fiducial designs, lens distortion, deskew accuracy |
-| [`docs/`](docs/) | [Architecture](docs/architecture.md) · [Detection robustness](docs/cv-robustness.md) · [Chain designs](docs/printed-chain.md) · [Fusion import](docs/fusion-import.md) · [Website build](docs/web-build.md) · [Chain card links](docs/chain-link.md) · [Open items](docs/open-items.md) · [Test plan](docs/real-world-tests.md) · [Future work](docs/future-work.md) |
+| [`docs/`](docs/) | [Architecture](docs/architecture.md) · [Snap-fit chain](docs/snap-chain.md) · [Detection robustness](docs/cv-robustness.md) · [Earlier chains](docs/printed-chain.md) · [Fusion import](docs/fusion-import.md) · [Website build](docs/web-build.md) · [Chain card links](docs/chain-link.md) · [Test plan](docs/real-world-tests.md) · [Open items](docs/open-items.md) · [Future work](docs/future-work.md) |
 
 ## License
 
-The software is open source under the [MIT license](LICENSE); the chain link's model files in [`models/`](models/) are free to print and remix under [CC BY-NC-SA 4.0](models/LICENSE), with an additional permission described there. Built on [OpenCV](https://opencv.org/), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/) and [Pillow](https://python-pillow.org/); the tests read the DXF back with [ezdxf](https://ezdxf.mozman.at/).
+The software is open source under the [MIT license](LICENSE). The chain link's model files in [`models/`](models/) are free to print and remix under [CC BY-NC-SA 4.0](models/LICENSE), with an additional permission to print and use them for your own work, including at a business; not to sell prints, kits or the files. The SplineWire name and logo are covered by the [trademark policy](TRADEMARKS.md).
+
+Built on [OpenCV](https://opencv.org/), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/) and [Pillow](https://python-pillow.org/); the tests read the DXF back with [ezdxf](https://ezdxf.mozman.at/).
