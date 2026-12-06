@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-Spline Wire has moved from a Windows program (`SplineWire.exe`, which served pages on the local network; retired 2026-11-18, D24) to a hosted website. This doc is the plan and the running record. The design of the measurement itself is unchanged and stays in [architecture.md](architecture.md).
+splinewire has moved from a Windows program (`SplineWire.exe`, which served pages on the local network; retired 2026-11-18, D24) to a hosted website. This doc is the plan and the running record. The design of the measurement itself is unchanged and stays in [architecture.md](architecture.md).
 
 ## Picking up where we left off
 

@@ -120,4 +120,4 @@ export function originAllowed(origin: string | null, allowed: readonly string[])
 
 /** The answer to anything that is not a room's WebSocket. */
 export const INFO_TEXT =
-  "Spline Wire relay. It passes sealed messages between a paired phone and computer and stores nothing.\n";
+  "splinewire relay. It passes sealed messages between a paired phone and computer and stores nothing.\n";

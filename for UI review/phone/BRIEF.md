@@ -1,4 +1,4 @@
-# Spline Wire phone page: sketch v1 redesign (McMaster + Teenage Engineering)
+# splinewire phone page: sketch v1 redesign (McMaster + Teenage Engineering)
 
 **Status: approved by m on 2026-11-24 (mockup v2).** Implement this. Ask m before changing anything the mockup or this brief doesn't cover.
 

@@ -13,7 +13,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getEl
 const FIELDS: Field[] = ["rims", "outside", "inside", "widths"];
 const input = (f: Field) => $<HTMLInputElement | HTMLTextAreaElement>(`c-${f}`);
 
-$("build").textContent = `Spline Wire ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;
+$("build").textContent = `splinewire ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;
 
 interface FileList { files: { file: string; bytes: number; what: string }[]; license: string }
 

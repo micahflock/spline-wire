@@ -226,7 +226,7 @@ Through the phone and desktop pages, not the test page:
 - A pipe of known outside diameter (calipers), measured three times: radius within 0.5 mm.
 - A molding profile, three times: the three curves compared with one another (no truth).
 - Timed: shutter to points on the desktop page (under 15 s), and to the curve in a Fusion sketch (under 30 s).
-- Fusion along the way: install the add-in with the desktop page's steps (O5), Paste from Spline Wire, and Insert DXF once (D19).
+- Fusion along the way: install the add-in with the desktop page's steps (O5), Paste from splinewire, and Insert DXF once (D19).
 
 ## Sessions (at most 16 photos each)
 

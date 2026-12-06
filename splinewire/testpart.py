@@ -39,7 +39,7 @@ def test_part_svg(pins_mm: np.ndarray, spec: ChainSpec, margin_mm: float = 12.0)
         '<path d="M 6 6 L 56 6" stroke="#000" stroke-width="0.5"/>',
         '<path d="M 6 4 L 6 8 M 56 4 L 56 8" stroke="#000" stroke-width="0.3"/>',
         '<text x="6" y="12" font-family="sans-serif" font-size="3">'
-        f'50 mm - print at 100% | spline-wire test part, pitch {spec.pitch_mm} mm</text>',
+        f'50 mm - print at 100% | splinewire test part, pitch {spec.pitch_mm} mm</text>',
         "</svg>",
     ]
     return "\n".join(parts) + "\n"

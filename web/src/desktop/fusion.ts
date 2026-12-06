@@ -1,7 +1,7 @@
 // The desktop page's ?fusion mode (docs/fusion-palette.md): the page inside the
-// Spline Wire add-in's palette in Fusion, where curves from the phone go
+// splinewire add-in's palette in Fusion, where curves from the phone go
 // straight into a sketch. This file is the bridge to the add-in and the
-// contract with it; fusion/SplineWire/palette.py is the other side. Change both
+// contract with it; fusion/splinewire/palette.py is the other side. Change both
 // together, and FUSION_PROTOCOL with them (tests/test_fusion_addin.py checks the
 // names agree).
 //
@@ -10,7 +10,7 @@
 //     "status" {v}                              -> {ok, v, addin, sketch: name | null}
 //     "insert" {v, id, photo, points_mm, corners?, how} -> {ok, queued: true}; for how "auto" with no
 //                                                  sketch being edited, {ok, queued: false, sketch: null}
-//     "paste" {v}                               -> {ok, queued: true}: the add-in's Paste from Spline Wire
+//     "paste" {v}                               -> {ok, queued: true}: the add-in's Paste from splinewire
 //                                                  on the clipboard (add-in 0.5.0 on, PASTE_ADDIN)
 //     refused                                   -> {ok: false, error: <a message for a person>}
 //   add-in -> page   palette.sendInfoToHTML("inserted", JSON) -> window.fusionJavaScriptHandler.handle
@@ -110,7 +110,7 @@ export class FusionBridge {
   async status(): Promise<FusionStatus> {
     const r = await this.call("status", {});
     if (r.v !== FUSION_PROTOCOL) {
-      throw new FusionError("The SplineWire add-in is older than this page: download it again from splinewire.com and restart Fusion.");
+      throw new FusionError("The splinewire add-in is older than this page: download it again from splinewire.com and restart Fusion.");
     }
     return { addin: typeof r.addin === "string" ? r.addin : "?", sketch: typeof r.sketch === "string" ? r.sketch : null };
   }
@@ -123,7 +123,7 @@ export class FusionBridge {
     return r.queued === true ? "queued" : "no-sketch";
   }
 
-  /** Paste points: the add-in runs Paste from Spline Wire on the clipboard (it shows its own errors). */
+  /** Paste points: the add-in runs Paste from splinewire on the clipboard (it shows its own errors). */
   async paste(): Promise<void> {
     await this.call("paste", {});
   }
@@ -159,8 +159,8 @@ export class FusionBridge {
     } catch {
       // reported below
     }
-    if (!isObject(reply)) throw new FusionError("Fusion gave no answer: is the SplineWire add-in running?");
-    if (reply.ok !== true) throw new FusionError(typeof reply.error === "string" ? reply.error : "The SplineWire add-in refused.");
+    if (!isObject(reply)) throw new FusionError("Fusion gave no answer: is the splinewire add-in running?");
+    if (reply.ok !== true) throw new FusionError(typeof reply.error === "string" ? reply.error : "The splinewire add-in refused.");
     return reply;
   }
 }

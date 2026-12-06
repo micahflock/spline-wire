@@ -1,4 +1,4 @@
-"""Clipboard reading and point parsing for the Spline Wire Fusion add-in.
+"""Clipboard reading and point parsing for the splinewire Fusion add-in.
 
 Pure Python with no Fusion imports, so it can be unit-tested outside Fusion.
 """
@@ -27,7 +27,7 @@ def parse_table(text: str) -> tuple[list[tuple[float, float]], list[int]]:
     semicolons or spaces. Other lines, like a header, are skipped. Units default
     to mm; a header mentioning cm or in (e.g. "x_cm", "X (in)", "inches")
     switches them. A third number is a z value and is ignored, unless the
-    header names that column "corner" (Spline Wire's Copy points with sharp
+    header names that column "corner" (splinewire's Copy points with sharp
     corners): then 1 marks a corner, where the curve breaks into two splines.
     """
     scale = 1.0
@@ -50,7 +50,7 @@ def parse_table(text: str) -> tuple[list[tuple[float, float]], list[int]]:
         points.append((values[0] * scale, values[1] * scale))
     if len(points) < 2:
         raise ValueError(
-            "The clipboard has no points. On the Spline Wire page, select a curve "
+            "The clipboard has no points. On the splinewire page, select a curve "
             "and click Copy points, then try again."
         )
     return points, [i for i in corners if 0 < i < len(points) - 1]
@@ -109,7 +109,7 @@ def _read_clipboard_windows() -> str:
         user32.CloseClipboard()
 
 
-# --- requests from the Spline Wire palette (palette.py) -------------------------------
+# --- requests from the splinewire palette (palette.py) -------------------------------
 # The palette runs JavaScript from the website, so what it sends is checked here before
 # anything touches the design: a fixed set of actions, JSON parsed (never evaluated), a size
 # cap, and every curve's points, id and name bounded. The contract is in
@@ -131,13 +131,13 @@ def parse_request(action, data) -> dict:
         raise ValueError(f"This add-in doesn't know the page's request {str(action)[:40]!r}: it is older "
                          "than the page. Download it again from splinewire.com, then restart Fusion.")
     if not isinstance(data, str) or len(data) > MAX_REQUEST_CHARS:
-        raise ValueError("The Spline Wire page sent too much data, or none.")
+        raise ValueError("The splinewire page sent too much data, or none.")
     try:
         msg = json.loads(data)
     except ValueError:
-        raise ValueError("The Spline Wire page sent something that isn't JSON.") from None
+        raise ValueError("The splinewire page sent something that isn't JSON.") from None
     if not isinstance(msg, dict) or msg.get("v") != PROTOCOL:
-        raise ValueError("The Spline Wire page and this add-in don't match: download the add-in "
+        raise ValueError("The splinewire page and this add-in don't match: download the add-in "
                          "again from splinewire.com, then restart Fusion.")
     return msg
 

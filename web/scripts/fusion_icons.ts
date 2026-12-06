@@ -1,7 +1,7 @@
-// The Fusion add-in's toolbar icons (fusion/SplineWire/resources/), drawn with
-// the pages' own chain art (src/drawing/chain-art.ts): the Spline Wire logo, a
+// The Fusion add-in's toolbar icons (fusion/splinewire/resources/), drawn with
+// the pages' own chain art (src/drawing/chain-art.ts): the splinewire logo, a
 // short bend of the snap-fit chain, on the button that opens the palette, and
-// a clipboard with a curve on it for Paste from Spline Wire. Fusion picks a file
+// a clipboard with a curve on it for Paste from splinewire. Fusion picks a file
 // by size and theme from a command's resource folder: 16x16, 32x32, 64x64,
 // each with @2x for high-DPI screens and -dark for the dark theme.
 //
@@ -16,7 +16,7 @@ import { chromium } from "@playwright/test";
 import { chainArt, type ChainLook } from "../src/drawing/chain-art";
 import type { Point } from "../src/core/types";
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "fusion", "SplineWire", "resources");
+const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "fusion", "splinewire", "resources");
 
 /** The snap-fit link (data/chain-snap.yaml), its rim drawn thicker than it is, so it reads at 16 px. */
 const LOOK: ChainLook = { pitch_mm: 13, half_width_mm: 4.39, fiducial: "ring", fiducial_mm: 8.79, ring_inner_mm: 4.6, contact: "round" };
@@ -50,7 +50,7 @@ function paste(t: Theme): string {
     + `</svg>`;
 }
 
-const ICONS: Record<string, (t: Theme) => string> = { SplineWire: logo, PasteFromSplineWire: paste };
+const ICONS: Record<string, (t: Theme) => string> = { splinewire: logo, "paste-from-splinewire": paste };
 
 const browser = await chromium.launch();
 const page = await browser.newPage();

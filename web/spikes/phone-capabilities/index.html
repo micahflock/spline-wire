@@ -866,7 +866,7 @@ function reportText() {
   R.notes = $("notes").value;
   R.updated = new Date().toISOString();
   const lines = [];
-  lines.push("SplineWire phone camera check: " + PAGE_VERSION);
+  lines.push("splinewire phone camera check: " + PAGE_VERSION);
   lines.push("Phone: " + (R.device_note || "(not typed in)"));
   lines.push("UA: " + R.environment.userAgent);
   lines.push(`Secure context: ${R.environment.secureContext}, screen ${R.environment.screen}, dpr ${R.environment.devicePixelRatio}`);

@@ -3,7 +3,7 @@
     npm run assets          # from web/: runs uv run python scripts/assets.py
 
 - data/chain*.yaml as one JSON file -> public/chains.json
-- fusion/SplineWire as a zip -> public/SplineWire-fusion-addin.zip
+- fusion/splinewire as a zip -> public/splinewire-fusion-addin.zip
 - the chain's model files and their license (models/) -> public/models/, with
   public/models/files.json listing them for the /print/ page
 
@@ -30,21 +30,21 @@ PUBLIC = WEB / "public"
 RETIRED = ["pyodide", "wheels", "core-manifest.json"]
 
 
-ADDIN_ZIP = "SplineWire-fusion-addin.zip"
+ADDIN_ZIP = "splinewire-fusion-addin.zip"
 
 
 def addin_zip(dest: Path) -> None:
-    """fusion/SplineWire as a zip with a SplineWire/ folder inside, for the
+    """fusion/splinewire as a zip with a splinewire/ folder inside, for the
     desktop page's download (decision O5). Fixed timestamps and order, so the
     same add-in gives the same bytes and a cached copy stays valid."""
     import zipfile
 
-    src = ROOT / "fusion" / "SplineWire"
+    src = ROOT / "fusion" / "splinewire"
     files = sorted(p for p in src.rglob("*")
                    if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
         for p in files:
-            info = zipfile.ZipInfo(f"SplineWire/{p.relative_to(src).as_posix()}", date_time=(2026, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo(f"splinewire/{p.relative_to(src).as_posix()}", date_time=(2026, 1, 1, 0, 0, 0))
             info.external_attr = 0o644 << 16
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, p.read_bytes())

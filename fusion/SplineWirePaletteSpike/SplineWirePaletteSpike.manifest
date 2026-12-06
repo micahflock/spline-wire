@@ -2,9 +2,9 @@
   "autodeskProduct": "Fusion",
   "type": "addin",
   "id": "71ac75cc-fe33-4890-8491-ccd803ab9d3e",
-  "author": "Spline Wire",
+  "author": "splinewire",
   "description": {
-    "": "Spline Wire palette spike: checks what a palette can do (docs/fusion-palette.md). A throwaway test, not the Spline Wire add-in."
+    "": "splinewire palette spike: checks what a palette can do (docs/fusion-palette.md). A throwaway test, not the splinewire add-in."
   },
   "version": "0.0.1",
   "runOnStartup": false,

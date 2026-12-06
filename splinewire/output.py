@@ -71,7 +71,7 @@ def fusion_csv_text(curve_points_mm: np.ndarray) -> str:
 def points_tsv(points_mm: np.ndarray) -> str:
     """Curve points as a tab-separated table in mm, for the clipboard.
 
-    Pastes into a spreadsheet as two columns, and the Spline Wire Fusion
+    Pastes into a spreadsheet as two columns, and the splinewire Fusion
     add-in's "Paste points" command reads it straight into a sketch.
     """
     rows = ["x_mm\ty_mm"] + [f"{x:.4f}\t{y:.4f}" for x, y in np.asarray(points_mm, dtype=float)]

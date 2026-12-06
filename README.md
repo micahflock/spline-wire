@@ -1,4 +1,4 @@
-# SplineWire
+# splinewire
 
 **Measure any curve with a 3D-printed chain and a phone photo, then put it into CAD.**
 
@@ -17,14 +17,14 @@
 
 Pipe bends, moldings, door handles, the inside of a hollow: curves like these are easy to touch and hard to measure. Calipers give one distance at a time. A profile gauge only works on shallow shapes and still has to be traced. A 3D scan is overkill for one curve, and none of these hands you geometry you can use in a CAD sketch.
 
-SplineWire gets from object to sketch in well under a minute: wrap a chain around the object, take a photo, and the curve is in your sketch.
+splinewire gets from object to sketch in well under a minute: wrap a chain around the object, take a photo, and the curve is in your sketch.
 
 ## How you use it
 
 1. **Wrap.** Press the chain around the curve. Its joints hold the shape.
 2. **Lift and lay flat.** Take it off and lay it on a table, white rims up.
 3. **Photograph.** Open [splinewire.com](https://splinewire.com) on the computer and scan its pairing code with the phone, once. Then take the photo on the phone. The phone measures it in the browser and sends only the curve to the computer; the photo stays on the phone. There is no app to install.
-4. **Into CAD.** With the Autodesk Fusion add-in's palette open, the curve lands in the sketch you're editing, as points and a fitted spline in millimetres: under 5 seconds from photo to sketch. Without it, **Copy points** on the computer's page and **Insert → Paste from Spline Wire** in Fusion, or download DXF, SVG (1:1) or CSV for any other CAD tool.
+4. **Into CAD.** With the Autodesk Fusion add-in's palette open, the curve lands in the sketch you're editing, as points and a fitted spline in millimetres: under 5 seconds from photo to sketch. Without it, **Copy points** on the computer's page and **Insert → Paste from splinewire** in Fusion, or download DXF, SVG (1:1) or CSV for any other CAD tool.
 
 No ruler or reference card goes in the photo: the chain is its own scale. Where the object has a sharp corner (a step, a ledge) that the chain rounds off, click the point at the corner on the computer's page and the curve gets a real corner there.
 
@@ -80,7 +80,7 @@ More detail: [docs/architecture.md](docs/architecture.md).
 
 ## Results
 
-- **Real objects** (snap-fit chain, iPhone): sub-millimetre on a 60.4 mm cylinder, [above](#how-well-it-measures). Photo to curve in a Fusion sketch: under 5 s through the add-in's palette, about 10 s through Copy points and Paste from Spline Wire ([docs/open-items.md](docs/open-items.md)).
+- **Real objects** (snap-fit chain, iPhone): sub-millimetre on a 60.4 mm cylinder, [above](#how-well-it-measures). Photo to curve in a Fusion sketch: under 5 s through the add-in's palette, about 10 s through Copy points and Paste from splinewire ([docs/open-items.md](docs/open-items.md)).
 - **Camera and detection alone** (rigid printed plaques with known pin positions, no chain): worst pin 0.12–0.24 mm with the plaque centred in the frame, at tilts up to 37° ([docs/real-world-tests.md](docs/real-world-tests.md), phase 1).
 - **Simulated photos.** Before anything was printed, I had a photo simulator built: FDM print defects, nine table surfaces, clutter, lamp glare, shadows, defocus, hand shake, lens distortion, sensor noise and JPEG compression. Every change to the detector is measured against it ([docs/cv-robustness.md](docs/cv-robustness.md), with a comparison of seven fiducial designs for a 0.4 mm nozzle).
 
@@ -124,7 +124,7 @@ More commands (test plaques, gauges, scoring, the benchmark): [CLAUDE.md](CLAUDE
 |---|---|
 | [`splinewire/`](splinewire/) | The pipeline (`detect` → `order` → `rectify` → `contact`), the photo simulators and the test-part generators |
 | [`web/`](web/) | The website: phone and desktop pages, the TypeScript port of the pipeline, the relay |
-| [`fusion/SplineWire/`](fusion/SplineWire/) | The Fusion add-in: the palette paired with the phone, and Paste from Spline Wire |
+| [`fusion/splinewire/`](fusion/splinewire/) | The Fusion add-in: the palette paired with the phone, and Paste from splinewire |
 | [`data/`](data/) | Chain presets: [`chain-snap.yaml`](data/chain-snap.yaml) is the default; `chain.yaml` is the earlier O-ring chain, kept for the benchmark and tests |
 | [`models/`](models/) | The snap-fit link's model files |
 | [`tests/`](tests/) | pytest suite, end to end on synthetic photos |
@@ -133,6 +133,6 @@ More commands (test plaques, gauges, scoring, the benchmark): [CLAUDE.md](CLAUDE
 
 ## License
 
-The software is open source under the [MIT license](LICENSE). The chain link's model files in [`models/`](models/) are free to print and remix under [CC BY-NC-SA 4.0](models/LICENSE), with an additional permission to print and use them for your own work, including at a business; not to sell prints, kits or the files. The SplineWire name and logo are covered by the [trademark policy](TRADEMARKS.md).
+The software is open source under the [MIT license](LICENSE). The chain link's model files in [`models/`](models/) are free to print and remix under [CC BY-NC-SA 4.0](models/LICENSE), with an additional permission to print and use them for your own work, including at a business; not to sell prints, kits or the files. The splinewire name and logo are covered by the [trademark policy](TRADEMARKS.md).
 
 Built on [OpenCV](https://opencv.org/), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/) and [Pillow](https://python-pillow.org/); the tests read the DXF back with [ezdxf](https://ezdxf.mozman.at/).

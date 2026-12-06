@@ -1,9 +1,9 @@
-"""Where Spline Wire's buttons go in Fusion's toolbar.
+"""Where splinewire's buttons go in Fusion's toolbar.
 
-- A Spline Wire panel on the Design workspace's Solid tab, and another on its Sketch tab (the one
-  shown while a sketch is being edited), each with the Spline Wire logo on the toolbar: it shows or
-  hides the palette (palette.py). The panel's dropdown also holds Paste from Spline Wire.
-- Paste from Spline Wire in the Insert menu (the Solid tab's Insert panel), not on the toolbar.
+- A splinewire panel on the Design workspace's Solid tab, and another on its Sketch tab (the one
+  shown while a sketch is being edited), each with the splinewire logo on the toolbar: it shows or
+  hides the palette (palette.py). The panel's dropdown also holds Paste from splinewire.
+- Paste from splinewire in the Insert menu (the Solid tab's Insert panel), not on the toolbar.
 
 If the Solid and Sketch tabs cannot be found (another Fusion than the one this was written
 for), the logo goes on the sketch and solid Create panels instead, so it is somewhere.
@@ -12,7 +12,7 @@ import os
 
 RESOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources")
 WORKSPACE = "FusionSolidEnvironment"
-PANEL_NAME = "Spline Wire"
+PANEL_NAME = "splinewire"
 TABS = {"SolidTab": "SplineWireSolidPanel", "SketchTab": "SplineWireSketchPanel"}
 INSERT_PANELS = ["InsertPanel"]
 FALLBACK_PANELS = ["SolidCreatePanel", "SketchCreatePanel"]
@@ -43,7 +43,7 @@ def _add(panel, cmd_def, promoted):
 
 
 def add(ui, show, paste):
-    """Put `show` (the logo, opening the palette) and `paste` (Paste from Spline Wire) where they go."""
+    """Put `show` (the logo, opening the palette) and `paste` (Paste from splinewire) where they go."""
     tabs = _tabs(ui)
     for tab, panel_id in tabs:
         panel = tab.toolbarPanels.itemById(panel_id) or tab.toolbarPanels.add(panel_id, PANEL_NAME)
@@ -61,7 +61,7 @@ def add(ui, show, paste):
 
 
 def remove(ui, *cmd_ids):
-    """Take the commands `cmd_ids` off every panel they were put on, and the Spline Wire panels away."""
+    """Take the commands `cmd_ids` off every panel they were put on, and the splinewire panels away."""
     for tab, panel_id in _tabs(ui):
         panel = tab.toolbarPanels.itemById(panel_id)
         if panel:

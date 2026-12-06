@@ -52,7 +52,7 @@ export function fusionCsvText(points: readonly Vec2[]): string {
   return points.map(([x, y]) => `${fixed(x / 10, 5)},${fixed(y / 10, 5)},0`).join("\n") + "\n";
 }
 
-/** output.points_tsv: the clipboard table the Fusion add-in's Paste from Spline Wire reads. */
+/** output.points_tsv: the clipboard table the Fusion add-in's Paste from splinewire reads. */
 export function pointsTsv(points: readonly Vec2[]): string {
   return ["x_mm\ty_mm", ...points.map(([x, y]) => `${fixed(x, 4)}\t${fixed(y, 4)}`)].join("\n") + "\n";
 }

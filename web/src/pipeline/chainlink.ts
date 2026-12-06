@@ -116,8 +116,8 @@ function number(field: string, what: string, text: string): number {
 
 function nominal(presets: PresetNumbers, base: string) {
   if (!Object.hasOwn(presets, base)) {
-    throw new ChainLinkError("unknown_preset", `Spline Wire has no chain preset named "${base}" `
-      + `(there are ${Object.keys(presets).join(", ")}): if the card is new, reload the page to update Spline Wire.`);
+    throw new ChainLinkError("unknown_preset", `splinewire has no chain preset named "${base}" `
+      + `(there are ${Object.keys(presets).join(", ")}): if the card is new, reload the page to update splinewire.`);
   }
   return presets[base]!;
 }
@@ -217,7 +217,7 @@ export function parseLink(text: string, presets: PresetNumbers): ChainLink {
   }
   const version = Number(first);
   if (version > VERSION) {
-    throw new ChainLinkError("version", `This chain card was made for a newer version of Spline Wire (link version ${first.replace(/^0+/, "")}): reload the page to update it.`);
+    throw new ChainLinkError("version", `This chain card was made for a newer version of splinewire (link version ${first.replace(/^0+/, "")}): reload the page to update it.`);
   }
   if (first !== String(VERSION)) {
     throw new ChainLinkError("damaged", `This chain card's link is damaged (version ${first}): ${RETRY}.`);
@@ -244,7 +244,7 @@ export function parseLink(text: string, presets: PresetNumbers): ChainLink {
   }
   const unknown = [...given.keys()].filter((n) => !FIELDS.includes(n));
   if (unknown.length) {
-    throw new ChainLinkError("unknown_field", "This chain card's link has a field this version of Spline Wire "
+    throw new ChainLinkError("unknown_field", "This chain card's link has a field this version of splinewire "
       + `does not know (${unknown[0]}=${given.get(unknown[0]!)}): reload the page to update it, or type the pitch in Settings.`);
   }
   const base = given.get("base"), p = given.get("p");

@@ -1,0 +1,13 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "addin",
+  "id": "289dec98-32c8-4a36-8bde-fca909fd50eb",
+  "author": "splinewire",
+  "description": {
+    "": "Puts curves measured with a splinewire chain into your sketch. The splinewire logo on the Solid and Sketch toolbars pairs with your phone; Insert > Paste from splinewire pastes points copied on splinewire.com."
+  },
+  "version": "0.5.2",
+  "runOnStartup": true,
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}

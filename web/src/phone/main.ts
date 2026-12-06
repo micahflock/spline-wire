@@ -515,7 +515,7 @@ function engineLost(): void {
 }
 
 function footer(extra = ""): void {
-  $("build").textContent = [`Spline Wire ${import.meta.env.APP_VERSION}`, `build ${import.meta.env.BUILD_ID}`, extra].filter(Boolean).join(" · ");
+  $("build").textContent = [`splinewire ${import.meta.env.APP_VERSION}`, `build ${import.meta.env.BUILD_ID}`, extra].filter(Boolean).join(" · ");
 }
 
 /** The site no longer has a service worker (it kept Pyodide's 40 MB on the phone; D29).
@@ -1168,7 +1168,7 @@ $("copy").onclick = async () => {
   if (!doc?.ok || !doc.curve) return;
   try {
     await copyText(pointsTsv(doc.curve.points));
-    toast(`Copied ${doc.curve.points.length} points. In Fusion: Insert → Paste from Spline Wire.`);
+    toast(`Copied ${doc.curve.points.length} points. In Fusion: Insert → Paste from splinewire.`);
   } catch (e) {
     toast(`Couldn't copy: ${(e as Error).message}`);
   }
@@ -1410,7 +1410,7 @@ function renderPairing(): void {
   if (!secret) {
     lamp.className = "lamp";
     chip.textContent = "Not paired · tap to pair a computer";
-    text.textContent = "Not paired. To send curves to a computer, open the Spline Wire site on the computer and point Scan (or the phone's Camera app) at the code it shows. Pairing is done once per phone. Copy points, Share and the downloads work without it.";
+    text.textContent = "Not paired. To send curves to a computer, open the splinewire site on the computer and point Scan (or the phone's Camera app) at the code it shows. Pairing is done once per phone. Copy points, Share and the downloads work without it.";
   } else if (!relayUrl) {
     lamp.className = "lamp bad";
     chip.textContent = "No relay";

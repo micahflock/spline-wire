@@ -1,8 +1,8 @@
-"""Putting a curve into a sketch: shared by Paste from Spline Wire (SplineWire.py) and the palette (palette.py)."""
+"""Putting a curve into a sketch: shared by Paste from splinewire (splinewire.py) and the palette (palette.py)."""
 import adsk.core
 import adsk.fusion
 
-SKETCH_NAME = "Spline Wire"
+SKETCH_NAME = "splinewire"
 
 
 def design_of(app):
