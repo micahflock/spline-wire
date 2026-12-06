@@ -28,6 +28,7 @@ import { COACH, Coach } from "./coach";
 import { makeReading } from "./reading";
 import { RegionTracker, type Region } from "./region";
 import type { Blob, CoachState, FrameReading, GrayFrame, Point } from "./types";
+import { WorkSizer, type WorkSize } from "./work-size";
 
 export interface OverlayView {
   state: CoachState;
@@ -51,6 +52,10 @@ export interface OverlayOptions {
    * one is done). For when each costs more than the phone should spend, such
    * as estimating the focal length (400-640 ms). */
   minIntervalMs?: () => number;
+  /** How finely the regions are drawn (work-size.ts; debug mode's Settings,
+   * Work size): "standard" (the default) as measured, smaller for a slow phone,
+   * or "auto". */
+  workSize?: WorkSize;
 }
 
 /** What the loop has done, for the page's diagnostics and the performance test. */
@@ -72,6 +77,10 @@ export class OverlaySession {
   private chain: Point[] = [];
   private lastStart = -Infinity;
   private readonly regions: RegionTracker;
+  /** The work size in use (work-size.ts): its text goes on the camera view's info line. */
+  readonly work: WorkSizer;
+  /** The kind of the last region asked for: Auto counts only tracked frames. */
+  private lastKind: Region["kind"] | null = null;
   readonly stats: OverlayStats = { frames: 0, analysed: 0, blobMs: 0, lastAnalyseMs: 0 };
 
   /** The chain's fiducial (a dot or a ring): what the frames are searched for,
@@ -82,12 +91,16 @@ export class OverlaySession {
 
   constructor(private readonly o: OverlayOptions) {
     this.regions = new RegionTracker(this.shape, o.chain.n_pins);
+    this.work = new WorkSizer(o.workSize);
   }
 
   /** The part of the next video frame to draw, and its work size (region.ts):
    * round the chain while it is tracked, else the whole frame or a quarter of it. */
   region(videoWidth: number, videoHeight: number): Region {
-    return this.regions.next(videoWidth, videoHeight);
+    this.regions.workScale = this.work.scale;
+    const r = this.regions.next(videoWidth, videoHeight);
+    this.lastKind = r.kind;
+    return r;
   }
 
   /** True while the chain is tracked (the regions are drawn round it). */
@@ -115,6 +128,7 @@ export class OverlaySession {
   found(all: Blob[], videoWidth: number, videoHeight: number, t: number, blobMs = 0): void {
     const blobs = withoutFaint(all, this.o.chain.n_pins);
     this.regions.observe(blobs);
+    this.work.observe(blobMs, this.lastKind === "track");
     this.stats.blobMs += blobMs;
     this.stats.frames++;
     this.o.show({ state: this.coach.current, chain: this.chain, blobs });

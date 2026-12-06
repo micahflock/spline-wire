@@ -3,8 +3,8 @@ import type { ChainSpec } from "../core/types";
 import { MemoryStore } from "../relay/store";
 import { learn } from "./lenses";
 import {
-  DEFAULT_SETTINGS, chainLabel, chainSpec, debugFromQuery, debugLeftovers, defaultPins, loadSettings, parseFocal, parsePins, presetKey,
-  saveSettings,
+  DEFAULT_SETTINGS, chainLabel, chainSpec, debugFromQuery, debugLeftovers, defaultPins, liveWorkSize, loadSettings, parseFocal, parsePins,
+  presetKey, saveSettings,
 } from "./settings";
 
 const chains: Record<string, ChainSpec> = {
@@ -53,6 +53,28 @@ describe("settings", () => {
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, liveView: "color" }, chains)).toEqual([]);  // colour is a setting for everyone
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, channel: "b" }, chains)).toEqual(["blue channel"]);
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, focalOverride35: 25, channel: "r" }, chains)).toEqual(["focal override 25 mm", "red channel"]);
+  });
+
+  it("keep the live view's work size, used only in debug mode (standard unless chosen there)", () => {
+    const store = new MemoryStore();
+    expect(DEFAULT_SETTINGS.liveWork).toBe("standard");
+    expect(loadSettings(store).liveWork).toBe("standard");
+    expect(liveWorkSize(DEFAULT_SETTINGS)).toBe("standard");
+    expect(liveWorkSize({ ...DEFAULT_SETTINGS, debug: true })).toBe("standard");
+    for (const liveWork of ["small", "smaller", "auto"] as const) {
+      saveSettings(store, { ...DEFAULT_SETTINGS, debug: true, liveWork });
+      expect(loadSettings(store).liveWork).toBe(liveWork);
+      expect(liveWorkSize(loadSettings(store))).toBe(liveWork);
+      // Debug mode left: kept for next time, but the live view reads at the standard size, and no note names it.
+      saveSettings(store, { ...DEFAULT_SETTINGS, debug: false, liveWork });
+      expect(loadSettings(store).liveWork).toBe(liveWork);
+      expect(liveWorkSize(loadSettings(store))).toBe("standard");
+      expect(debugLeftovers(loadSettings(store), chains)).toEqual([]);
+    }
+    for (const odd of ["tiny", 0.5, null, true]) {
+      store.set("phone-settings", JSON.stringify({ debug: true, liveWork: odd }));
+      expect(loadSettings(store).liveWork).toBe("standard");
+    }
   });
 
   it("keep the colour channel detection reads (gray unless chosen; anything else is gray)", () => {

@@ -48,6 +48,7 @@ import {
   parseFocal, parsePins, presetKey, saveSettings, settingsChainLabel, useChain,
   CHANNEL_TEXT, type GrayChannel, type Settings, type Shade,
 } from "./settings";
+import { WORK_SIZES, isWorkSize } from "../overlay/work-size";
 import { HELL_COLORS, HELL_PINS, applyHell, isHellColor, withHell, type HellColor } from "./hell";
 import {
   ENGINE_STAGE, errorAdvice, errorTitle, failureText, focalStatus, measurementRows, photoFocalText, readNote, readWarning, spaceText,
@@ -1572,6 +1573,7 @@ function renderSettings(): void {
   $("s-channel-row").hidden = !settings.debug;
   $<HTMLSelectElement>("s-channel").value = settings.channel;
   $<HTMLSelectElement>("s-live").value = settings.liveSize;
+  $<HTMLSelectElement>("s-work").value = settings.liveWork;
   // The chain-only view is for debugging; one chosen there stays shown, so the menu tells the truth.
   $("s-view-chain").hidden = !settings.debug && !settings.hell && settings.liveView !== "chain";
   $<HTMLSelectElement>("s-view").value = settings.liveView;
@@ -1723,6 +1725,14 @@ $<HTMLSelectElement>("s-live").onchange = (e) => {
   setSettings({ ...settings, liveSize, fullStreamCameras: [] });
   toast(liveSize === "fast" ? "The live camera reads a smaller picture once the focal length is known: faster, for close-up shots."
     : "The live camera reads the full picture: slower, but reaches a chain farther away.");
+};
+$<HTMLSelectElement>("s-work").onchange = (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  const liveWork = isWorkSize(v) ? v : "standard";
+  setSettings({ ...settings, liveWork });
+  toast(liveWork === "standard" ? "The live view reads its regions at the standard size."
+    : liveWork === "auto" ? "The live view reads smaller regions if its detector is slow on this phone (the camera's info line says which)."
+      : `The live view reads its regions at ×${WORK_SIZES[liveWork]} the standard size: faster, but reaches less far.`);
 };
 $<HTMLSelectElement>("s-view").onchange = (e) => {
   const v = (e.target as HTMLSelectElement).value;

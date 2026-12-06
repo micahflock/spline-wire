@@ -93,9 +93,21 @@ export class RegionTracker {
   private scan = 0;
   private size = { width: 0, height: 0 };
   private readonly kind: "ring" | "dot";
+  /** The tracked rims' size (REGIONS.target) and the scan's (fullLongSide,
+   * tileLongSide) times this: 1 as measured, less for a slow phone
+   * (work-size.ts). Not the finest scale: a chain whose rims are already under
+   * the target at it (far off, or a small stream) is drawn as finely as before.
+   * Measured for the snap-fit chain's rims: the dot chain's (dots found from
+   * ~10 px, drawn at 12) ignores it. */
+  workScale = 1;
 
   constructor(shape: Shape, private readonly nPins: number) {
     this.kind = shape.inner > 0 ? "ring" : "dot";
+  }
+
+  /** workScale, for the chain's fiducial. */
+  private get k(): number {
+    return this.kind === "ring" ? this.workScale : 1;
   }
 
   /** True while a chain is being tracked. */
@@ -120,7 +132,7 @@ export class RegionTracker {
     const { ref, coarsest } = this.scales(videoWidth, videoHeight);
     if (step === 0) return region(0, 0, videoWidth, videoHeight, coarsest, ref, videoWidth, videoHeight, "full");
     const t = REGIONS.tile, i = (step - 1) % 2, j = (step - 1) >> 1;
-    const tile = Math.max(1, Math.max(videoWidth, videoHeight) / REGIONS.tileLongSide[this.kind]);
+    const tile = Math.max(1, Math.max(videoWidth, videoHeight) / (REGIONS.tileLongSide[this.kind] * this.k));
     return region(i * (1 - t) * videoWidth, j * (1 - t) * videoHeight, t * videoWidth, t * videoHeight,
       tile, ref, videoWidth, videoHeight, "tile");
   }
@@ -195,7 +207,7 @@ export class RegionTracker {
     const long = Math.max(vw, vh);
     return {
       ref: Math.max(1, long / (this.kind === "ring" ? WORK_LONG_SIDE_RINGS : WORK_LONG_SIDE)),
-      coarsest: Math.max(1, long / REGIONS.fullLongSide[this.kind]),
+      coarsest: Math.max(1, long / (REGIONS.fullLongSide[this.kind] * this.k)),
       finest: Math.max(1, long / REGIONS.finestLongSide),
     };
   }
@@ -203,7 +215,7 @@ export class RegionTracker {
   private tracked(vw: number, vh: number): Region {
     const { ref, coarsest, finest } = this.scales(vw, vh);
     // The scale that draws a fiducial `target` work pixels across, kept unless it moved by more than the hysteresis.
-    const want = clamp(this.diameter / REGIONS.target[this.kind], finest, coarsest);
+    const want = clamp(this.diameter / (REGIONS.target[this.kind] * this.k), finest, coarsest);
     if (!(this.scale > 0) || want > this.scale * REGIONS.hysteresis || want < this.scale / REGIONS.hysteresis) this.scale = want;
     // Where the pins will be if they move as they did over the last frame.
     const [vx, vy] = this.velocity;

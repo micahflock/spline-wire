@@ -11,7 +11,7 @@
 //
 // Settings for testing, not for using the page, are shown only in debug mode
 // (`?debug`, remembered until Leave debug mode): the colour channel detection reads, the live stream's size, the focal override and the
-// chain-only live view.
+// chain-only live view. The live view's work size too, which applies only in debug mode (liveWorkSize).
 
 import type { CameraInfo } from "../camera/choose";
 import type { ChainLink } from "../pipeline/chainlink";
@@ -24,6 +24,7 @@ import { readJson, type KeyValueStore } from "../relay/store";
 import { KEEP_PHOTOS } from "./photos";
 import type { CameraMemory, LensMemory, LensState } from "./lenses";
 import { isHellColor, type HellColor } from "./hell";
+import { isWorkSize, type WorkSize } from "../overlay/work-size";
 
 export interface Settings extends LensState {
   /** Key of the chain preset in chains.json. */
@@ -52,6 +53,9 @@ export interface Settings extends LensState {
   /** The live camera's stream: "fast" (1440×1920 once the camera's focal length
    * is known, camera/stream.ts) or always the "full" sensor. */
   liveSize: "fast" | "full";
+  /** How finely the live view's regions are drawn (overlay/work-size.ts), for a slow
+   * phone: debug mode only, kept but not used outside it (liveWorkSize). */
+  liveWork: WorkSize;
   /** Cameras (by label) whose takePhoto still came back small with the fast stream: full size for them. */
   fullStreamCameras: string[];
   /** What the live camera shows under the chain it finds: the video in colour, the video
@@ -86,6 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shade: "light",
   channel: "luma",
   liveSize: "fast",
+  liveWork: "standard",
   fullStreamCameras: [],
   liveView: "grey",
   keepPhotos: KEEP_PHOTOS,
@@ -132,6 +137,7 @@ export function loadSettings(store: KeyValueStore): Settings {
   if (raw.shade === "dark") s.shade = "dark";
   if (isChannel(raw.channel)) s.channel = raw.channel;
   if (raw.liveSize === "full") s.liveSize = "full";
+  if (isWorkSize(raw.liveWork)) s.liveWork = raw.liveWork;
   // Builds 31-32 kept `liveShows` ("video" or "chain"), saved whether chosen or not:
   // only a "chain" was chosen, so "video" takes the new default.
   if (LIVE_VIEWS.includes(raw.liveView as LiveView)) s.liveView = raw.liveView as LiveView;
@@ -164,6 +170,14 @@ export function debugLeftovers(s: Settings, chains: Record<string, ChainSpec>): 
   if (s.liveView === "chain" && !s.hell) out.push("chain-only live view");   // HELL MODE's own view
   if (s.channel !== "luma") out.push(`${CHANNEL_TEXT[s.channel].toLowerCase()} channel`);
   return out;
+}
+
+/** The live view's work size: the one chosen in debug mode, else the standard
+ * one. Unlike the settings in debugLeftovers it does not apply outside debug
+ * mode: it is for comparing speeds on a slow phone, and a smaller size reaches
+ * less far, which someone outside debug mode could not tell. */
+export function liveWorkSize(s: Settings): WorkSize {
+  return s.debug ? s.liveWork : "standard";
 }
 
 /** A focal length typed by the person: a number in range, empty for none, or "invalid". */
