@@ -51,7 +51,7 @@ import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, esc, plural, readNote, readWarning } f
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-const APP = `SplineWire ${import.meta.env.APP_VERSION}`;
+const APP = `splinewire ${import.meta.env.APP_VERSION}`;
 const BUILD = import.meta.env.BUILD_ID;
 // This page is the site's root (index.html); the phone page is phone/ under it.
 /** Under the drawing: how to mark a corner (corners.ts). */
@@ -83,7 +83,7 @@ function addinHelp(): string {
     `Press <kbd>Win</kbd>+<kbd>R</kbd>, paste ${folder} and press <b>Enter</b> to open Fusion's add-ins folder.`,
     `Double-click the downloaded zip to open it, and drag the <b>SplineWire</b> folder inside it into the add-ins folder.`,
   ];
-  steps.push(`Restart Fusion. The SplineWire icon is on the <b>Solid</b> and <b>Sketch</b> toolbars: select it to pair directly with your phone. Or use <b>Insert</b> → <b>Paste from Spline Wire</b> to put in the points copied from this page.`);
+  steps.push(`Restart Fusion. The splinewire icon is on the <b>Solid</b> and <b>Sketch</b> toolbars: select it to pair directly with your phone. Or use <b>Insert</b> → <b>Paste from splinewire</b> to put in the points copied from this page.`);
   return `<details class="addin"${addinOpen ? " open" : ""}><summary>Fusion Add-in</summary>
   <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
   <p>Folder not found? Your Fusion may name it <code>${esc(other)}</code>. Fusion shows its folder in <b>Preferences</b> → <b>General</b> → <b>API</b>.</p>
@@ -123,7 +123,7 @@ const persistent = storageWorks();
 const store: KeyValueStore = persistent ? new LocalStore(PREFIX) : new MemoryStore();
 const relayUrl = relayAddress(pageRelaySetting());
 const selection = new Selection();
-const unseen = new UnseenTitle("SplineWire");
+const unseen = new UnseenTitle("splinewire");
 
 let secret = desktopSecret(store);
 let link: RelayLink | null = null;
@@ -478,7 +478,7 @@ function toggleStar(): void {
 async function startFusion(): Promise<void> {
   const send = await waitForSend(window as { adsk?: { fusionSendData?: unknown } }, 5000);
   if (!send) {
-    fusionProblem = "This page belongs in Fusion's SplineWire palette. Open it there: the SplineWire logo on the Solid or Sketch toolbar.";
+    fusionProblem = "This page belongs in Fusion's splinewire palette. Open it there: the splinewire logo on the Solid or Sketch toolbar.";
     renderFusion();
     return;
   }
@@ -826,7 +826,7 @@ function welcomeHtml(): string {
       <ol><li>Scan this code with the phone's Camera app and open the page.</li>
         <li>Open a sketch here, and photograph the chain on the phone.</li>
         <li>The curve goes into the sketch as one undo step.</li></ol>
-      <p class="then">Done once per phone. A phone pairs with one place at a time: pairing it here unpairs it from the SplineWire website on your computer.</p>
+      <p class="then">Done once per phone. A phone pairs with one place at a time: pairing it here unpairs it from the splinewire website on your computer.</p>
       <div class="url" data-pair-link>${esc(link)}</div>
     </div>
   </section>`;
@@ -836,7 +836,7 @@ function welcomeHtml(): string {
     <div><h2 id="welcome-title">Pair your phone</h2>
       <ol><li>Scan this code with the phone's Camera app and open the page.</li>
         <li>Photograph the chain with the phone. It measures the curve and sends it here.</li>
-        <li><b>Copy points</b>, then in Fusion: <b>Insert</b> → <b>Paste from Spline Wire</b>.</li></ol>
+        <li><b>Copy points</b>, then in Fusion: <b>Insert</b> → <b>Paste from splinewire</b>.</li></ol>
       <p class="then">Done once per phone. The phone and this computer need not be on the same network.</p>
       <div class="url" data-pair-link>${esc(link)}</div>
       <button type="button" class="btn small" data-act="copy-link">Copy link</button>
@@ -962,7 +962,7 @@ function curveHtml(c: Curve): string {
     </div>
     ${FUSION ? fusionOutHtml(c) : `<div class="out">
       <button type="button" class="copy" data-act="copy"><span>Copy points</span><kbd>${IS_MAC ? "⌘ C" : "Ctrl C"}</kbd></button>
-      <div class="then">then in Fusion: <b>Insert</b> → <b>Paste from Spline Wire</b></div>
+      <div class="then">then in Fusion: <b>Insert</b> → <b>Paste from splinewire</b></div>
       ${addinHelp()}
       <div class="exp" id="exp"><span class="lg">Save as …</span></div>
     </div>`}
@@ -1034,7 +1034,7 @@ async function copyPoints(): Promise<void> {
     }
   }
   const sharp = s.corners.length ? ` and ${plural(s.corners.length, "sharp corner")}` : "";
-  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion: Insert → Paste from Spline Wire.`
+  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion: Insert → Paste from splinewire.`
     : "Couldn't copy. Use Save as TSV instead.");
 }
 
@@ -1281,7 +1281,7 @@ document.addEventListener("drop", (ev) => {
   ev.preventDefault();
   dragDepth = 0;
   $("drop-hint").hidden = true;
-  if (FUSION) toast("Measure photos on the phone, or on the SplineWire website on a computer.");
+  if (FUSION) toast("Measure photos on the phone, or on the splinewire website on a computer.");
   else void measureHere([...ev.dataTransfer!.files]);
 });
 window.addEventListener("resize", () => draft?.refit());

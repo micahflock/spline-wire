@@ -43,7 +43,7 @@ function stubAddin() {
     if (action !== "insert") return { ok: false, error: "unknown" };
     const sketch = w.__fusion.sketch;
     if (msg.how === "auto" && !sketch) return { ok: true, queued: false, sketch: null };
-    const into = sketch ?? `Spline Wire · ${String(msg.photo).replace(/\.[^.]*$/, "")}`;
+    const into = sketch ?? `splinewire · ${String(msg.photo).replace(/\.[^.]*$/, "")}`;
     setTimeout(() => w.fusionJavaScriptHandler.handle("inserted",
       JSON.stringify({ v: 1, id: msg.id, ok: true, sketch: into, points: (msg.points_mm as unknown[]).length })), 30);
     return { ok: true, queued: true };
@@ -130,7 +130,7 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
   await setSketch(page, null);
   await expect(page.getByRole("button", { name: "Insert into a new sketch…" })).toBeVisible({ timeout: 5000 });
   await page.getByRole("button", { name: "Insert into a new sketch…" }).click();
-  await expect(page.locator(`[data-id="${first.id}"] .tag-in`)).toHaveText("Spline Wire · IMG_0001");
+  await expect(page.locator(`[data-id="${first.id}"] .tag-in`)).toHaveText("splinewire · IMG_0001");
 
   // Turned off: arriving curves are only listed.
   await setSketch(page, "Sketch3");
@@ -146,7 +146,7 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
   phone.stop();
   await page.reload();
   await expect(page.locator(`[data-id="${second.id}"] .tag-in`)).toHaveText("Sketch3");
-  await expect(page.locator(`[data-id="${first.id}"] .tag-in`)).toHaveText("Spline Wire · IMG_0001");
+  await expect(page.locator(`[data-id="${first.id}"] .tag-in`)).toHaveText("splinewire · IMG_0001");
   await expect(page.getByLabel("Put new curves into the open sketch")).not.toBeChecked();
   await expect(page.getByRole("heading", { name: "Pair your phone" })).toHaveCount(0);
 
@@ -175,14 +175,14 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
   await expect(page.locator(`[data-id="${first.id}"] .tl`)).toHaveText("Pipe 1.5in");
   await setSketch(page, null);
   await page.getByRole("button", { name: "Insert into a new sketch…" }).click({ timeout: 5000 });
-  await expect(page.locator(`[data-id="${first.id}"] .tag-in`)).toHaveText("Spline Wire · Pipe 1.5in");
+  await expect(page.locator(`[data-id="${first.id}"] .tag-in`)).toHaveText("splinewire · Pipe 1.5in");
   again.stop();
 });
 
 test("opened outside Fusion, the page says where it belongs", async ({ page }) => {
   test.setTimeout(30_000);
   await page.goto(`./?fusion&relay=${encodeURIComponent(relay.url)}`);
-  await expect(page.locator("#fusion-note")).toContainText("Open it there: the SplineWire logo", { timeout: 10_000 });
+  await expect(page.locator("#fusion-note")).toContainText("Open it there: the splinewire logo", { timeout: 10_000 });
   await expect(page.locator("#fusion-bar")).toBeHidden();
 });
 

@@ -1,5 +1,5 @@
 // The tab's title counts curves that arrived while the tab was hidden, so a
-// person working in Fusion sees "(1) SplineWire" on the tab and knows the
+// person working in Fusion sees "(1) splinewire" on the tab and knows the
 // curve is there. Seeing the page clears it.
 
 export class UnseenTitle {
