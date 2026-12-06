@@ -457,7 +457,7 @@ test("settings learn a focal length per lens, not from a selfie, and take the ma
   // The chain and its pitch are everyone's; the settings for testing wait for debug mode.
   await expect(page.locator("#s-chain")).toHaveValue("snap");
   for (const id of ["#s-chain", "#s-cal-pitch", "#s-cal-add"]) await expect(page.locator(id)).toBeVisible();
-  for (const id of ["#debug-box", "#s-live", "#s-override", "#debug-note"]) await expect(page.locator(id)).toBeHidden();
+  for (const id of ["#debug-box", "#s-live", "#s-override", "#keep-data", "#debug-note"]) await expect(page.locator(id)).toBeHidden();
   expect(await page.locator("#s-view option").evaluateAll((o) => o.filter((x) => !(x as HTMLOptionElement).hidden).map((x) => (x as HTMLOptionElement).value)))
     .toEqual(["grey", "color"]);
   await page.locator("#settings").scrollIntoViewIfNeeded();
@@ -485,6 +485,12 @@ test("debug mode, from ?debug, shows the settings for testing until left, and th
   await expect(page.locator("#r-meta")).toContainText("pipe.jpg");
   await expect(page.locator("#r-meta")).toContainText(/measured \d+\.\d s \(.*measure \d+\.\d s\)/);   // how long, and where the time went
   await collapse();
+  // Storage (docs/storage.md): the browser's answers, whichever they are, and asking it to keep the data.
+  await expect(page.locator("#storage")).toHaveText(/^(best effort|persistent) · .+ of .+ · browser tab$/);
+  await tapButton("Keep this phone's data");
+  await expect(page.locator("#keep-note")).toHaveText(/^The browser said (yes|no): /);
+  await expect(page.locator("#storage")).toHaveText(/^(best effort|persistent) · /);
+  console.log(`[phone] storage: ${await page.locator("#storage").textContent()}; ${await page.locator("#keep-note").textContent()}`);
   await page.locator("#s-override").fill("25");
   await page.locator("#s-override").blur();
   await page.selectOption("#s-view", "chain");

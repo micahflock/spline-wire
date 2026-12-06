@@ -49,6 +49,7 @@ import {
   CHANNEL_TEXT, type GrayChannel, type Settings, type Shade,
 } from "./settings";
 import { HELL_COLORS, HELL_PINS, applyHell, isHellColor, withHell, type HellColor } from "./hell";
+import { askPersist, isStandalone, persistText, readStorage, storageText } from "./storage";
 import {
   ENGINE_STAGE, errorAdvice, errorTitle, failureText, focalStatus, measurementRows, photoFocalText, readNote, readWarning, spaceText,
 } from "./wording";
@@ -1580,6 +1581,7 @@ function renderSettings(): void {
   $("hell-box").hidden = !settings.hell;
   $<HTMLSelectElement>("s-hell").value = settings.hell ?? "";
   $("debug-box").hidden = !settings.debug;
+  if (settings.debug) void renderStorage();
   const leftovers = settings.debug ? [] : debugLeftovers(settings, chains);
   $("debug-note").hidden = !leftovers.length;
   $("debug-note").textContent = leftovers.length ? `Debug settings still on: ${leftovers.join(", ")}. Open the page with ?debug to change them.` : "";
@@ -1770,6 +1772,20 @@ function focalInput(id: string, field: "savedFocal35" | "focalOverride35"): void
 }
 focalInput("s-focal", "savedFocal35");
 focalInput("s-override", "focalOverride35");
+// Debug mode: whether the browser keeps this site's data (storage.ts, docs/storage.md), and asking it to.
+async function renderStorage(): Promise<void> {
+  const state = await readStorage(navigator.storage, isStandalone(window));
+  $("storage").textContent = storageText(state);
+}
+$("keep-data").onclick = async () => {
+  const button = $<HTMLButtonElement>("keep-data");
+  button.disabled = true;
+  const answer = await askPersist(navigator.storage);
+  const state = await readStorage(navigator.storage, isStandalone(window));
+  $("storage").textContent = storageText(state);
+  $("keep-note").textContent = persistText(answer, state);
+  button.disabled = false;
+};
 $("debug-off").onclick = () => {
   setSettings({ ...settings, debug: false });
   // Off the address too, so a reload does not turn it on again.

@@ -42,6 +42,7 @@ Primary CAD target: **Autodesk Fusion**. Minimize user interaction between "meas
 - `docs/fusion-palette.md` — design notes for a Fusion add-in paired with the phone directly (a palette loading the hosted page), and its spike.
 - `docs/cad-targets.md` — CAD packages beyond Fusion (Onshape, FreeCAD, SOLIDWORKS): market and how each would integrate, against the Fusion add-in.
 - `docs/real-world-tests.md` — the planned real-world test series (open item 1): what to build, the phases, pass criteria.
+- `docs/storage.md` — what the pages keep in the browser, when Safari clears it (the ITP rule as documented and as coded), what a wipe costs, mitigations.
 
 ## Conventions
 
