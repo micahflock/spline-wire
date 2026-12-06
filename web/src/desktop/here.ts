@@ -551,7 +551,7 @@ const hasEdits = (e: Edits) => e.add.length > 0 || e.remove.length > 0;
 function layout(name: string): string {
   return `<section class="view" aria-labelledby="here-title">
     <div class="head"><h2 id="here-title">${esc(name)}</h2>
-      <span class="meta">measuring on this computer · not in the list yet</span>
+      <span class="meta">not added yet</span>
       <span class="spacer"></span>
       <button type="button" class="btn plain small" data-here="discard">Discard</button></div>
     <div class="engine" data-out="engine" role="status" aria-live="polite" hidden>
@@ -577,7 +577,7 @@ function layout(name: string): string {
     </div>
   </section>
   <aside class="read" aria-label="Measurement">
-    <div class="sec"><span>Measure here</span><span class="mono" data-out="status" role="status" aria-live="polite"></span></div>
+    <div class="sec"><span>Measure a photo</span><span class="mono" data-out="status" role="status" aria-live="polite"></span></div>
     <div class="scroll">
       <label class="field"><span>Chain style</span><select data-field="chain"></select></label>
       <label class="field"><span>Colors</span><select data-field="shade">
@@ -595,7 +595,7 @@ function layout(name: string): string {
     </div>
     <div class="out">
       <button type="button" class="copy" data-here="add"><span>Add to the list</span></button>
-      <div class="then">then <b>Copy points</b>, and in Fusion <b>Paste from Spline Wire</b> (Insert menu)</div>
+      <div class="then">then <b>Copy points</b>, and in Fusion: <b>Insert</b> → <b>Paste from Spline Wire</b></div>
     </div>
   </aside>`;
 }

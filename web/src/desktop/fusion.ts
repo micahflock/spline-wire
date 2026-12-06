@@ -110,7 +110,7 @@ export class FusionBridge {
   async status(): Promise<FusionStatus> {
     const r = await this.call("status", {});
     if (r.v !== FUSION_PROTOCOL) {
-      throw new FusionError("The Spline Wire add-in doesn't match this page: download it again and reload the palette.");
+      throw new FusionError("The SplineWire add-in is older than this page: download it again from splinewire.com and restart Fusion.");
     }
     return { addin: typeof r.addin === "string" ? r.addin : "?", sketch: typeof r.sketch === "string" ? r.sketch : null };
   }
@@ -159,8 +159,8 @@ export class FusionBridge {
     } catch {
       // reported below
     }
-    if (!isObject(reply)) throw new FusionError("Fusion gave no answer: is the Spline Wire add-in running?");
-    if (reply.ok !== true) throw new FusionError(typeof reply.error === "string" ? reply.error : "The Spline Wire add-in refused.");
+    if (!isObject(reply)) throw new FusionError("Fusion gave no answer: is the SplineWire add-in running?");
+    if (reply.ok !== true) throw new FusionError(typeof reply.error === "string" ? reply.error : "The SplineWire add-in refused.");
     return reply;
   }
 }
