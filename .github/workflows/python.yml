@@ -10,6 +10,8 @@ on:
       - "splinewire/**"
       - "data/**"
       - "fusion/**"
+      - "brand/**"
+      - "web/public/**"
       - "tests/**"
       - "pyproject.toml"
       - "uv.lock"

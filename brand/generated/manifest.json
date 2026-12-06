@@ -1,0 +1,27 @@
+{
+  "about": "Written by `npm run icons` (web/scripts/icons.ts) from the masters; tests/test_brand.py checks it. Do not edit.",
+  "masters": {
+    "brand/logo.svg": "d38d9939a182fe0caa6c444fce9cd5210645d5c947f2c4af78940fff31ae7f9d",
+    "brand/logo-dark.svg": "772b9292eeee3c4fd42ed0e674c7e60597d8233dad0c609040912a6a6e1159cd"
+  },
+  "files": {
+    "brand/generated/app-icon-1024.png": "0ef4126146e2169ebd10105c6ac41aef610382f8ec0baf24a7bd0845490c7072",
+    "brand/generated/app-store-icon-120.png": "5e8b69968006c9aa51d6c41556bd8b99e5e79fa8035df9018b4ac5ffa976675c",
+    "fusion/splinewire/resources/splinewire/16x16-dark.png": "2348891d715d6f121ee1510abb0b3fc87c8c3281dafd355abd7a6d7fe63c8086",
+    "fusion/splinewire/resources/splinewire/16x16-dark@2x.png": "5d84da28baa988d9155318681dd2093538a7db5465aba1a197f369e49687af28",
+    "fusion/splinewire/resources/splinewire/16x16.png": "451e51a2bd867a7381babf54a823e28e0f446eae4a3a9ec4bb8ec2547179af7d",
+    "fusion/splinewire/resources/splinewire/16x16@2x.png": "f2400a5b71cbcb0fe68d1763f58d3a9443f1000c7d727d515187bbf974a1bcdc",
+    "fusion/splinewire/resources/splinewire/32x32-dark.png": "5d84da28baa988d9155318681dd2093538a7db5465aba1a197f369e49687af28",
+    "fusion/splinewire/resources/splinewire/32x32-dark@2x.png": "08fa00d810abe93bf5689c395e50f902d82ff3921600e86ddea79fe2e23e5a91",
+    "fusion/splinewire/resources/splinewire/32x32.png": "f2400a5b71cbcb0fe68d1763f58d3a9443f1000c7d727d515187bbf974a1bcdc",
+    "fusion/splinewire/resources/splinewire/32x32@2x.png": "b88cafdfd7315d20ab2029a3485ac0984834e87a59ce5be018312151d2d733b2",
+    "fusion/splinewire/resources/splinewire/64x64-dark.png": "08fa00d810abe93bf5689c395e50f902d82ff3921600e86ddea79fe2e23e5a91",
+    "fusion/splinewire/resources/splinewire/64x64-dark@2x.png": "337d89b6bcc553c074a1c349edb5c5c1c77c1b156caca0045e9370781fa8a69d",
+    "fusion/splinewire/resources/splinewire/64x64.png": "b88cafdfd7315d20ab2029a3485ac0984834e87a59ce5be018312151d2d733b2",
+    "fusion/splinewire/resources/splinewire/64x64@2x.png": "c27d3abd9ce042d41c263cc9460768df2b8953f64d3155f5e1d5f2826a28204c",
+    "fusion/splinewire/resources/splinewire/icon.svg": "d38d9939a182fe0caa6c444fce9cd5210645d5c947f2c4af78940fff31ae7f9d",
+    "web/public/apple-touch-icon.png": "722badc1f2f22210ca2570d5cff88ec0662bef01c61396cc361adb83f137e193",
+    "web/public/favicon.ico": "c4cfa9f3e770665a72c673856ae18761c400dbe05415218ba09db9e7cf362606",
+    "web/public/favicon.svg": "0d4cec4b1ee5606942fca32fc477a6cc808bd35f5d5046ab5bcf02d86d39b4bd"
+  }
+}

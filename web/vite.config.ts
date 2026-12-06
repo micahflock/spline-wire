@@ -1,9 +1,27 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
 import pkg from "./package.json";
 
 // The version and CI run the pages show (src/env.d.ts); CI sets BUILD_ID. Read through
 // globalThis because this file is checked without Node's types.
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+
+// The site's icons (public/, rendered from the master logo in ../brand/ by `npm run icons`), linked from
+// the <head> of every page, the debug and spike pages too: a URL relative to the page, as base "./" keeps
+// every other URL (a page in phone/ links ../favicon.svg).
+function icons(): Plugin {
+  return {
+    name: "splinewire-icons",
+    transformIndexHtml(_html, ctx) {
+      const dir = ctx.path.slice(0, ctx.path.lastIndexOf("/") + 1);
+      const up = "../".repeat(dir.split("/").filter(Boolean).length) || "./";
+      return [
+        { tag: "link", attrs: { rel: "icon", href: `${up}favicon.ico`, sizes: "32x32" }, injectTo: "head" },
+        { tag: "link", attrs: { rel: "icon", href: `${up}favicon.svg`, type: "image/svg+xml" }, injectTo: "head" },
+        { tag: "link", attrs: { rel: "apple-touch-icon", href: `${up}apple-touch-icon.png` }, injectTo: "head" },
+      ];
+    },
+  };
+}
 
 // Two pages, no framework: the desktop page at / and the phone page at /phone/; beside them the small
 // pages /print/ (print your own, the calibration calculator), /buy/ (a calibrated chain), /start/
@@ -11,6 +29,7 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 // base "./" keeps every URL relative, so the site works under any path.
 export default defineConfig({
   base: "./",
+  plugins: [icons()],
   build: {
     target: "es2022",
     rollupOptions: {

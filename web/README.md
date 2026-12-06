@@ -29,6 +29,10 @@ its packages and the splinewire wheel under `public/` for a Python engine; D29 r
 script deletes what an earlier run left.) CI: `.github/workflows/web.yml` runs every check
 above and the relay's (`relay/README.md`); `deploy.yml` deploys, by hand only (see Deploying).
 
+`npm run icons` (`scripts/icons.ts`) renders every icon from the master logo in `../brand/` (its README): the site's
+`public/favicon.svg`, `favicon.ico` and `apple-touch-icon.png`, which `vite.config.ts` links from every page's `<head>`,
+the add-in's logo buttons and the store icons; `tests/test_brand.py` fails if they are older than the masters.
+
 ## How the parts fit
 
 ```

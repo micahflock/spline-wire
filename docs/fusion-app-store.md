@@ -38,6 +38,7 @@ splinewire.bundle/
   PackageContents.xml
   Contents/
     LICENSE.txt                the repo's LICENSE (the add-in is MIT)
+    Resources/app-store-icon-120.png   the store's icon (brand/generated/)
     splinewire/                fusion/splinewire as it is: the same folder the desktop page's zip holds
       splinewire.manifest, splinewire.py, palette.py, toolbar.py, sketch.py, curvedata.py
       resources/splinewire/, resources/paste-from-splinewire/   (the icons)
@@ -45,7 +46,7 @@ splinewire.bundle/
 
 - Nothing is copied into the repo: the bundle is made from `fusion/splinewire` each time, into `out/` (ignored by git).
 - The version is the manifest's (`fusion/splinewire/splinewire.manifest`), checked against `palette.py`'s `VERSION`, as the tests check them.
-- The description is the manifest's (what Fusion's Add-Ins dialog shows), the icon the logo's 32 × 32 px PNG, the documentation link https://splinewire.com/, the support email support@splinewire.com.
+- The description is the manifest's (what Fusion's Add-Ins dialog shows), the icon the store's 120 × 120 px one (`brand/generated/app-store-icon-120.png`: the master logo on white, framed in gray, made by `npm run icons`, `brand/README.md`), the documentation link https://splinewire.com/, the support email support@splinewire.com.
 - The zip has fixed timestamps and order: the same add-in gives the same bytes.
 - `tests/test_fusion_app_store.py` builds it and checks that the add-in's files are copied unchanged, that `PackageContents.xml` has every field above, that `ModuleName` and `Icon` name files in the bundle, that the codes are well-formed and the UpgradeCode is the committed one, and that the zip is the bundle and reproducible.
 
@@ -73,7 +74,7 @@ splinewire.bundle/
 
 1. Make the publisher account at apps.autodesk.com (Publish → Become a Marketplace partner) and accept the Publisher Agreement; fill in the support contact.
 2. Decide the toolbar question above (keep the panels and ask the reviewer, or move the logo).
-3. Make the store icon (120 × 120 px, framed) — `web/scripts/fusion_icons.ts` renders the logo at any size, the frame is new — and the screenshots (the logo on the toolbar, the palette paired with the phone, a curve in a sketch, Paste from splinewire), with captions.
+3. Check the store icon (`brand/generated/app-store-icon-120.png`, 120 × 120 px, framed; upload it as the App Icon) and make the screenshots (the logo on the toolbar, the palette paired with the phone, a curve in a sketch, Paste from Spline Wire), with captions.
 4. Write the listing's texts: short description, description, usage instructions, support information, known issues (the Mac palette not yet tried, open-items.md item 6); a privacy page on the site.
 5. Build the zip (`uv run python fusion/app_store.py`) from the commit being released, and submit it twice: Win64, then "Add new OS/language version" for Mac OS with the same zip.
 6. When Autodesk sends the installers: install on Windows and on a Mac, with any AddIns copy removed first. Check that the logo and Paste from splinewire appear after a restart, the palette pairs and a curve goes into a sketch with one Ctrl+Z (Cmd+Z) to undo, Paste from splinewire works, the add-in is listed in Utilities → Add-Ins, and uninstalling removes it. Note the folder the installer used.
@@ -84,7 +85,7 @@ splinewire.bundle/
 - [ ] Publisher account and agreement (owner)
 - [ ] Toolbar panel question settled (owner)
 - [ ] Load time measured in Fusion (`APPLOG_FOR_PERFORMANCE`)
-- [ ] Store icon 120 × 120, framed
+- [x] Store icon 120 × 120, framed (`brand/generated/app-store-icon-120.png`, from the stand-in logo, 2026-12-06)
 - [ ] Screenshots with captions; optional video
 - [ ] Short description, description, usage instructions, support information, known issues
 - [ ] Privacy policy page on splinewire.com

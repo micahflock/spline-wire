@@ -69,6 +69,8 @@ def test_package_contents_lists_what_the_store_needs(built, app_store):
     for path in (entry.get("ModuleName"), a["Icon"]):                         # each names a file in the bundle
         assert path.startswith("./Contents/") and (bundle / path).is_file()
     assert entry.get("ModuleName").endswith("/splinewire/splinewire.manifest")
+    icon = (bundle / a["Icon"]).read_bytes()                                   # the store's icon: a 120 px PNG
+    assert icon[:8] == b"\x89PNG\r\n\x1a\n" and icon[16:24] == (120).to_bytes(4, "big") * 2
 
 
 def test_the_product_code_is_fixed_for_a_version_and_new_for_the_next(app_store):
