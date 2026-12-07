@@ -1392,7 +1392,7 @@ function refreshUnsent(): void {
   if (unsentKey() !== unsentDrawn) renderList();
 }
 
-/** Send to computer: an icon key on the photo, next to Swap side (the card and the expanded view), while the curve is
+/** Send to computer: a key on the photo, next to Swap side (an icon on the card, with its words in the expanded view), while the curve is
  * unsent; it is hidden while the photo is measured or has failed. */
 function renderSend(r: PhotoRecord, enabled: boolean): void {
   const offer = sendOffer(paired() ? room : null, r);
