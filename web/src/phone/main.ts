@@ -899,6 +899,8 @@ function lookOf(r: PhotoRecord): ChainSpec | null {
 const TILES = 12;
 let fullHistory = false;
 
+/** Send to computer's icon (phone/index.html), for the tiles of unsent curves. */
+const SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 20h16"/></svg>';
 const STAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z" stroke-linejoin="round"/></svg>';
 
 function renderList(): void {
@@ -907,6 +909,7 @@ function renderList(): void {
   const withPhoto = all.filter((r) => !r.photoDeleted);
   $("space").textContent = spaceText(withPhoto.length, withPhoto.reduce((n, r) => n + r.size, 0), all.length - withPhoto.length);
   $("free-space").hidden = withPhoto.length === 0;
+  unsentDrawn = unsentKey();
   const shown = fullHistory ? order : order.slice(0, TILES);
   $("photos").replaceChildren(...shown.map((id) => tile(records.get(id)!)));
   const more = $("more");
@@ -929,7 +932,14 @@ function tile(r: PhotoRecord): HTMLButtonElement {
     b.append(tl);
   }
   if (tag === "chk" || tag === "bad") b.append(el("span", { className: `dot ${tag}` }));
-  b.setAttribute("aria-label", `Open ${titleOf(r)}, ${label}`);
+  const notSent = unsent(r);
+  if (notSent) {
+    b.classList.add("unsent");
+    const chip = el("span", { className: "unsent-chip" });
+    chip.innerHTML = SEND_ICON;
+    b.append(chip);
+  }
+  b.setAttribute("aria-label", `Open ${titleOf(r)}, ${label}${notSent ? ", not sent to the computer" : ""}`);
   b.dataset.id = r.id;
   b.dataset.status = r.status;
   if (r.photoDeleted) b.dataset.photo = "deleted";
@@ -1370,13 +1380,28 @@ function outboxChanged(): void {
   if (selected) renderResult();
 }
 
+/** A curve the paired computer hasn't got: one from before the pairing, waiting for Send to computer. */
+function unsent(r: PhotoRecord): boolean {
+  return sendOffer(paired() ? room : null, r).kind === "send";
+}
+
+/** Which curves are unsent, as last drawn: the tiles are drawn again when it changes (a pairing, a send). */
+let unsentDrawn = "";
+const unsentKey = (): string => order.filter((id) => unsent(records.get(id)!)).join(" ");
+function refreshUnsent(): void {
+  if (unsentKey() !== unsentDrawn) renderList();
+}
+
+/** Send to computer: a key on the photo, next to Swap side (an icon on the card, with its words in the expanded view), while the curve is
+ * unsent; it is hidden while the photo is measured or has failed. */
 function renderSend(r: PhotoRecord, enabled: boolean): void {
   const offer = sendOffer(paired() ? room : null, r);
-  const button = $<HTMLButtonElement>("send");
+  for (const id of ["send", "x-send"]) {
+    const key = $<HTMLButtonElement>(id);
+    key.hidden = offer.kind !== "send" || !enabled;
+    key.disabled = !enabled;
+  }
   const note = $("send-note");
-  button.hidden = offer.kind !== "send";
-  button.disabled = !enabled;
-  button.textContent = "Send to computer";
   note.textContent = "";
   if (offer.kind === "synced") {
     const s = offer.sync;
@@ -1391,10 +1416,10 @@ function renderSend(r: PhotoRecord, enabled: boolean): void {
   }
 }
 
-$("send").onclick = async () => {
+$("send").onclick = $("x-send").onclick = async () => {
   const r = selected ? records.get(selected) : undefined;
   if (!r?.doc?.ok || !outbox) return;
-  $<HTMLButtonElement>("send").disabled = true;
+  for (const id of ["send", "x-send"]) $<HTMLButtonElement>(id).disabled = true;
   r.autoSend = true;
   await syncCurve(r);
   toast("Sent to the computer. Changes you make to it here follow.");
@@ -1463,6 +1488,7 @@ function renderPairing(): void {
     }
     return li;
   }));
+  refreshUnsent();
 }
 
 function recordOfCurve(id: string): PhotoRecord | undefined {
