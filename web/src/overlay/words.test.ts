@@ -13,7 +13,7 @@ describe("what the camera view says", () => {
     expect(sayFor(state({ problems: ["moving"] }), ready).title).toBe("Hold still");
     expect(sayFor(state({ problems: ["tilted"] }), ready).title).toBe("Tilt the phone flatter over the chain");
     expect(sayFor(state({ problems: ["pins-missing"] }), ready).title).toBe("Fiducial tracking lost: check for glare");
-    expect(sayFor(state({ problems: ["blurred"] }), ready).title).toBe("Out of focus");
+    expect(sayFor(state({ problems: ["blurred"] }), ready).title).toBe("Too blurry");
     expect(sayFor(state({ phase: "searching", problems: ["no-chain"] }), ready)).toEqual({ title: "Point camera at chain", detail: "" });
     for (const w of Object.values(PROBLEM_WORDS)) expect(w.title.length).toBeLessThan(40);
   });

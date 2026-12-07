@@ -109,8 +109,22 @@ export const COACH = {
   minSharpness: { enter: 0.65, keep: 0.55 } as Limits,
 };
 
-/** Shown in this order: fix the first before worrying about the rest. */
+/** Shown in this order: fix the first before worrying about the rest (ordered). */
 const PRIORITY: Problem[] = ["no-chain", "pins-missing", "at-edge", "too-far", "tilted", "moving", "blurred"];
+
+/** The problems in the order they are shown (PRIORITY), but blur ahead of
+ * pins missing: when the pins that are left are soft, the blur is the likely
+ * reason the others went, and "check for glare" sends the person after the
+ * wrong thing. In a dim room the camera exposes each frame for up to 1/30 s,
+ * and a hand's movement then smears the rims: on 47 frames from a phone's
+ * camera in a dim room (ISO ~1000, 1/30 s), drawn into coach_clip.ts, the
+ * readings a pin short or more had the pins' median sharpness under
+ * minSharpness.enter in 4 of 16, those with every pin in 1 of 8 (2026-12-06). */
+export function ordered(found: readonly Problem[]): Problem[] {
+  const out = PRIORITY.filter((p) => found.includes(p));
+  if (out.includes("pins-missing") && out.includes("blurred")) return ["blurred", ...out.filter((p) => p !== "blurred")];
+  return out;
+}
 
 export class Coach {
   private goodSince: number | null = null;
@@ -162,7 +176,7 @@ export class Coach {
     // Track how long each problem has lasted.
     for (const p of [...this.since.keys()]) if (!found.includes(p)) this.since.delete(p);
     for (const p of found) if (!this.since.has(p)) this.since.set(p, r.t);
-    const shown = PRIORITY.filter((p) => found.includes(p) && r.t - this.since.get(p)! >= COACH.PROBLEM_MS);
+    const shown = ordered(found).filter((p) => r.t - this.since.get(p)! >= COACH.PROBLEM_MS);
 
     const straighter = r.tiltDeg !== null && r.tiltDeg > COACH.straighterDeg;
     // A hold rides out problems that have not lasted: it stays steady, and
