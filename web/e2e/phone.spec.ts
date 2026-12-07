@@ -662,7 +662,10 @@ test.describe("paired with a computer", () => {
     await expect(page).toHaveURL(/\/phone\/\?relay=[^#]*$/);   // the secret is taken off the address
     await expect(page.locator("#link-text")).toHaveText(/^Linked/);
     await expect(phoneItem(photoId)).toHaveAttribute("data-status", "done");
+    // Unsent: its tile says so, and Send to computer is on the card's photo, next to Swap side.
+    await expect(phoneItem(photoId).locator(".unsent-chip")).toHaveText("SEND");
     await phoneItem(photoId).tap();
+    await expect(page.locator("#result #send")).toBeVisible();
     await expand();                                    // This curve: in the expanded view
     await expect(page.locator("#send-note")).toContainText("Taken before this phone was paired");
     // The engine is new after the navigation: the files sent are the ones kept with the photo when it was measured.
@@ -670,6 +673,7 @@ test.describe("paired with a computer", () => {
     await expect(items()).toHaveCount(1, { timeout: 60_000 });
     await expect(page.locator("#send-note")).toHaveText(/Delivered to the computer/);
     await expect(page.getByRole("button", { name: "Send to computer" })).toBeHidden();
+    await expect(phoneItem(photoId).locator(".unsent-chip")).toHaveCount(0);
     const [curve] = await received();
     expect(curve!.rev).toBe(1);
     expect(curve!.points_mm.length).toBeGreaterThan(10);

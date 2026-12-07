@@ -163,6 +163,14 @@ input.rename { font: 500 13px/1 var(--f-data); background: rgba(255, 255, 255, .
   display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 0 #151515; }
 .swap svg { width: 18px; height: 18px; }
 .swap:disabled { opacity: .6; }
+/* Send to computer: a curve the paired computer hasn't got (taken before the pairing). On the photo, next to Swap side,
+   in the link's green, so it can't be missed; "to computer" goes on a narrow phone. */
+.send-key { min-height: 36px; border: 1.5px solid #151515; background: var(--link); color: #fff; border-radius: 2px; padding: 4px 11px 4px 8px;
+  font: 600 13px/1 var(--f-ui); display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 1px 0 #151515; white-space: nowrap; }
+.send-key svg { width: 17px; height: 17px; }
+.send-key:disabled { opacity: .6; }
+@media (max-width: 359px) { .send-key .long { display: none; } }
+@media (prefers-color-scheme: dark) { .send-key { color: #0d0d0d; } }
 .exp { width: 40px; height: 40px; border: 1.5px solid #151515; background: #fff; color: #151515; border-radius: 2px; display: grid; place-items: center; padding: 0; box-shadow: 0 1px 0 #151515; }
 .exp svg { width: 18px; height: 18px; }
 .work .status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
@@ -194,6 +202,11 @@ input.rename { font: 500 13px/1 var(--f-data); background: rgba(255, 255, 255, .
 .tile .tl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; background: color-mix(in srgb, var(--card) 80%, transparent); }
 .tile .dot { position: absolute; right: 4px; bottom: 4px; width: 6px; height: 6px; border-radius: 50%; }
 .tile .dot.chk { background: var(--chk); } .tile .dot.bad { background: var(--bad); }
+/* Not sent to the paired computer: an ink chip in the bottom left corner, and a dashed edge. */
+.tile.unsent { border: 1.5px dashed var(--ink); }
+.tile .unsent-chip { position: absolute; left: 3px; bottom: 3px; display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 2px;
+  font: 600 8.5px/1 var(--f-data); letter-spacing: .06em; color: var(--page); background: var(--ink); border-radius: 2px; }
+.tile .unsent-chip svg { width: 10px; height: 10px; }
 .tile .wait { position: absolute; inset: 0; display: grid; place-items: center; font: 500 14px/1 var(--f-data); color: var(--muted); }
 .more { display: grid; place-items: center; margin-top: 6px; position: relative; height: 40px; border: 0; background: none; width: 100%; }
 .more::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px dashed var(--rule-2); }
