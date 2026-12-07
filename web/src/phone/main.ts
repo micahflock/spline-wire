@@ -899,7 +899,8 @@ function lookOf(r: PhotoRecord): ChainSpec | null {
 const TILES = 12;
 let fullHistory = false;
 
-const SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 17V5M6.5 10.5 12 5l5.5 5.5"/></svg>';
+/** Send to computer's icon (phone/index.html), for the tiles of unsent curves. */
+const SEND_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 20h16"/></svg>';
 const STAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z" stroke-linejoin="round"/></svg>';
 
 function renderList(): void {
@@ -934,8 +935,8 @@ function tile(r: PhotoRecord): HTMLButtonElement {
   const notSent = unsent(r);
   if (notSent) {
     b.classList.add("unsent");
-    const chip = el("span", { className: "unsent-chip", textContent: "SEND" });
-    chip.insertAdjacentHTML("afterbegin", SEND_ICON);
+    const chip = el("span", { className: "unsent-chip" });
+    chip.innerHTML = SEND_ICON;
     b.append(chip);
   }
   b.setAttribute("aria-label", `Open ${titleOf(r)}, ${label}${notSent ? ", not sent to the computer" : ""}`);
@@ -1391,7 +1392,7 @@ function refreshUnsent(): void {
   if (unsentKey() !== unsentDrawn) renderList();
 }
 
-/** Send to computer: a key on the photo, next to Swap side (the card and the expanded view), while the curve is
+/** Send to computer: an icon key on the photo, next to Swap side (the card and the expanded view), while the curve is
  * unsent; it is hidden while the photo is measured or has failed. */
 function renderSend(r: PhotoRecord, enabled: boolean): void {
   const offer = sendOffer(paired() ? room : null, r);

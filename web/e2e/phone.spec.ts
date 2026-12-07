@@ -663,7 +663,7 @@ test.describe("paired with a computer", () => {
     await expect(page.locator("#link-text")).toHaveText(/^Linked/);
     await expect(phoneItem(photoId)).toHaveAttribute("data-status", "done");
     // Unsent: its tile says so, and Send to computer is on the card's photo, next to Swap side.
-    await expect(phoneItem(photoId).locator(".unsent-chip")).toHaveText("SEND");
+    await expect(phoneItem(photoId).locator(".unsent-chip")).toBeVisible();
     await phoneItem(photoId).tap();
     await expect(page.locator("#result #send")).toBeVisible();
     await expand();                                    // This curve: in the expanded view
