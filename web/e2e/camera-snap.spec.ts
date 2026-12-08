@@ -77,6 +77,15 @@ function sceneDir(span: number, dark = false, tilt?: number, fast = false, orang
 
 const stats = (page: Page) => page.evaluate(() => (window as unknown as { phone: { camera: CameraStats } }).phone.camera);
 
+/** The camera tracked the chain at this work size. Read from the stats, which every frame updates: the info line is
+ * drawn at most every 500 ms, and a fast machine can take the still before it shows the tracked region (Web on main,
+ * 2026-12-07: the line still said the first frame's "region tile"). */
+async function trackedAt(page: Page, work: RegExp): Promise<void> {
+  await expect(page.locator("#cam-info")).toContainText(new RegExp(`region \\S+ \\d+×\\d+, ${work.source}`), { timeout: 5000 });
+  await expect.poll(async () => { const st = await stats(page); return `${st.regions.track > 0 ? "tracked" : "not tracked"}, ${st.workSize}`; },
+    { timeout: 5000 }).toMatch(new RegExp(`^tracked, ${work.source}`));
+}
+
 /** The camera view's per-frame cost and regions so far, as a line for the log. */
 function costs(st: CameraStats): string {
   return `grab+gray ${med(st.grabMs).toFixed(1)} ms, blobs ${med(st.blobMs).toFixed(1)} ms, the page's own ${med(st.pageMs).toFixed(1)} ms,`
@@ -190,7 +199,7 @@ test("debug mode's Live work size: standard until chosen; Smaller draws fewer wo
   await expect(page.locator("#s-work")).toHaveValue("standard");
   await page.locator("#take-camera").click();
   await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
-  await expect(page.locator("#cam-info")).toContainText(/region track \d+×\d+, work standard/, { timeout: 5000 });
+  await trackedAt(page, /work standard/);
   const standard = await stats(page);
   log(`work standard 0.30: ${costs(standard)}`);
   const px = (st: CameraStats) => st.region.match(/(\d+)×(\d+)/)!.slice(1).reduce((a, b) => a * Number(b), 1);
@@ -200,7 +209,7 @@ test("debug mode's Live work size: standard until chosen; Smaller draws fewer wo
   await expect(page.locator("#s-work")).toHaveValue("smaller");
   await page.locator("#take-camera").click();
   await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
-  await expect(page.locator("#cam-info")).toContainText(/region track \d+×\d+, work smaller ×0\.\d+/, { timeout: 5000 });
+  await trackedAt(page, /work smaller ×0\.\d+/);
   const smaller = await stats(page);
   log(`work smaller 0.30: ${costs(smaller)}`);
   expect(smaller.workSize).toMatch(/^work smaller ×/);
