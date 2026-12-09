@@ -15,6 +15,15 @@
 // downloaded and sent as before, but no longer measured again or edited.
 //
 // The IDBFactory is passed in, so tests run against fake-indexeddb.
+//
+// A write that never finishes. Safari writes a Blob out before the write that
+// carries it joins the store's queue, and holds back every later request until
+// it has (WebKit, IDBTransaction::putOrAddOnServer). In a Safari private tab on
+// the owner's iPhone (2026-12-09) one photo was kept and every later one
+// silently vanished, deleting included: the pattern of a Blob write that never
+// came back. A request is therefore given STALL_MS: past it the store is called
+// stalled, that request and every later one fail at once with StoreStalled, and
+// the page keeps photos in memory for the visit (docs/storage.md).
 
 import type { MeasureTiming } from "./measurer";
 import type { Failure } from "../core/protocol";
@@ -127,21 +136,50 @@ export const KEEP_PHOTOS = 10;
 /** Curves kept. Past it the oldest go altogether. */
 export const KEEP_CURVES = 200;
 const DB_VERSION = 1;
+/** How long a request may take before the store is called stalled. A 12-megapixel photo's
+ * write takes well under a second on a phone; 10 s leaves room for a slow one. */
+export const STALL_MS = 10_000;
+
+/** The store stopped answering (a request took longer than STALL_MS): nothing more is asked of it. */
+export class StoreStalled extends Error {
+  constructor() {
+    super("the phone's storage stopped answering");
+    this.name = "StoreStalled";
+  }
+}
+
+export interface StoreOptions {
+  name?: string;
+  /** STALL_MS unless given (the tests' is short). */
+  stallMs?: number;
+  /** Called once, when the store is first found stalled. */
+  onStall?: () => void;
+}
 
 export class PhotoStore {
-  private constructor(private readonly db: IDBDatabase) {}
+  private stalledAt: number | null = null;
 
-  static open(factory: IDBFactory, name = "splinewire-phone"): Promise<PhotoStore> {
+  private constructor(private readonly db: IDBDatabase, private readonly opts: StoreOptions) {}
+
+  /** Whether a request took too long: every request since fails at once. */
+  get stalled(): boolean {
+    return this.stalledAt !== null;
+  }
+
+  static open(factory: IDBFactory, opts: StoreOptions = {}): Promise<PhotoStore> {
+    const name = opts.name ?? "splinewire-phone";
     return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new StoreStalled()), opts.stallMs ?? STALL_MS);
+      const done = <T>(f: (v: T) => void) => (v: T) => { clearTimeout(timer); f(v); };
       const req = factory.open(name, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos", { keyPath: "id" });
         if (!db.objectStoreNames.contains("blobs")) db.createObjectStore("blobs");
       };
-      req.onsuccess = () => resolve(new PhotoStore(req.result));
-      req.onerror = () => reject(req.error ?? new Error("could not open the photo store"));
-      req.onblocked = () => reject(new Error("the photo store is open in an older tab: close it and reload"));
+      req.onsuccess = () => done(resolve)(new PhotoStore(req.result, opts));
+      req.onerror = () => done(reject)(req.error ?? new Error("could not open the photo store"));
+      req.onblocked = () => done(reject)(new Error("the photo store is open in an older tab: close it and reload"));
     });
   }
 
@@ -207,24 +245,40 @@ export class PhotoStore {
   }
 
   private request<T>(store: string, mode: IDBTransactionMode, make: (s: IDBObjectStore) => IDBRequest): Promise<T> {
-    return new Promise((resolve, reject) => {
-      const tx = this.db.transaction(store, mode);
-      const req = make(tx.objectStore(store));
-      // Resolve when the transaction commits, not when the request succeeds:
-      // a write is only safe once its transaction is done.
-      tx.oncomplete = () => resolve(req.result as T);
-      tx.onerror = () => reject(tx.error ?? req.error ?? new Error("photo store error"));
-      tx.onabort = () => reject(tx.error ?? new Error("photo store write aborted (is the phone's storage full?)"));
-    });
+    let req: IDBRequest | null = null;
+    // Resolve when the transaction commits, not when the request succeeds:
+    // a write is only safe once its transaction is done.
+    return this.watched([store], mode, (tx) => { req = make(tx.objectStore(store)); }, () => req?.result as T,
+      () => req?.error ?? null);
   }
 
   private transaction(stores: string[], mode: IDBTransactionMode, work: (tx: IDBTransaction) => void): Promise<void> {
+    return this.watched(stores, mode, work, () => undefined, () => null);
+  }
+
+  /** One transaction, failed with StoreStalled if it is not done within the stall time (and at once once stalled). */
+  private watched<T>(stores: string[], mode: IDBTransactionMode, work: (tx: IDBTransaction) => void,
+    result: () => T, reqError: () => DOMException | null): Promise<T> {
+    if (this.stalled) return Promise.reject(new StoreStalled());
     return new Promise((resolve, reject) => {
-      const tx = this.db.transaction(stores, mode);
-      work(tx);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error("photo store error"));
-      tx.onabort = () => reject(tx.error ?? new Error("photo store write aborted (is the phone's storage full?)"));
+      let tx: IDBTransaction;
+      try {
+        tx = this.db.transaction(stores, mode);
+        work(tx);
+      } catch (e) {
+        reject(e as Error);
+        return;
+      }
+      const timer = setTimeout(() => {
+        if (this.stalledAt === null) {
+          this.stalledAt = Date.now();
+          this.opts.onStall?.();
+        }
+        reject(new StoreStalled());
+      }, this.opts.stallMs ?? STALL_MS);
+      tx.oncomplete = () => { clearTimeout(timer); resolve(result()); };
+      tx.onerror = () => { clearTimeout(timer); reject(tx.error ?? reqError() ?? new Error("photo store error")); };
+      tx.onabort = () => { clearTimeout(timer); reject(tx.error ?? new Error("photo store write aborted (is the phone's storage full?)")); };
     });
   }
 }

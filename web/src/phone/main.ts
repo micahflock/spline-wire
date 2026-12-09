@@ -27,7 +27,7 @@ import { pointsTsv, type Message } from "../relay/messages";
 import { DeletedIds } from "../relay/sync";
 import { Outbox } from "../relay/outbox";
 import { codeMeaning } from "../camera/qr";
-import { forgetPairing, hashParam, hashWithout, phoneSecret, secretFromHash } from "../relay/pairing";
+import { chainFromHash, forgetPairing, hashParam, hashWithout, phoneSecret, secretFromHash } from "../relay/pairing";
 import { ChainLinkError, hasLink, parseLink } from "../pipeline/chainlink";
 import { calLabel, findChain, forgetChain, linkText, photoCalibration, typedChain, type Calibration } from "./calibration";
 import { LocalStore } from "../relay/store";
@@ -39,7 +39,7 @@ import { NO_EXIF, exifOfFile, type Exif } from "./exif";
 import { cameraLines, isFront, learn, lensFocal, lensName, mainLens, savedFocal } from "./lenses";
 import { Measurer, measureTimingText, type Update } from "./measurer";
 import {
-  KEEP_CURVES, PHOTO_FILES, PhotoStore, cleanupPlan, hasCurve, newPhotoId, type BlobKind, type PhotoFocal, type PhotoRecord,
+  KEEP_CURVES, PHOTO_FILES, PhotoStore, StoreStalled, cleanupPlan, hasCurve, newPhotoId, type BlobKind, type PhotoFocal, type PhotoRecord,
 } from "./photos";
 import { applyState, curveKey, delivery, deliveryText, displayName, nameOf, nextRevision, phoneState, sendOffer, setName, setStar, starOf, syncOf } from "./send";
 import { renamedFile } from "../desktop/names";
@@ -50,9 +50,10 @@ import {
 } from "./settings";
 import { WORK_SIZES, isWorkSize } from "../overlay/work-size";
 import { HELL_COLORS, HELL_PINS, applyHell, isHellColor, withHell, type HellColor } from "./hell";
-import { askPersist, isStandalone, persistText, readStorage, storageText } from "./storage";
+import { askPersist, isStandalone, lookPrivate, persistText, readStorage, storageText } from "./storage";
 import {
-  ENGINE_STAGE, errorAdvice, errorTitle, failureText, focalStatus, measurementRows, photoFocalText, readNote, readWarning, spaceText,
+  ENGINE_STAGE, errorAdvice, errorTitle, failureText, focalStatus, keptText, measurementRows, photoFocalText, readNote, readWarning,
+  spaceText, visitNote, visitToast, type VisitOnly,
 } from "./wording";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -66,6 +67,8 @@ const NO_EDITS: Edits = { add: [], remove: [] };
 const history_ = window.history;
 
 const store = new LocalStore("splinewire-phone:");
+/** The chain the computer's pairing code carried, read before pairing strips it from the address (restoreChain). */
+const arrivedChain = secretFromHash(location.hash) ? chainFromHash(location.hash) : null;
 let settings: Settings = loadSettings(store);
 // `?debug` turns debug mode on (and `?debug=0` off) and the phone remembers it (settings.ts).
 const debugAsked = debugFromQuery(location.search);
@@ -90,6 +93,8 @@ Object.assign(window, { phone: debug });
 const records = new Map<string, PhotoRecord>();
 let order: string[] = [];                      // newest first
 let photos: PhotoStore | null = null;           // null: IndexedDB unavailable; photos then last for the visit
+/** Why photos last for this visit only (photos is then null), or null when they are kept on the phone. */
+let visitOnly: VisitOnly | null = null;
 const memBlobs = new Map<string, Blob>();
 const histories = new Map<string, EditHistory>();
 /** Photos whose measurement under way carries an edit just committed to the history. */
@@ -140,6 +145,23 @@ async function getBlob(id: string, kind: BlobKind): Promise<Blob | undefined> {
 function remeasure(id: string, urgent = false): void {
   if (records.get(id)?.photoDeleted) return;
   measurer.request(id, urgent);
+}
+
+/** From now on photos are kept in memory for this visit: a private tab, a store that stopped
+ * answering (photos.ts, StoreStalled) or none at all. Said once a tab, and shown in Settings, Kept,
+ * and over the history. A photo already kept stays in the store, unread if it has stalled. */
+function keepForVisit(why: VisitOnly, detail?: string): void {
+  if (visitOnly) return;
+  visitOnly = why;
+  photos = null;
+  const KEY = "splinewire-phone:visit-said";
+  let said = false;
+  try {
+    said = sessionStorage.getItem(KEY) === why;
+    sessionStorage.setItem(KEY, why);
+  } catch { /* no sessionStorage: say it */ }
+  if (!said) toast(visitToast(why) + (detail ? ` (${detail})` : ""), 9000);
+  renderList();
 }
 
 function persist(r: PhotoRecord): void {
@@ -215,7 +237,8 @@ async function addFiles(files: File[], via: PhotoRecord["via"], still: Still | n
         await photos.add(r, blobs);
         kept = true;
       } catch (e) {
-        toast(`Couldn't keep the photo on the phone (${(e as Error).message}). It is measured for this visit only.`);
+        // A stalled store has said so (keepForVisit).
+        if (!(e instanceof StoreStalled)) toast(`Couldn't keep the photo on the phone (${(e as Error).message}). It is measured for this visit only.`);
       }
     }
     if (!kept) for (const [k, b] of Object.entries(blobs)) if (b) memBlobs.set(`${id}:${k}`, b);
@@ -908,6 +931,12 @@ function renderList(): void {
   const all = order.map((id) => records.get(id)!);
   const withPhoto = all.filter((r) => !r.photoDeleted);
   $("space").textContent = spaceText(withPhoto.length, withPhoto.reduce((n, r) => n + r.size, 0), all.length - withPhoto.length);
+  const kept = keptText(visitOnly);
+  $("kept").textContent = kept.value;
+  $("kept-note").textContent = kept.note ?? "";
+  $("kept-note").hidden = !kept.note;
+  $("visit-note").textContent = visitOnly ? visitNote(visitOnly) : "";
+  $("visit-note").hidden = !visitOnly;
   $("free-space").hidden = withPhoto.length === 0;
   unsentDrawn = unsentKey();
   const shown = fullHistory ? order : order.slice(0, TILES);
@@ -1533,6 +1562,8 @@ $("unpair").onclick = () => {
 // the page again, it only changes location.hash. Pair here instead.
 addEventListener("hashchange", () => {
   const hash = location.hash;
+  const chain = secretFromHash(hash) ? chainFromHash(hash) : null;
+  if (chain) void restoreChain(chain);
   if (secretFromHash(hash)) pairAgain(hash);
   if (hasLink(hash)) void readCard(hash);
 });
@@ -1542,7 +1573,7 @@ function pairAgain(hash: string): void {
   const before = secret;
   if (secretFromHash(hash) === before && link) {
     toast("Already paired with this computer.");
-    if (hash === location.hash) history_.replaceState(history_.state, "", location.pathname + location.search + hashWithout(hash, "pair"));
+    if (hash === location.hash) history_.replaceState(history_.state, "", location.pathname + location.search + hashWithout(hashWithout(hash, "pair"), "chain"));
     return;
   }
   link?.stop();
@@ -1558,7 +1589,10 @@ function pairAgain(hash: string): void {
  * without leaving the camera (the address is not changed: that would close it). */
 function cameraCode(text: string): void {
   const m = codeMeaning(text, location.href);
-  if (m.kind === "pair") pairAgain(`#pair=${m.secret}`);
+  if (m.kind === "pair") {
+    if (m.chain) void restoreChain(m.chain);
+    pairAgain(`#pair=${m.secret}`);
+  }
   else if (m.kind === "card") void readCard(m.hash);
   else if (m.kind === "elsewhere") toast(`That pairing code is for another copy of the site (${m.where}). Open the site at ${location.host} on the computer.`, 6000);
 }
@@ -1723,6 +1757,34 @@ async function readCard(hash: string): Promise<void> {
   toast(`${settingsChainLabel(settings, chains).replace(" · ", " set up · ")}`, 10000,
     { label: "Undo", run: () => { setSettings(before); toast("Chain card undone: new photos are measured as before."); } });
 }
+/** The chain the computer's pairing code carried (relay/pairing.ts): used only by a phone that has
+ * no chain of its own (a private tab, a wiped Safari, a new Home Screen app), so that pairing again
+ * brings it back; a phone with its own chains keeps them. Quiet if it can't be read. */
+async function restoreChain(value: string): Promise<void> {
+  try {
+    await chainsLoaded;
+  } catch {
+    return;
+  }
+  restoreChainNow(value);
+}
+
+/** restoreChain once the presets are in: at once, so that the chain is sent before the preset's would be. */
+function restoreChainNow(value: string): void {
+  if (settings.chains.length) return;
+  let card;
+  try {
+    card = parseLink(value, chains);
+  } catch (err) {
+    console.warn("the computer's chain:", (err as Error).message);
+    return;
+  }
+  const before = settings;
+  setSettings(useChain(settings, { ...card, via: "card", at: Date.now() }, chains));
+  toast(`${settingsChainLabel(settings, chains)}: back from the computer.`, 10000,
+    { label: "Undo", run: () => { setSettings(before); toast("Undone: new photos are measured as before."); } });
+}
+
 $<HTMLSelectElement>("s-shade").onchange = (e) => {
   const shade = (e.target as HTMLSelectElement).value as Shade;
   setSettings({ ...settings, shade });
@@ -1969,6 +2031,7 @@ async function main(): Promise<void> {
     if (!r.ok) throw new Error(`chains.json: HTTP ${r.status}`);
     chains = (await r.json()) as Record<string, ChainSpec>;
     renderSettings();
+    if (arrivedChain) restoreChainNow(arrivedChain);
     if (hasLink(location.hash)) void readCard(location.hash);
     sendChain();                      // a link that opened before the presets were in
     renderList();                     // the drawings, now with their chains
@@ -1977,16 +2040,21 @@ async function main(): Promise<void> {
   void startPairing().catch((e: Error) => toast(`Pairing: ${e.message}`));
   void retireServiceWorker();
   void startEngine();
-  try {
-    photos = await PhotoStore.open(indexedDB);
-    for (const r of await photos.list()) {
-      r.measuredWith ??= null;
-      records.set(r.id, r);
-      order.push(r.id);
+  // A private tab keeps nothing past the tab, and Safari's stalled on photo writes (docs/storage.md):
+  // there the photos are kept in memory from the start.
+  if (await lookPrivate(navigator.storage)) keepForVisit("private");
+  else {
+    try {
+      photos = await PhotoStore.open(indexedDB, { onStall: () => keepForVisit("stalled") });
+      for (const r of await photos.list()) {
+        r.measuredWith ??= null;
+        records.set(r.id, r);
+        order.push(r.id);
+      }
+    } catch (e) {
+      if (e instanceof StoreStalled) keepForVisit("stalled");
+      else keepForVisit("unavailable", (e as Error).message);
     }
-  } catch (e) {
-    photos = null;
-    toast(`Photos can't be kept on this phone (${(e as Error).message}); they last for this visit.`, 6000);
   }
   recordsLoaded = true;
   sendFullState();

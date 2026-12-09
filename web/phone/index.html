@@ -88,6 +88,7 @@
   </section>
 
   <section id="photos-box" hidden aria-label="Past curves">
+    <p class="small visit-note" id="visit-note" role="status" hidden></p>
     <div class="hist" id="photos"></div>
     <button type="button" class="more" id="more" aria-expanded="false" aria-label="Show the full history"><span>•••</span></button>
   </section>
@@ -148,6 +149,8 @@
         <option value="3">The newest 3</option>
         <option value="10">The newest 10</option>
         <option value="30">The newest 30</option></select></div>
+      <div class="row"><span>Kept</span><span class="v" id="kept" role="status"></span></div>
+      <p class="small" id="kept-note" hidden></p>
       <div class="row"><span>On this phone</span><span class="v" id="space" role="status"></span></div>
       <div class="acts">
         <button type="button" class="btn" id="free-space">Delete photos, keep curves</button>

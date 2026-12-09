@@ -9,10 +9,36 @@
 // Screen app) and Keep this phone's data asks navigator.storage.persist(),
 // which neither Safari nor Chrome prompts for: each answers by its own rules.
 //
+// A private tab keeps nothing past the tab, and in Safari's (on the owner's
+// iPhone, 2026-12-09) photo writes stalled after the first. The ordinary page
+// asks whether this looks like a private tab (lookPrivate), and if so keeps
+// photos in memory for the visit and says so (main.ts, "Kept").
+//
 // The StorageManager is passed in, so the tests run in Node with a fake.
 
 /** The parts of navigator.storage read here; any may be missing in an older browser. */
-export type StorageApi = Partial<Pick<StorageManager, "persisted" | "persist" | "estimate">>;
+export type StorageApi = Partial<Pick<StorageManager, "persisted" | "persist" | "estimate" | "getDirectory">>;
+
+/** How a private tab refuses the origin private file system: Safari 17+ ("UnknownError: unknown
+ * transient reason") and Firefox ("SecurityError: Security error when calling GetDirectory"). The
+ * signs detectIncognito (MIT, github.com/Joe12387/detectIncognito, read 2026-12-09) relies on for
+ * current Safari and Firefox. Chrome's incognito is not told apart: its storage works for the visit. */
+export function privateRefusal(e: unknown): boolean {
+  const message = e instanceof Error || e instanceof DOMException ? e.message : String(e);
+  return /unknown transient reason/i.test(message) || /security error/i.test(message);
+}
+
+/** Whether this looks like a private tab: true, false, or null when it cannot tell (no OPFS, or no answer within `ms`). */
+export async function lookPrivate(api: StorageApi | undefined, ms = 2000): Promise<boolean | null> {
+  if (!api?.getDirectory) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ms); });
+  try {
+    return await Promise.race([api.getDirectory().then(() => false, (e: unknown) => privateRefusal(e)), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface StorageState {
   /** null: the browser cannot say (no Storage API, or it failed). */
