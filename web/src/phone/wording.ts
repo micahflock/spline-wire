@@ -164,6 +164,36 @@ export function spaceText(photos: number, bytes: number, curvesOnly: number): st
   return kept || "Nothing yet";
 }
 
+/** Why the phone keeps its photos for this visit only. */
+export type VisitOnly = "private" | "stalled" | "unavailable";
+
+/** Settings, Photos, Kept: the value, and the sentence under it (null when photos are kept across visits). */
+export function keptText(why: VisitOnly | null): { value: string; note: string | null } {
+  if (why === null) return { value: "On this phone", note: null };
+  const sent = "Curves sent to the computer stay there.";
+  const note = why === "private"
+    ? `This looks like a private tab: it forgets the photos, the curves and the pairing when it is closed. ${sent}`
+    : why === "stalled"
+      ? `The phone's storage stopped answering (a private tab does this), so photos from now on are kept until the page is closed or reloaded. ${sent}`
+      : `This browser won't let the page keep photos, so they are kept until the page is closed or reloaded. ${sent}`;
+  return { value: "This visit only", note };
+}
+
+/** The line over the history when it lasts for this visit only. */
+export function visitNote(why: VisitOnly): string {
+  return why === "private" ? "Private tab: these are forgotten when it closes. Curves sent to the computer stay there."
+    : "Kept for this visit only. Curves sent to the computer stay there.";
+}
+
+/** Said once a tab, when the page finds its photos can't be kept past the visit. */
+export function visitToast(why: VisitOnly): string {
+  return why === "private"
+    ? "This looks like a private tab: photos, curves and the pairing are forgotten when it closes. Curves sent to the computer stay there."
+    : why === "stalled"
+      ? "The phone's storage stopped answering (a private tab?): photos are kept for this visit only. Curves sent to the computer stay there."
+      : "Photos can't be kept on this phone: they last for this visit. Curves sent to the computer stay there.";
+}
+
 /** Settings, Focal length: where the value for photos without camera data comes from. */
 export function focalStatus(saved: { focal35: number; lens: { name: string } | null } | null, learned: { name: string; focal35: number } | null): string {
   const use = "Used for photos without camera data, which iPhones often strip.";

@@ -863,7 +863,8 @@ test.describe("paired with a computer", () => {
   test("a chain card's link in the pairing link: measured with the card's pitch, off by the pitch error without it", async () => {
     const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
     desktop = await openDesktop();                     // the same computer (its storage keeps the pairing), opened again
-    const secret = new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash;     // #pair=<secret>
+    const url = new URL((await desktop.locator("[data-pair-link]").first().textContent())!);
+    const secret = `#pair=${new URLSearchParams(url.hash.slice(1)).get("pair")}`;      // the secret alone, without the chain
     // The card scanned before pairing: both in one address, the card's link first. Each reader strips only its own.
     await page.goto(`phone/?${relay}#${offPitch.card.slice(1)}&${secret.slice(1)}`);
     await expect(page.locator("#toast")).toContainText("Calibrated snap-fit chain set up · pitch 13.2 mm");
@@ -914,6 +915,35 @@ test.describe("paired with a computer", () => {
     await page.locator("#s-chain").selectOption("snap");
     await expect(page.locator("#toast")).toContainText("New photos are measured with this chain: Snap-fit chain.");
     await expect(page.locator("#debug-box")).toBeHidden();
+  });
+
+  test("a phone that lost its chains gets the computer's back by pairing again; one with its own keeps them", async ({ browser }) => {
+    // The computer has the phone's chain from the test before (the card's 13.2 mm): its code carries it.
+    await expect.poll(async () => new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash)
+      .toMatch(/^#pair=[^&]+&chain=1;base=snap;p=13\.2;/);
+    const hash = new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash;
+    // A wiped phone (a private tab, Safari's clearing): a new browser.
+    const wiped = await browser.newContext({ ...PHONE });
+    try {
+      const p = await wiped.newPage();
+      await p.goto(`phone/?relay=${encodeURIComponent(demo.relay.url)}${hash}`);
+      await expect(p.locator("#toast")).toContainText("Calibrated snap-fit chain · pitch 13.2 mm: back from the computer");
+      await expect(p).toHaveURL(/\/phone\/\?relay=[^#]*$/);
+      await expect(p.locator("#s-chain option:checked")).toHaveText("Calibrated snap-fit chain · pitch 13.2 mm");
+      await expect(p.locator("#link-text")).toHaveText(/^Linked/);
+      await p.close();
+    } finally {
+      await wiped.close();
+    }
+    // This phone has chains of its own: the same code changes none of them.
+    const other = execFileSync("uv", ["run", "splinewire", "chain-link", "--pitch", "12.9", "--page", "x"], { cwd: ROOT }).toString().trim();
+    const chainsBefore = await page.evaluate(() => localStorage.getItem("splinewire-phone:phone-settings"));
+    await page.goto(`phone/?relay=${encodeURIComponent(demo.relay.url)}${hash.replace(/chain=.*$/, `chain=${other.split("cal=")[1]}`)}`);
+    await expect(page).toHaveURL(/\/phone\/\?relay=[^#]*$/);
+    await expect(page.locator("#link-text")).toHaveText(/^Linked/);
+    await expect(page.locator("#toast")).not.toContainText("back from the computer");
+    expect(JSON.parse(await page.evaluate(() => localStorage.getItem("splinewire-phone:phone-settings")) ?? "{}").chains)
+      .toEqual(JSON.parse(chainsBefore ?? "{}").chains);
   });
 
   test("a code scanned while the page is open pairs it, without loading the page again", async ({ browser }) => {
@@ -1062,6 +1092,61 @@ test("photos shown grey while the live camera is (the default), in colour when i
   await p.selectOption("#s-view", "color");
   await expect.poll(async () => (await spreads(p, "#photo-img"))?.least ?? 0).toBeGreaterThan(100);
   await expect.poll(async () => (await spreads(p, "#card-pic image"))?.least ?? 0).toBeGreaterThan(100);
+  await ctx.close();
+});
+
+test("in a private tab photos are kept for the visit, and the page says so", async ({ browser }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  // How Safari 17 and later refuse the origin private file system in a private tab (storage.ts, lookPrivate).
+  await ctx.addInitScript(() => {
+    navigator.storage.getDirectory = () => Promise.reject(new DOMException("unknown transient reason", "UnknownError"));
+  });
+  const p = await ctx.newPage();
+  await p.goto("phone/");
+  await expect(p.locator("#toast")).toContainText("This looks like a private tab");
+  await expect(p.locator("#kept")).toHaveText("This visit only");
+  await expect(p.locator("#kept-note")).toBeVisible();
+  await p.setInputFiles("#take", pipe.photo);
+  await expect(p.locator("#photos .tile").first()).toHaveAttribute("data-status", "done", { timeout: 180_000 });
+  await expect(p.locator("#visit-note")).toHaveText(/^Private tab: these are forgotten when it closes/);
+  // Nothing went to IndexedDB, and the toast is said once a tab.
+  expect(await p.evaluate(() => indexedDB.databases().then((d) => d.map((x) => x.name)))).not.toContain("splinewire-phone");
+  await p.reload();
+  await expect(p.locator("#kept")).toHaveText("This visit only");
+  await expect(p.locator("#photos .tile")).toHaveCount(0);
+  await p.waitForTimeout(500);
+  await expect(p.locator("#toast")).not.toContainText("private tab");
+  await ctx.close();
+});
+
+test("a photo store that stops answering is given up after a few seconds: photos are kept for the visit, and still measured", async ({ browser }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  // A write carrying a Blob that never finishes, as in Safari's private tab (photos.ts): a request
+  // loop keeps its transaction from ever committing.
+  await ctx.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+      if (value instanceof Blob && (window as unknown as { stallBlobs?: boolean }).stallBlobs) {
+        const spin = () => { this.count().onsuccess = spin; };
+        spin();
+      }
+      return put.call(this, value, key);
+    };
+  });
+  const p = await ctx.newPage();
+  await p.goto("phone/");
+  await expect(p.locator("#kept")).toHaveText("On this phone");
+  await p.evaluate(() => ((window as unknown as { stallBlobs: boolean }).stallBlobs = true));
+  await p.setInputFiles("#take", pipe.photo);
+  await expect(p.locator("#toast")).toContainText("The phone's storage stopped answering", { timeout: 30_000 });
+  await expect(p.locator("#photos .tile").first()).toHaveAttribute("data-status", "done", { timeout: 180_000 });
+  await expect(p.locator("#kept")).toHaveText("This visit only");
+  await expect(p.locator("#visit-note")).toHaveText(/^Kept for this visit only/);
+  // The next photo is not held up.
+  const t0 = Date.now();
+  await p.setInputFiles("#take", pipe.photo);
+  await expect(p.locator("#photos .tile")).toHaveCount(2, { timeout: 30_000 });
+  expect(Date.now() - t0).toBeLessThan(8000);
   await ctx.close();
 });
 

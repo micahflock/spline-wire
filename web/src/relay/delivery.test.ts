@@ -7,8 +7,8 @@ import { Inbox } from "./inbox";
 import { RelayLink, type LinkStatus } from "./link";
 import { newCurveId, parseCurve, parseMessage, pointsTsv, type Curve, type Message } from "./messages";
 import { Outbox } from "./outbox";
-import { desktopSecret, hashParam, hashWithout, pairingUrl, phoneSecret } from "./pairing";
-import { parseLink } from "../pipeline/chainlink";
+import { chainFromHash, desktopSecret, hashParam, hashWithout, pairingUrl, phoneSecret } from "./pairing";
+import { hasLink, parseLink } from "../pipeline/chainlink";
 import { MemoryStore } from "./store";
 
 function curve(id = newCurveId()): Curve {
@@ -216,6 +216,21 @@ describe("pairing", () => {
       expect(rest).toBe(`#${CAL}`);
       expect(parseLink(rest!, PRESETS).pitch_mm).toBe(12.987);
     }
+  });
+
+  it("carries the phone's chain in the pairing code, stripped with the secret and kept apart from a card's link", () => {
+    const secret = desktopSecret(new MemoryStore());
+    const chain = "1;base=snap;p=12.987;h=4.39;k=k";
+    const url = pairingUrl("https://example.org/phone/", secret, chain);
+    const hash = new URL(url).hash;
+    expect(chainFromHash(hash)).toBe(chain);
+    expect(parseLink(chainFromHash(hash)!, PRESETS).pitch_mm).toBe(12.987);
+    expect(hasLink(hash)).toBe(false);                                       // not a card: the phone's own chains are kept
+    let rest: string | null = null;
+    expect(phoneSecret(new MemoryStore(), `${hash}&${CAL}`, (r) => (rest = r))).toBe(secret);
+    expect(rest).toBe(`#${CAL}`);
+    expect(chainFromHash(`#pair=${secret}`)).toBeNull();
+    expect(pairingUrl("https://example.org/phone/", secret, null)).toBe(`https://example.org/phone/#pair=${secret}`);
   });
 
   it("card scanned before pairing: the card's link is left alone, then the pairing link is cleared", () => {

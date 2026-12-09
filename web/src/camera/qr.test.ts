@@ -7,9 +7,15 @@ const SECRET = "UkypDe-UM7GtIrxg48MQHw";
 
 describe("codeMeaning", () => {
   it("takes the secret from this page's pairing code", () => {
-    expect(codeMeaning(pairingUrl(HERE, SECRET), HERE)).toEqual({ kind: "pair", secret: SECRET });
+    expect(codeMeaning(pairingUrl(HERE, SECRET), HERE)).toEqual({ kind: "pair", secret: SECRET, chain: null });
     // The page open with a relay setting or a pairing already in its address.
-    expect(codeMeaning(pairingUrl(HERE, SECRET), `${HERE}?relay=wss%3A%2F%2Fr.example#x`)).toEqual({ kind: "pair", secret: SECRET });
+    expect(codeMeaning(pairingUrl(HERE, SECRET), `${HERE}?relay=wss%3A%2F%2Fr.example#x`)).toEqual({ kind: "pair", secret: SECRET, chain: null });
+  });
+
+  it("takes the paired phone's chain the computer put in its code", () => {
+    const chain = "1;base=snap;p=12.987;h=4.39;k=k";
+    expect(pairingUrl(HERE, SECRET, chain)).toBe(`${HERE}#pair=${SECRET}&chain=${chain}`);
+    expect(codeMeaning(pairingUrl(HERE, SECRET, chain), HERE)).toEqual({ kind: "pair", secret: SECRET, chain });
   });
 
   it("does not use a code made by another copy of the site", () => {

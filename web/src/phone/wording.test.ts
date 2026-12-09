@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MeasurementResult } from "../core/types";
-import { errorAdvice, errorTitle, failureText, focalStatus, measurementRows, numbers, photoFocalText, readNote, readWarning, spaceText } from "./wording";
+import { errorAdvice, errorTitle, failureText, focalStatus, measurementRows, numbers, photoFocalText, keptText, readNote, readWarning, spaceText, visitNote, visitToast } from "./wording";
 
 describe("wording", () => {
   it("puts the core's warnings in plain words", () => {
@@ -63,6 +63,18 @@ describe("a focal length the page supplied", () => {
 });
 
 describe("what the phone keeps", () => {
+  it("says whether photos outlast the visit, and why not", () => {
+    expect(keptText(null)).toEqual({ value: "On this phone", note: null });
+    for (const why of ["private", "stalled", "unavailable"] as const) {
+      expect(keptText(why).value).toBe("This visit only");
+      expect(keptText(why).note).toMatch(/Curves sent to the computer stay there\.$/);
+      expect(visitNote(why)).toMatch(/Curves sent to the computer stay there\.$/);
+      expect(visitToast(why)).toMatch(/Curves sent to the computer stay there\.$/);
+    }
+    expect(keptText("private").note).toMatch(/^This looks like a private tab/);
+    expect(visitNote("private")).toMatch(/^Private tab/);
+  });
+
   it("counts photos with their size and curves without their photo", () => {
     expect(spaceText(3, 12_400_000, 2)).toBe("3 photos (12 MB) and 2 curves without their photos");
     expect(spaceText(1, 3_210_000, 0)).toBe("1 photo (3.2 MB)");

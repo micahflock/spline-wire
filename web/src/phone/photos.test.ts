@@ -1,6 +1,6 @@
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { KEEP_PHOTOS, PhotoStore, cleanupPlan, newPhotoId, type PhotoRecord } from "./photos";
+import { KEEP_PHOTOS, PhotoStore, StoreStalled, cleanupPlan, newPhotoId, type PhotoRecord } from "./photos";
 
 function record(id: string, added: number): PhotoRecord {
   return {
@@ -73,6 +73,70 @@ describe("PhotoStore", () => {
     expect(a.slice(0, 3)).toBe(b.slice(0, 3));
     expect(/^p[0-9a-z]+$/.test(c)).toBe(true);
     expect(c > a).toBe(true);
+  });
+});
+
+/** An IndexedDB that opens but never finishes a transaction: what a Blob write that never
+ * comes back looks like from the page (Safari private tab, 2026-12-09). Writes without a
+ * Blob finish, as in Safari, unless `stallAll`. */
+function stallingFactory(stallAll = false): IDBFactory {
+  const store = new Map<string, unknown>();
+  const db = {
+    transaction() {
+      const tx: Record<string, unknown> = { error: null, oncomplete: null, onerror: null, onabort: null };
+      let blob = false;
+      const s = {
+        put(v: unknown, key?: string) {
+          if (v instanceof Blob) blob = true;
+          store.set(key ?? (v as { id: string }).id, v);
+          return { result: undefined, error: null };
+        },
+        getAll() { return { result: [...store.values()].filter((v) => !(v instanceof Blob)), error: null }; },
+        get(k: string) { return { result: store.get(k), error: null }; },
+        delete(k: string) { store.delete(k); return { result: undefined, error: null }; },
+        clear() { store.clear(); return { result: undefined, error: null }; },
+      };
+      tx.objectStore = () => s;
+      setTimeout(() => { if (!blob && !stallAll) (tx.oncomplete as () => void)(); }, 0);
+      return tx;
+    },
+    objectStoreNames: { contains: () => true },
+    close() {},
+  };
+  return {
+    open() {
+      const req: Record<string, unknown> = { result: db };
+      setTimeout(() => (req.onsuccess as () => void)(), 0);
+      return req;
+    },
+  } as unknown as IDBFactory;
+}
+
+describe("PhotoStore, stalled", () => {
+  it("fails a write that never finishes, says so once, and fails every later request at once", async () => {
+    let stalls = 0;
+    const s = await PhotoStore.open(stallingFactory(), { stallMs: 30, onStall: () => stalls++ });
+    await s.put(record("one", 1));                                   // no Blob: finishes
+    expect(s.stalled).toBe(false);
+    await expect(s.add(record("two", 2), { original: blob("abc") })).rejects.toBeInstanceOf(StoreStalled);
+    expect(s.stalled).toBe(true);
+    const t0 = Date.now();
+    await expect(s.delete("two")).rejects.toBeInstanceOf(StoreStalled);   // at once, not after another wait
+    await expect(s.list()).rejects.toBeInstanceOf(StoreStalled);
+    expect(Date.now() - t0).toBeLessThan(25);
+    expect(stalls).toBe(1);
+  });
+
+  it("fails an open that never answers", async () => {
+    const never = { open: () => ({}) } as unknown as IDBFactory;
+    await expect(PhotoStore.open(never, { stallMs: 20 })).rejects.toBeInstanceOf(StoreStalled);
+  });
+
+  it("is not called stalled by an ordinary store", async () => {
+    const s = await PhotoStore.open(new IDBFactory(), { stallMs: 1000 });
+    await s.add(record("one", 1), { original: blob("abc") });
+    expect(s.stalled).toBe(false);
+    expect(await (await s.blob("one", "original"))!.text()).toBe("abc");
   });
 });
 

@@ -193,6 +193,8 @@ input.rename { font: 500 13px/1 var(--f-data); background: rgba(255, 255, 255, .
 
 /* The history: 4 columns of tiles, newest first. */
 .hist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 12px; }
+.visit-note { margin: 12px 0 0; }
+.visit-note + .hist { margin-top: 8px; }
 .tile { position: relative; aspect-ratio: 1; border: 1px solid var(--rule); background: var(--card); border-radius: 2px; padding: 0; overflow: hidden; min-width: 0; }
 .tile > svg { display: block; width: 100%; height: 100%; }
 .tile.on { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }

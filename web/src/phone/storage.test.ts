@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askPersist, bytesText, isStandalone, persistText, readStorage, storageText, type StorageApi } from "./storage";
+import { askPersist, bytesText, isStandalone, lookPrivate, persistText, privateRefusal, readStorage, storageText, type StorageApi } from "./storage";
 
 /** A StorageManager that answers as told, and counts persist() calls. */
 function fake(o: { persisted?: boolean; grant?: boolean; usage?: number; quota?: number; fail?: boolean } = {}) {
@@ -84,5 +84,30 @@ describe("storage state (debug mode)", () => {
     expect(bytesText(45_600)).toBe("46 KB");
     expect(bytesText(3_210_000)).toBe("3.2 MB");
     expect(bytesText(299_000_000_000)).toBe("299 GB");
+  });
+});
+
+describe("a private tab", () => {
+  const dir = (answer: () => Promise<FileSystemDirectoryHandle>): StorageApi => ({ getDirectory: answer });
+
+  it("is told by how the origin private file system is refused", async () => {
+    // Safari 17 and later, and Firefox, in a private tab.
+    expect(await lookPrivate(dir(() => Promise.reject(new DOMException("unknown transient reason", "UnknownError"))))).toBe(true);
+    expect(await lookPrivate(dir(() => Promise.reject(new DOMException("Security error when calling GetDirectory", "SecurityError"))))).toBe(true);
+    // An ordinary tab, another refusal, or a browser without it.
+    expect(await lookPrivate(dir(() => Promise.resolve({} as FileSystemDirectoryHandle)))).toBe(false);
+    expect(await lookPrivate(dir(() => Promise.reject(new DOMException("The operation is not supported.", "NotSupportedError"))))).toBe(false);
+    expect(await lookPrivate({})).toBeNull();
+    expect(await lookPrivate(undefined)).toBeNull();
+  });
+
+  it("cannot be told when the browser does not answer", async () => {
+    expect(await lookPrivate(dir(() => new Promise(() => {})), 20)).toBeNull();
+  });
+
+  it("reads the refusal's message, whatever it is wrapped in", () => {
+    expect(privateRefusal(new Error("UnknownError: unknown transient reason"))).toBe(true);
+    expect(privateRefusal("Security error")).toBe(true);
+    expect(privateRefusal(new Error("quota exceeded"))).toBe(false);
   });
 });
