@@ -153,6 +153,21 @@ describe("regions", { timeout: 120_000 }, () => {
     expect(t.next(VW, VH).kind).toBe("full");
   });
 
+  it("scans again when the last motion carries the whole box off the frame (was a NaN region)", () => {
+    // Look-alikes on a wooden table jumped ~1100 px in one frame of a 1440 px video (experiments/low_light/live.ts):
+    // the next box, moved as far again, lay past the frame's edge. Here a jump of the frame's width.
+    const t = new RegionTracker(RING, 13);
+    t.next(VW, VH);
+    const pins: Point[] = [[1000, 1000], [1100, 1000], [1200, 1000]];
+    t.chainFound(pins, [60, 60, 60], 0);
+    expect(t.next(VW, VH).kind).toBe("track");
+    t.observe(pins.map(([x, y]) => ({ x: x + VW, y, d: 60, contrast: 50, sharpness: 1 })));
+    const r = t.next(VW, VH);
+    wellFormed(r);
+    expect(r.kind).toBe("full");
+    expect(t.tracking).toBe(false);
+  });
+
   it("counts the tracked pins: three look-alikes are tracked, with fewer pins than a chain (the QR scan's hold, camera-view.ts)", () => {
     const t = new RegionTracker(RING, 13);
     t.next(VW, VH);

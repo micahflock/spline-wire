@@ -44,7 +44,7 @@ test.afterEach(async () => {
  * stream's landscape 1920×1440, where a phone gives a portrait 1440×1920
  * (camera/stream.ts); `fast` streams a landscape scene and leaves Settings as they are. */
 async function phoneAt(span: number, query = "", dark = false, tilt?: number, fast = false, liveView?: string, noPhoto = false,
-  colour: { orange?: boolean; channel?: string; liveWork?: string } = {}): Promise<Page> {
+  colour: { orange?: boolean; channel?: string; liveWork?: string; torch?: boolean } = {}): Promise<Page> {
   const out = sceneDir(span, dark, tilt, fast, colour.orange);
   fs.mkdirSync(out, { recursive: true });
   execFileSync("uv", ["run", "python", "web/e2e/camera_scene.py", out, fast ? "4032x3024" : "3024x4032", "snap", String(span), ...(dark ? ["dark"] : []),
@@ -63,6 +63,23 @@ async function phoneAt(span: number, query = "", dark = false, tilt?: number, fa
   if (noPhoto) await context.addInitScript(() => {
     const IC = (globalThis as { ImageCapture?: { prototype: { takePhoto(): Promise<Blob> } } }).ImageCapture;
     if (IC) IC.prototype.takePhoto = () => Promise.reject(new DOMException("refused in this test", "NotSupportedError"));
+  });
+  // A camera with a torch, reporting its exposure as Chrome on Android does (100 µs units): 1/25 s with the light
+  // off, 1/100 s with it on. Chromium's fake camera has neither. The constraints each call asked for are kept.
+  if (colour.torch) await context.addInitScript(() => {
+    const P = MediaStreamTrack.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+    const caps = P.getCapabilities!, settings = P.getSettings!, apply = P.applyConstraints!;
+    const torch = new WeakMap<object, boolean>();
+    const asked: unknown[] = ((globalThis as unknown as { torchAsked: unknown[] }).torchAsked = []);
+    P.getCapabilities = function (this: object) { return { ...(caps.call(this) as object), torch: true }; };
+    P.getSettings = function (this: object) { const on = torch.get(this) ?? false; return { ...(settings.call(this) as object), torch: on, exposureTime: on ? 100 : 400 }; };
+    P.applyConstraints = async function (this: object, c?: { advanced?: { torch?: boolean }[] }) {
+      asked.push(JSON.parse(JSON.stringify(c ?? {})));
+      const t = c?.advanced?.find((a) => "torch" in a)?.torch;
+      const { advanced: _, ...rest } = c ?? {};
+      await apply.call(this, rest);
+      torch.set(this, t ?? false);
+    };
   });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("[page error]", e.message));
@@ -151,6 +168,47 @@ test("span 0.22: every rim found and tracked, and the coach asks to come closer"
   await expect(page.locator("#cam-info")).toContainText("track");
   expect(await page.locator("#photos .tile").count()).toBe(0);
   await page.screenshot({ path: path.resolve(ROOT, "web/test-results/camera-scene-snap-0.22/too-far.png") });
+});
+
+test("low light (debug mode): a long exposure warns, the torch key turns the light on, keeping the stream's size, and the warning goes", async () => {
+  // Outside debug mode neither the key nor the warning shows (CLAUDE.md: new features behind debug mode).
+  let page = await phoneAt(0.22, "", false, undefined, false, undefined, false, { torch: true });
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
+  await expect.poll(async () => (await stats(page)).dim, { timeout: 10_000 }).toBe(true);
+  await expect(page.locator("#cam-torch")).toBeHidden();
+  await expect(page.locator("#cam-dim")).toBeHidden();
+  await browser?.close();
+  // Debug mode: at 1/25 s (camera/light.ts: 30 ms and longer) "Low light", and the key.
+  page = await phoneAt(0.22, "?debug", false, undefined, false, undefined, false, { torch: true });
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
+  await expect(page.locator("#cam-torch")).toBeVisible();
+  await expect(page.locator("#cam-torch")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#cam-dim")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator("#cam-dim")).toHaveText("Low light");
+  await expect(page.locator("#cam-info")).toContainText(/light exp 40 ms · \d+ fps · level \d+ · noise [\d.]+ · low light \(exposure/);
+  await page.screenshot({ path: path.resolve(ROOT, "web/test-results/camera-scene-snap-0.22/low-light.png") });
+  const size = (await stats(page)).size;
+  await page.locator("#cam-torch").click();
+  await expect(page.locator("#cam-torch")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#cam-torch")).toHaveText("Light on");
+  await expect(page.locator("#cam-dim")).toBeHidden();
+  await expect.poll(async () => (await stats(page)).torch).toBe("on");
+  // The torch's call kept the stream's size: the video is as it was, and the call asked for it.
+  const asked = await page.evaluate(() => (globalThis as unknown as { torchAsked: { width?: unknown; advanced?: { torch?: boolean }[] }[] }).torchAsked);
+  const on = asked.find((c) => c.advanced?.[0]?.torch === true)!;
+  expect(on.width).toBeDefined();
+  await page.waitForTimeout(2500);                                   // 1/100 s now: the meter clears (LIGHT.leaveMs)
+  const st = await stats(page);
+  log(`low light: ${st.light}; torch ${st.torch}; ${st.size}`);
+  expect(st.dim).toBe(false);
+  expect(st.size).toBe(size);
+  await expect(page.locator("#cam-count")).toHaveText("13/13");
+  await page.screenshot({ path: path.resolve(ROOT, "web/test-results/camera-scene-snap-0.22/torch-on.png") });
+  // Off again.
+  await page.locator("#cam-torch").click();
+  await expect.poll(async () => (await stats(page)).torch).toBe("off");
 });
 
 test("dark rims on light links (Colours: dark): tracked in the worker, every rim found, the still taken and measured", async () => {
