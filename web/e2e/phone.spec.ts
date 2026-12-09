@@ -918,7 +918,8 @@ test.describe("paired with a computer", () => {
   });
 
   test("a phone that lost its chains gets the computer's back by pairing again; one with its own keeps them", async ({ browser }) => {
-    // The computer has the phone's chain from the test before (the card's 13.2 mm): its code carries it.
+    // The phone takes its card's chain from the test before (13.2 mm) again; the computer hears it, and its code carries it.
+    await page.locator("#s-chain").selectOption({ label: "Calibrated snap-fit chain · pitch 13.2 mm" });
     await expect.poll(async () => new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash)
       .toMatch(/^#pair=[^&]+&chain=1;base=snap;p=13\.2;/);
     const hash = new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash;
@@ -944,6 +945,9 @@ test.describe("paired with a computer", () => {
     await expect(page.locator("#toast")).not.toContainText("back from the computer");
     expect(JSON.parse(await page.evaluate(() => localStorage.getItem("splinewire-phone:phone-settings")) ?? "{}").chains)
       .toEqual(JSON.parse(chainsBefore ?? "{}").chains);
+    // Back to the preset, as the tests after this one expect.
+    await page.locator("#s-chain").selectOption("snap");
+    await expect(page.locator("#toast")).toContainText("New photos are measured with this chain: Snap-fit chain.");
   });
 
   test("a code scanned while the page is open pairs it, without loading the page again", async ({ browser }) => {
