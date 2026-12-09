@@ -695,6 +695,34 @@ $<HTMLSelectElement>("r-chain").onchange = (e) => {
   renderResult();
 };
 
+/** The colours of this photo's chain only (Settings' Colors is for new photos): measured again with them.
+ * Most often chosen after a photo of a dark-rimmed chain found nothing, so the toast offers the same for new photos. */
+$<HTMLSelectElement>("r-shade").onchange = (e) => {
+  const r = selected ? records.get(selected) : undefined;
+  const shade = (e.target as HTMLSelectElement).value as Shade;
+  if (!r || r.photoDeleted || (r.shade ?? "light") === shade) return;
+  r.shade = shade;
+  clearTimeout(pinsTimer);
+  remeasure(r.id, true);
+  renderList();
+  renderResult();
+  const words = shade === "dark" ? "dark dots or rims on light links" : "light dots or rims on dark links";
+  toast(`This photo: ${words}.`, settings.shade === shade ? 3500 : 8000, settings.shade === shade ? undefined
+    : { label: "New photos too", run: () => { setSettings({ ...settings, shade }); toast(`New photos: ${words}.`); } });
+};
+/** As Colors, this photo's colour channel (debug mode, or while the photo has one other than gray). */
+$<HTMLSelectElement>("r-channel").onchange = (e) => {
+  const r = selected ? records.get(selected) : undefined;
+  const channel = (e.target as HTMLSelectElement).value as GrayChannel;
+  if (!r || r.photoDeleted || (r.channel ?? "luma") === channel) return;
+  if (channel === "luma") delete r.channel;
+  else r.channel = channel;
+  clearTimeout(pinsTimer);
+  remeasure(r.id, true);
+  renderResult();
+  toast(channel === "luma" ? "This photo is read in gray." : `This photo is read through its ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
+};
+
 /** The chains a menu offers: the presets, then the phone's calibrated chains, and `own` (a photo's
  * calibrated chain the phone no longer lists) last. Values: a preset's key, or cal:<key>. */
 function chainChoices(own: { key: string; label: string } | null): [string, string][] {
@@ -857,6 +885,13 @@ function renderResult(): void {
   chainSelect.value = r.cal ? `cal:${r.cal.key}` : presetKey(chains, r.chain);
   chainSelect.disabled = gone;
   for (const c of $("r-pins").querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button")) c.disabled = gone;
+  const shadeSelect = $<HTMLSelectElement>("r-shade");
+  shadeSelect.value = r.shade ?? "light";
+  shadeSelect.disabled = gone;
+  const channelSelect = $<HTMLSelectElement>("r-channel");
+  $("r-channel-row").hidden = !settings.debug && (r.channel ?? "luma") === "luma";
+  channelSelect.value = r.channel ?? "luma";
+  channelSelect.disabled = gone;
 
   const res = doc?.result;
   const focalDetail = res && r.focal && res.focal_source === "override" && settings.focalOverride35 === null ? photoFocalText(r.focal) : undefined;
@@ -1785,29 +1820,17 @@ function restoreChainNow(value: string): void {
     { label: "Undo", run: () => { setSettings(before); toast("Undone: new photos are measured as before."); } });
 }
 
+// Colors and Channel in Settings are for the photos taken from now on (as Chain and the pin
+// count are); a photo already taken is changed in its expanded view (r-shade, r-channel).
 $<HTMLSelectElement>("s-shade").onchange = (e) => {
   const shade = (e.target as HTMLSelectElement).value as Shade;
   setSettings({ ...settings, shade });
-  // Most often chosen after a photo of such a chain found nothing: measure it again too.
-  const r = selected ? records.get(selected) : undefined;
-  if (r && !r.photoDeleted && (r.shade ?? "light") !== shade) {
-    r.shade = shade;
-    remeasure(r.id, true);
-    renderResult();
-  }
-  toast(shade === "dark" ? "Measuring dark dots or rims on light links." : "Measuring light dots or rims on dark links.");
+  toast(shade === "dark" ? "New photos: dark dots or rims on light links." : "New photos: light dots or rims on dark links.");
 };
 $<HTMLSelectElement>("s-channel").onchange = (e) => {
   const channel = (e.target as HTMLSelectElement).value as GrayChannel;
   setSettings({ ...settings, channel });
-  // As Colors: the open photo is measured again with it too.
-  const r = selected ? records.get(selected) : undefined;
-  if (r && !r.photoDeleted && (r.channel ?? "luma") !== channel) {
-    r.channel = channel;
-    remeasure(r.id, true);
-    renderResult();
-  }
-  toast(channel === "luma" ? "Detection reads the photo in gray." : `Detection reads the photo's ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
+  toast(channel === "luma" ? "New photos are read in gray." : `New photos are read through their ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
 };
 $<HTMLSelectElement>("s-live").onchange = (e) => {
   const liveSize = (e.target as HTMLSelectElement).value === "full" ? "full" : "fast";

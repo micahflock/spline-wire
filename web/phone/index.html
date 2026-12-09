@@ -239,6 +239,14 @@
       <div class="pins" id="r-pins" role="group" aria-label="Pins in this photo"><input type="number" inputmode="numeric" min="3" max="999"
         aria-label="Pins in this photo"><button type="button" class="k" data-step="1" aria-label="One pin more">+</button><button
         type="button" class="k" data-step="-1" aria-label="One pin fewer">−</button></div></div>
+    <div class="row"><label for="r-shade">Colors</label><select id="r-shade">
+      <option value="light">Light dots or rims on dark links</option>
+      <option value="dark">Dark dots or rims on light links</option></select></div>
+    <div class="row" id="r-channel-row" hidden><label for="r-channel">Channel</label><select id="r-channel">
+      <option value="luma">Gray</option>
+      <option value="r">Red</option>
+      <option value="g">Green</option>
+      <option value="b">Blue</option></select></div>
     <div class="grp" id="this-curve">
       <h3>This curve</h3>
       <div class="row"><span>Sending</span><span class="v" id="send-note" role="status" aria-live="polite"></span></div>
