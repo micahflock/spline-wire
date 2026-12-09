@@ -209,6 +209,7 @@ async function phoneChainArrived(link: string | null): Promise<void> {
     store.set(KEY, link ?? "");
     saveSettings(store, next);
     void renderChainMark();
+    renderPairing();                // its code carries the phone's chain
     if (link !== null) toast(`The phone's chain, ${settingsChainLabel(next, all).replace(" · from the phone", "")}: Measure a photo uses it.`, 6000);
   } catch (e) {
     // A chain this build cannot read (a newer phone's preset): Measure a photo keeps its own.
@@ -767,9 +768,15 @@ function markTag(id: string): string {
   return `<span class="badge ${cls}" title="${esc(markText(m))}">${esc(text)}</span>`;
 }
 
+/** The pairing code's address: with the paired phone's chain (its card's link, kept as "phone-chain"),
+ * so a phone that has lost its chains (a private tab, a wiped Safari) gets it back by pairing again. */
+function pairUrl(): string {
+  return pairingUrl(phonePageUrl(SITE_ROOT, location.search), secret, store.get("phone-chain") || null);
+}
+
 function renderPairing(): void {
   const side = $("pair-side");
-  const url = pairingUrl(phonePageUrl(SITE_ROOT, location.search), secret);
+  const url = pairUrl();
   const phone = lastPhone();
   if (!paired() && inbox.curves.length === 0 && !showingDraft) {
     side.innerHTML = "";            // the welcome in the middle shows the code
@@ -819,7 +826,7 @@ function renderMain(): void {
 }
 
 function welcomeHtml(): string {
-  const link = pairingUrl(phonePageUrl(SITE_ROOT, location.search), secret);
+  const link = pairUrl();
   if (FUSION) {
     return `<section class="welcome" aria-labelledby="welcome-title">
     ${qrSvg(link, "QR code: the phone page, paired with Fusion")}
@@ -1075,7 +1082,7 @@ async function copyPath(path: string): Promise<void> {
 }
 
 async function copyLink(): Promise<void> {
-  const text = pairingUrl(phonePageUrl(SITE_ROOT, location.search), secret);
+  const text = pairUrl();
   try {
     await navigator.clipboard.writeText(text);
     toast("Link copied. Open it on the phone.");
