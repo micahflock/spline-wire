@@ -50,6 +50,8 @@ export interface GrabReply {
   blobMs?: number;
   /** Which canvas the worker drew into, and its trial (CanvasTrial.describe). */
   canvas?: string;
+  /** For the scan's whole frame (region kind "full"): its level and noise (camera/light.ts frameLight). */
+  light?: { level: number; noise: number };
   error?: string;
 }
 

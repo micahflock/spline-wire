@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { BLOBS, detectBlobs, largest, localThreshold, rescaleSharpness, shapeOf, thresholds, toGray, workSize } from "./blobs";
+import { BLOBS, components, detectBlobs, largest, localThreshold, noiseSigma, rescaleSharpness, shapeOf, thresholds, toGray, workSize } from "./blobs";
 import { analyse } from "../pipeline/live";
 import { specFromDict } from "../pipeline/chain";
-import { fullRegion, REGIONS, RegionTracker } from "./region";
+import { fullRegion, region, REGIONS, RegionTracker } from "./region";
 import { SNAP_SPEC, snapScene, VIDEO } from "./snap-frames";
 import type { GrayFrame } from "./types";
 import { readGrayPng } from "../pipeline/golden/png";
@@ -256,11 +256,40 @@ describe("detectBlobs", { timeout: 60_000 }, () => {
     expect(pins.filter(([x, y]) => found.some((b) => Math.hypot(b.x - x, b.y - y) < 0.4)).length).toBe(13);
   });
 
+  it("finds the rims in a noisy quarter of the scan (dim light): the fullest candidates are tested, not the largest boxes", () => {
+    // In dim light the phone's gain fills the masks with specks (experiments/low_light): thousands of
+    // candidates, and by their boxes' area the rims' holes ranked past BLOBS.maxCandidates.
+    const sc = snapScene(0.22, 128, 0.3, 0.7);                // in the lower-left quarter
+    const tile = Math.max(VIDEO.width, VIDEO.height) / REGIONS.tileLongSide.ring;
+    const r = region(0, 0.4 * VIDEO.height, 0.6 * VIDEO.width, 0.6 * VIDEO.height, tile, 1, VIDEO.width, VIDEO.height, "tile");
+    const frame = sc.draw(r);
+    let a = 7;
+    const u = () => ((a = (Math.imul(a, 1103515245) + 12345) >>> 0) / 4294967296);
+    const noisy = (sigma: number): GrayFrame => ({ ...frame, data: frame.data.map((v) =>
+      Math.max(0, Math.min(255, Math.round(v + sigma * Math.sqrt(-2 * Math.log(u() + 1e-12)) * Math.cos(2 * Math.PI * u()))))) });
+    const shape = shapeOf(SNAP_SPEC);
+    const found = (f: GrayFrame) => {
+      const blobs = detectBlobs(f, r, shape);
+      return sc.pins.filter(([x, y]) => blobs.some((b) => Math.hypot(b.x - x, b.y - y) < 0.3 * b.d)).length;
+    };
+    const dim = noisy(8);
+    expect(components(thresholds(dim, true).dark!, dim.width, dim.height, BLOBS.minRimAspect).length).toBeGreaterThan(BLOBS.maxCandidates);
+    expect(noiseSigma(dim)).toBeGreaterThan(6);                // the noise added is read back, roughly
+    expect(noiseSigma(dim)).toBeLessThan(10);
+    expect(found(frame)).toBe(13);
+    expect(found(dim)).toBe(13);
+  });
+
   it("tests the largest candidates, in row order", () => {
-    const box = (cx: number, r: number) => ({ cx, cy: 0, rx: r, ry: r });
+    // Filled boxes: by size.
+    const box = (cx: number, r: number, fill = 1) => ({ cx, cy: 0, rx: r, ry: r, n: Math.round(fill * 4 * r * r) });
     const boxes = [box(0, 2), box(1, 5), box(2, 3), box(3, 5), box(4, 1)];
     expect(largest(boxes, 3).map((b) => b.cx)).toEqual([1, 2, 3]);
     expect(largest(boxes, 5)).toBe(boxes);
+    // A sprawling cluster of specks (a large box, few pixels: fill 0.2) ranks below a filled hole
+    // (fill 0.78) a third its size (experiments/low_light/README.md).
+    const mixed = [box(0, 15, 0.2), box(1, 8.5, 0.78), box(2, 4, 0.78)];
+    expect(largest(mixed, 2).map((b) => b.cx)).toEqual([1, 2]);
   });
 
   it("gives rings a larger work frame, since their rims are thin", () => {

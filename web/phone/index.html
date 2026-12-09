@@ -256,6 +256,11 @@
     <canvas id="cam-overlay" aria-hidden="true"></canvas>
     <div class="cam-cover" aria-hidden="true"></div>
     <div class="cam-count mono" id="cam-count" aria-label="Pins found"></div>
+    <!-- The torch and the low-light note (camera/light.ts): debug mode only for now. -->
+    <div class="cam-top">
+      <button type="button" class="cam-torch" id="cam-torch" hidden aria-pressed="false">Light</button>
+      <span class="cam-dim" id="cam-dim" role="status" hidden>Low light</span>
+    </div>
     <div class="cam-bottom">
       <div class="cam-say" role="status" aria-live="polite"><b id="cam-say-title"></b><span id="cam-say-detail"></span></div>
       <button type="button" class="cam-teach" id="cam-teach" hidden>Focal length unknown: teach it from a photo</button>

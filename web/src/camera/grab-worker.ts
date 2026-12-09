@@ -11,6 +11,7 @@
 // is always closed here: a VideoFrame left open holds the camera's buffer.
 
 import { detectBlobs, toGray } from "../overlay/blobs";
+import { frameLight } from "./light";
 import { CanvasTrial, transformFor, type CanvasKind, type GrabReply, type GrabRequest } from "./grab";
 
 const scope = self as unknown as {
@@ -69,7 +70,10 @@ scope.onmessage = (e) => {
       return;
     }
     const blobs = detectBlobs(work, r, shape);
-    scope.postMessage({ id, blobs, grabMs: t1 - t0, blobMs: performance.now() - t1, canvas });
+    const blobMs = performance.now() - t1;
+    // The light meter's level and noise, from the scan's whole frame only (camera/light.ts): one scale per stream.
+    const light = r.kind === "full" ? frameLight(work, (r.scaleX + r.scaleY) / 2) : undefined;
+    scope.postMessage({ id, blobs, grabMs: t1 - t0, blobMs, canvas, ...(light ? { light } : {}) });
   } catch (err) {
     scope.postMessage({ id, error: err instanceof Error ? `${err.name}: ${err.message}` : String(err) });
   } finally {
