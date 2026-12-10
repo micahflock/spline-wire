@@ -107,10 +107,20 @@ export const COACH = {
    * flagged is blur that costs. (Was 0.35 / 0.28, which only a frame blurred
    * far past 8 px reached.) Defocus was not rendered; it reads the same way. */
   minSharpness: { enter: 0.65, keep: 0.55 } as Limits,
+  /** With the torch on: the smallest angle, degrees, between a pin's line of
+   * sight and the table's normal (reading.ts GLARE has the measurements). On
+   * the owner's clip, pins are found 99% at 16-18 degrees, 95% at 14-16 and
+   * 72-83% at 10-14; the chain's worst link residual (frames with all 14 pins)
+   * is 0.087-0.091 mm at 18-24 degrees, 0.099 at 15-18, and 0.55-0.88 on the
+   * few frames under 15. So the shot needs 16 and keeps going to 14. The window
+   * it leaves: the phone moved aside until the chain lies 16 degrees or more
+   * off the point below it, within the tilt's 25. */
+  glareDeg: { enter: 16, keep: 14 } as Limits,
 };
 
-/** Shown in this order: fix the first before worrying about the rest (ordered). */
-const PRIORITY: Problem[] = ["no-chain", "pins-missing", "at-edge", "too-far", "tilted", "moving", "blurred"];
+/** Shown in this order: fix the first before worrying about the rest (ordered).
+ * The torch's glare comes before pins missing: it is why they went. */
+const PRIORITY: Problem[] = ["no-chain", "glare", "pins-missing", "at-edge", "too-far", "tilted", "moving", "blurred"];
 
 /** The problems in the order they are shown (PRIORITY), but blur ahead of
  * pins missing: when the pins that are left are soft, the blur is the likely
@@ -133,6 +143,8 @@ export class Coach {
   private done = false;
   private state: CoachState = blank(0);
   private arrow: ArrowTrack = NO_ARROW;
+  /** The way off the torch's glare, averaged as the tilt's arrow is. */
+  private glare: ArrowTrack = NO_ARROW;
   /** Since when every reading had the full pin count (null: the last did not). */
   private fullSince: number | null = null;
   /** The limited checks the last reading passed: they are held to their `keep` limits (check). */
@@ -153,6 +165,7 @@ export class Coach {
     this.fullSince = null;
     this.passed.clear();
     this.arrow = NO_ARROW;
+    this.glare = NO_ARROW;
     this.state = blank(this.state.pinsExpected);
   }
 
@@ -160,7 +173,9 @@ export class Coach {
     if (this.done) return (this.state = { ...this.state, pinsFound: r.chain.length, pinsExpected: r.pinsExpected, phase: "captured", arrow: null });
     const arrowBefore = this.arrow;
     this.arrow = nextArrow(this.arrow, r);
-    const base = { pinsFound: r.chain.length, pinsExpected: r.pinsExpected, arrow: this.arrow.shown };
+    this.glare = nextGlareArrow(this.glare, r);
+    // With the torch on, the tilt's arrow (toward straight down, toward the glare) shows only for "tilted" itself.
+    const base = { pinsFound: r.chain.length, pinsExpected: r.pinsExpected, arrow: r.glare ? null : this.arrow.shown };
 
     const holding = this.goodSince !== null;
     const stale = this.lastT !== null && r.t - this.lastT > COACH.STALE_MS;
@@ -178,7 +193,8 @@ export class Coach {
     for (const p of found) if (!this.since.has(p)) this.since.set(p, r.t);
     const shown = ordered(found).filter((p) => r.t - this.since.get(p)! >= COACH.PROBLEM_MS);
 
-    const straighter = r.tiltDeg !== null && r.tiltDeg > COACH.straighterDeg;
+    // With the torch on, straighter is not better: looking straight down brings its glare back.
+    const straighter = r.tiltDeg !== null && r.tiltDeg > COACH.straighterDeg && !r.glare;
     // A hold rides out problems that have not lasted: it stays steady, and
     // goes on counting, but does not end on such a reading.
     if (holding && !stale && found.length > 0 && shown.length === 0) {
@@ -198,8 +214,11 @@ export class Coach {
       if (holding && shown[0]) this.breaks[shown[0]] = (this.breaks[shown[0]] ?? 0) + 1;
       this.goodSince = found.length > 0 ? null : r.t;
       const searching = found.includes("no-chain");
+      // The glare shown: the arrow points off it, not toward straight down.
+      const arrow = searching ? base.arrow : shown[0] === "glare" ? this.glare.shown : shown[0] === "tilted" ? this.arrow.shown : base.arrow;
       return (this.state = {
-        ...base, phase: searching ? "searching" : found.length ? "adjusting" : "steady",
+        ...base, arrow,
+        phase: searching ? "searching" : found.length ? "adjusting" : "steady",
         // While searching, the only thing to say is "find the chain".
         problems: searching ? ["no-chain"] : shown, hold: 0, straighter,
       });
@@ -247,8 +266,23 @@ export function nextArrow(prev: ArrowTrack, r: FrameReading): ArrowTrack {
   return { mean, t: r.t, shown: show ? { dir: [mean[0] / agree, mean[1] / agree], tiltDeg: r.tiltDeg } : null };
 }
 
+/** The way off the torch's glare after reading `r`: the readings' ways
+ * (FrameReading.glare.dir) averaged as nextArrow averages the tilt's, shown
+ * while they agree to COACH.arrowAgree. Gone with the glare or the chain. */
+export function nextGlareArrow(prev: ArrowTrack, r: FrameReading): ArrowTrack {
+  if (r.chain.length < 3 || !r.glare) return NO_ARROW;
+  const dir = r.glare.dir;
+  if (dir === null) return { mean: prev.mean, t: r.t, shown: null };
+  const w = prev.t === null ? 1 : 1 - (1 - COACH.arrowWeight) ** (Math.max(0, r.t - prev.t) / 100);
+  const mean: Point = [(1 - w) * prev.mean[0] + w * dir[0], (1 - w) * prev.mean[1] + w * dir[1]];
+  const agree = Math.hypot(mean[0], mean[1]);
+  const show = agree > (prev.shown ? COACH.arrowAgree.keep : COACH.arrowAgree.enter);
+  const short = Math.max(0, COACH.glareDeg.enter - r.glare.deg);
+  return { mean, t: r.t, shown: show ? { dir: [mean[0] / agree, mean[1] / agree], tiltDeg: COACH.arrowDeg.enter + short, glare: true } : null };
+}
+
 /** The problems judged against a limit, each with its own hysteresis (Coach.passed). */
-export const LIMITED: readonly Problem[] = ["at-edge", "too-far", "tilted", "moving", "blurred"];
+export const LIMITED: readonly Problem[] = ["at-edge", "too-far", "tilted", "moving", "blurred", "glare"];
 
 /** The problems of one reading. `holding` applies the looser `keep` limits to
  * all; `passed`, to the problems the last reading passed: a check that has
@@ -268,6 +302,7 @@ export function check(r: FrameReading, holding: boolean, passed: ReadonlySet<Pro
   if (r.tiltDeg !== null && r.tiltDeg > lim("tilted", COACH.tiltDeg)) out.push("tilted");
   if (r.motion !== null && r.motion > lim("moving", COACH.maxMotion)) out.push("moving");
   if (r.sharpness < lim("blurred", COACH.minSharpness)) out.push("blurred");
+  if (r.glare && r.glare.deg < lim("glare", COACH.glareDeg)) out.push("glare");
   return out;
 }
 

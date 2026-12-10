@@ -76,3 +76,17 @@ The owner, iPhone, Safari, build 83, the 14-pin chain on a dark wooden table at 
 (Test: `blobs.test.ts`, on a tracked region of this clip, `overlay/test-data/lookalike-wood.png`: 12 of 14 rims before, 14 after.)
 
 **What the torch does to the holes.** In the clip's last 1.5 s the phone is straight over the chain: the torch, beside the lens, lights each hole's floor (the printed top of the black head below the rim) and its printed lines catch it, so the hole reads mid-gray and striped, nearly as bright as the rim. The dark mask breaks it into pieces and no candidate is a hole; the rim merges with the light table in the bright mask. Those pins are not found before or after (14–16 s: 0–18 of 30 frames tracked with all pins). It happens where the head's top faces the lens, near the middle of the picture, so it comes and goes as the phone moves. Not fixed: a rim found without its hole, at the pins the tracker expects, would be a new test; a matte or deeper hole floor would be a change to the link.
+
+**Where the glare starts, by angle (the coach's glare limit).** The torch shines back from a head whose top faces the lens, that is, from pins whose line of sight is near the table's normal: near the point straight below the phone. On the same clip, for 3,307 pins, the angle between each pin's line of sight and the table's normal (from the live tilt and the estimated focal length), against the hole's gray over the rim's and the share found:
+
+| angle from the normal | hole / rim | found |
+|---|---|---|
+| over 24° | 0.11–0.14 | 100% |
+| 18–22° | 0.19–0.27 | 100% |
+| 16–18° | 0.32 | 99% |
+| 14–16° | 0.34 | 95% |
+| 10–14° | 0.49–0.62 | 72–83% |
+
+And the frame's largest link residual (the live rectification, the pitch's misfit), by the frame's smallest angle: 0.080–0.093 mm at 18° and more, 0.099 mm at 15–18°, 0.111 mm (p90 0.881) at 12–15° (3 frames), 0.554 mm at 9–12°. So with the torch on the coach asks for every pin 16° off the normal before a hold (`COACH.glareDeg`, enter 16, keep 14), and says **Light glare: move the phone aside**, with an arrow the way that clears every pin soonest (`overlay/reading.ts` `glareOf`: the point below the phone in the picture is the centre less f·tan(tilt) along the tilt's way; 32 ways tried, the point stepped 0.02 f at a time). With the torch on there is no "straighter" nudge: straight over the chain is where the glare is. Tested on 15 projected tilted chains: the angle within 0.3° of the truth (`reading.test.ts`).
+
+Replayed with the glare check (`coach_clip.ts --pins 14 --focal estimate --torch`): the same 8 stills as without it (seconds 1–8), "Light glare" in 17 frames of second 15–16, where the phone is straight over the chain and pins are lost. A gap: at 14.0–14.5 s the angle fell from 19° to 14° during a hold, and once pins dropped the live tilt jumped (46°), so the glare was not seen for 14.5–14.9 s ("pins missing" instead). The tilt read from a chain with pins missing is the weak point.

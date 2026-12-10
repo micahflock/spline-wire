@@ -447,6 +447,8 @@ export class CameraView {
     this.session = new OverlaySession({
       chain: await this.deps.chain(),
       focalPx: () => this.focal()?.px ?? null,
+      // The torch on (debug mode's Light key): the coach keeps the pins out of its glare.
+      torch: () => this.torchCan && this.torchOn,
       analyse: (p) => this.deps.analyse(p),
       show: (v) => this.draw(v),
       capture: () => this.shoot(),
