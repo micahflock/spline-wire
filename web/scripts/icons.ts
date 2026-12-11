@@ -14,7 +14,13 @@
 // - brand/generated/manifest.json: the masters' hashes and every file made from them, which
 //   tests/test_brand.py checks, so a master changed without running this fails the tests.
 // It also renders the add-in's Paste from splinewire icon, which is not the logo: a clipboard with a
-// curve on it, drawn below in code.
+// curve on it, drawn below in code; the FreeCAD add-on carries a copy of its SVG.
+//
+// The masters are read and changed as XML, in the browser's own DOMParser and XMLSerializer (the page
+// Playwright opens), not with regular expressions: a designer's SVG may break its root tag over lines,
+// carry an XML declaration or a doctype, and style its shapes with classes (Illustrator's .cls-1), which
+// are prefixed with the ids so the light and dark drawings in favicon.svg don't restyle each other.
+// Styles that select by element (path { ... }) would still reach both: draw the masters without them.
 //
 // The PNGs are committed, so building the site or the add-in's zip needs neither this nor Chromium.
 
@@ -32,6 +38,7 @@ const PATHS = {
   logoDark: "brand/logo-dark.svg",
   addinLogo: "fusion/splinewire/resources/splinewire",
   addinPaste: "fusion/splinewire/resources/paste-from-splinewire",
+  freecadPaste: "freecad/splinewire/splinewirefc/icons/paste-from-splinewire.svg",
   web: "web/public",
   generated: "brand/generated",
 };
@@ -43,61 +50,104 @@ const FRAME = "#b8b8b4";
 const at = (rel: string) => join(ROOT, rel);
 const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 
-/** A master's root <svg> element alone (no XML declaration, doctype or comments round it), without width or height. */
-function rootSvg(text: string): string {
-  const start = text.indexOf("<svg");
-  const end = text.lastIndexOf("</svg>");
-  if (start < 0 || end < 0) throw new Error("not an SVG: no <svg> element");
-  let svg = text.slice(start, end + "</svg>".length);
-  const open = svg.match(/^<svg\b[^>]*>/)![0];
-  let tag = open;
-  if (!/\bviewBox=/.test(tag)) {
-    const w = tag.match(/\swidth="([\d.]+)(px)?"/), h = tag.match(/\sheight="([\d.]+)(px)?"/);
-    if (!w || !h) throw new Error("the SVG needs a viewBox (or a width and height in px)");
-    tag = tag.replace(/^<svg/, `<svg viewBox="0 0 ${w[1]} ${h[1]}"`);
-  }
-  tag = tag.replace(/\s(width|height)="[^"]*"/g, "");
-  svg = tag + svg.slice(open.length);
-  return svg;
+/** One change to an SVG's markup, made in the browser: parsed as XML, changed in the DOM, serialized. */
+type SvgEdit =
+  | { op: "root"; text: string }
+  | { op: "attrs"; svg: string; attrs: Record<string, string> }
+  | { op: "prefix"; svg: string; prefix: string };
+
+function svgEdit(page: Page, edit: SvgEdit): Promise<string> {
+  return page.evaluate((e) => {
+    const parse = (text: string): SVGSVGElement => {
+      const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+      const root = doc.documentElement;
+      if (doc.getElementsByTagName("parsererror").length || root.localName !== "svg") {
+        throw new Error("not an SVG: " + (doc.getElementsByTagName("parsererror")[0]?.textContent ?? `<${root.localName}>`));
+      }
+      return root as unknown as SVGSVGElement;
+    };
+    const out = (root: Element) => new XMLSerializer().serializeToString(root);
+    if (e.op === "root") {
+      // The root <svg> alone (no XML declaration, doctype or comments round it), without width or height.
+      const root = parse(e.text);
+      if (!root.hasAttribute("viewBox")) {
+        const px = (name: string) => /^\s*([\d.]+)(px)?\s*$/.exec(root.getAttribute(name) ?? "")?.[1];
+        const w = px("width"), h = px("height");
+        if (!w || !h) throw new Error("the SVG needs a viewBox (or a width and height in px)");
+        root.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      }
+      root.removeAttribute("width");
+      root.removeAttribute("height");
+      return out(root);
+    }
+    const root = parse(e.svg);
+    if (e.op === "attrs") {
+      for (const [name, value] of Object.entries(e.attrs)) root.setAttribute(name, value);
+      return out(root);
+    }
+    // Every id and class prefixed, and every reference to them, so that two drawings can share one file.
+    const p = e.prefix;
+    const all = [root, ...Array.from(root.querySelectorAll("*"))];
+    const ids = new Map<string, string>();
+    const classes = new Set<string>();
+    for (const el of all) {
+      const id = el.getAttribute("id");
+      if (id) { ids.set(id, p + id); el.setAttribute("id", p + id); }
+      const names = (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+      if (names.length) { names.forEach((c) => classes.add(c)); el.setAttribute("class", names.map((c) => p + c).join(" ")); }
+    }
+    const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const urls = (text: string) => {
+      for (const [id, to] of ids) text = text.replace(new RegExp(`url\\(\\s*(['"]?)#${esc(id)}\\1\\s*\\)`, "g"), `url($1#${to}$1)`);
+      return text;
+    };
+    for (const el of all) {
+      for (const attr of Array.from(el.attributes)) {
+        if (attr.name === "id" || attr.name === "class") continue;
+        const target = attr.localName === "href" && attr.value.startsWith("#") ? ids.get(attr.value.slice(1)) : undefined;
+        const value = target ? "#" + target : urls(attr.value);
+        if (value !== attr.value) el.setAttributeNS(attr.namespaceURI, attr.name, value);
+      }
+    }
+    for (const style of Array.from(root.querySelectorAll("style"))) {
+      let css = urls(style.textContent ?? "");
+      for (const [id, to] of ids) css = css.replace(new RegExp(`#${esc(id)}(?![\\w-])`, "g"), `#${to}`);
+      for (const c of classes) css = css.replace(new RegExp(`\\.${esc(c)}(?![\\w-])`, "g"), `.${p}${c}`);
+      style.textContent = css;
+    }
+    return out(root);
+  }, edit);
 }
 
-/** The root element with attributes added to its tag (x, y, width, height, class). */
-const withAttrs = (svg: string, attrs: string) => svg.replace(/^<svg /, `<svg ${attrs} `);
-
-/** Every id in the SVG prefixed, so that two drawings can share one file. */
-function prefixIds(svg: string, p: string): string {
-  const ids = [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]!);
-  for (const id of ids) {
-    const e = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    svg = svg.replace(new RegExp(`(\\sid=")${e}"`, "g"), `$1${p}${id}"`)
-      .replace(new RegExp(`#${e}([)"])`, "g"), `#${p}${id}$1`);
-  }
-  return svg;
-}
+const rootSvg = (page: Page, text: string) => svgEdit(page, { op: "root", text });
+/** The root element with attributes set (x, y, width, height, class): replaced if it has them already. */
+const withAttrs = (page: Page, svg: string, attrs: Record<string, string>) => svgEdit(page, { op: "attrs", svg, attrs });
+const prefixIds = (page: Page, svg: string, prefix: string) => svgEdit(page, { op: "prefix", svg, prefix });
 
 /** The logo on an opaque square, `pad` of the side clear round it, with a frame of `frame` px if given. */
-function onPaper(logo: string, size: number, pad: number, frame = 0): string {
+async function onPaper(page: Page, logo: string, size: number, pad: number, frame = 0): Promise<string> {
   const p = Math.round(size * pad), s = size - 2 * p;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">`
     + `<rect width="${size}" height="${size}" fill="${PAPER}"/>`
     + (frame ? `<rect x="${frame / 2}" y="${frame / 2}" width="${size - frame}" height="${size - frame}" fill="none" stroke="${FRAME}" stroke-width="${frame}"/>` : "")
-    + withAttrs(logo, `x="${p}" y="${p}" width="${s}" height="${s}"`)
+    + await withAttrs(page, logo, { x: `${p}`, y: `${p}`, width: `${s}`, height: `${s}` })
     + `</svg>`;
 }
 
 /** Light and dark in one SVG: the dark drawing shown when the browser's theme is dark. */
-function bothThemes(light: string, dark: string): string {
+async function bothThemes(page: Page, light: string, dark: string): Promise<string> {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">`
     + `<style>.d{display:none}@media (prefers-color-scheme:dark){.l{display:none}.d{display:inline}}</style>`
-    + withAttrs(prefixIds(light, "l-"), `class="l" width="100" height="100"`)
-    + withAttrs(prefixIds(dark, "d-"), `class="d" width="100" height="100"`)
+    + await withAttrs(page, await prefixIds(page, light, "l-"), { class: "l", width: "100", height: "100" })
+    + await withAttrs(page, await prefixIds(page, dark, "d-"), { class: "d", width: "100", height: "100" })
     + `</svg>\n`;
 }
 
 /** An SVG drawn at px x px, transparent where it does not draw. */
 async function png(page: Page, svg: string, px: number): Promise<Buffer> {
+  const sized = await withAttrs(page, svg, { width: `${px}`, height: `${px}` });
   await page.setViewportSize({ width: px, height: px });
-  await page.setContent(`<html><body style="margin:0;background:transparent">${withAttrs(svg, `width="${px}" height="${px}"`)}</body></html>`);
+  await page.setContent(`<html><body style="margin:0;background:transparent">${sized}</body></html>`);
   return page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: px, height: px } });
 }
 
@@ -133,7 +183,6 @@ function paste(t: (typeof PASTE_THEMES)["light"]): string {
 }
 
 const masters = { [PATHS.logo]: readFileSync(at(PATHS.logo), "utf8"), [PATHS.logoDark]: readFileSync(at(PATHS.logoDark), "utf8") };
-const light = rootSvg(masters[PATHS.logo]!), dark = rootSvg(masters[PATHS.logoDark]!);
 
 const made: Record<string, string> = {};
 function write(rel: string, data: Buffer | string, fromMaster = true): void {
@@ -143,36 +192,43 @@ function write(rel: string, data: Buffer | string, fromMaster = true): void {
 }
 
 const browser = await chromium.launch();
-const page = await browser.newPage();
+try {
+  const page = await browser.newPage();
+  const light = await rootSvg(page, masters[PATHS.logo]!), dark = await rootSvg(page, masters[PATHS.logoDark]!);
 
-// The add-in's buttons: Fusion's sizes and themes.
-const FUSION_SIZES = [16, 32, 64];
-const fusionName = (size: number, theme: string, scale: number) => `${size}x${size}${theme === "dark" ? "-dark" : ""}${scale === 2 ? "@2x" : ""}.png`;
-write(`${PATHS.addinLogo}/icon.svg`, masters[PATHS.logo]!);
-for (const [folder, draw, fromMaster] of [
-  [PATHS.addinLogo, (theme: string) => (theme === "dark" ? dark : light), true],
-  [PATHS.addinPaste, (theme: string) => paste(PASTE_THEMES[theme as "light" | "dark"]), false],
-] as const) {
-  if (!fromMaster) write(`${folder}/icon.svg`, paste(PASTE_THEMES.light) + "\n", false);
-  for (const theme of ["light", "dark"]) {
-    for (const size of FUSION_SIZES) {
-      for (const scale of [1, 2]) write(`${folder}/${fusionName(size, theme, scale)}`, await png(page, draw(theme), size * scale), fromMaster);
+  // The add-in's buttons: Fusion's sizes and themes.
+  const FUSION_SIZES = [16, 32, 64];
+  const fusionName = (size: number, theme: string, scale: number) => `${size}x${size}${theme === "dark" ? "-dark" : ""}${scale === 2 ? "@2x" : ""}.png`;
+  write(`${PATHS.addinLogo}/icon.svg`, masters[PATHS.logo]!);
+  for (const [folder, draw, fromMaster] of [
+    [PATHS.addinLogo, (theme: string) => (theme === "dark" ? dark : light), true],
+    [PATHS.addinPaste, (theme: string) => paste(PASTE_THEMES[theme as "light" | "dark"]), false],
+  ] as const) {
+    if (!fromMaster) {
+      const svg = paste(PASTE_THEMES.light) + "\n";
+      write(`${folder}/icon.svg`, svg, false);
+      write(PATHS.freecadPaste, svg, false);       // FreeCAD's copy (tests/test_freecad_addon.py)
+    }
+    for (const theme of ["light", "dark"]) {
+      for (const size of FUSION_SIZES) {
+        for (const scale of [1, 2]) write(`${folder}/${fusionName(size, theme, scale)}`, await png(page, draw(theme), size * scale), fromMaster);
+      }
     }
   }
+
+  // The site: every page links these (vite.config.ts).
+  write(`${PATHS.web}/favicon.svg`, await bothThemes(page, light, dark));
+  const icoImages = [];
+  for (const px of [16, 32, 48]) icoImages.push({ px, png: await png(page, light, px) });
+  write(`${PATHS.web}/favicon.ico`, ico(icoImages));
+  write(`${PATHS.web}/apple-touch-icon.png`, await png(page, await onPaper(page, light, 180, 0.14), 180));
+
+  // For the stores: Autodesk's (framed, 120 px) and the iOS app's (1024 px; iOS rounds the corners itself).
+  write(`${PATHS.generated}/app-store-icon-120.png`, await png(page, await onPaper(page, light, 120, 0.13, 2), 120));
+  write(`${PATHS.generated}/app-icon-1024.png`, await png(page, await onPaper(page, light, 1024, 0.16), 1024));
+} finally {
+  await browser.close();
 }
-
-// The site: every page links these (vite.config.ts).
-write(`${PATHS.web}/favicon.svg`, bothThemes(light, dark));
-const icoImages = [];
-for (const px of [16, 32, 48]) icoImages.push({ px, png: await png(page, light, px) });
-write(`${PATHS.web}/favicon.ico`, ico(icoImages));
-write(`${PATHS.web}/apple-touch-icon.png`, await png(page, onPaper(light, 180, 0.14), 180));
-
-// For the stores: Autodesk's (framed, 120 px) and the iOS app's (1024 px; iOS rounds the corners itself).
-write(`${PATHS.generated}/app-store-icon-120.png`, await png(page, onPaper(light, 120, 0.13, 2), 120));
-write(`${PATHS.generated}/app-icon-1024.png`, await png(page, onPaper(light, 1024, 0.16), 1024));
-
-await browser.close();
 
 const manifest = {
   about: "Written by `npm run icons` (web/scripts/icons.ts) from the masters; tests/test_brand.py checks it. Do not edit.",

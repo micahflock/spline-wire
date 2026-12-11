@@ -37,7 +37,7 @@ uv run python fusion/app_store.py      # -> out/app-store/splinewire.bundle/ and
 splinewire.bundle/
   PackageContents.xml
   Contents/
-    LICENSE.txt                the repo's LICENSE (the add-in is MIT)
+    LICENSE.txt                the add-in's own LICENSE (MIT; fusion/splinewire/LICENSE)
     Resources/app-store-icon-120.png   the store's icon (brand/generated/)
     splinewire/                fusion/splinewire as it is: the same folder the desktop page's zip holds
       splinewire.manifest, splinewire.py, palette.py, toolbar.py, sketch.py, curvedata.py
@@ -58,6 +58,7 @@ splinewire.bundle/
 | ProductCode | Derived from the UpgradeCode and the version (`uuid5`), so each version has its own, fixed, without storing it. Never change how it is derived. |
 | 0.5.1 | ProductCode `{3A648C90-4E78-525D-A7DA-C9078BF1B3D7}` |
 | 0.5.2 | ProductCode `{E1A9699D-93B6-58F4-9BCC-C0C34271513E}` |
+| 0.5.3 | ProductCode `{F74F33B8-64E8-57F0-93AF-1676E3979445}` |
 
 ## Open questions (not answered by Autodesk's pages)
 

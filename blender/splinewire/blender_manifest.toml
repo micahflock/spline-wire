@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "splinewire"
-version = "0.1.0"
+version = "0.1.1"
 name = "splinewire"
 tagline = "Paste a curve measured with a splinewire chain as a curve object"
 maintainer = "splinewire"

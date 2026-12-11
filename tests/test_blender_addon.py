@@ -137,3 +137,45 @@ def test_paste_in_blender(tmp_path):
     np.testing.assert_allclose(np.array(r["poly"][1]), np.array(pts, dtype=float), atol=1e-5)   # mm scene: the numbers as they are
     assert r["objects"] == 2
     assert "The clipboard has no points" in r["error"]
+
+
+def test_handles_for_many_points_are_scipys_spline_in_linear_memory():
+    """The audit (2026-12-11, H23): the system was solved as a dense n x n matrix (800 MB for 10,000
+    points). Now O(n), and the same spline."""
+    rng = np.random.default_rng(3)
+    p = np.cumsum(rng.uniform(0.5, 1.5, (3000, 2)) * [1, rng.choice([-1, 1])], axis=0)
+    left, right = _geometry().bezier_handles(p)
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+    d = CubicSpline(s, p, bc_type="not-a-knot")(s, 1)
+    h = np.diff(s)[:, None] / 3
+    np.testing.assert_allclose(right[:-1], p[:-1] + d[:-1] * h, atol=1e-7)
+    np.testing.assert_allclose(left[1:], p[1:] - d[1:] * h, atol=1e-7)
+
+
+def test_an_excluded_collection_and_a_failure_leave_nothing_behind(tmp_path):
+    """The audit (2026-12-11, item 18): an object linked into a collection excluded from the view layer
+    can't be selected, and the failure left an orphan curve."""
+    r = _run_in_blender(tmp_path, """
+        text = "x_mm\\ty_mm\\n0\\t0\\n10\\t5\\n20\\t3\\n"
+        hidden = bpy.data.collections.new("hidden")
+        bpy.context.scene.collection.children.link(hidden)
+        layer = bpy.context.view_layer.layer_collection.children["hidden"]
+        layer.exclude = True
+        bpy.context.view_layer.active_layer_collection = layer
+        curves = len(bpy.data.curves)
+        result["op"] = list(bpy.ops.curve.splinewire_paste(text=text))
+        obj = bpy.context.active_object
+        result["in_scene"] = obj.name in bpy.context.scene.collection.objects
+        result["selected"] = obj.select_get()
+        result["new_curves"] = len(bpy.data.curves) - curves
+        import splinewire as S
+        before = (len(bpy.data.curves), len(bpy.data.objects))
+        try:
+            S.add_curve(bpy.context, [(0, 0), (1, 1)], [], 0.001, spline_type="NOT A TYPE")
+        except Exception as err:
+            result["failed"] = type(err).__name__
+        result["left_behind"] = [len(bpy.data.curves) - before[0], len(bpy.data.objects) - before[1]]
+    """)
+    assert r["op"] == ["FINISHED"] and r["in_scene"] and r["selected"] and r["new_curves"] == 1
+    assert r["failed"] and r["left_behind"] == [0, 0]
+    # (Blender without a window has no clipboard, so the redo panel's snapshot is checked by hand.)

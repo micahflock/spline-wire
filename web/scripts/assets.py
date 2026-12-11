@@ -35,6 +35,9 @@ PUBLIC = WEB / "public"
 RETIRED = ["pyodide", "wheels", "core-manifest.json", "SplineWire-fusion-addin.zip"]
 
 
+# Files a computer leaves in folders that no zip should carry (macOS, Windows); hidden files go too.
+JUNK = {".DS_Store", "Thumbs.db", "desktop.ini"}
+
 ADDIN_ZIP = "splinewire-fusion-addin.zip"
 FREECAD_ZIP = "splinewire-freecad-addon.zip"
 BLENDER_ZIP = "splinewire-blender-extension.zip"
@@ -49,7 +52,8 @@ def addin_zip(dest: Path, src: Path = ROOT / "fusion" / "splinewire", folder: st
     import zipfile
 
     files = sorted(p for p in src.rglob("*")
-                   if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
+                   if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
+                   and p.name not in JUNK and not any(part.startswith(".") for part in p.relative_to(src).parts))
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
         for p in files:
             info = zipfile.ZipInfo(f"{folder}{p.relative_to(src).as_posix()}", date_time=(2026, 1, 1, 0, 0, 0))
@@ -78,7 +82,7 @@ def models(dest: Path) -> list[dict]:
         shutil.copyfile(src / name, dest / name)
         listed.append({"file": name, "bytes": (src / name).stat().st_size, "what": what})
     shutil.copyfile(src / "LICENSE", dest / "LICENSE.txt")
-    (dest / "files.json").write_text(json.dumps({"files": listed, "license": "LICENSE.txt"}, indent=2) + "\n")
+    (dest / "files.json").write_text(json.dumps({"files": listed, "license": "LICENSE.txt"}, indent=2) + "\n", encoding="utf-8")
     return listed
 
 
@@ -90,8 +94,8 @@ def chains() -> dict:
 
 def check_version() -> None:
     """The pages and the Python package must say the same version: bump both together."""
-    site = json.loads((WEB / "package.json").read_text())["version"]
-    init = (ROOT / "splinewire" / "__init__.py").read_text()
+    site = json.loads((WEB / "package.json").read_text(encoding="utf-8"))["version"]
+    init = (ROOT / "splinewire" / "__init__.py").read_text(encoding="utf-8")
     core = re.search(r'^__version__ = "([^"]+)"$', init, re.M)
     if not core or core.group(1) != site:
         raise SystemExit(f"web/package.json has version {site}, splinewire/__init__.py "
@@ -108,7 +112,7 @@ def main() -> None:
             shutil.rmtree(path)
         elif path.exists():
             path.unlink()
-    (PUBLIC / "chains.json").write_text(json.dumps(chains(), indent=2) + "\n")
+    (PUBLIC / "chains.json").write_text(json.dumps(chains(), indent=2) + "\n", encoding="utf-8")
     addin_zip(PUBLIC / ADDIN_ZIP)
     addin_zip(PUBLIC / FREECAD_ZIP, ROOT / "freecad" / "splinewire")
     addin_zip(PUBLIC / BLENDER_ZIP, ROOT / "blender" / "splinewire", "")

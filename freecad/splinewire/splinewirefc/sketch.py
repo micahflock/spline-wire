@@ -60,7 +60,8 @@ def new_sketch(doc, body=None):
     if body is None:
         return doc.addObject("Sketcher::SketchObject", SKETCH_NAME)
     sketch = body.newObject("Sketcher::SketchObject", SKETCH_NAME)
-    xy = [f for f in body.Origin.OriginFeatures if getattr(f, "Role", "") == "XY_Plane"]
+    origin = getattr(body, "Origin", None)
+    xy = [f for f in getattr(origin, "OriginFeatures", None) or [] if getattr(f, "Role", "") == "XY_Plane"]
     if xy:
         support = "AttachmentSupport" if hasattr(sketch, "AttachmentSupport") else "Support"
         setattr(sketch, support, [(xy[0], "")])

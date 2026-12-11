@@ -24,7 +24,8 @@ CMD_NAME = "Paste from splinewire"
 CMD_TOOLTIP = ("Adds the points from the splinewire page's Copy points to the sketch you are editing, "
                "as a spline. With no sketch open, makes a new sketch on the XY plane.")
 
-_handlers = []   # Fusion only holds weak references to event handlers
+_handlers = []   # Fusion only holds weak references to event handlers: the command definition's
+_runs = {}       # each Paste's own handlers, kept from its start until its destroy event, by a key
 
 
 def run(context):
@@ -34,7 +35,7 @@ def run(context):
             CMD_ID, CMD_NAME, CMD_TOOLTIP, toolbar.icons("paste-from-splinewire"))
         handler = _CommandCreated()
         cmd_def.commandCreated.add(handler)
-        _handlers.append(handler)
+        _handlers.append((cmd_def.commandCreated, handler))
         show = palette.start(adsk.core.Application.get(), CMD_ID)
         toolbar.add(ui, show, cmd_def)
     except Exception:
@@ -42,21 +43,48 @@ def run(context):
 
 
 def stop(context):
+    """Each step on its own: one that fails (Fusion closing, a toolbar already gone) doesn't keep
+    the others from running, or the next start would find this run's commands still there."""
     app = adsk.core.Application.get()
     ui = app.userInterface
-    toolbar.remove(ui, palette.SHOW_ID, CMD_ID)
-    palette.stop(app)
-    cmd_def = ui.commandDefinitions.itemById(CMD_ID)
-    if cmd_def:
-        cmd_def.deleteMe()
+    for step in (lambda: toolbar.remove(ui, palette.SHOW_ID, CMD_ID), lambda: palette.stop(app)):
+        try:
+            step()
+        except Exception:
+            pass
+    for event, handler in _handlers + [h for keep in _runs.values() for h in keep]:
+        try:
+            event.remove(handler)
+        except Exception:
+            pass
     _handlers.clear()
+    _runs.clear()
+    try:
+        cmd_def = ui.commandDefinitions.itemById(CMD_ID)
+        if cmd_def:
+            cmd_def.deleteMe()
+    except Exception:
+        pass
 
 
 class _CommandCreated(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
-        handler = _Execute()
-        args.command.execute.add(handler)
-        _handlers.append(handler)
+        command = args.command
+        key = object()
+        keep = _runs[key] = []
+        for event, handler in ((command.execute, _Execute()), (command.destroy, _Done(key))):
+            event.add(handler)
+            keep.append((event, handler))
+
+
+class _Done(adsk.core.CommandEventHandler):
+    """A Paste has ended: its handlers can go."""
+    def __init__(self, key):
+        super().__init__()
+        self.key = key
+
+    def notify(self, args):
+        _runs.pop(self.key, None)
 
 
 class _Execute(adsk.core.CommandEventHandler):
@@ -65,9 +93,14 @@ class _Execute(adsk.core.CommandEventHandler):
         try:
             paste_points(app, curvedata.read_clipboard())
         except ValueError as err:
+            # Raised before anything is added (the table, no design): nothing to undo.
             app.userInterface.messageBox(str(err), CMD_NAME)
         except Exception:
-            app.userInterface.messageBox("Paste from splinewire failed:\n" + traceback.format_exc(), CMD_NAME)
+            # Part of the curve may be in the sketch: Fusion undoes the command.
+            message = "Paste from splinewire failed:\n" + traceback.format_exc()
+            args.executeFailed = True
+            args.executeFailedMessage = message
+            app.userInterface.messageBox(message, CMD_NAME)
 
 
 def paste_points(app, clipboard_text):
