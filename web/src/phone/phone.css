@@ -193,6 +193,8 @@ input.rename { font: 500 13px/1 var(--f-data); background: rgba(255, 255, 255, .
 
 /* The history: 4 columns of tiles, newest first. */
 .hist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 12px; }
+.visit-note { margin: 12px 0 0; }
+.visit-note + .hist { margin-top: 8px; }
 .tile { position: relative; aspect-ratio: 1; border: 1px solid var(--rule); background: var(--card); border-radius: 2px; padding: 0; overflow: hidden; min-width: 0; }
 .tile > svg { display: block; width: 100%; height: 100%; }
 .tile.on { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
@@ -387,6 +389,14 @@ html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Ch
 .cam-count { position: absolute; top: var(--cam-pad); right: var(--cam-pad); z-index: 1; font: 600 18px/1 var(--f-data);
   letter-spacing: .04em; white-space: nowrap; text-shadow: 0 1px 4px #000; pointer-events: none; }
 .cam-count i { font-style: normal; color: var(--curve); }
+/* Top left: the torch key (when the camera has one) and the low-light note, debug mode only for now (camera/light.ts). */
+.cam-top { position: absolute; top: var(--cam-pad); left: var(--cam-pad); z-index: 1; display: flex; flex-wrap: wrap; gap: 8px;
+  align-items: center; max-width: calc(100% - 2 * var(--cam-pad) - 80px); }
+.cam-torch { border: 1px solid rgba(255, 255, 255, .6); background: rgba(0, 0, 0, .45); color: #fff; font-size: 14px; padding: 6px 12px;
+  border-radius: 2px; min-height: 36px; }
+.cam-torch[aria-pressed="true"] { background: #fff; color: #111; border-color: #fff; }
+.cam-dim { background: var(--cap); color: #111; font: 600 13px/1 var(--f-ui); padding: 6px 8px; border-radius: 2px; text-transform: uppercase;
+  letter-spacing: .02em; pointer-events: none; }
 /* The coach's words at the bottom, left-aligned, over the gradient; the teach key (when shown) under them. */
 .cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px;
   padding: 30px var(--cam-pad) 16px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }

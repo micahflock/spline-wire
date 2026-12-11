@@ -26,6 +26,7 @@ import { chooseCamera, labelled, rearCameras, type CameraInfo } from "../camera/
 import { QR_CHAIN_PINS, QR_QUIET_MS, QrScan } from "../camera/qr-scan";
 import { FULL_STREAM, smallStill, stillSize, streamFor, type StreamSize } from "../camera/stream";
 import { canvasAsked, compareGrays, FrameGrab, grayCorrelation, grayDifference, turnsFor, whyNotWorker, type GrabWorkerLike } from "../camera/grab";
+import { frameLight, FrameRate, LightMeter, trackExposure } from "../camera/light";
 import type { Size } from "../camera/focal";
 import type { FrameAnalysis, FramePoints } from "../core/protocol";
 import type { ChainSpec, Point } from "../core/types";
@@ -101,7 +102,7 @@ interface ImageCaptureLike {
   getPhotoCapabilities(): Promise<PhotoCaps>;
 }
 type VideoWithCallback = HTMLVideoElement & {
-  requestVideoFrameCallback?(cb: (now: number, meta?: { width: number; height: number }) => void): number;
+  requestVideoFrameCallback?(cb: (now: number, meta?: { width: number; height: number; presentedFrames?: number }) => void): number;
 };
 
 /** The frame rate asked for; the size is camera/stream.ts's (the full 4:3 sensor,
@@ -184,6 +185,12 @@ export interface CameraStats {
   /** How the last opening went (debug mode's "open" line), ms from Scan: when the video's size changed and to
    * what, when the view was shown and uncovered (COVER_MS), and the frames' sizes in the first 600 ms shown. */
   opening: string;
+  /** The light meter's readings and verdict (camera/light.ts, LightMeter.text). */
+  light: string;
+  /** The torch: "none" (the camera has none), "off", "on", or why it could not be set. */
+  torch: string;
+  /** The light meter's verdict: low light (debug mode shows it, and the torch key). */
+  dim: boolean;
 }
 
 /** How long the picture stays covered once the view shows (phone.css .cam-cover), ms; `?camcover=` sets it
@@ -256,6 +263,15 @@ export class CameraView {
   }
   /** The video frame callbacks stopped while the video played (VFC_STALL_MS): animation frames from then on. */
   private vfcStalled = false;
+  /** Is the light too low (camera/light.ts)? Fed the video's frame rate, the scan's whole frames and the track's settings. */
+  private readonly meter = new LightMeter();
+  private readonly rate = new FrameRate();
+  /** When the track's settings and the frame rate were last read into the meter. */
+  private lightAt = -Infinity;
+  /** The torch, as the person last set it: kept for the next opening while the page is open. */
+  private torchOn = false;
+  /** The open camera has a torch (its capabilities say so). */
+  private torchCan = false;
   private shown = { title: "", detail: "", pins: "", phase: "", info: "" };
   private infoAt = 0;
   private readonly el: Record<string, HTMLElement>;
@@ -266,7 +282,7 @@ export class CameraView {
     void uaData().then((d) => (this.ua = d));
     const $ = (id: string) => document.getElementById(id) as HTMLElement;
     this.el = Object.fromEntries(["cam", "cam-say-title", "cam-say-detail", "cam-count", "cam-info", "cam-fail",
-      "cam-fail-title", "cam-fail-text", "cam-teach", "cam-live"].map((id) => [id, $(id)]));
+      "cam-fail-title", "cam-fail-text", "cam-teach", "cam-live", "cam-torch", "cam-dim"].map((id) => [id, $(id)]));
     this.video = $("cam-video") as VideoWithCallback;
     this.canvas = $("cam-overlay") as HTMLCanvasElement;
     const sized = (what: string) => {
@@ -288,6 +304,7 @@ export class CameraView {
     }, { passive: false });
     $("cam-fail-close").onclick = () => this.close();
     this.el["cam-teach"]!.onclick = () => deps.teach();
+    this.el["cam-torch"]!.onclick = () => void this.setTorch(!this.torchOn);
     $("cam-fail-system").onclick = () => {
       this.close();
       deps.systemCamera();
@@ -334,6 +351,11 @@ export class CameraView {
     this.inkCache = null;
     this.holdShown.reset();
     this.shown = { title: "", detail: "", pins: "", phase: "", info: "" };
+    this.meter.reset();
+    this.rate.reset();
+    this.lightAt = -Infinity;
+    this.torchCan = false;
+    this.lightShown();
     // What the last opening left on the view goes with it: say() and render() write only what changed
     // from `shown`, so an empty detail or count left the last one showing.
     for (const id of ["cam-say-title", "cam-say-detail", "cam-count", "cam-info"]) this.el[id]!.replaceChildren();
@@ -561,7 +583,7 @@ export class CameraView {
     this.stats.stream = want.why;
     if (want.fast === this.fast) return;
     try {
-      await track.applyConstraints({ ...want.size, ...FRAME_RATE });
+      await track.applyConstraints({ ...want.size, ...FRAME_RATE, ...this.torchConstraint() });
       this.fast = want.fast;
     } catch (e) {
       this.stats.stream = `${want.why}, not applied: ${(e as Error).name}`;
@@ -595,7 +617,7 @@ export class CameraView {
       const set = track.getSettings();
       const longMax = Math.max(c?.width?.max ?? 0, c?.height?.max ?? 0);
       if (!fast && longMax && Math.max(set.width ?? 0, set.height ?? 0) < 0.9 * longMax) {
-        await track.applyConstraints({ width: { ideal: c!.width!.max }, height: { ideal: c!.height!.max } });
+        await track.applyConstraints({ width: { ideal: c!.width!.max }, height: { ideal: c!.height!.max }, ...this.torchConstraint() });
       }
     } catch {
       /* keep the size it gave */
@@ -607,6 +629,13 @@ export class CameraView {
     this.video.srcObject = stream;
     await this.video.play().catch(() => {});
     this.stats.camera = track.label;
+    // Another camera (or the first): its own torch, and its own light.
+    this.meter.reset();
+    this.rate.reset();
+    this.torchCan = hasTorch(track);
+    if (this.torchCan && this.torchOn) await this.applyTorch(track);
+    this.stats.torch = !this.torchCan ? "none" : this.torchOn ? this.stats.torch || "on" : "off";
+    this.lightShown();
   }
 
   private async switchTo(camera: CameraInfo): Promise<void> {
@@ -657,7 +686,10 @@ export class CameraView {
         if (id === waiting) tick(now);
       };
       if (v.requestVideoFrameCallback && !this.vfcStalled) {
-        v.requestVideoFrameCallback((now) => go(now));
+        v.requestVideoFrameCallback((now, meta) => {
+          this.rate.frame(now, meta?.presentedFrames);
+          go(now);
+        });
         setTimeout(() => {
           if (id !== waiting || gen !== this.gen || v.paused || v.readyState < 2 || this.shooting) return;
           this.vfcStalled = true;
@@ -730,6 +762,7 @@ export class CameraView {
     const gray = toGray(work.g.getImageData(0, 0, r.workWidth, r.workHeight).data, r.workWidth, r.workHeight, this.gray,
       this.session.shape.channel);
     const t1 = performance.now();
+    this.lightTick(now, r.kind === "full" ? frameLight(gray, (r.scaleX + r.scaleY) / 2) : undefined);
     if (check) this.check(check, r, gray.data.slice());
     if (!this.workMode) {
       this.trial[mode].push(t1 - t0);
@@ -808,6 +841,7 @@ export class CameraView {
     grab.run(frame, r, session.shape).then((reply) => {
       if (gen !== this.gen || this.session !== session || this.shooting) return;
       this.stats.canvas = grab.canvas;
+      this.lightTick(now, reply.light);
       session.found(reply.blobs ?? [], vw, vh, now, reply.blobMs ?? 0);
       this.counted(r, reply.grabMs ?? 0, reply.blobMs ?? 0, pageMs);
     }, (e: Error) => {
@@ -852,6 +886,64 @@ export class CameraView {
     w.g.imageSmoothingEnabled = true;
     w.g.imageSmoothingQuality = "high";          // area-like averaging, as the coach was calibrated with
     return w;
+  }
+
+  // ---- the light ----
+
+  /** Into the light meter: the scan's whole frame's level and noise when there is one, and at most
+   * twice a second the frame rate and what the track reports of its exposure. */
+  private lightTick(now: number, light?: { level: number; noise: number }): void {
+    if (light) this.meter.update(now, light);
+    if (now - this.lightAt >= 500) {
+      this.lightAt = now;
+      this.meter.update(now, { fps: this.rate.fps, ...trackExposure(this.track?.getSettings()) });
+    }
+    this.stats.light = this.meter.text();
+    if (this.meter.dim !== this.stats.dim) {
+      this.stats.dim = this.meter.dim;
+      this.lightShown();
+    }
+  }
+
+  /** The torch key (when the camera has a torch) and the low-light note: debug mode only for now
+   * (CLAUDE.md, new features), with the light off. */
+  private lightShown(): void {
+    const debug = this.deps.settings().debug;
+    const key = this.el["cam-torch"]!, note = this.el["cam-dim"]!;
+    key.hidden = !(debug && this.torchCan);
+    key.setAttribute("aria-pressed", String(this.torchOn));
+    key.textContent = this.torchOn ? "Light on" : "Light";
+    note.hidden = !(debug && this.meter.dim && !(this.torchCan && this.torchOn));
+    note.textContent = this.torchCan ? "Low light" : "Low light: add light";
+    this.el["cam-live"]!.dataset.dim = String(this.meter.dim);
+  }
+
+  /** What every applyConstraints call carries while the torch is on: a call replaces all the
+   * constraints, and one without the torch may turn it off. */
+  private torchConstraint(): { advanced?: MediaTrackConstraintSet[] } {
+    return this.torchCan && this.torchOn ? { advanced: [{ torch: true } as MediaTrackConstraintSet] } : {};
+  }
+
+  /** The torch on or off (the key). The meter starts again: the light it measured has changed. */
+  private async setTorch(on: boolean): Promise<void> {
+    const track = this.track;
+    if (!track || !this.torchCan) return;
+    this.torchOn = on;
+    this.lightShown();
+    await this.applyTorch(track);
+    this.meter.reset();
+    this.lightShown();
+  }
+
+  /** The torch as `torchOn` says, keeping the track's other constraints (its size and frame rate). */
+  private async applyTorch(track: MediaStreamTrack): Promise<void> {
+    try {
+      await track.applyConstraints({ ...track.getConstraints(), advanced: [{ torch: this.torchOn } as MediaTrackConstraintSet] });
+      const set = (track.getSettings() as { torch?: boolean }).torch;
+      this.stats.torch = set === undefined ? (this.torchOn ? "on (not reported)" : "off") : set ? "on" : "off";
+    } catch (e) {
+      this.stats.torch = `${this.torchOn ? "on" : "off"} refused: ${(e as Error).name}`;
+    }
   }
 
   // ---- drawing ----
@@ -1041,6 +1133,7 @@ export class CameraView {
       `analysis ${st.analyseMs.length ? `${Math.round(median(st.analyseMs))} ms` : "–"}`,
       `sharpness ${sharp !== null ? sharp.toFixed(2) : "–"}`,
       `holds broken ${st.breaks || "–"}`,
+      `light ${st.light || "–"}, torch ${st.torch || "–"}`,
       `qr ${st.qr || "–"}`,
       this.grab?.describe() ?? "grab –"];
     const text = lines.join("\n");
@@ -1138,7 +1231,7 @@ export class CameraView {
     const track = this.track, v = this.video;
     if (!track) return;
     try {
-      await track.applyConstraints({ ...FULL_STREAM, ...FRAME_RATE });
+      await track.applyConstraints({ ...FULL_STREAM, ...FRAME_RATE, ...this.torchConstraint() });
       this.fast = false;
       const full = 0.9 * Math.max(FULL_STREAM.width.ideal, FULL_STREAM.height.ideal);
       for (let t = 0; t < 2000 && Math.max(v.videoWidth, v.videoHeight) < full; t += 50) await new Promise((r) => setTimeout(r, 50));
@@ -1226,6 +1319,15 @@ function visibleWithin(ms: number): Promise<boolean> {
   });
 }
 
+/** The track's camera has a torch, by its capabilities (S3 found one on the iPhone 16 Pro in Safari; Chrome on Android). */
+function hasTorch(track: MediaStreamTrack): boolean {
+  try {
+    return (track.getCapabilities?.() as { torch?: boolean } | undefined)?.torch === true;
+  } catch {
+    return false;
+  }
+}
+
 function stop(stream: MediaStream): void {
   for (const t of stream.getTracks()) t.stop();
 }
@@ -1292,5 +1394,6 @@ function median(v: number[]): number {
 
 function blankStats(): CameraStats {
   return { camera: "", size: "", grabMs: [], blobMs: [], regions: { full: 0, tile: 0, track: 0 }, region: "", workSize: "", grab: "", canvas: "", pageMs: [], frames: 0, skipped: 0, analysed: 0, analyseMs: [], focal: "", work: "", qr: "",
-    imageCapture: false, takePhotoMs: null, takePhotoError: null, still: null, stillSize: null, stream: "", closedBy: null, browser: "", arrow: null, breaks: "", loop: "", shows: "grey", opening: "" };
+    imageCapture: false, takePhotoMs: null, takePhotoError: null, still: null, stillSize: null, stream: "", closedBy: null, browser: "", arrow: null, breaks: "", loop: "", shows: "grey", opening: "",
+    light: "", torch: "", dim: false };
 }

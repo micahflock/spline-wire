@@ -13,6 +13,11 @@ import type { KeyValueStore } from "./store";
 
 const KEY = "pairing";
 const PARAM = "pair";
+/** The paired phone's chain, as its card's link value (pipeline/chainlink.ts), in the desktop's
+ * pairing code: a phone that has lost its chains (a private tab, a wiped Safari, a new Home Screen
+ * app) gets it back by pairing again. Its own name, not `cal`: a phone that has chains of its own
+ * keeps them, where a card's `cal` would replace them (docs/storage.md, mitigation 2). */
+const CHAIN_PARAM = "chain";
 
 export function storedSecret(store: KeyValueStore): string | null {
   const s = store.get(KEY);
@@ -32,9 +37,21 @@ export function forgetPairing(store: KeyValueStore): void {
   store.remove(KEY);
 }
 
-/** The address the QR code holds. `phonePage` is the phone page's URL without a fragment. */
-export function pairingUrl(phonePage: string, secret: string): string {
-  return `${phonePage.split("#")[0]}#${PARAM}=${secret}`;
+/** The address the QR code holds. `phonePage` is the phone page's URL without a fragment;
+ * `chain`, the paired phone's chain card value, if the computer has one. */
+export function pairingUrl(phonePage: string, secret: string, chain: string | null = null): string {
+  return `${phonePage.split("#")[0]}#${PARAM}=${secret}${chain ? `&${CHAIN_PARAM}=${chain}` : ""}`;
+}
+
+/** The chain a pairing code carries (its card link value), if any. */
+export function chainFromHash(hash: string): string | null {
+  const part = hashParam(hash, CHAIN_PARAM);
+  if (!part) return null;
+  try {
+    return decodeURIComponent(part.slice(CHAIN_PARAM.length + 1)).trim() || null;
+  } catch {
+    return null;
+  }
 }
 
 /** The secret in a location.hash, if there is one. */
@@ -58,13 +75,14 @@ export function hashWithout(hash: string, key: string): string {
 
 /** On the phone at page load: take a secret from the address if there is one
  * (a newly scanned code replaces the old pairing), else the stored one.
- * `replaceHash` is given the fragment without the secret, so it is not shared or
- * bookmarked, while anything else there (a chain card's `cal`) stays for its own reader. */
+ * `replaceHash` is given the fragment without the secret (and the chain that came with it, read
+ * by the page before), so it is not shared or bookmarked, while anything else there (a chain
+ * card's `cal`) stays for its own reader. */
 export function phoneSecret(store: KeyValueStore, hash: string, replaceHash: (rest: string) => void): string | null {
   const fromLink = secretFromHash(hash);
   if (fromLink) {
     store.set(KEY, fromLink);
-    replaceHash(hashWithout(hash, PARAM));
+    replaceHash(hashWithout(hashWithout(hash, PARAM), CHAIN_PARAM));
     return fromLink;
   }
   return storedSecret(store);

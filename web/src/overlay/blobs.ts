@@ -71,7 +71,7 @@ export const BLOBS = {
   minRaysWithContrast: 0.8,
   /** The margin is at most this fraction of the inside, on the median ray. */
   maxMarginRatio: 0.92,
-  /** Test at most this many candidates of each mask, the largest: a busy frame
+  /** Test at most this many candidates of each mask, the largest (by boxScore since 2026-12-09): a busy frame
    * is not worth more time, and a table's grain is finer than the fiducials it
    * hides. Until 2026-11-21 the first this many in row order were tested, and a
    * wooden table's grain above the chain used them all up before its rims (the
@@ -187,6 +187,8 @@ export interface Box {
   cy: number;
   rx: number;
   ry: number;
+  /** Pixels in the component. */
+  n: number;
 }
 
 /** Buffers kept from frame to frame (detectBlobs runs on one thread, one
@@ -300,11 +302,12 @@ export function components(mask: Uint8Array, w: number, h: number, minAspect = 0
     }
     for (const end = i < words.length ? start + 4 : start + 1; start < end; start++) {
       if (mask[start] !== 1) continue;
-      let top = 0, x0 = W, y0 = h + 2, x1 = -1, y1 = -1;
+      let top = 0, x0 = W, y0 = h + 2, x1 = -1, y1 = -1, n = 0;
       stack[top++] = start;
       mask[start] = 2;
       while (top > 0) {
         const p = stack[--top]!;
+        n++;
         const py = (p / W) | 0, px = p - py * W;
         if (px < x0) x0 = px;
         if (px > x1) x1 = px;
@@ -328,17 +331,18 @@ export function components(mask: Uint8Array, w: number, h: number, minAspect = 0
       const lo = Math.min(bw, bh), hi = Math.max(bw, bh);
       if (lo < BLOBS.minSide || hi > maxSide || hi > BLOBS.maxAspect * lo || lo < minAspect * hi) continue;
       // Padded to frame pixels: one less in each direction.
-      out.push({ cx: (x0 + x1) / 2 - 1, cy: (y0 + y1) / 2 - 1, rx: bw / 2, ry: bh / 2 });
+      out.push({ cx: (x0 + x1) / 2 - 1, cy: (y0 + y1) / 2 - 1, rx: bw / 2, ry: bh / 2, n });
     }
   }
   return out;
 }
 
-/** The BLOBS.maxCandidates largest boxes (by area), still in row order; all of
- * them if there are no more. */
+/** The BLOBS.maxCandidates best boxes (by boxScore: pixels times fill), still in
+ * row order; all of them if there are no more. */
 export function largest(boxes: Box[], max = BLOBS.maxCandidates): Box[] {
   if (boxes.length <= max) return boxes;
-  const order = boxes.map((_, i) => i).sort((a, b) => boxes[b]!.rx * boxes[b]!.ry - boxes[a]!.rx * boxes[a]!.ry || a - b);
+  const score = boxes.map(boxScore);
+  const order = boxes.map((_, i) => i).sort((a, b) => score[b]! - score[a]! || a - b);
   return order.slice(0, max).sort((a, b) => a - b).map((i) => boxes[i]!);
 }
 
@@ -715,4 +719,52 @@ export function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+}
+
+/** How a candidate ranks when a frame has more than BLOBS.maxCandidates: its
+ * pixels times its fill (pixels over its box's area). Until 2026-12-09 the box's
+ * area alone, which in a noisy frame (dim light) or on wood grain ranked the
+ * rims' holes (filled discs, fill ~0.78) at 470-1400 behind sprawling clusters
+ * of specks with large boxes and few pixels (fill ~0.25); by this score they
+ * rank 0-13 (experiments/low_light/README.md). A frame within the cap is
+ * unchanged: all its candidates are tested. A dot or hole wider than the
+ * threshold's window comes out hollow, with a lower fill: not met in the study,
+ * whose tracked regions (rims drawn 34 px across, holes ~27) never overflowed. */
+function boxScore(b: Box): number {
+  return (b.n * b.n) / (4 * b.rx * b.ry);
+}
+
+/** Histogram for noiseSigma, kept between frames. */
+let noiseHist = new Uint32Array(0);
+
+/** The frame's noise, gray levels (one sigma), read from the frame alone: the
+ * median absolute response to the Laplacian-like 3×3 kernel [1 -2 1; -2 4 -2;
+ * 1 -2 1] (which ignores flat and smoothly sloping gray), over every `step`th
+ * pixel each way, as sigma of normal noise (Immerkær 1996, with the median for
+ * the mean so that edges and a table's grain, a minority of pixels, do not
+ * count). On a gray frame drawn smaller than the video (the camera view's
+ * regions) the noise is the work frame's, after the drawing's averaging: the
+ * noise the detector sees. */
+export function noiseSigma(frame: GrayFrame, step = 2): number {
+  const { width: w, height: h, data: d } = frame;
+  if (w < 3 || h < 3) return 0;
+  if (noiseHist.length < 4081) noiseHist = new Uint32Array(4081);
+  const hist = noiseHist;
+  hist.fill(0);
+  let n = 0;
+  for (let y = 1; y < h - 1; y += step) {
+    for (let x = 1; x < w - 1; x += step) {
+      const i = y * w + x;
+      const v = d[i - w - 1]! - 2 * d[i - w]! + d[i - w + 1]! - 2 * d[i - 1]! + 4 * d[i]! - 2 * d[i + 1]!
+        + d[i + w - 1]! - 2 * d[i + w]! + d[i + w + 1]!;
+      hist[v < 0 ? -v : v]!++;
+      n++;
+    }
+  }
+  // The median, interpolated within its bin (the responses are integers).
+  let below = 0, k = 0;
+  while (below + hist[k]! < n / 2) below += hist[k++]!;
+  const m = k - 0.5 + (n / 2 - below) / Math.max(1, hist[k]!);
+  // |L| of normal noise: sigma × 6 (the kernel's weights squared sum to 36); its median 0.6745 of that.
+  return Math.max(0, m) / (6 * 0.6745);
 }

@@ -231,6 +231,12 @@ export class RegionTracker {
       + this.diameter / 2 + 0.5 * Math.hypot(vx, vy);
     x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m);
     x1 = Math.min(vw, x1 + m); y1 = Math.min(vh, y1 + m);
+    // The motion carried the whole box off the frame (a jump between look-alikes can):
+    // nothing to draw (the box's size came out negative, and the region NaN), so scan again.
+    if (!(x1 - x0 >= 1 && y1 - y0 >= 1)) {
+      this.drop();
+      return this.next(vw, vh);
+    }
     // No more work pixels than the full frame when scanning: draw a large box coarser.
     const budget = (vw / coarsest) * (vh / coarsest);
     const scale = Math.max(this.scale, Math.sqrt(((x1 - x0) * (y1 - y0)) / budget));

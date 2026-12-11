@@ -81,7 +81,7 @@ export function errorAdvice(message: string, fixable: boolean, input: Input = "t
   const byHand = fixable ? ` Or ${tap(input)} each pin on the photo.` : "";
   if (/fiducials|detections to find a chain/.test(message)) {
     return "Get the whole chain in the frame with the dots facing up, in focus and without glare, and take the photo again." + byHand
-      + ` If the chain's dots or rims are darker than its links, choose that under ${input === "mouse" ? "Colors" : "Colors in Settings"}.`;
+      + ` If the chain's dots or rims are darker than its links, choose that under Colors${input === "mouse" ? "" : " in the expanded photo, and in Settings for new photos"}.`;
   }
   if (/pins in a row|links to rectify/.test(message)) {
     return "Glare or a shadow may be hiding some dots: move the lamp or turn the chain and take it again." + byHand;
@@ -162,6 +162,36 @@ export function spaceText(photos: number, bytes: number, curvesOnly: number): st
     curvesOnly ? `${curvesOnly === 1 ? "1 curve" : `${curvesOnly} curves`} without ${curvesOnly === 1 ? "its photo" : "their photos"}` : ""]
     .filter(Boolean).join(" and ");
   return kept || "Nothing yet";
+}
+
+/** Why the phone keeps its photos for this visit only. */
+export type VisitOnly = "private" | "stalled" | "unavailable";
+
+/** Settings, Photos, Kept: the value, and the sentence under it (null when photos are kept across visits). */
+export function keptText(why: VisitOnly | null): { value: string; note: string | null } {
+  if (why === null) return { value: "On this phone", note: null };
+  const sent = "Curves sent to the computer stay there.";
+  const note = why === "private"
+    ? `This looks like a private tab: it forgets the photos, the curves and the pairing when it is closed. ${sent}`
+    : why === "stalled"
+      ? `The phone's storage stopped answering (a private tab does this), so photos from now on are kept until the page is closed or reloaded. ${sent}`
+      : `This browser won't let the page keep photos, so they are kept until the page is closed or reloaded. ${sent}`;
+  return { value: "This visit only", note };
+}
+
+/** The line over the history when it lasts for this visit only. */
+export function visitNote(why: VisitOnly): string {
+  return why === "private" ? "Private tab: these are forgotten when it closes. Curves sent to the computer stay there."
+    : "Kept for this visit only. Curves sent to the computer stay there.";
+}
+
+/** Said once a tab, when the page finds its photos can't be kept past the visit. */
+export function visitToast(why: VisitOnly): string {
+  return why === "private"
+    ? "This looks like a private tab: photos, curves and the pairing are forgotten when it closes. Curves sent to the computer stay there."
+    : why === "stalled"
+      ? "The phone's storage stopped answering (a private tab?): photos are kept for this visit only. Curves sent to the computer stay there."
+      : "Photos can't be kept on this phone: they last for this visit. Curves sent to the computer stay there.";
 }
 
 /** Settings, Focal length: where the value for photos without camera data comes from. */

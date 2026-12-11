@@ -551,7 +551,7 @@ test("an error is shown as is, and the photo can still be fixed by hand", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.viewport.width);
 });
 
-test("dark rims on light links are found once Colors says so", async () => {
+test("dark rims on light links are found once the photo's Colors says so; Settings' Colors is for new photos", async () => {
   // The test before leaves its failed photo first in the list, already "error": wait for
   // this photo's tile to take its place before reading the status, or the check passes on
   // the old one and the message below gets only toContainText's 5 s (failed in CI run 45883557855).
@@ -561,13 +561,26 @@ test("dark rims on light links are found once Colors says so", async () => {
   await expect(item).not.toHaveAttribute("data-id", before!, { timeout: 30_000 });
   await expect(item).toHaveAttribute("data-status", "error", { timeout: 120_000 });
   await expect(page.locator("#r-problem")).toContainText("No chain found");
-  await expect(page.locator("#r-problem")).toContainText("choose that under Colors in Settings");
+  await expect(page.locator("#r-problem")).toContainText("choose that under Colors in the expanded photo");
+  // Settings' Colors does not measure a photo already taken again.
   await page.locator("#s-shade").selectOption("dark");
+  await page.waitForTimeout(1000);
+  await expect(item).toHaveAttribute("data-status", "error");
+  await page.locator("#s-shade").selectOption("light");
+  // The photo's own Colors, in its expanded view, does.
+  await expand();
+  await expect(page.locator("#r-shade")).toHaveValue("light");
+  await expect(page.locator("#r-channel-row")).toBeHidden();             // outside debug mode, no Channel
+  await page.locator("#r-shade").selectOption("dark");
   await expect(item).toHaveAttribute("data-status", "done", { timeout: 120_000 });
   await expect(page.locator("#numbers")).toContainText("13 / 13");
-  // Back to the light chain for what follows, with the light photo open (so it is not measured again).
+  await collapse();
+  await expect(page.locator("#s-shade")).toHaveValue("light");            // new photos as before
+  // The light photo keeps its own colours.
   await tile(photoId).tap();
-  await page.locator("#s-shade").selectOption("light");
+  await expand();
+  await expect(page.locator("#r-shade")).toHaveValue("light");
+  await collapse();
   await expect(tile(photoId)).toHaveAttribute("data-status", "done");
 });
 
@@ -584,26 +597,34 @@ test("orange rims on off-white links: not found in gray, found and measured thro
   const orangeId = (await item.getAttribute("data-id"))!;
   // Dark rims, as the chain is: still not found in gray on a dark table (orange is lighter than the table there).
   await expect(page.locator("#r-problem")).toContainText("No chain found");
-  await page.locator("#s-shade").selectOption("dark");
+  await expand();
+  await expect(page.locator("#r-channel-row")).toBeVisible();
+  await page.locator("#r-shade").selectOption("dark");
   await expect(page.locator("#r-problem")).toContainText("pins in a row", { timeout: 120_000 });   // two rims of 13
   await expect(item).toHaveAttribute("data-status", "error");
   // Through the blue channel orange is about as dark as black: every pin, measured.
-  await page.locator("#s-channel").selectOption("b");
+  await page.locator("#r-channel").selectOption("b");
   await expect(item).toHaveAttribute("data-status", "done", { timeout: 120_000 });
   await expect(page.locator("#numbers")).toContainText("13 / 13");
-  await expand();
   await expect(page.locator("#r-meta")).toContainText("blue channel");
   await collapse();
-  // Each photo keeps its channel: the gray pipe photo, opened and measured again, is still read in gray.
+  // Settings' Channel is for new photos: the gray pipe photo is still read in gray.
   await tile(photoId).tap();
-  await page.locator("#s-shade").selectOption("light");
-  await expect(tile(photoId)).toHaveAttribute("data-status", "done", { timeout: 120_000 });
-  await expect(page.locator("#numbers")).toContainText("13 / 13");
-  // A channel left on outside debug mode applies, and is named.
+  await page.locator("#s-channel").selectOption("b");
+  await expand();
+  await expect(page.locator("#r-channel")).toHaveValue("luma");
+  await collapse();
+  await expect(tile(photoId)).toHaveAttribute("data-status", "done");
+  // A channel left on outside debug mode applies, and is named; a photo read through one shows its Channel.
   await page.goto("phone/?debug=0");
   await expect(page.locator("#s-channel-row")).toBeHidden();
   await expect(page.locator("#debug-note")).toHaveText(
     "Debug settings still on: blue channel. Open the page with ?debug to change them.");
+  await tile(orangeId).tap();
+  await expand();
+  await expect(page.locator("#r-channel-row")).toBeVisible();
+  await expect(page.locator("#r-channel")).toHaveValue("b");
+  await collapse();
   await page.goto("phone/?debug");
   await page.locator("#s-channel").selectOption("luma");
   await page.goto("phone/?debug=0");
@@ -863,7 +884,8 @@ test.describe("paired with a computer", () => {
   test("a chain card's link in the pairing link: measured with the card's pitch, off by the pitch error without it", async () => {
     const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
     desktop = await openDesktop();                     // the same computer (its storage keeps the pairing), opened again
-    const secret = new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash;     // #pair=<secret>
+    const url = new URL((await desktop.locator("[data-pair-link]").first().textContent())!);
+    const secret = `#pair=${new URLSearchParams(url.hash.slice(1)).get("pair")}`;      // the secret alone, without the chain
     // The card scanned before pairing: both in one address, the card's link first. Each reader strips only its own.
     await page.goto(`phone/?${relay}#${offPitch.card.slice(1)}&${secret.slice(1)}`);
     await expect(page.locator("#toast")).toContainText("Calibrated snap-fit chain set up · pitch 13.2 mm");
@@ -914,6 +936,39 @@ test.describe("paired with a computer", () => {
     await page.locator("#s-chain").selectOption("snap");
     await expect(page.locator("#toast")).toContainText("New photos are measured with this chain: Snap-fit chain.");
     await expect(page.locator("#debug-box")).toBeHidden();
+  });
+
+  test("a phone that lost its chains gets the computer's back by pairing again; one with its own keeps them", async ({ browser }) => {
+    // The phone takes its card's chain from the test before (13.2 mm) again; the computer hears it, and its code carries it.
+    await page.locator("#s-chain").selectOption({ label: "Calibrated snap-fit chain · pitch 13.2 mm" });
+    await expect.poll(async () => new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash)
+      .toMatch(/^#pair=[^&]+&chain=1;base=snap;p=13\.2;/);
+    const hash = new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash;
+    // A wiped phone (a private tab, Safari's clearing): a new browser.
+    const wiped = await browser.newContext({ ...PHONE });
+    try {
+      const p = await wiped.newPage();
+      await p.goto(`phone/?relay=${encodeURIComponent(demo.relay.url)}${hash}`);
+      await expect(p.locator("#toast")).toContainText("Calibrated snap-fit chain · pitch 13.2 mm: back from the computer");
+      await expect(p).toHaveURL(/\/phone\/\?relay=[^#]*$/);
+      await expect(p.locator("#s-chain option:checked")).toHaveText("Calibrated snap-fit chain · pitch 13.2 mm");
+      await expect(p.locator("#link-text")).toHaveText(/^Linked/);
+      await p.close();
+    } finally {
+      await wiped.close();
+    }
+    // This phone has chains of its own: the same code changes none of them.
+    const other = execFileSync("uv", ["run", "splinewire", "chain-link", "--pitch", "12.9", "--page", "x"], { cwd: ROOT }).toString().trim();
+    const chainsBefore = await page.evaluate(() => localStorage.getItem("splinewire-phone:phone-settings"));
+    await page.goto(`phone/?relay=${encodeURIComponent(demo.relay.url)}${hash.replace(/chain=.*$/, `chain=${other.split("cal=")[1]}`)}`);
+    await expect(page).toHaveURL(/\/phone\/\?relay=[^#]*$/);
+    await expect(page.locator("#link-text")).toHaveText(/^Linked/);
+    await expect(page.locator("#toast")).not.toContainText("back from the computer");
+    expect(JSON.parse(await page.evaluate(() => localStorage.getItem("splinewire-phone:phone-settings")) ?? "{}").chains)
+      .toEqual(JSON.parse(chainsBefore ?? "{}").chains);
+    // Back to the preset, as the tests after this one expect.
+    await page.locator("#s-chain").selectOption("snap");
+    await expect(page.locator("#toast")).toContainText("New photos are measured with this chain: Snap-fit chain.");
   });
 
   test("a code scanned while the page is open pairs it, without loading the page again", async ({ browser }) => {
@@ -1062,6 +1117,61 @@ test("photos shown grey while the live camera is (the default), in colour when i
   await p.selectOption("#s-view", "color");
   await expect.poll(async () => (await spreads(p, "#photo-img"))?.least ?? 0).toBeGreaterThan(100);
   await expect.poll(async () => (await spreads(p, "#card-pic image"))?.least ?? 0).toBeGreaterThan(100);
+  await ctx.close();
+});
+
+test("in a private tab photos are kept for the visit, and the page says so", async ({ browser }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  // How Safari 17 and later refuse the origin private file system in a private tab (storage.ts, lookPrivate).
+  await ctx.addInitScript(() => {
+    navigator.storage.getDirectory = () => Promise.reject(new DOMException("unknown transient reason", "UnknownError"));
+  });
+  const p = await ctx.newPage();
+  await p.goto("phone/");
+  await expect(p.locator("#toast")).toContainText("This looks like a private tab");
+  await expect(p.locator("#kept")).toHaveText("This visit only");
+  await expect(p.locator("#kept-note")).toBeVisible();
+  await p.setInputFiles("#take", pipe.photo);
+  await expect(p.locator("#photos .tile").first()).toHaveAttribute("data-status", "done", { timeout: 180_000 });
+  await expect(p.locator("#visit-note")).toHaveText(/^Private tab: these are forgotten when it closes/);
+  // Nothing went to IndexedDB, and the toast is said once a tab.
+  expect(await p.evaluate(() => indexedDB.databases().then((d) => d.map((x) => x.name)))).not.toContain("splinewire-phone");
+  await p.reload();
+  await expect(p.locator("#kept")).toHaveText("This visit only");
+  await expect(p.locator("#photos .tile")).toHaveCount(0);
+  await p.waitForTimeout(500);
+  await expect(p.locator("#toast")).not.toContainText("private tab");
+  await ctx.close();
+});
+
+test("a photo store that stops answering is given up after a few seconds: photos are kept for the visit, and still measured", async ({ browser }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  // A write carrying a Blob that never finishes, as in Safari's private tab (photos.ts): a request
+  // loop keeps its transaction from ever committing.
+  await ctx.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+      if (value instanceof Blob && (window as unknown as { stallBlobs?: boolean }).stallBlobs) {
+        const spin = () => { this.count().onsuccess = spin; };
+        spin();
+      }
+      return put.call(this, value, key);
+    };
+  });
+  const p = await ctx.newPage();
+  await p.goto("phone/");
+  await expect(p.locator("#kept")).toHaveText("On this phone");
+  await p.evaluate(() => ((window as unknown as { stallBlobs: boolean }).stallBlobs = true));
+  await p.setInputFiles("#take", pipe.photo);
+  await expect(p.locator("#toast")).toContainText("The phone's storage stopped answering", { timeout: 30_000 });
+  await expect(p.locator("#photos .tile").first()).toHaveAttribute("data-status", "done", { timeout: 180_000 });
+  await expect(p.locator("#kept")).toHaveText("This visit only");
+  await expect(p.locator("#visit-note")).toHaveText(/^Kept for this visit only/);
+  // The next photo is not held up.
+  const t0 = Date.now();
+  await p.setInputFiles("#take", pipe.photo);
+  await expect(p.locator("#photos .tile")).toHaveCount(2, { timeout: 30_000 });
+  expect(Date.now() - t0).toBeLessThan(8000);
   await ctx.close();
 });
 
