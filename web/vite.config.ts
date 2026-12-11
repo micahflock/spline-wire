@@ -23,13 +23,57 @@ function icons(): Plugin {
   };
 }
 
+/** The site's security headers, written to dist/_headers, which Cloudflare's static assets serve with the
+ * files (wrangler.toml; the pre-release audit's H4). The pages load nothing from elsewhere: their scripts,
+ * workers, fonts and libheif's WebAssembly are the site's own, and they talk only to the relay the build was
+ * made for (VITE_RELAY_URL) — so a `?relay=` override (relay/config.ts) cannot reach another server on the
+ * live site whatever the address says. Style attributes are allowed (the drawings set them). No
+ * frame-ancestors: the Fusion add-in shows the page in its palette, not checked with it yet. The spikes
+ * (test pages) keep inline scripts and styles. `vite preview` does not read this file; the end-to-end
+ * check e2e/csp.spec.ts applies it. */
+export function securityHeaders(relayUrl: string | undefined): string {
+  let relay = "";
+  try {
+    const u = new URL(relayUrl ?? "");
+    if (u.protocol === "wss:" || u.protocol === "ws:") relay = ` ${u.protocol}//${u.host}`;
+  } catch {
+    /* none: the pages then say they have no relay */
+  }
+  const csp = (script: string, style: string) => [
+    "default-src 'self'", `script-src ${script}`, `style-src ${style}`, "img-src 'self' blob: data:", "font-src 'self'",
+    `connect-src 'self' blob:${relay}`, "media-src 'self' blob:", "worker-src 'self' blob:", "object-src 'none'",
+    "base-uri 'self'", "form-action 'self'",
+  ].join("; ");
+  return [
+    "/*",
+    `  Content-Security-Policy: ${csp("'self' 'wasm-unsafe-eval'", "'self' 'unsafe-inline'")}`,
+    "  X-Content-Type-Options: nosniff",
+    "  Referrer-Policy: no-referrer",
+    "  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
+    "/spikes/*",
+    "  ! Content-Security-Policy",
+    `  Content-Security-Policy: ${csp("'self' 'unsafe-inline' 'wasm-unsafe-eval'", "'self' 'unsafe-inline'")}`,
+    "",
+  ].join("\n");
+}
+
+function headers(): Plugin {
+  return {
+    name: "splinewire-headers",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "_headers", source: securityHeaders(env.VITE_RELAY_URL) });
+    },
+  };
+}
+
 // Two pages, no framework: the desktop page at / and the phone page at /phone/; beside them the small
 // pages /print/ (print your own, the calibration calculator), /buy/ (a calibrated chain), /start/
 // (getting started) and /privacy/.
 // base "./" keeps every URL relative, so the site works under any path.
 export default defineConfig({
   base: "./",
-  plugins: [icons()],
+  plugins: [icons(), headers()],
   build: {
     target: "es2022",
     rollupOptions: {

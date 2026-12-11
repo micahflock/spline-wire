@@ -36,7 +36,8 @@ npm run dev:worker       # the Worker locally on :8787, no account needed
   An `Origin` not in `ALLOWED_ORIGINS` gets **403**. Anything else gets a one-line text page.
 - At most 4 sockets per room; a fifth is accepted and closed at once with **4001** (a plain HTTP
   refusal would reach the page as an anonymous 1006). Over 60 frames in 10 s: closed with **4002**.
-  A frame over 64 K characters: closed with **4003**.
+  A frame over 64 K characters: closed with **4003**. A binary frame: closed with **4004** (text
+  frames only; **4003** if it is also over 64 K).
 - `?` is answered `!` by the platform (`setWebSocketAutoResponse`), so pings neither wake the
   Durable Object nor count against the rate limit.
 - When the room changes, every socket in it gets `!{"peers":n}`.
@@ -116,7 +117,9 @@ The relay is served at `wss://relay.splinewire.com`, a custom domain on the zone
    slash; `LinkOptions.relayUrl`), at build time as the Vite variable `VITE_RELAY_URL`
    (`src/relay/config.ts`), set by the deploy workflow from the repository *variable* `RELAY_URL` (not a
    secret: it is public in every page anyway); in development they default to `ws://<host>:8787`.
-   `?relay=` on a page's address overrides it, here in the demo pages too.
+   `?relay=` on a page's address overrides it in development and on `localhost`; on the live site
+   only with `?debug` too, under a red banner, and an https page takes only `wss://` (the site's CSP
+   allows no other relay anyway).
 6. **Deploying from CI** instead (`.github/workflows/deploy.yml`, run by hand; `web/README.md`,
    "Deploying"): a Cloudflare API token from the *Edit Cloudflare Workers* template stored as the
    repository secret `CLOUDFLARE_API_TOKEN`, and the account id as `CLOUDFLARE_ACCOUNT_ID`; the
