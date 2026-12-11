@@ -170,6 +170,26 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .welcome .url { margin: 12px 0 8px; }
 .welcome.waiting { grid-template-columns: 1fr; max-width: 540px; text-align: center; color: var(--muted); }
 .welcome.waiting h2 { color: var(--ink); }
+/* The coach (coach.ts, debug mode): the steps ticked from what the phone says; the step to do now marked in the capture colour. */
+.welcome.coach { grid-template-columns: 1fr; max-width: 560px; }
+.welcome.coach ol li { display: grid; grid-template-columns: 22px 64px 1fr; gap: 10px; align-items: start; padding: 11px 0; color: var(--muted); }
+.welcome.coach ol li::before { content: none; }
+.welcome.coach .mk { width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid var(--rule-2); border-radius: 2px; display: grid; place-items: center;
+  font: 600 11px/1 var(--f-data); color: #fff; }
+.welcome.coach .lg { font: 500 10px/1.9 var(--f-data); letter-spacing: .1em; text-transform: uppercase; }
+.welcome.coach li.done .mk { background: var(--link); border-color: var(--link); }
+.welcome.coach li.now { color: var(--ink); }
+.welcome.coach li.now .mk { border-color: var(--cap); }
+.welcome.coach li.now .mk::after { content: ""; width: 8px; height: 8px; background: var(--cap); border-radius: 1px; }
+.welcome.coach li.now .lg { color: var(--cap); }
+.welcome.coach .then { color: var(--muted); font-size: 13px; }
+/* Into CAD, above Copy points at the first curve (debug mode). */
+.into-cad { border: 1px solid var(--rule-2); border-top: 2px solid var(--link); background: var(--card); padding: 10px 12px; font-size: 13.5px; }
+.into-cad .head { display: flex; align-items: center; justify-content: space-between; }
+.into-cad .head b { font: 600 11px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; }
+.into-cad p { margin: 6px 0; }
+.into-cad > .btn { display: inline-flex; margin: 2px 0 4px; }
+.into-cad .small { font-size: 12.5px; color: var(--muted); }
 
 /* the curve */
 .view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

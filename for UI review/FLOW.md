@@ -53,7 +53,7 @@ A checklist that ticks itself from what the phone tells the desktop:
 |---|---|---|
 | Phone paired | the phone's `hello` | yes |
 | Chain set | the phone's `chain` message: a card link (from a card or a typed pitch), or `null` (the design's 13 mm, so the coach says "scan your chain's card") | yes |
-| Camera open | a new message, `{ type: "activity", camera: "open" \| "closed" }`, sent when Scan opens and closes | **new** |
+| Camera open | a new message, `{ type: "activity", camera: "open" \| "closed" }`, sent when Scan opens and closes | built 2026-12-11 |
 | First curve | the first `curve` | yes |
 
 Only "camera open" is new. `parseMessage` returns `null` for a type it doesn't know, so an older desktop ignores
@@ -185,7 +185,8 @@ Installed from the desktop page's zip or, later, the Autodesk App Store.
 - **The add-in is pushed at the first curve:** see "The add-in is pushed at the first curve" above.
 - **A phone pairs with both the website and the Fusion palette**, if feasible: it is (next section).
 - **Rollout, each behind `?debug` first and promoted separately:** (1) the phone's setup card (**built
-  2026-12-11**, `web/src/phone/setup.ts`; placeholder wording, no preamble yet), (2) the coach, (3) the landing. Pairing with both is its own change, and can go in any time before the landing, since the
+  2026-12-11**, `web/src/phone/setup.ts`; placeholder wording, no preamble yet), (2) the coach and Into CAD (**built
+  2026-12-11**, `web/src/desktop/coach.ts`, the `activity` message; placeholder wording), (3) the landing. Pairing with both is its own change, and can go in any time before the landing, since the
   landing's P5 depends on it.
 
 ## Pairing with both: feasibility

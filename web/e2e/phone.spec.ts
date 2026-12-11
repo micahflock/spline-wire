@@ -990,6 +990,72 @@ test.describe("paired with a computer", () => {
       await other.close();
     }
   });
+
+  test("debug mode: the computer's coach ticks what the phone says, and the first curve offers the add-in", async ({ browser }) => {
+    // A computer and a phone of their own: a new pairing, apart from the tests above.
+    const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
+    const phoneCtx = await browser.newContext({ ...PHONE });
+    try {
+      const d = await deskCtx.newPage();
+      d.on("pageerror", (e) => log(`[desktop error] ${e.message}`));
+      const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
+      await d.goto(`./?debug&${relay}`);
+      const secret = new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
+      await expect(d.locator("#main .coach")).toHaveCount(0);            // not before a phone has paired
+      const p = await phoneCtx.newPage();
+      await p.goto(`phone/?${relay}${secret}`);
+      const step = (key: string) => d.locator(`#main .coach li[data-step="${key}"]`);
+      await expect(step("phone")).toHaveClass("done");
+      await expect(step("chain")).toHaveClass("now");                    // the phone uses the design's numbers
+      await expect(step("chain")).toContainText("the design's 13 mm pitch");
+      await expect(step("photo")).toHaveClass("todo");
+      // The chain's card, scanned on the phone: the chain is ticked, the photo is next.
+      await p.goto("about:blank");
+      await p.goto(`phone/?${relay}${offPitch.card}`);
+      await expect(step("chain")).toHaveClass("done");
+      await expect(step("chain")).toHaveText(/Calibrated · pitch 13\.2 mm/);
+      await expect(step("photo")).toHaveClass("now");
+      await expect(step("photo")).toContainText("tap Scan on the phone");
+      // The camera view opened and closed on the phone (no camera here: it opens to its failure, which is enough).
+      await p.evaluate(() => { void (window as unknown as { phone: { cameraView: { start(): Promise<void> } } }).phone.cameraView.start(); });
+      await expect(step("photo")).toContainText("The camera is open");
+      await d.screenshot({ path: path.join(SHOTS, "desktop-coach.png") });
+      await p.evaluate(() => (window as unknown as { phone: { cameraView: { close(b: boolean): void } } }).phone.cameraView.close(false));
+      await expect(step("photo")).toContainText("tap Scan on the phone");
+      // The phone's page closed: the coach asks for it.
+      await p.close();
+      await expect(step("phone")).toHaveClass("now");
+      // The first curve: the coach goes, and Into CAD offers the add-in above Copy points.
+      const p2 = await phoneCtx.newPage();
+      await p2.goto(`phone/?${relay}`);
+      await expect(step("phone")).toHaveClass("done");
+      await p2.setInputFiles("#choose", offPitch.photo);
+      await expect(d.locator("#list button.tile[data-id]")).toHaveCount(1, { timeout: 120_000 });
+      await expect(d.locator("#main .coach")).toHaveCount(0);
+      const panel = d.locator(".into-cad");
+      await expect(panel).toBeVisible();
+      await expect(panel.getByRole("link", { name: "Download the add-in" })).toHaveAttribute("href", "splinewire-fusion-addin.zip");
+      await expect(panel.locator("details.addin")).toHaveCount(1);       // the install steps, folded
+      await expect(d.locator(".read table.spec")).toBeInViewport();      // the measurement stays in view
+      await expect(d.locator(".out > details.addin")).toHaveCount(0);   // the add-in once, in the panel
+      await d.screenshot({ path: path.join(SHOTS, "desktop-into-cad.png") });
+      // Copy points ends it, for good.
+      await d.locator("[data-act=copy]").click();
+      await expect(panel).toHaveCount(0);
+      await expect(d.locator(".out > details.addin")).toHaveCount(1);
+      await d.reload();
+      await expect(d.locator("#list button.tile[data-id]")).toHaveCount(1);
+      await expect(d.locator(".into-cad")).toHaveCount(0);
+      // Without debug mode: the page as before.
+      await d.evaluate(() => localStorage.removeItem("splinewire-desktop:into-cad-done"));
+      await d.goto(`./?${relay}`);
+      await expect(d.locator("#list button.tile[data-id]")).toHaveCount(1);
+      await expect(d.locator(".into-cad")).toHaveCount(0);
+    } finally {
+      await deskCtx.close();
+      await phoneCtx.close();
+    }
+  });
 });
 
 test("past Photos kept and with Delete photos, keep curves, photos go and their curves stay; Clear history empties the list", async ({ browser }) => {
@@ -1148,7 +1214,8 @@ test("debug mode: before the first photo the setup card says what is missing; a 
   await expect(chain.getByRole("button")).toHaveCount(0);
   await p.screenshot({ path: path.join(SHOTS, "setup-card-chain-set.png") });
   await p.setInputFiles("#take", pipe.photo);
-  await expect(setup).toBeHidden();
+  // The card goes once the photo is read and stored: on a loaded runner over 5 s (see addPhoto).
+  await expect(setup).toBeHidden({ timeout: 30_000 });
   await expect(p.locator("#result")).toBeVisible();
   await p.reload();
   await expect(p.locator("#photos .tile")).toHaveCount(1);

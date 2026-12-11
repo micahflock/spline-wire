@@ -30,8 +30,9 @@ import { plotSvg } from "./plot";
 import { curveDrawing, stripSvg } from "../phone/drawings";
 import { chainMarkSvg, type ChainLook } from "../drawing/chain-art";
 import {
-  chainLabel, chainSpec, defaultPins, loadSettings, saveSettings, settingsChainLabel, useChain, withPhoneChain,
+  chainLabel, chainSpec, defaultPins, loadSettings, presetKey, saveSettings, settingsChainLabel, useChain, withPhoneChain,
 } from "../phone/settings";
+import { coachSteps } from "./coach";
 import { ChainLinkError, fmtMm, hasLink, parseLink } from "../pipeline/chainlink";
 import { hashWithout } from "../relay/pairing";
 import { dxfText } from "../pipeline/dxf";
@@ -132,6 +133,13 @@ let linkStatus: LinkStatus = { state: "off", peers: 0 };
 let retryAt = 0;
 /** The phone in the room now, from its hello. */
 let phoneHere: PhoneSeen | null = null;
+/** The coach and the Into CAD panel at the first curve (coach.ts; for UI review/FLOW.md): debug mode only for now, never in Fusion. */
+const COACH = !FUSION && debugFromQuery(location.search) === true;
+/** What the phone has said this visit, for the coach: whether it said its chain, and its camera open now. */
+let phoneSaidChain = false;
+let phoneCamera = false;
+/** The Into CAD panel is shown until dismissed, or a first Copy points or download (kept). */
+const INTO_CAD_KEY = "into-cad-done";
 let flashId: string | null = null;
 /** Downloads of the curve on show; their blob: addresses are freed when it changes. */
 let blobUrls: string[] = [];
@@ -309,7 +317,12 @@ function loadInbox(): void {
 function onStatus(s: LinkStatus): void {
   const before = linkStatus;
   linkStatus = s;
-  if (s.state !== "open" || s.peers < 1) phoneHere = null;
+  const had = phoneHere !== null;
+  if (s.state !== "open" || s.peers < 1) {
+    phoneHere = null;
+    phoneCamera = false;
+  }
+  if (had && !phoneHere) renderCoach();
   if (s.state === "waiting") retryAt = Date.now() + (s.retryInMs ?? 0);
   // Say hello whenever a phone may have appeared: its outbox sends what it holds on hearing it.
   if (s.state === "open" && (before.state !== "open" || s.peers > before.peers)) {
@@ -323,9 +336,17 @@ function onMessage(m: Message): void {
     phoneHere = { device: m.device, app: m.app };
     rememberPhone(m.device);
     renderStatus();
+    renderCoach();
   }
   inbox.onMessage(m);
-  if (m.type === "chain") void phoneChainArrived(m.link);
+  if (m.type === "chain") {
+    phoneSaidChain = true;
+    void phoneChainArrived(m.link).then(renderCoach);
+  }
+  if (m.type === "activity") {
+    phoneCamera = m.camera === "open";
+    renderCoach();
+  }
   // A phone that says all it holds hears all this computer holds: stars set and curves deleted here while it was away.
   if (m.type === "state" && m.full) void link?.send(inbox.fullState());
 }
@@ -812,7 +833,7 @@ function renderMain(): void {
   const c = current();
   main.classList.toggle("empty", !c);
   if (!c) {
-    main.innerHTML = paired() ? waitingHtml() : welcomeHtml();
+    main.innerHTML = paired() ? (COACH ? coachHtml() : waitingHtml()) : welcomeHtml();
     return;
   }
   main.innerHTML = curveHtml(c);
@@ -850,6 +871,55 @@ function welcomeHtml(): string {
       <button type="button" class="btn small" data-act="copy-link">Copy link</button>
     </div>
   </section>`;
+}
+
+/** The coach, drawn again when the phone says something it ticks from (only while it is on show). */
+function renderCoach(): void {
+  if (COACH && !current() && !showingDraft && paired()) renderMain();
+}
+
+function coachHtml(): string {
+  const stored = store.get("phone-chain") || null;
+  let chain: { pitch_mm: number } | null | undefined = phoneSaidChain ? null : undefined;
+  if (stored && Object.keys(chains).length) {
+    try {
+      chain = { pitch_mm: parseLink(stored, chains).pitch_mm };
+    } catch {
+      chain = undefined;                    // a chain this build cannot read
+    }
+  }
+  const steps = coachSteps({
+    phone: { device: phoneHere?.device || lastPhone()?.device || "", here: phoneHere !== null },
+    chain,
+    presetPitch: chains[presetKey(chains, loadSettings(store).chain)]?.pitch_mm ?? 13,
+    camera: phoneCamera,
+  });
+  return `<section class="welcome coach" aria-labelledby="welcome-title">
+    <div><h2 id="welcome-title">Your first curve</h2>
+      <ol class="steps">${steps.map((st) => `<li class="${st.state}" data-step="${st.key}"${st.state === "now" ? ` aria-current="step"` : ""}>
+        <span class="mk" aria-hidden="true">${st.state === "done" ? "✓" : ""}</span><span class="lg">${esc(st.label)}</span><span class="tx">${esc(st.text)}</span></li>`).join("")}</ol>
+      <p class="then">Curves measured while this page is closed arrive when it is next open.</p></div>
+  </section>`;
+}
+
+/** At the first curve, above Copy points: how it gets into CAD, the add-in first (FLOW.md). */
+function intoCadHtml(): string {
+  return `<div class="into-cad" role="region" aria-labelledby="into-cad-title">
+    <div class="head"><b id="into-cad-title">Into CAD</b><button type="button" class="btn small plain" data-act="into-cad-done">Done</button></div>
+    <p>For Fusion, install the splinewire add-in once. Then <b>Copy points</b> here and <b>Insert</b> → <b>Paste from splinewire</b> there,
+      or pair its palette with the phone and each curve goes straight into the open sketch.</p>
+    <a class="btn small" href="splinewire-fusion-addin.zip" download>Download the add-in</a>
+    ${addinHelp()}
+    <p class="small">Another CAD program, or no install: <b>Save as</b> DXF below.</p>
+  </div>`;
+}
+
+/** `redraw`: at once (Done, Copy points); a download leaves the panel until the next drawing, which
+ * would revoke its file's address while the browser is still saving it. */
+function intoCadDone(redraw = true): void {
+  if (!COACH || store.get(INTO_CAD_KEY)) return;
+  store.set(INTO_CAD_KEY, "1");
+  if (redraw) renderMain();
 }
 
 function waitingHtml(): string {
@@ -969,9 +1039,10 @@ function curveHtml(c: Curve): string {
       ${notes ? `<div class="notes">${notes}</div>` : ""}
     </div>
     ${FUSION ? fusionOutHtml(c) : `<div class="out">
+      ${COACH && !store.get(INTO_CAD_KEY) ? intoCadHtml() : ""}
       <button type="button" class="copy" data-act="copy"><span>Copy points</span><kbd>${IS_MAC ? "⌘ C" : "Ctrl C"}</kbd></button>
       <div class="then">then in Fusion: <b>Insert</b> → <b>Paste from splinewire</b></div>
-      ${addinHelp()}
+      ${COACH && !store.get(INTO_CAD_KEY) ? "" : addinHelp()}
       <div class="exp" id="exp"><span class="lg">Save as …</span></div>
     </div>`}
   </aside>`;
@@ -1044,6 +1115,7 @@ async function copyPoints(): Promise<void> {
   const sharp = s.corners.length ? ` and ${plural(s.corners.length, "sharp corner")}` : "";
   toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion: Insert → Paste from splinewire.`
     : "Couldn't copy. Use Save as TSV instead.");
+  if (ok) intoCadDone();
 }
 
 function clipboardOf(c: Curve): string {
@@ -1222,12 +1294,14 @@ function storageWorks(): boolean {
 // ---- events ---------------------------------------------------------------
 
 document.addEventListener("click", (ev) => {
+  if ((ev.target as Element).closest("#exp a[data-kind]")) intoCadDone(false);
   const t = (ev.target as Element).closest<HTMLElement>("[data-id], [data-act], [data-draft]");
   if (!t) return;
   if (t.dataset.id) return pick(t.dataset.id);
   if (t.hasAttribute("data-draft")) return showDraft();
   const act = t.dataset.act;
   if (act === "copy") void copyPoints();
+  else if (act === "into-cad-done") intoCadDone();
   else if (act === "copy-link") void copyLink();
   else if (act === "delete") void remove();
   else if (act === "star") toggleStar();

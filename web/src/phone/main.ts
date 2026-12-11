@@ -1342,6 +1342,7 @@ async function startPairing(hash = location.hash): Promise<void> {
           hello();
           sendFullState();
           sendChain();
+          sendActivity();
         }
         renderPairing();
         renderResult();
@@ -1351,6 +1352,7 @@ async function startPairing(hash = location.hash): Promise<void> {
         if (m.type === "hello" && m.role === "desktop") {
           sendFullState();
           sendChain();
+          sendActivity();
           if (m.device && m.device !== computerName()) {
             store.set("computer", m.device);
             renderPairing();
@@ -1372,6 +1374,13 @@ function sendChain(): void {
   if (!link || !room || !Object.keys(chains).length) return;
   const c = activeChain(settings, chains);
   void link.send({ type: "chain", link: c ? linkText(c, chains) : null });
+}
+
+/** Whether the camera view is open: the computer's coach says so before the first curve (FLOW.md). */
+let cameraOpen = false;
+function sendActivity(): void {
+  if (!link || !room) return;
+  void link.send({ type: "activity", camera: cameraOpen ? "open" : "closed" });
 }
 
 /** Everything this phone holds of its curves: the computer answers with all it holds. */
@@ -2051,6 +2060,10 @@ const cameraView = new CameraView({
   teach: () => $("s-teach").click(),
   // Said, so that a camera view that closes unexpectedly tells the person (and us) why.
   closedBy: (why) => toast(`The camera closed: ${why}.`, 6000),
+  opened: (open) => {
+    cameraOpen = open;
+    sendActivity();
+  },
   code: cameraCode,
   fullStream: (label) => {
     if (!settings.fullStreamCameras.includes(label)) setSettings({ ...settings, fullStreamCameras: [...settings.fullStreamCameras, label] });
