@@ -1,4 +1,9 @@
-Everything in this repository is MIT-licensed except the files in models/, which are CC BY-NC-SA 4.0 with an additional permission (see models/LICENSE).
+Everything in this repository is MIT-licensed except:
+- the files in models/, which are CC BY-NC-SA 4.0 with an additional permission (see models/LICENSE);
+- the fonts in web/src/fonts/ (IBM Plex Mono and IBM Plex Sans Condensed), which are under the SIL Open Font License 1.1 (see web/src/fonts/OFL.txt).
+The website also ships third-party libraries under their own licenses: libheif (LGPL-3.0), jsQR (Apache-2.0) and
+qrcode-generator (MIT). web/public/third-party-notices.txt lists them with their license texts; the site serves it at
+/third-party-notices.txt.
 
 MIT License
 

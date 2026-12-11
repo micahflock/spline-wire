@@ -1,0 +1,12 @@
+/* The 404 page (404.html): the small pages' look (src/pages/pages.css), without their fonts. */
+:root { --page: #f6f6f4; --card: #ffffff; --ink: #151515; --muted: #6a6a64; --rule-2: #bdbdb7; --cap: #ff5a14; --curve: #2456f0; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root { --page: #111111; --card: #191919; --ink: #ededea; --muted: #94948e; --rule-2: #444441; --cap: #ff6a26; --curve: #6f93ff; color-scheme: dark; }
+}
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 "IBM Plex Sans Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif; }
+a { color: var(--curve); }
+.top { padding: 10px 20px; border-bottom: 1px solid var(--rule-2); background: var(--card); }
+.mark { font-weight: 700; font-size: 20px; text-decoration: none; color: var(--ink); }
+.mark span { color: var(--cap); }
+.doc { max-width: 46rem; margin: 0 auto; padding: 8px 20px 48px; }
+.doc h1 { font-size: 34px; margin: 28px 0 8px; }

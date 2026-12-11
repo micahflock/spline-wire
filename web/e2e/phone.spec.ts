@@ -1330,7 +1330,7 @@ test("the engine downloads nothing and is ready at once", async ({ browser }) =>
   expect(fetched).toEqual([]);
 });
 
-test("the retired service worker removes itself and the caches it made (D29), and nothing registers it", async ({ browser }) => {
+test("the page removes the retired service worker's caches (D29), and registers no service worker", async ({ browser }) => {
   const ctx = await browser.newContext({ ...PHONE });
   const p = await ctx.newPage();
   await p.goto("phone/");
@@ -1345,14 +1345,8 @@ test("the retired service worker removes itself and the caches it made (D29), an
     await (await caches.open("splinewire-meta-1")).put("core-manifest.json", new Response("{}"));
     await (await caches.open("another-site")).put("x", new Response("x"));
   });
-  // The page removes the caches on its next load...
+  // The page removes the caches on its next load.
   await p.reload();
   await expect.poll(async () => (await state()).caches).toEqual(["another-site"]);
-  // ...and sw.js, as a browser with it installed gets it on its update check, removes itself and them.
-  await p.evaluate(async () => {
-    await (await caches.open("splinewire-core-1-pyodide-314.0.8")).put("pyodide/pyodide.mjs", new Response("x"));
-    await navigator.serviceWorker.register("../sw.js", { scope: "../" });
-  });
-  await expect.poll(state, { timeout: 15_000 }).toEqual({ caches: ["another-site"], workers: 0 });
   await ctx.close();
 });

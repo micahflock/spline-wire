@@ -68,14 +68,14 @@ splinewire.bundle/
 - **Field values.** `AutodeskProduct`/`Platform` "Fusion360" and `OS` "Win64|MacOS" are what Autodesk's own Fusion bundles use (written in a few spellings: `win64|macOS`, `win64|mac`), although the product is now called Fusion. `AppNameSpace` (`com.splinewire.fusion`) is a free-form label in every example seen. Autodesk's reviewer may correct any of these; the script has them as constants.
 - **Two copies.** Someone who installed the zip into AddIns and then the store's version has the add-in twice, and both would start: the second finds the first's commands already made and adds its handlers to them, so (from the code; not tried) one press of the logo would show and hide the palette at once, and a paste could go in twice. The store listing's install text should say to delete the AddIns copy first (Utilities → Add-Ins, or delete the folder), and so should the desktop page's steps once the store version is out.
 - **A Mac `Info.plist`.** Autodesk's Parameter I/O bundle has one in `Contents/`; the others do not, and the guidelines do not mention it. Left out.
-- **Privacy.** The palette loads https://splinewire.com and talks to the relay; the listing's privacy policy field will want a page saying what that sends (the curve, end-to-end encrypted, D5 and fusion-palette.md's Security).
+- **Privacy.** The palette loads https://splinewire.com and talks to the relay; the listing's privacy policy field gets https://splinewire.com/privacy/ (live since 2026-12-06; its *The add-ins* section covers the palette): what that sends, the curve, end-to-end encrypted (D5 and fusion-palette.md's Security).
 
 ## What only the owner can do
 
 1. Make the publisher account at apps.autodesk.com (Publish → Become a Marketplace partner) and accept the Publisher Agreement; fill in the support contact.
 2. Decide the toolbar question above (keep the panels and ask the reviewer, or move the logo).
 3. Check the store icon (`brand/generated/app-store-icon-120.png`, 120 × 120 px, framed; upload it as the App Icon) and make the screenshots (the logo on the toolbar, the palette paired with the phone, a curve in a sketch, Paste from Spline Wire), with captions.
-4. Write the listing's texts: short description, description, usage instructions, support information, known issues (the Mac palette not yet tried, open-items.md item 6); a privacy page on the site.
+4. Write the listing's texts: short description, description, usage instructions, support information, known issues (the Mac palette not yet tried, open-items.md item 6). The privacy policy is https://splinewire.com/privacy/.
 5. Build the zip (`uv run python fusion/app_store.py`) from the commit being released, and submit it twice: Win64, then "Add new OS/language version" for Mac OS with the same zip.
 6. When Autodesk sends the installers: install on Windows and on a Mac, with any AddIns copy removed first. Check that the logo and Paste from splinewire appear after a restart, the palette pairs and a curve goes into a sketch with one Ctrl+Z (Cmd+Z) to undo, Paste from splinewire works, the add-in is listed in Utilities → Add-Ins, and uninstalling removes it. Note the folder the installer used.
 7. For each later release: bump the version in the manifest and `palette.py` together (the store refuses a submission without a higher version), rebuild, resubmit.
@@ -88,7 +88,7 @@ splinewire.bundle/
 - [x] Store icon 120 × 120, framed (`brand/generated/app-store-icon-120.png`, from the stand-in logo, 2026-12-06)
 - [ ] Screenshots with captions; optional video
 - [ ] Short description, description, usage instructions, support information, known issues
-- [ ] Privacy policy page on splinewire.com
+- [x] Privacy policy page on splinewire.com (`/privacy/`, 2026-12-06)
 - [ ] `uv run python fusion/app_store.py` from the release commit; `uv run pytest tests/test_fusion_app_store.py` passes
 - [ ] Submitted for Win64; cloned for Mac OS
 - [ ] Autodesk's Windows installer tried (owner)
