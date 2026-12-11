@@ -29,7 +29,7 @@
 // the page waits for it.
 
 import type { Curve } from "../relay/messages";
-import { readJson, type KeyValueStore } from "../relay/store";
+import { isPrototypeKey, readJson, toMap, type KeyValueStore } from "../relay/store";
 
 export const FUSION_PROTOCOL = 1;
 /** The first add-in that breaks the spline at sharp corners. */
@@ -182,22 +182,24 @@ export class InsertLog {
 
   constructor(private readonly store: KeyValueStore) {
     const all = readJson<Record<string, InsertMark>>(store, LOG_KEY, {});
-    // An insert under way when the page closed may or may not have happened: say nothing.
-    this.marks = Object.fromEntries(Object.entries(isObject(all) ? all : {}).filter(([, m]) => isObject(m) && m.state !== "inserting"));
+    // An insert under way when the page closed may or may not have happened: say nothing. Without a prototype,
+    // and without prototype names (store.ts toMap), so no id reads as Object.prototype's member.
+    this.marks = toMap(Object.fromEntries(Object.entries(isObject(all) ? all : {}).filter(([, m]) => isObject(m) && m.state !== "inserting")));
   }
 
   get(id: string): InsertMark | undefined {
-    return this.marks[id];
+    return Object.hasOwn(this.marks, id) ? this.marks[id] : undefined;
   }
 
   set(id: string, mark: InsertMark): void {
+    if (isPrototypeKey(id)) return;
     this.marks[id] = mark;
     this.save();
   }
 
   /** Forget where a curve went: a newer revision of it is not in any sketch yet. */
   forget(id: string): void {
-    if (!(id in this.marks)) return;
+    if (!Object.hasOwn(this.marks, id)) return;
     delete this.marks[id];
     this.save();
   }

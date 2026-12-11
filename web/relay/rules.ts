@@ -17,7 +17,7 @@
 //   relay -> page    "!"            pong
 //   relay -> page    "!{json}"      control: {"peers": n} (sockets in the room, this one included)
 //   page  -> relay   "{json}"       a sealed frame, forwarded as is to the other sockets
-//   anything else is dropped.
+//   any other text is dropped; a binary frame closes the socket (no page sends one).
 
 /** Room ids are 16 bytes, base64url without padding. */
 export const ROOM_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -39,6 +39,8 @@ export const CLOSE = {
   roomFull: 4001,
   tooFast: 4002,
   tooBig: 4003,
+  /** A binary frame: no page sends one, so the socket is not a page of ours. */
+  notText: 4004,
 } as const;
 
 /** The path of a room's WebSocket, shared with the pages. */
@@ -63,11 +65,18 @@ export type Route =
   | { do: "close"; code: number; reason: string };
 
 /** What to do with a frame a page sent. `recent` is how many frames this
- * socket sent in the current rate window, this one included. */
+ * socket sent in the current rate window, this one included (binary frames
+ * count too). The rate and size are checked before anything is dropped, so a
+ * socket cannot send without limit by sending what the relay ignores. */
 export function route(frame: unknown, recent: number): Route {
-  if (typeof frame !== "string") return { do: "drop" };          // binary: not ours
   if (frame === PING) return { do: "pong" };
   if (recent > RATE_LIMIT.frames) return { do: "close", code: CLOSE.tooFast, reason: "too many messages" };
+  if (typeof frame !== "string") {
+    const bytes = frame instanceof ArrayBuffer ? frame.byteLength : ArrayBuffer.isView(frame) ? frame.byteLength : 0;
+    return bytes > MAX_FRAME_CHARS
+      ? { do: "close", code: CLOSE.tooBig, reason: "message too large" }
+      : { do: "close", code: CLOSE.notText, reason: "text frames only" };
+  }
   if (frame.length > MAX_FRAME_CHARS) return { do: "close", code: CLOSE.tooBig, reason: "message too large" };
   return frame.startsWith("{") ? { do: "forward" } : { do: "drop" };
 }

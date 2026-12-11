@@ -36,8 +36,9 @@ import type { PhotoCalibration } from "./calibration";
 
 export type Status = "queued" | "loading" | "measuring" | "done" | "error";
 export type BlobKind = "original" | "preview" | "thumb" | "outputs";
-/** The photo's own files, deleted to save space; the thumbnail and the outputs stay. */
-export const PHOTO_FILES = ["original", "preview"] as const;
+/** The photo's own files, deleted to save space; the outputs stay. "thumb": a thumbnail builds before
+ * 2026-12-11 kept, never shown; deleted with the photo. */
+export const PHOTO_FILES = ["original", "preview", "thumb"] as const;
 const ALL_KINDS = ["original", "preview", "thumb", "outputs"] as const;
 
 /** A curve sent from this photo before revisions (D26): each send a curve of its own. Read by send.ts syncOf. */
@@ -171,7 +172,11 @@ export class PhotoStore {
   static open(factory: IDBFactory, opts: StoreOptions = {}): Promise<PhotoStore> {
     const name = opts.name ?? "splinewire-phone";
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new StoreStalled()), opts.stallMs ?? STALL_MS);
+      let gaveUp = false;
+      const timer = setTimeout(() => {
+        gaveUp = true;
+        reject(new StoreStalled());
+      }, opts.stallMs ?? STALL_MS);
       const done = <T>(f: (v: T) => void) => (v: T) => { clearTimeout(timer); f(v); };
       const req = factory.open(name, DB_VERSION);
       req.onupgradeneeded = () => {
@@ -179,7 +184,12 @@ export class PhotoStore {
         if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos", { keyPath: "id" });
         if (!db.objectStoreNames.contains("blobs")) db.createObjectStore("blobs");
       };
-      req.onsuccess = () => done(resolve)(new PhotoStore(req.result, opts));
+      req.onsuccess = () => {
+        // Opened after the page gave up waiting (and keeps the photos in memory): close it, or it stays open
+        // for the visit and blocks a newer tab's upgrade.
+        if (gaveUp) req.result.close();
+        else done(resolve)(new PhotoStore(req.result, opts));
+      };
       req.onerror = () => done(reject)(req.error ?? new Error("could not open the photo store"));
       req.onblocked = () => done(reject)(new Error("the photo store is open in an older tab: close it and reload"));
     });

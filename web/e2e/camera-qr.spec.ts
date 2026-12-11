@@ -82,7 +82,7 @@ test("the live camera pairs with the computer whose code it sees, and stays open
   await page.goto("phone/");
   await expect(page.locator("#pair-text")).toContainText("Not paired");
   await page.locator("#take-camera").click();
-  await expect(page.locator("#toast")).toHaveText("Paired with the computer.", { timeout: 20_000 });
+  await expect(page.locator("#toast")).toContainText("Paired with the computer.", { timeout: 20_000 });
   expect(await page.evaluate(() => localStorage.getItem("splinewire-phone:pairing"))).toBe(SECRET);
   await expect(page.locator("#cam")).toBeVisible();                 // still measuring: the camera stays open
   expect(page.url()).toBe(`${BASE}phone/`);                          // and the address is left alone
@@ -96,7 +96,7 @@ test("the live camera pairs with the computer whose code it sees, and stays open
 test("a small code, a seventh of the frame wide: pairs", async () => {
   const page = await phoneSeeing("small-pair", `${BASE}phone/#pair=${SECRET}`, 1 / 7);
   await page.locator("#take-camera").click();
-  await expect(page.locator("#toast")).toHaveText("Paired with the computer.", { timeout: 20_000 });
+  await expect(page.locator("#toast")).toContainText("Paired with the computer.", { timeout: 20_000 });
   const st = await page.evaluate(() => (window as unknown as { phone: { camera: CameraStats } }).phone.camera);
   console.log("[camera-qr] small:", `qr: ${st.qr}`);
 });

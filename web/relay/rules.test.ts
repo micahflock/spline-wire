@@ -37,7 +37,13 @@ describe("route", () => {
     expect(route("hello", 1)).toEqual({ do: "drop" });
     expect(route("!{\"peers\":9}", 1)).toEqual({ do: "drop" });            // pages cannot fake control frames
     expect(route("", 1)).toEqual({ do: "drop" });
-    expect(route(new ArrayBuffer(4), 1)).toEqual({ do: "drop" });
+  });
+
+  it("closes a socket that sends binary frames, after counting them against its rate", () => {
+    expect(route(new ArrayBuffer(4), 1)).toMatchObject({ do: "close", code: CLOSE.notText });
+    expect(route(new Uint8Array(4), 1)).toMatchObject({ do: "close", code: CLOSE.notText });
+    expect(route(new ArrayBuffer(MAX_FRAME_CHARS + 1), 1)).toMatchObject({ do: "close", code: CLOSE.tooBig });
+    expect(route(new ArrayBuffer(4), RATE_LIMIT.frames + 1)).toMatchObject({ do: "close", code: CLOSE.tooFast });
   });
 
   it("closes a socket that sends too much or too fast", () => {

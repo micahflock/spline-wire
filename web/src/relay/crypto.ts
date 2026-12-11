@@ -18,6 +18,8 @@ export type Role = "phone" | "desktop";
 export const FRAME_VERSION = 1;
 const SALT = "spline-wire/pairing@1";
 const SECRET_BYTES = 16;
+const NONCE_BYTES = 12;
+const TAG_BYTES = 16;
 
 export interface Keys {
   /** Public: the relay routes by it. */
@@ -40,7 +42,7 @@ export function b64url(bytes: Uint8Array): string {
 }
 
 export function unb64url(text: string): Uint8Array<ArrayBuffer> {
-  if (!/^[A-Za-z0-9_-]*$/.test(text)) throw new Error("not base64url");
+  if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) throw new Error("not base64url");
   const s = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
   const out = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
@@ -75,13 +77,26 @@ function aad(room: string, sender: Role): Uint8Array<ArrayBuffer> {
 /** Encrypt `body` (anything JSON) as a frame for the relay. */
 export async function seal(keys: Keys, sender: Role, body: unknown): Promise<string> {
   // A random 96-bit nonce per frame: safe for far more frames than a pairing will ever send.
-  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const nonce = crypto.getRandomValues(new Uint8Array(NONCE_BYTES));
   const cipher = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv: nonce, additionalData: aad(keys.room, sender) },
+    { name: "AES-GCM", iv: nonce, additionalData: aad(keys.room, sender), tagLength: TAG_BYTES * 8 },
     keys.key,
     enc.encode(JSON.stringify(body)),
   );
   return JSON.stringify({ v: FRAME_VERSION, s: sender, n: b64url(nonce), c: b64url(new Uint8Array(cipher)) });
+}
+
+/** The length of the frame `seal` makes of `body`, without sealing it: the nonce is always 12 bytes and
+ * AES-GCM adds a 16-byte tag, so the length depends only on the body's text. */
+export function sealedLength(sender: Role, body: unknown): number {
+  const plain = enc.encode(JSON.stringify(body)).length;
+  const head = JSON.stringify({ v: FRAME_VERSION, s: sender, n: "x".repeat(b64Length(NONCE_BYTES)), c: "" }).length;
+  return head + b64Length(plain + TAG_BYTES);
+}
+
+/** Characters of unpadded base64 for `bytes` bytes. */
+function b64Length(bytes: number): number {
+  return Math.floor(bytes / 3) * 4 + (bytes % 3 ? (bytes % 3) + 1 : 0);
 }
 
 /** Decrypt a frame. null if it is not a frame of this pairing: malformed,
@@ -92,8 +107,10 @@ export async function open(keys: Keys, frame: string): Promise<Opened | null> {
     const f = JSON.parse(frame) as Record<string, unknown>;
     if (f.v !== FRAME_VERSION || (f.s !== "phone" && f.s !== "desktop")) return null;
     if (typeof f.n !== "string" || typeof f.c !== "string") return null;
+    const iv = unb64url(f.n);
+    if (iv.byteLength !== NONCE_BYTES) return null;
     const plain = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: unb64url(f.n), additionalData: aad(keys.room, f.s) },
+      { name: "AES-GCM", iv, additionalData: aad(keys.room, f.s), tagLength: TAG_BYTES * 8 },
       keys.key,
       unb64url(f.c),
     );

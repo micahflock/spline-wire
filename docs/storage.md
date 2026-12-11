@@ -47,7 +47,7 @@ ITP clears a site's script-written storage all at once, so a phone loses everyth
 | The focal length per lens learned from photos (D17), the saved and override values | `phone-settings` (`lenses`, `cameras`, `savedFocal35`, `focalOverride35`) | Photos without camera data use the estimate from the chain until the next photo with EXIF teaches the lens again. | Relearned by itself from the next photo with EXIF, or Teach from a photo. |
 | Other settings: camera, colours, channel, pins, side, live view, photos kept, debug mode, HELL MODE | `phone-settings` | Back to defaults. A dark-rim chain is then not found until Colors is set again. | By hand. |
 | Curves measured but not yet delivered (up to 50 per computer) | localStorage `outbox`, and the second pairing's own (its key in `pairings`) | **Lost**, with their photos: they never reached the computer. | Not recoverable: photograph again. |
-| Photos (original, preview, thumbnail), each curve's files, edits, names, stars | IndexedDB | The phone's history. Photos never leave the phone (D1, D5). | Curves already delivered stay on the computer. Photos are not recoverable. |
+| Photos (original and preview; thumbnails are no longer kept), each curve's files, edits, names, stars | IndexedDB | The phone's history. Photos never leave the phone (D1, D5). | Curves already delivered stay on the computer. Photos are not recoverable. |
 | Ids of deleted curves | localStorage `deleted` | Nothing that matters: deletions are sent by id, so a wiped phone deletes nothing on the computer. | - |
 
 ### Desktop page in Safari on a Mac (localStorage `splinewire-desktop:`)

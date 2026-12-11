@@ -14,7 +14,7 @@
 // The page shows `items` so the person knows what has and has not arrived
 // ("queued: the computer's page is not open").
 
-import type { RelayLink, LinkStatus } from "./link";
+import { fitsFrame, type RelayLink, type LinkStatus } from "./link";
 import type { Curve, Message } from "./messages";
 import { readJson, type KeyValueStore } from "./store";
 
@@ -35,6 +35,10 @@ export class Outbox {
   private list: OutboxItem[];
   /** Ids settled during this visit, newest last, for the page's "delivered" marks. */
   readonly delivered: string[] = [];
+  /** The flush under way, if any: one at a time, or a hello right after the room grew sends everything twice. */
+  private running: Promise<void> | null = null;
+  /** A flush asked for while one ran: null for none, else its `again`. */
+  private rerun: boolean | null = null;
 
   constructor(
     private readonly store: KeyValueStore,
@@ -71,6 +75,13 @@ export class Outbox {
     if (this.list.length !== before) this.save();
   }
 
+  /** Everything queued goes (the person cleared the phone's history). */
+  clear(): void {
+    if (!this.list.length) return;
+    this.list = [];
+    this.save();
+  }
+
   /** The desktop holds revision `rev` of curve `id`: an older or equal one here is done. */
   settle(id: string, rev: number): void {
     const item = this.list.find((i) => i.curve.id === id);
@@ -104,13 +115,39 @@ export class Outbox {
     }
   }
 
-  /** Send what is queued; with `again`, also what was sent and not yet settled. */
-  private async flush(again = false): Promise<void> {
+  /** Send what is queued; with `again`, also what was sent and not yet settled. One flush runs at a time, and one
+   * asked for meanwhile runs once after it (with `again` if any of those asked for it): sends never interleave,
+   * and a burst of triggers costs one more pass, not one each. The link paces the frames (link.ts PACE). */
+  private flush(again = false): Promise<void> {
+    if (this.running) {
+      this.rerun = (this.rerun ?? false) || again;
+      return this.running;
+    }
+    this.running = (async () => {
+      let next: boolean | null = again;
+      try {
+        while (next !== null) {
+          this.rerun = null;
+          await this.flushOnce(next);
+          next = this.rerun;
+        }
+      } finally {
+        // Cleared in the same turn as the last look at `rerun`: a flush asked for after it starts a new run.
+        this.running = null;
+        this.rerun = null;
+      }
+    })();
+    return this.running;
+  }
+
+  private async flushOnce(again: boolean): Promise<void> {
     const status = this.link.current;
     if (status.state !== "open" || status.peers < 1) return;
     for (const item of [...this.list]) {
       if (item.state === "sent" && !again) continue;
-      if (await this.link.send({ type: "curve", curve: item.curve })) item.state = "sent";
+      if (!this.list.includes(item)) continue;              // settled or forgotten meanwhile
+      const curve = onWire(item.curve);
+      if (curve && (await this.link.send({ type: "curve", curve }))) item.state = "sent";
     }
     this.changed();
   }
@@ -119,4 +156,15 @@ export class Outbox {
     this.store.set(this.key, JSON.stringify(this.list.map((i) => i.curve)));
     this.changed();
   }
+}
+
+/** The curve as it can go in one of the relay's frames: whole, else without its files (the computer then makes
+ * what it can from the points); null if not even that fits (more points than a frame holds). */
+export function onWire(curve: Curve): Curve | null {
+  if (fitsFrame("phone", { type: "curve", curve })) return curve;
+  if (curve.files) {
+    const { files: _files, ...bare } = curve;
+    if (fitsFrame("phone", { type: "curve", curve: bare })) return bare;
+  }
+  return null;
 }

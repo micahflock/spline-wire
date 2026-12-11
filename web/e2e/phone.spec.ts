@@ -94,6 +94,14 @@ let orangeRims: string;           // orange rims on off-white links on a dark ta
 let offPitch: { photo: string; truth: Point[]; card: string };
 let context: BrowserContext;
 let page: Page;
+
+/** A pairing code in the phone page's address is asked about first (the audit's H1): yes, here. Other dialogs are
+ * left to the tests' own handlers. */
+function acceptPairing(p: Page): void {
+  p.on("dialog", (d) => {
+    if (d.message().startsWith("Pair this phone")) void d.accept();
+  });
+}
 let photoId: string;
 /** The engine's files for photoId as last measured (the Copy points test). */
 let photoFiles: Record<string, string>;
@@ -145,6 +153,7 @@ test.beforeAll(async ({ browser }) => {
   fs.mkdirSync(SHOTS, { recursive: true });
   context = await browser.newContext({ ...PHONE, permissions: ["clipboard-read", "clipboard-write"] });
   page = await context.newPage();
+  acceptPairing(page);
   page.on("console", (m) => { if (m.type() === "error") console.log("[page]", m.text()); });
   page.on("pageerror", (e) => console.log("[page error]", e.message));
 });
@@ -945,6 +954,7 @@ test.describe("paired with a computer", () => {
     const wiped = await browser.newContext({ ...PHONE });
     try {
       const p = await wiped.newPage();
+      acceptPairing(p);
       await p.goto(`phone/?relay=${encodeURIComponent(demo.relay.url)}${hash}`);
       await expect(p.locator("#toast")).toContainText("Calibrated snap-fit chain · pitch 13.2 mm: back from the computer");
       await expect(p).toHaveURL(/\/phone\/\?relay=[^#]*$/);
@@ -998,6 +1008,7 @@ test.describe("paired with a computer", () => {
       const code = async (d: Page) => new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
       const [siteCode, paletteCode] = [await code(site), await code(palette)];
       const p = await phoneCtx.newPage();
+      acceptPairing(p);
       await p.goto(`phone/?${relay}${siteCode}`);
       await expect(p.locator("#link-text")).toHaveText(/^Linked/);
       await p.goto("about:blank");
@@ -1049,6 +1060,7 @@ test.describe("paired with a computer", () => {
       const secret = new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
       await expect(d.locator("#main .coach")).toHaveCount(0);            // not before a phone has paired
       const p = await phoneCtx.newPage();
+      acceptPairing(p);
       await p.goto(`phone/?${relay}${secret}`);
       const step = (key: string) => d.locator(`#main .coach li[data-step="${key}"]`);
       await expect(step("phone")).toHaveClass("done");
@@ -1122,7 +1134,7 @@ test("past Photos kept and with Delete photos, keep curves, photos go and their 
   await expect(items.first()).toHaveAttribute("data-status", "done", { timeout: 180_000 });
   const first = (await items.first().getAttribute("data-id"))!;
   const want = await p.evaluate((id) => (window as unknown as PhoneWindow).phone.core.call("outputs", { photo: id }), first);
-  await expect.poll(() => blobKinds(first)).toEqual(["original", "outputs", "preview", "thumb"]);
+  await expect.poll(() => blobKinds(first)).toEqual(["original", "outputs", "preview"]);
 
   // A second photo: the first, past "the newest only", loses its photo and keeps its curve.
   await p.setInputFiles("#take", pipe.photo);
@@ -1130,7 +1142,7 @@ test("past Photos kept and with Delete photos, keep curves, photos go and their 
   await expect(items.first()).toHaveAttribute("data-status", "done", { timeout: 180_000 });
   const old = tile(first, p);
   await expect(old).toHaveAttribute("data-photo", "deleted", { timeout: 15_000 });
-  expect(await blobKinds(first)).toEqual(["outputs", "thumb"]);
+  expect(await blobKinds(first)).toEqual(["outputs"]);
   await expect(p.locator("#space")).toContainText("1 photo (");
   await expect(p.locator("#space")).toContainText("1 curve without its photo");
 
@@ -1199,7 +1211,7 @@ test("a HEIC photo, which Chromium cannot decode, gets its picture from the engi
       keys.onsuccess = () => resolve((keys.result as string[]).filter((k) => k.startsWith(`${id}:`)).map((k) => k.slice(id.length + 1)).sort());
     };
   }), id);
-  await expect.poll(kept).toEqual(["original", "outputs", "preview", "thumb"]);
+  await expect.poll(kept).toEqual(["original", "outputs", "preview"]);
   await expand(p);
   await expect(p.locator("#photo-img")).toHaveAttribute("href", /^blob:/);
   await expect(p.locator("#photo-img")).toHaveAttribute("width", "4000");
@@ -1349,4 +1361,28 @@ test("the page removes the retired service worker's caches (D29), and registers 
   await p.reload();
   await expect.poll(async () => (await state()).caches).toEqual(["another-site"]);
   await ctx.close();
+});
+
+// The pre-release audit's H1: a link anyone sent could pair this phone with their computer, which would then
+// receive every curve. A code in the address is asked about; turned down, nothing is paired or kept.
+test("a pairing code in the address is asked about first; turned down, nothing is paired", async ({ browser }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  try {
+    const p = await ctx.newPage();
+    const asked: string[] = [];
+    p.on("dialog", (d) => {
+      asked.push(d.message());
+      void d.dismiss();
+    });
+    await p.goto("phone/#pair=AAAAAAAAAAAAAAAAAAAAAA");
+    await expect(p.locator("#toast")).toContainText("Not paired.");
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^Pair this phone with the computer whose code you scanned\?/);
+    await expect(p).toHaveURL(/\/phone\/$/);                              // the code is taken off the address all the same
+    expect(await p.evaluate(() => [localStorage.getItem("splinewire-phone:pairings"), localStorage.getItem("splinewire-phone:pairing")]))
+      .toEqual([null, null]);
+    await expect(p.locator("#pair-text")).toContainText("Not paired");
+  } finally {
+    await ctx.close();
+  }
 });

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { phonePageUrl, relayAddress } from "./config";
+import { phonePageUrl, relayAddress, relayOverride } from "./config";
 import { deviceName } from "./device";
 
 describe("where the relay is", () => {
   const base = { search: "", hostname: "192.168.1.20", dev: false };
   it("takes ?relay= first, then the build's address, then the dev relay on this host", () => {
-    expect(relayAddress({ ...base, search: "?relay=ws%3A%2F%2F127.0.0.1%3A9000%2F", built: "wss://r.example" })).toBe("ws://127.0.0.1:9000");
+    expect(relayAddress({ ...base, hostname: "127.0.0.1", search: "?relay=ws%3A%2F%2F127.0.0.1%3A9000%2F", built: "wss://r.example" })).toBe("ws://127.0.0.1:9000");
     expect(relayAddress({ ...base, built: "wss://r.example/" })).toBe("wss://r.example");
     expect(relayAddress({ ...base, dev: true })).toBe("ws://192.168.1.20:8787");
     expect(relayAddress({ ...base, hostname: "[::1]", dev: true })).toBe("ws://[::1]:8787");
@@ -15,6 +15,24 @@ describe("where the relay is", () => {
     expect(relayAddress(base)).toBeNull();
     expect(relayAddress({ ...base, search: "?relay=https://evil.example", built: "" })).toBeNull();
     expect(relayAddress({ ...base, built: "javascript:alert(1)", dev: true })).toBe("ws://192.168.1.20:8787");
+  });
+
+  it("takes ?relay= on the live site only with ?debug, and says so; never a ws:// relay from an https page", () => {
+    const live = { search: "?relay=wss%3A%2F%2Fother.example", hostname: "splinewire.com", protocol: "https:", built: "wss://relay.splinewire.com", dev: false };
+    expect(relayAddress(live)).toBe("wss://relay.splinewire.com");
+    expect(relayOverride(live)).toBeNull();
+    expect(relayOverride({ ...live, search: live.search + "&debug" })).toEqual({ url: "wss://other.example", warn: true });
+    expect(relayAddress({ ...live, search: live.search + "&debug=0" })).toBe("wss://relay.splinewire.com");
+    expect(relayAddress({ ...live, search: "?debug&relay=ws%3A%2F%2F127.0.0.1%3A9000" })).toBe("wss://relay.splinewire.com");
+    // On this computer (vite preview, the end-to-end tests) and in development: taken, nothing to say.
+    expect(relayOverride({ ...base, hostname: "127.0.0.1", search: "?relay=ws://127.0.0.1:9000" })).toEqual({ url: "ws://127.0.0.1:9000", warn: false });
+    expect(relayOverride({ ...base, hostname: "localhost", protocol: "http:", search: "?relay=ws://x:1" })).toEqual({ url: "ws://x:1", warn: false });
+    expect(relayOverride({ ...base, search: "?relay=ws://x:1" })).toBeNull();                  // a LAN address, production build
+    expect(relayOverride({ ...base, dev: true, search: "?relay=ws://x:1" })).toEqual({ url: "ws://x:1", warn: false });
+    // The pairing link carries ?debug along when the override needed it.
+    expect(phonePageUrl("https://splinewire.com/", live.search + "&debug", live)).toBe(
+      "https://splinewire.com/phone/?relay=wss%3A%2F%2Fother.example&debug=");
+    expect(phonePageUrl("https://splinewire.com/", live.search, live)).toBe("https://splinewire.com/phone/");
   });
 
   it("points the pairing link at phone/ under the site, carrying an override along", () => {
