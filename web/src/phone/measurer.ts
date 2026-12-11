@@ -56,6 +56,11 @@ export class Measurer {
   private readonly waiting: string[] = [];
   private running: string | null = null;
   private readonly again = new Set<string>();
+  /** Forgotten (deleted) while being measured: its result is not delivered. */
+  private readonly gone = new Set<string>();
+  /** A task has the core to itself (exclusive), and the tasks waiting for it. */
+  private held = false;
+  private readonly holders: (() => void)[] = [];
   /** When each waiting photo was first asked for (its wait, for MeasureTiming). */
   private readonly asked = new Map<string, number>();
   private readonly now: () => number;
@@ -81,6 +86,7 @@ export class Measurer {
    * looking at it, so it goes before the others. */
   request(id: string, urgent = false): void {
     if (this.running === id) {
+      this.gone.delete(id);                      // asked for again: wanted after all
       this.again.add(id);
       return;
     }
@@ -99,6 +105,28 @@ export class Measurer {
     if (at >= 0) this.waiting.splice(at, 1);
     this.again.delete(id);
     this.asked.delete(id);
+    if (this.running === id) this.gone.add(id);
+  }
+
+  /** Run `task` with the core to itself: after the measurement under way, and before the next starts.
+   * For what measures a photo outside the queue (finding colours measures it with trial options, the
+   * files of a photo the worker let go measure it again): a queued measurement in between would see
+   * the worker's copy with another channel, or leave its last measurement another than the page's. */
+  exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const turn = new Promise<void>((resolve) => this.holders.push(resolve));
+    this.handOver();
+    return turn.then(task).finally(() => {
+      this.held = false;
+      if (!this.handOver()) void this.pump();
+    });
+  }
+
+  /** The core to the next task waiting for it, if it is free. */
+  private handOver(): boolean {
+    if (this.held || this.running !== null || !this.holders.length) return false;
+    this.held = true;
+    this.holders.shift()!();
+    return true;
   }
 
   /** Whether a measurement of this photo is waiting or under way: the page
@@ -109,7 +137,7 @@ export class Measurer {
   }
 
   private async pump(): Promise<void> {
-    if (!this.ready || this.running !== null) return;
+    if (!this.ready || this.running !== null || this.held) return;
     const id = this.waiting.shift();
     if (id === undefined) return;
     this.running = id;
@@ -122,9 +150,10 @@ export class Measurer {
     // Options changed meanwhile: this result is already out of date, and the
     // next measurement follows at once. Otherwise it is published once the
     // photo is no longer busy, so the page can act on it at once.
-    if (this.again.delete(id)) this.waiting.unshift(id);
+    if (this.gone.delete(id)) update = null;     // deleted meanwhile: nothing to say about it
+    else if (this.again.delete(id)) this.waiting.unshift(id);
     else if (update) this.deps.update(id, update);
-    void this.pump();
+    if (!this.handOver()) void this.pump();
   }
 
   private async run(id: string): Promise<Update | null> {

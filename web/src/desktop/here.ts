@@ -299,16 +299,19 @@ export class Draft {
     this.render();
     let found = null;
     try {
-      found = await findColours((c) => {
+      // With the engine to itself (Measurer.exclusive): no queued measurement runs between its trials.
+      found = await this.measurer.exclusive(() => findColours((c) => {
+        if (this.closed) throw new Closed();                      // closed while the colours were tried
         const o = this.options();
         return this.engine.core.measure(this.id, { ...o, chain: { ...o.chain, fiducial_shade: c.shade, gray_channel: c.channel } },
           { name: this.name, bytes: () => this.file.arrayBuffer() });
       }, before, (i, n) => {
+        if (this.closed) return;
         this.finding = `Trying other colours: ${i + 1} of ${n}…`;
         this.render();
-      });
+      }));
     } catch (e) {
-      this.host.toast(`Find colours: ${(e as Error).message}`);
+      if (!(e instanceof Closed)) this.host.toast(`Find colours: ${(e as Error).message}`);
     } finally {
       this.finding = null;
     }
@@ -383,13 +386,16 @@ export class Draft {
   /** The files of the last measurement; the photo is opened and measured again if the worker let it go. */
   private async outputs(): Promise<Commands["outputs"]["result"]> {
     const core = this.engine.core;
-    try {
-      return await core.call("outputs", { photo: this.id });
-    } catch (err) {
-      if (!(err instanceof CoreError) || err.failure.kind !== "closed") throw err;
-    }
-    await core.measure(this.id, this.options(), { name: this.name, bytes: () => this.file.arrayBuffer() });
-    return core.call("outputs", { photo: this.id });
+    // Between measurements (Measurer.exclusive): the engine's last measurement of the photo is this page's.
+    return this.measurer.exclusive(async () => {
+      try {
+        return await core.call("outputs", { photo: this.id });
+      } catch (err) {
+        if (!(err instanceof CoreError) || err.failure.kind !== "closed") throw err;
+      }
+      await core.measure(this.id, this.options(), { name: this.name, bytes: () => this.file.arrayBuffer() });
+      return core.call("outputs", { photo: this.id });
+    });
   }
 
   /** Chain style's choices: the presets, then the calibrated chains this page knows (the phone's among
@@ -664,3 +670,6 @@ function layout(name: string): string {
     </div>
   </aside>`;
 }
+
+/** Thrown inside a task on a photo whose view was closed meanwhile: the task ends without a word. */
+class Closed extends Error {}

@@ -137,6 +137,57 @@ describe("Measurer", () => {
     expect(core.calls.map((c) => c.photo)).toEqual(["a", "c"]);
   });
 
+  it("delivers nothing for a photo deleted while it was measured (audit H17)", async () => {
+    const { core, m, set, statuses } = setup();
+    m.coreReady();
+    set("a");
+    m.request("a");
+    await tick();
+    m.forget("a");
+    core.calls[0]!.finish();
+    await tick();
+    expect(statuses("a")).toEqual(["queued", "measuring"]);
+  });
+
+  it("gives an exclusive task the core between measurements, and holds the queue till it ends (audit H17)", async () => {
+    const { core, m, set } = setup();
+    m.coreReady();
+    set("a");
+    set("b");
+    m.request("a");
+    m.request("b");
+    await tick();
+    const order: string[] = [];
+    let release!: () => void;
+    const done = m.exclusive(async () => {
+      order.push("task starts");
+      await new Promise<void>((r) => (release = r));
+      order.push("task ends");
+      return 5;
+    });
+    await tick();
+    expect(order).toEqual([]);                                   // a is still being measured
+    core.calls[0]!.finish();
+    await tick();
+    expect(order).toEqual(["task starts"]);
+    expect(core.calls.map((c) => c.photo)).toEqual(["a"]);       // b waits for the task
+    release();
+    await expect(done).resolves.toBe(5);
+    await tick();
+    expect(order).toEqual(["task starts", "task ends"]);
+    expect(core.calls.map((c) => c.photo)).toEqual(["a", "b"]);
+  });
+
+  it("releases the queue when an exclusive task fails", async () => {
+    const { core, m, set } = setup();
+    m.coreReady();
+    await expect(m.exclusive(async () => { throw new Error("no"); })).rejects.toThrow("no");
+    set("a");
+    m.request("a");
+    await tick();
+    expect(core.calls.map((c) => c.photo)).toEqual(["a"]);
+  });
+
   it("times each measurement: in all, the wait for the photo ahead of it, and the core's steps", async () => {
     const { core, m, log, set, advance } = setup();
     m.coreReady();
