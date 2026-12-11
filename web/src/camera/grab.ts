@@ -60,6 +60,7 @@ export interface GrabWorkerLike {
   terminate(): void;
   onmessage: ((e: MessageEvent<GrabReply>) => void) | null;
   onerror: ((e: ErrorEvent) => void) | null;
+  onmessageerror?: ((e: MessageEvent) => void) | null;
 }
 
 export type GrabMode = "check" | "worker" | "main";
@@ -317,14 +318,18 @@ export class FrameGrab {
       this.pending = null;
       p.resolve(e.data);
     };
-    w.onerror = (e) => {
+    const died = (why: string) => {
       const p = this.pending;
       this.pending = null;
+      if (this.worker === w) this.worker = null;
+      w.terminate();
       if (p) {
         clearTimeout(p.timer);
-        p.reject(new Error(`the frame worker stopped: ${e.message}`));
+        p.reject(new Error(why));
       }
     };
+    w.onerror = (e) => died(`the frame worker stopped: ${e.message}`);
+    w.onmessageerror = () => died("a reply from the frame worker could not be read");
     this.worker = w;
     return w;
   }

@@ -188,6 +188,24 @@ describe("CoreClient", () => {
     await expect(c).rejects.toThrow("WorkerError: RangeError: Out of memory");
   });
 
+  it("a reply that cannot be read fails what was waiting and starts a new worker", async () => {
+    const { core, workers } = setup();
+    const a = core.call("stats", {});
+    workers[0]!.onmessageerror!({} as MessageEvent);
+    await expect(a).rejects.toMatchObject({ failure: { kind: "bug", type: "WorkerError" } });
+    expect(workers[0]!.terminated).toBe(true);
+    void core.call("stats", {});
+    expect(workers).toHaveLength(2);
+  });
+
+  it("a request that cannot be sent fails as a bug, and leaves nothing waiting", async () => {
+    const { core, workers } = setup();
+    void core.call("stats", {}).catch(() => {});
+    workers[0]!.postMessage = () => { throw new DOMException("could not be cloned", "DataCloneError"); };
+    await expect(core.call("stats", {})).rejects.toMatchObject({ failure: { kind: "bug", type: "DataCloneError" } });
+    workers[0]!.crash();                                   // only the first call was waiting
+  });
+
   it("latest says whether a newer request for the photo was made", () => {
     const { core } = setup();
     const first = core.latest("a");

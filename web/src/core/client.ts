@@ -21,6 +21,8 @@ export interface WorkerLike {
   postMessage(message: unknown, transfer?: Transferable[]): void;
   onmessage: ((ev: MessageEvent) => void) | null;
   onerror: ((ev: ErrorEvent) => void) | null;
+  /** A reply that could not be read (structured clone failed): its request would wait for ever. */
+  onmessageerror?: ((ev: MessageEvent) => void) | null;
   terminate(): void;
 }
 
@@ -56,7 +58,13 @@ export class CoreClient {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.waiting.set(id, { resolve: resolve as (v: unknown) => void, reject });
-      worker.postMessage({ id, cmd, args } as Request, transfer);
+      try {
+        worker.postMessage({ id, cmd, args } as Request, transfer);
+      } catch (e) {
+        // Not sent (the arguments could not be cloned, or a buffer was transferred already): a bug, not the photo.
+        this.waiting.delete(id);
+        reject(new CoreError({ kind: "bug", type: (e as Error).name || "Error", message: `the request could not be sent: ${(e as Error).message}` }));
+      }
     });
   }
 
@@ -117,12 +125,14 @@ export class CoreClient {
     w.onmessage = (ev) => this.receive(ev.data as Response);
     // A worker that dies (out of memory on a phone, most likely) takes its
     // requests with it: fail them, and let the next call start a new worker.
-    w.onerror = (ev) => {
+    const died = (message: string) => {
       if (this.worker === w) this.worker = null;
       w.terminate();
-      this.failAll(new CoreError({ kind: "bug", type: "WorkerError",
-        message: ev.message || "the measuring engine stopped (the browser may be out of memory)" }));
+      this.failAll(new CoreError({ kind: "bug", type: "WorkerError", message }));
     };
+    w.onerror = (ev) => died(ev.message || "the measuring engine stopped (the browser may be out of memory)");
+    // A reply that cannot be read is lost, and with it which request it answered: start again.
+    w.onmessageerror = () => died("a reply from the measuring engine could not be read");
     return (this.worker = w);
   }
 

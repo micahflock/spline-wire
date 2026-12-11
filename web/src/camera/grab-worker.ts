@@ -31,6 +31,7 @@ function workCanvas(kind: CanvasKind, width: number, height: number): OffscreenC
     const canvas = new OffscreenCanvas(Math.max(c?.canvas.width ?? 0, width), Math.max(c?.canvas.height ?? 0, height));
     const g = canvas.getContext("2d", { willReadFrequently: kind === "cpu" });
     if (!g) throw new Error("no 2D context on an OffscreenCanvas");
+    if (c) c.canvas.width = c.canvas.height = 0;   // the smaller one it replaces: its memory back at once
     c = canvases[kind] = { canvas, g };
   }
   return c.g;

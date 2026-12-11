@@ -118,7 +118,7 @@ export class OverlaySession {
   /** One video frame: `work` is the frame drawn small and gray (toGray), from
    * `region` (this.region()); without one, from the whole frame (blobs.workSize). */
   frame(work: GrayFrame, videoWidth: number, videoHeight: number, t: number, region?: Window): void {
-    const from: Window = region ?? { x: 0, y: 0, scaleX: videoWidth / work.width, scaleY: videoWidth / work.width };
+    const from: Window = region ?? { x: 0, y: 0, scaleX: videoWidth / work.width, scaleY: videoHeight / work.height };
     const t0 = performance.now();
     // The chain's own fiducial: a dot, or a ring like the snap-fit chain's rim.
     const blobs = detectBlobs(work, from, this.shape);

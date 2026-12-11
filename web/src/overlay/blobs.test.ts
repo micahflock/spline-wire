@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOBS, components, detectBlobs, largest, localThreshold, noiseSigma, rescaleSharpness, shapeOf, thresholds, toGray, workSize } from "./blobs";
+import { BLOBS, components, detectBlobs, dotAt, largest, localThreshold, noiseSigma, rescaleSharpness, shapeOf, thresholds, toGray, workSize } from "./blobs";
 import { analyse } from "../pipeline/live";
 import { specFromDict } from "../pipeline/chain";
 import { fullRegion, region, REGIONS, RegionTracker } from "./region";
@@ -450,5 +450,22 @@ describe("the live view's reach with the snap-fit chain (13 pins, a 3024×4032 v
     expect(at(0.3, 128)).toBeLessThan(13);
     expect(at(0.3, 200)).toBeLessThan(13);
     expect(at(0.22, 128)).toBeLessThan(13);
+  });
+});
+
+describe("dotAt with glare beside the dot", () => {
+  it("gives no centre when the rays' mean contrast is reversed though the median passes (audit H16)", () => {
+    // A dot (100) on a link (60), but over three of the 16 rays the dot is dark (0) and the margin
+    // glare (255): the median ray has contrast, the mean is reversed, and the weights had no level.
+    const w = 64, h = 64, cx = 32, cy = 32, R = 8;
+    const data = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x - cx, dy = y - cy, a = Math.atan2(dy, dx);
+        const glare = a >= -Math.PI / 16 && a < (5 * Math.PI) / 16;
+        data[y * w + x] = Math.hypot(dx, dy) < R ? (glare ? 0 : 100) : (glare ? 255 : 60);
+      }
+    }
+    expect(dotAt({ width: w, height: h, data }, cx, cy, R, R)).toBeNull();
   });
 });

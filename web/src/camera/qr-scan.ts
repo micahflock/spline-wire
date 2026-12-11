@@ -69,9 +69,14 @@ export class QrScan {
         }
       };
       this.worker.onerror = () => this.close();    // no worker: no scanning, the camera goes on
+      this.worker.onmessageerror = () => this.close();
     }
     this.busy = true;
-    this.worker.postMessage({ data, width: w, height: h } satisfies QrRequest, [data.buffer]);
+    try {
+      this.worker.postMessage({ data, width: w, height: h } satisfies QrRequest, [data.buffer]);
+    } catch {
+      this.close();                                  // not sent: no scanning, the camera goes on
+    }
     return true;
   }
 

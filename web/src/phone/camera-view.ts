@@ -31,7 +31,7 @@ import { estimatingIntervalMs, type Size } from "../camera/focal";
 import { PartialLock } from "../camera/nudge";
 import type { FrameAnalysis, FramePoints } from "../core/protocol";
 import type { ChainSpec, Point } from "../core/types";
-import { toGray } from "../overlay/blobs";
+import { releaseScratch, toGray } from "../overlay/blobs";
 import { ArrowAnimator, HoldAnimator, lockAlpha, lockRadius } from "../overlay/animate";
 import { COACH } from "../overlay/coach";
 import type { Region } from "../overlay/region";
@@ -135,6 +135,10 @@ const SETTLE_MS = 2500;
  * view): frames are then taken on animation frames, as without the callback. */
 const VFC_STALL_MS = 1000;
 
+/** After a change to the track's constraints, how long a frame of another size than the video's is
+ * taken as the stream still changing (skipped) rather than as the frame grab failing. */
+const CONSTRAIN_SETTLE_MS = 1500;
+
 /** Time per frame the page spends on the overlay, as a share of the time between frames. */
 const BUSY_SHARE = 0.5;
 
@@ -202,7 +206,13 @@ export interface CameraStats {
  * 0.2, 0.4 and 0.6 s after its first frame with the view seen throughout, and while the view was hidden it
  * stopped at 75 % until shown, then took 0.25-0.35 s more (owner's recordings, 2026-11-29, builds 59 and 60).
  * Covered, the picture is seen by Safari but not by the person, and fades in whole. */
-const COVER_MS = Number(new URLSearchParams(location.search).get("camcover") ?? "") || 450;
+const COVER_MS = coverMs(new URLSearchParams(location.search).get("camcover"));
+
+/** `?camcover=` as ms: a number of 0 or more (0 is no cover), else the default 450. */
+export function coverMs(asked: string | null): number {
+  const n = asked === null || asked.trim() === "" ? NaN : Number(asked);
+  return Number.isFinite(n) && n >= 0 ? n : 450;
+}
 
 export class CameraView {
   readonly stats: CameraStats = blankStats();
@@ -267,6 +277,13 @@ export class CameraView {
   }
   /** The video frame callbacks stopped while the video played (VFC_STALL_MS): animation frames from then on. */
   private vfcStalled = false;
+  /** The one VFC_STALL_MS timer of the frame loop: cleared at each frame and on close, so they do not pile up. */
+  private stallTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Changes to the track's constraints (size, torch), one at a time: each applyConstraints replaces the last. */
+  private constraints: Promise<unknown> = Promise.resolve();
+  /** A constraint change is under way, or ended at this time (ms): the frames may not match the video's size yet. */
+  private constraining = 0;
+  private constrainedAt = -Infinity;
   /** Is the light too low (camera/light.ts)? Fed the video's frame rate, the scan's whole frames and the track's settings. */
   private readonly meter = new LightMeter();
   private readonly rate = new FrameRate();
@@ -443,19 +460,21 @@ export class CameraView {
       stop(stream);
       return;
     }
-    await this.attach(stream);
+    await this.attach(stream, gen);
+    if (gen !== this.gen) return;
     devices = await cameras();
+    if (gen !== this.gen) return;
     const best = chooseCamera(devices, s.camera, avoid);
     if (best?.deviceId && best.deviceId !== this.current()?.deviceId) {
       // facingMode opened another camera: the virtual triple camera on iPhone,
       // the ultra-wide on a Galaxy S23 Ultra (S3).
-      await this.switchTo(best);
+      await this.switchTo(best, gen);
     }
     if (gen !== this.gen) return;
     this.listed(devices);
     const now = this.current();
     if (now) this.deps.saveCamera(now);
-    await this.resize();
+    await this.resize(gen);
     if (gen !== this.gen) return;
     await this.settled();
     if (gen !== this.gen) return;
@@ -469,8 +488,11 @@ export class CameraView {
       this.openNote("uncovered");
     }, COVER_MS);
     this.watchOpening(gen);
+    // The chain before the session and its workers: a view closed meanwhile starts none of them.
+    const chain = await this.deps.chain();
+    if (gen !== this.gen) return;
     this.session = new OverlaySession({
-      chain: await this.deps.chain(),
+      chain,
       focalPx: () => this.focal()?.px ?? null,
       // The torch on (the Light key): the coach keeps the pins out of its glare.
       torch: () => this.torchCan && this.torchOn,
@@ -562,6 +584,8 @@ export class CameraView {
     this.open = false;
     this.deps.opened?.(false);
     this.gen++;
+    clearTimeout(this.stallTimer);
+    this.stallTimer = undefined;
     if (this.stream) stop(this.stream);
     this.stream = this.track = null;
     this.capture = null;
@@ -573,6 +597,13 @@ export class CameraView {
     this.video.srcObject = null;
     for (const w of Object.values(this.work)) w.canvas.width = w.canvas.height = 0;
     this.work = {};
+    // The overlay's buffers go too (a phone counts canvas memory): drawn again at the next opening's size.
+    this.canvas.width = this.canvas.height = 0;
+    if (this.arrowLayer) this.arrowLayer.width = this.arrowLayer.height = 0;
+    this.arrowLayer = null;
+    this.gray = new Uint8Array(0);
+    this.latest = null;
+    releaseScratch();                            // the page's blob search's buffers (the worker's go with it)
     this.workMode = null;
     this.trial = { gpu: [], cpu: [] };
     this.el["cam"]!.hidden = true;
@@ -605,18 +636,39 @@ export class CameraView {
    * camera opened before its name was known (the first tap of a visit) opens at
    * full size, and is made smaller here once it is known. Left as it is if the
    * camera will not change. */
-  private async resize(): Promise<void> {
-    const track = this.track;
-    if (!track) return;
-    const want = this.streamChoice(track.label);
-    this.stats.stream = want.why;
-    if (want.fast === this.fast) return;
-    try {
-      await track.applyConstraints({ ...want.size, ...FRAME_RATE, ...this.torchConstraint() });
-      this.fast = want.fast;
-    } catch (e) {
-      this.stats.stream = `${want.why}, not applied: ${(e as Error).name}`;
-    }
+  private async resize(gen = this.gen): Promise<void> {
+    await this.constrain(gen, async (track) => {
+      const want = this.streamChoice(track.label);
+      this.stats.stream = want.why;
+      if (want.fast === this.fast) return;
+      try {
+        await track.applyConstraints({ ...want.size, ...FRAME_RATE, ...this.torchConstraint() });
+        if (gen === this.gen && track === this.track) this.fast = want.fast;
+      } catch (e) {
+        this.stats.stream = `${want.why}, not applied: ${(e as Error).name}`;
+      }
+    });
+  }
+
+  /** Change the open track's constraints, after any change under way (each applyConstraints replaces the
+   * last, so two at once can undo each other: a size change dropping the torch, two torch taps crossing).
+   * Skipped if the view closed or the track changed while it waited. While one runs, and for a moment
+   * after, a frame of another size than the video's is skipped rather than taken as the grab failing. */
+  private constrain(gen: number, change: (track: MediaStreamTrack) => Promise<void>): Promise<void> {
+    const run = async () => {
+      const track = this.track;
+      if (gen !== this.gen || !track) return;
+      this.constraining++;
+      try {
+        await change(track);
+      } finally {
+        this.constraining--;
+        this.constrainedAt = performance.now();
+      }
+    };
+    const next = this.constraints.then(run, run);
+    this.constraints = next.catch(() => {});
+    return next;
   }
 
   private current(): CameraInfo | null {
@@ -624,7 +676,11 @@ export class CameraView {
     return { deviceId: this.track.getSettings().deviceId ?? "", label: this.track.label };
   }
 
-  private async attach(stream: MediaStream): Promise<void> {
+  private async attach(stream: MediaStream, gen: number): Promise<void> {
+    if (gen !== this.gen) {
+      stop(stream);                              // the view closed while this camera was asked for
+      return;
+    }
     const fast = this.fast;
     const old = this.stream;
     this.stream = stream;
@@ -646,54 +702,59 @@ export class CameraView {
       const set = track.getSettings();
       const longMax = Math.max(c?.width?.max ?? 0, c?.height?.max ?? 0);
       if (!fast && longMax && Math.max(set.width ?? 0, set.height ?? 0) < 0.9 * longMax) {
-        await track.applyConstraints({ width: { ideal: c!.width!.max }, height: { ideal: c!.height!.max }, ...this.torchConstraint() });
+        this.constraining++;
+        try {
+          await track.applyConstraints({ width: { ideal: c!.width!.max }, height: { ideal: c!.height!.max }, ...this.torchConstraint() });
+        } finally {
+          this.constraining--;
+          this.constrainedAt = performance.now();
+        }
       }
     } catch {
       /* keep the size it gave */
     }
+    if (gen !== this.gen || this.track !== track) return;   // closed, or another camera attached meanwhile
     const IC = (globalThis as { ImageCapture?: new (t: MediaStreamTrack) => ImageCaptureLike }).ImageCapture;
     this.capture = IC ? new IC(track) : null;
     this.caps = this.capture ? this.capture.getPhotoCapabilities().catch(() => null) : Promise.resolve(null);
     this.stats.imageCapture = !!this.capture;
     this.video.srcObject = stream;
     await this.video.play().catch(() => {});
+    if (gen !== this.gen || this.track !== track) return;
     this.stats.camera = track.label;
     // Another camera (or the first): its own torch, and its own light.
     this.meter.reset();
     this.rate.reset();
     this.torchCan = hasTorch(track);
-    if (this.torchCan && this.torchOn) await this.applyTorch(track);
+    if (this.torchCan && this.torchOn) await this.constrain(gen, (t) => this.applyTorch(t));
+    if (gen !== this.gen || this.track !== track) return;
     this.stats.torch = !this.torchCan ? "none" : this.torchOn ? this.stats.torch || "on" : "off";
     this.lightShown();
   }
 
-  private async switchTo(camera: CameraInfo): Promise<void> {
+  private async switchTo(camera: CameraInfo, gen: number): Promise<void> {
     if (!camera.deviceId || camera.deviceId === this.current()?.deviceId) return;
     const before = this.current();
     this.switching = true;
     try {
       const choice = this.streamChoice(camera.label);
       this.fast = choice.fast;
-      const stream = await request(camera, choice.size);
-      if (!this.open) {
-        stop(stream);
-        return;
-      }
-      await this.attach(stream);
+      await this.attach(await request(camera, choice.size), gen);   // stopped there if the view closed meanwhile
     } catch {
       // Keep the camera that is open (iOS may have stopped it: then open it again).
-      if (this.track?.readyState === "ended" && before) {
+      if (gen === this.gen && this.track?.readyState === "ended" && before) {
         try {
           this.fast = false;
-          await this.attach(await request(before, FULL_STREAM));
+          await this.attach(await request(before, FULL_STREAM), gen);
         } catch (e) {
-          this.fail("error", e as Error);
+          if (gen === this.gen) this.fail("error", e as Error);
         }
       }
     } finally {
       this.switching = false;
     }
-    this.listed(await cameras());
+    const devices = await cameras();
+    if (gen === this.gen) this.listed(devices);
   }
 
   /** The cameras found, for Settings (the camera is chosen there, not in the view). */
@@ -712,14 +773,17 @@ export class CameraView {
       const id = ++waiting;
       // Whichever comes first for this wait; the other finds `waiting` moved on.
       const go = (now: number) => {
-        if (id === waiting) tick(now);
+        if (id !== waiting) return;
+        clearTimeout(this.stallTimer);
+        tick(now);
       };
+      clearTimeout(this.stallTimer);
       if (v.requestVideoFrameCallback && !this.vfcStalled) {
         v.requestVideoFrameCallback((now, meta) => {
           this.rate.frame(now, meta?.presentedFrames);
           go(now);
         });
-        setTimeout(() => {
+        this.stallTimer = setTimeout(() => {
           if (id !== waiting || gen !== this.gen || v.paused || v.readyState < 2 || this.shooting) return;
           this.vfcStalled = true;
           this.stats.loop = `animation frames (no video frame for ${VFC_STALL_MS} ms)`;
@@ -777,6 +841,17 @@ export class CameraView {
       if (frame && this.grab.mode === "worker") return this.toWorker(frame, now, r, t0);
       check = frame;
     }
+    try {
+      this.drawFrame(v, r, t0, now, check);
+    } catch (e) {
+      check?.close();                            // not handed to the worker: give the frame back
+      throw e;
+    }
+  }
+
+  /** The frame's region drawn and read here (the page's grab), the overlay fed, and a check frame handed on. */
+  private drawFrame(v: VideoWithCallback, r: Region, t0: number, now: number, check: VideoFrame | null): void {
+    const session = this.session!;
     // The trial takes turns, so that both canvases see the same mix of regions.
     const mode = this.workMode ?? (this.trial.gpu.length <= this.trial.cpu.length ? "gpu" : "cpu");
     const work = this.workCanvas(mode, r.workWidth, r.workHeight);
@@ -789,10 +864,14 @@ export class CameraView {
     const n = r.workWidth * r.workHeight;
     if (this.gray.length < n) this.gray = new Uint8Array(n);
     const gray = toGray(work.g.getImageData(0, 0, r.workWidth, r.workHeight).data, r.workWidth, r.workHeight, this.gray,
-      this.session.shape.channel);
+      session.shape.channel);
     const t1 = performance.now();
     this.lightTick(now, r.kind === "full" ? frameLight(gray, (r.scaleX + r.scaleY) / 2) : undefined);
-    if (check) this.check(check, r, gray.data.slice());
+    if (check) {
+      const frame = check;
+      check = null;                              // the worker's from here: check() closes it
+      this.check(frame, r, gray.data.slice());
+    }
     if (!this.workMode) {
       this.trial[mode].push(t1 - t0);
       if (this.trial.cpu.length >= TRIAL_FRAMES && this.trial.gpu.length >= TRIAL_FRAMES) {
@@ -802,12 +881,12 @@ export class CameraView {
         this.stats.work = `${this.workMode} canvas (gpu ${median(this.trial.gpu).toFixed(1)} ms, cpu ${median(this.trial.cpu).toFixed(1)} ms)`;
       }
     }
-    const blobsBefore = this.session.stats.blobMs;
-    this.session.frame(gray, v.videoWidth, v.videoHeight, now, r);
+    const blobsBefore = session.stats.blobMs;
+    session.frame(gray, v.videoWidth, v.videoHeight, now, r);
     const cost = performance.now() - t0;
     this.lastWork = now;
     this.gap = cost / BUSY_SHARE - cost;
-    this.counted(r, t1 - t0, this.session.stats.blobMs - blobsBefore, cost);
+    this.counted(r, t1 - t0, session.stats.blobMs - blobsBefore, cost);
   }
 
   private counted(r: Region, grabMs: number, blobMs: number, pageMs: number): void {
@@ -841,6 +920,12 @@ export class CameraView {
     const turns = turnsFor(frame.displayWidth, frame.displayHeight, v.videoWidth, v.videoHeight,
       (frame as unknown as { rotation?: unknown }).rotation);
     if (!turns || (grab.turnsKnown() && !turns.includes(grab.turn))) {
+      // The stream changing size (resize, the still's full size, the torch): the video and its frames
+      // disagree for a moment. Skipped, not failed: a failure gives up the worker for the visit.
+      if (this.constraining > 0 || performance.now() - this.constrainedAt < CONSTRAIN_SETTLE_MS) {
+        frame.close();
+        return null;
+      }
       this.grabFailed(grab, `VideoFrame ${frame.displayWidth}×${frame.displayHeight}, video ${v.videoWidth}×${v.videoHeight}`);
       frame.close();
       return null;
@@ -953,11 +1038,13 @@ export class CameraView {
 
   /** The torch on or off (the key). The meter starts again: the light it measured has changed. */
   private async setTorch(on: boolean): Promise<void> {
-    const track = this.track;
-    if (!track || !this.torchCan) return;
+    if (!this.track || !this.torchCan) return;
+    const gen = this.gen;
     this.torchOn = on;
     this.lightShown();
-    await this.applyTorch(track);
+    // In turn with any other change: taps in quick succession end with the torch as the last one set it.
+    await this.constrain(gen, (track) => this.applyTorch(track));
+    if (gen !== this.gen) return;
     this.meter.reset();
     this.lightShown();
   }
@@ -1174,7 +1261,7 @@ export class CameraView {
     // Taught while the view is open (the offer below, or the key above): the stream it would have opened at
     // now (stream.ts: fast once the focal length is known), without closing the view.
     const busy = this.shooting || this.switching;
-    if (f && this.focalWasKnown === false && !busy) void this.resize();
+    if (f && this.focalWasKnown === false && !busy) void this.resize(this.gen);
     if (!busy) this.focalWasKnown = !!f;
   }
 
@@ -1223,6 +1310,7 @@ export class CameraView {
   /** Take the still now: from the coach after a steady hold. */
   async shoot(): Promise<void> {
     if (this.shooting || !this.track || !this.open) return;
+    const gen = this.gen;
     this.shooting = true;
     this.setReady(false);
     this.say("Taking the photo…", "Keep still for a moment.");
@@ -1238,10 +1326,12 @@ export class CameraView {
       // still: on the owner's iPhone (build 25) takePhoto gave no photo with it,
       // and the still was the 1440×1920 video frame.
       const wasFast = this.fast;
-      if (wasFast) await this.fullForStill();
+      if (wasFast) await this.fullForStill(gen);
+      if (gen !== this.gen) return;              // closed meanwhile: no still
       this.steps = { full: performance.now() - t0, caps: 0, take: 0 };
       this.stats.takePhotoError = null;
       const photo = await this.takePhoto();
+      if (gen !== this.gen) return;
       if (!photo && wasFast) this.deps.fullStream?.(camera);
       const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
       let still: Still;
@@ -1252,6 +1342,7 @@ export class CameraView {
           camera, facing, frameFocal: null, frameChain, frameSize, ms: performance.now() - t0, steps: this.steps };
       } else {
         const blob = await this.grabFrame();
+        if (gen !== this.gen) return;
         // The chain as the live view saw it, in this (possibly larger) frame's pixels.
         const k = Math.max(v.videoWidth, v.videoHeight) / Math.max(frameSize.width, frameSize.height);
         still = { file: new File([blob], `frame-${stamp}.jpg`, { type: "image/jpeg" }), kind: "frame",
@@ -1259,10 +1350,12 @@ export class CameraView {
           frameSize: { width: v.videoWidth, height: v.videoHeight }, ms: performance.now() - t0,
           ...(this.stats.takePhotoError ? { why: this.stats.takePhotoError } : {}) };
       }
+      if (gen !== this.gen) return;
       this.stats.still = `${still.kind} ${still.file.size} B in ${Math.round(still.ms)} ms` + (still.steps ? ` (${stillStepsText(still.steps)})` : "");
       this.close();
       this.deps.still(still);
     } catch (e) {
+      if (gen !== this.gen) return;              // closed meanwhile: nothing to say on a closed view
       this.shooting = false;
       this.setReady(true);
       this.say("Couldn't take the photo.", (e as Error).message);
@@ -1274,18 +1367,19 @@ export class CameraView {
   /** The fast stream back at the full sensor for the still: the photo sizes
    * read again, and the video given up to 2 s to come at the new size. Left
    * as it is if the camera will not change. */
-  private async fullForStill(): Promise<void> {
-    const track = this.track, v = this.video;
-    if (!track) return;
-    try {
-      await track.applyConstraints({ ...FULL_STREAM, ...FRAME_RATE, ...this.torchConstraint() });
-      this.fast = false;
-      const full = 0.9 * Math.max(FULL_STREAM.width.ideal, FULL_STREAM.height.ideal);
-      for (let t = 0; t < 2000 && Math.max(v.videoWidth, v.videoHeight) < full; t += 50) await new Promise((r) => setTimeout(r, 50));
-      if (this.capture) this.caps = this.capture.getPhotoCapabilities().catch(() => null);
-    } catch (e) {
-      this.stats.stream = `full size for the still refused: ${(e as Error).name}`;
-    }
+  private async fullForStill(gen: number): Promise<void> {
+    const v = this.video;
+    await this.constrain(gen, async (track) => {
+      try {
+        await track.applyConstraints({ ...FULL_STREAM, ...FRAME_RATE, ...this.torchConstraint() });
+        this.fast = false;
+        const full = 0.9 * Math.max(FULL_STREAM.width.ideal, FULL_STREAM.height.ideal);
+        for (let t = 0; t < 2000 && gen === this.gen && Math.max(v.videoWidth, v.videoHeight) < full; t += 50) await new Promise((r) => setTimeout(r, 50));
+        if (gen === this.gen && this.capture) this.caps = this.capture.getPhotoCapabilities().catch(() => null);
+      } catch (e) {
+        this.stats.stream = `full size for the still refused: ${(e as Error).name}`;
+      }
+    });
   }
 
   /** Taken while the stream was fast: did the still keep its full size? If not,
@@ -1380,7 +1474,9 @@ function stop(stream: MediaStream): void {
 }
 
 function within<T>(p: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms))]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((_, reject) => (timer = setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms)));
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
 }
 
 function push(list: number[], v: number): void {

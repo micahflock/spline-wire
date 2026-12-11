@@ -215,6 +215,13 @@ const scratch = {
   inv: new Uint8Array(0),
 };
 
+/** Give the buffers back (6-10 MB for a whole camera frame): when the camera view closes, on the page. */
+export function releaseScratch(): void {
+  scratch.cols = new Int32Array(0);
+  scratch.bright = scratch.dark = scratch.inv = new Uint8Array(0);
+  scratch.stack = new Int32Array(0);
+}
+
 /** Both of localThreshold's masks in one pass: `bright` (dark = false) and,
  * with `withDark`, `dark` (dark = true), each equal to localThreshold's pixel
  * for pixel. The window sums are kept running instead of read from a
@@ -434,6 +441,9 @@ export function dotAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry: 
   // margin's level, 1 at the inside's. Works for a mask that came out hollow.
   const inLevel = insideSum / n, outLevel = outsideSum / n;
   const span = inLevel - outLevel;
+  // The contrast test above takes the rays' median; the weights take their mean, which glare can make
+  // level (span 0) or reversed: then the weights are NaN or all 0, and there is no centre to give.
+  if (!(span > 0)) return null;
   const { width: w, height: h, data } = frame;
   const xa = Math.max(0, Math.floor(cx - 1.3 * rx)), xb = Math.min(w - 1, Math.ceil(cx + 1.3 * rx));
   const ya = Math.max(0, Math.floor(cy - 1.3 * ry)), yb = Math.min(h - 1, Math.ceil(cy + 1.3 * ry));
@@ -448,7 +458,7 @@ export function dotAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry: 
       sy += wgt * y;
     }
   }
-  if (sw <= 0) return null;
+  if (!(sw > 0)) return null;
   // The weights sum to the dot's area in pixels.
   return { x: sx / sw, y: sy / sw, d: 2 * Math.sqrt(sw / Math.PI), contrast, sharpness: sharpnessOf(widths) };
 }
@@ -571,6 +581,7 @@ export function ringAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry:
   // there all round, so the weights balance about the centre as a dot's do.
   const rimLevel = rimSum / n;
   const outLevel = thin ? holeSum / n : marginSum / n, span = rimLevel - outLevel;
+  if (!(span > 0)) return null;                            // as in dotAt: no level to weigh against
   const { width: w, height: h, data } = frame;
   const xa = Math.max(0, Math.floor(cx - 1.2 * rx)), xb = Math.min(w - 1, Math.ceil(cx + 1.2 * rx));
   const ya = Math.max(0, Math.floor(cy - 1.2 * ry)), yb = Math.min(h - 1, Math.ceil(cy + 1.2 * ry));
@@ -591,7 +602,7 @@ export function ringAt(frame: GrayFrame, cx: number, cy: number, rx: number, ry:
       sy += wgt * y;
     }
   }
-  if (sw <= 0) return null;
+  if (!(sw > 0)) return null;
   // The rim's area says little about the ring's size; its outer edge, the box, does.
   return { x: sx / sw, y: sy / sw, d: rx + ry, contrast, sharpness: sharpnessOf(widths) };
 }

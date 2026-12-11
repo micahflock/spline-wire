@@ -9,6 +9,7 @@ interface WorkerLike {
   terminate(): void;
   onmessage: ((e: MessageEvent) => void) | null;
   onerror: ((e: ErrorEvent) => void) | null;
+  onmessageerror?: ((e: MessageEvent) => void) | null;
 }
 
 export class LiveAnalyser {
@@ -23,7 +24,12 @@ export class LiveAnalyser {
     const id = this.next++;
     return new Promise((resolve, reject) => {
       this.waiting.set(id, { resolve, reject });
-      w.postMessage({ id, points });
+      try {
+        w.postMessage({ id, points });
+      } catch (e) {
+        this.waiting.delete(id);
+        reject(new Error(`the live analysis could not be sent: ${(e as Error).message}`));
+      }
     });
   }
 
@@ -42,11 +48,13 @@ export class LiveAnalyser {
       if (e.data.error !== undefined) p.reject(new Error(e.data.error));
       else p.resolve(e.data.result!);
     };
-    w.onerror = (e) => {
-      this.worker = null;
+    const died = (why: string) => {
+      if (this.worker === w) this.worker = null;
       w.terminate();
-      this.failAll(`the live analysis stopped: ${e.message}`);
+      this.failAll(why);
     };
+    w.onerror = (e) => died(`the live analysis stopped: ${e.message}`);
+    w.onmessageerror = () => died("a reply from the live analysis could not be read");
     this.worker = w;
     return w;
   }
