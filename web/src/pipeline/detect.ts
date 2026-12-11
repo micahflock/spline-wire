@@ -286,7 +286,8 @@ function dotCandidates(mask: Uint8Array, w: number, h: number, minDiameterPx: nu
     const contour = outerContour(c, w, h, k);
     if (decide("detect", "blob_contour_points", id, contour.length / 2, "<", 12, "count")) continue;
     const e = fitEllipse(contour);
-    if (decide("detect", "blob_fit_min_side", id, Math.min(e.width, e.height), "<", minDiameterPx, "px") || !ellipseLike(contour, e, id)) continue;
+    if (decide("detect", "blob_fit_min_side", id, Math.min(e.width, e.height), "<", minDiameterPx, "px")
+      || !fitsItsBox(e, hi, id) || !ellipseLike(contour, e, id)) continue;
     const cx = e.cx * scale + off, cy = e.cy * scale + off;
     found.push({ cx, cy, outer: { cx, cy, width: e.width * scale, height: e.height * scale, angle: e.angle }, polarity });
   }
@@ -300,6 +301,15 @@ function countOn(mask: Uint8Array): number {
   let n = 0;
   for (let i = 0; i < mask.length; i++) if (mask[i]) n++;
   return n;
+}
+
+/** The fitted ellipse is about the size of its blob, never longer than twice
+ * its box's longer side (detect._fits_its_box): a thin arc of clutter fits an
+ * ellipse thousands of pixels across, which _ellipse_like's tolerance lets through. */
+function fitsItsBox(e: Ellipse, boxSide: number, id: readonly number[]): boolean {
+  const big = Math.max(e.width, e.height);
+  return Number.isFinite(e.width) && Number.isFinite(e.height)
+    && decide("detect", "blob_fit_max_side", id, big, "<=", 2 * boxSide, "px");
 }
 
 /** The outline follows the fitted ellipse, but for a few stray points (detect._ellipse_like). */
@@ -342,7 +352,7 @@ function dedupeCandidates(cands: Candidate[]): Candidate[] {
   const claims = new Claims<Candidate>();
   for (const c of sorted) {
     const sc = size(c);
-    const merges = claims.near(c.cx, c.cy).some((k) => {
+    const merges = claims.near(c.cx, c.cy, kept).some((k) => {
       const sk = size(k);
       const id = key(c.cx, c.cy, k.cx, k.cy);
       return !(decide("detect", "merge_distance", id, Math.hypot(c.cx - k.cx, c.cy - k.cy), ">", 0.25 * Math.min(sc, sk), "px")
@@ -364,7 +374,7 @@ function dedupe(found: Fiducial[]): Fiducial[] {
   const claims = new Claims<Fiducial>();
   for (const r of sorted) {
     const [x, y] = r.center_px;
-    const merges = claims.near(x, y).some((k) =>
+    const merges = claims.near(x, y, kept).some((k) =>
       !(decide("detect", "dedupe_distance", key(x, y, k.center_px[0], k.center_px[1]),
         Math.hypot(x - k.center_px[0], y - k.center_px[1]), ">", 0.5 * k.outer_axes_px[1], "px")
         || r.polarity !== k.polarity));
@@ -377,14 +387,24 @@ function dedupe(found: Fiducial[]): Fiducial[] {
 }
 
 /** Kept detections by grid cell, each listed in every cell its reach touches
- * (detect._Claims). */
-class Claims<T> {
+ * (detect._Claims). One whose place or reach is not finite is checked against
+ * every point instead; a reach is never spread over more than MAX_CELLS cells. */
+export class Claims<T> {
   private static readonly CELL = 32;
+  /** A sanity cap: candidates are at most a quarter of the photo across, so
+   * their reach covers far fewer cells; past it, an item is checked everywhere. */
+  private static readonly MAX_CELLS = 1 << 16;
   private readonly cells = new Map<string, T[]>();
+  private readonly everywhere: T[] = [];
 
   add(x: number, y: number, reach: number, item: T): void {
     const r = reach * (1 + 1e-9) + 1e-6;
     const c = Claims.CELL;
+    const span = Math.floor((x + r) / c) - Math.floor((x - r) / c) + 1;
+    if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(r)) || span * span > Claims.MAX_CELLS) {
+      this.everywhere.push(item);
+      return;
+    }
     for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) {
       for (let j = Math.floor((y - r) / c); j <= Math.floor((y + r) / c); j++) {
         const key = `${i},${j}`;
@@ -395,8 +415,11 @@ class Claims<T> {
     }
   }
 
-  near(x: number, y: number): T[] {
-    return this.cells.get(`${Math.floor(x / Claims.CELL)},${Math.floor(y / Claims.CELL)}`) ?? [];
+  /** The kept items that may reach (x, y), in the order kept (`all` if it is not a finite point). */
+  near(x: number, y: number, all: readonly T[]): T[] {
+    if (!(Number.isFinite(x) && Number.isFinite(y))) return [...all];
+    const here = this.cells.get(`${Math.floor(x / Claims.CELL)},${Math.floor(y / Claims.CELL)}`) ?? [];
+    return this.everywhere.length ? [...here, ...this.everywhere] : here;
   }
 }
 

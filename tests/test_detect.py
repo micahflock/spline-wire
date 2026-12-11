@@ -124,3 +124,19 @@ def test_a_region_finds_what_the_whole_photo_does_inside_it(tmp_path):
     assert search_box(3024, 4032, (-50, -50, 5000, 5000)) is None        # the whole photo: no box
     assert search_box(3024, 4032, (10, 10, 20, 20)) == (0, 0, 512, 512)      # grown to 512 px, inside the photo
     assert search_box(3024, 4032, (3000, 100, 3010, 110)) == (2512, 0, 3024, 512)
+
+
+def test_a_fitted_ellipse_far_larger_than_its_blob_is_no_candidate():
+    """The audit's H11: a stray outline whose ellipse runs thousands of px
+    across passed _ellipse_like (its tolerance grows with the fit) and filled
+    the claims grid with hundreds of thousands of cells. Never longer than
+    twice the blob's box; a real outline's is at most its diagonal."""
+    from splinewire.detect import _Claims, _fits_its_box
+    assert _fits_its_box(((10, 10), (20.0, 22.0), 0.0), 22)
+    assert _fits_its_box(((10, 10), (20.0, 31.0), 45.0), 22)            # a rotated, elongated dot
+    assert not _fits_its_box(((10, 10), (4400.0, 4900.0), 0.0), 600)
+    assert not _fits_its_box(((10, 10), (float("nan"), 20.0), 0.0), 600)
+    claims = _Claims()
+    claims.add((5.0, 5.0), float("inf"), "x")                          # checked against every point
+    assert claims.near((5000.0, -3.0), []) == ["x"]
+

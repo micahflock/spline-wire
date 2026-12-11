@@ -259,7 +259,7 @@ def _ring_candidates(
         eo, ei = cv2.fitEllipse(outer), cv2.fitEllipse(inner)
         (cxo, cyo), (ao, bo), angle = eo
         (cxi, cyi), (ai, bi), _ = ei
-        if min(ao, bo) < min_diameter_px:
+        if min(ao, bo) < min_diameter_px or not _fits_its_box(eo, hi[k]):
             continue
         if not (_ellipse_like(outer, eo) and _ellipse_like(inner, ei)):
             continue
@@ -284,6 +284,16 @@ def _children(hierarchy: np.ndarray, first: int) -> list[int]:
         out.append(first)
         first = hierarchy[first][0]
     return out
+
+
+def _fits_its_box(ellipse, box_side: float) -> bool:
+    """The fitted ellipse is about the size of its blob: an outline's ellipse
+    is never longer than its box's diagonal (1.42 times its longer side). A
+    thin arc of background clutter fits an ellipse thousands of pixels
+    across, whose tolerance in _ellipse_like grows with it and lets it
+    through; such a candidate only crowds out real ones."""
+    (_, _), (a, b), _ = ellipse
+    return bool(math.isfinite(a) and math.isfinite(b) and max(a, b) <= 2.0 * box_side)
 
 
 def _ellipse_like(contour: np.ndarray, ellipse) -> bool:
@@ -597,7 +607,7 @@ def _dot_candidates(mask: np.ndarray, min_diameter_px: float, scale: float) -> l
             continue
         e = cv2.fitEllipse(contours[0])
         (cx, cy), (a, b), angle = e
-        if min(a, b) < min_diameter_px or not _ellipse_like(contours[0], e):
+        if min(a, b) < min_diameter_px or not _fits_its_box(e, hi[k]) or not _ellipse_like(contours[0], e):
             continue
         found.append(_Candidate(center=(cx * scale + off, cy * scale + off),
                                 outer=((cx * scale + off, cy * scale + off), (a * scale, b * scale), angle),
