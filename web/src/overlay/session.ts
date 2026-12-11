@@ -42,6 +42,8 @@ export interface OverlayOptions {
   chain: ChainSpec;
   /** The focal length in pixels of the video frame, if known. */
   focalPx: () => number | null;
+  /** The torch is on: the coach then keeps the pins off the point below the phone (reading.ts glareOf). */
+  torch?: () => boolean;
   analyse: (points: FramePoints) => Promise<FrameAnalysis>;
   show: (view: OverlayView) => void;
   /** Take the still and deal with it. The overlay coaches again when the promise settles. */
@@ -166,7 +168,8 @@ export class OverlaySession {
       this.stats.analysed++;
     }
     if (this.capturing) return;
-    const reading = makeReading(t, { width, height }, blobs, analysis, this.o.chain.n_pins, motionBase(this.history, t));
+    const torch = this.o.torch?.() ? { focalPx: this.o.focalPx(), clearDeg: COACH.glareDeg.enter } : null;
+    const reading = makeReading(t, { width, height }, blobs, analysis, this.o.chain.n_pins, motionBase(this.history, t), torch);
     this.history.push(reading);
     while (this.history.length > 1 && t - this.history[1]!.t >= COACH.motionBaseMs) this.history.shift();
     // A reading that lost the chain keeps the trace for as long as a problem

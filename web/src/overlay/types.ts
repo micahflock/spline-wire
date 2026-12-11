@@ -63,6 +63,12 @@ export interface FrameReading {
   sharpness: number;
   /** How far the chain moved since the previous reading, in pitches per second. null on the first. */
   motion: number | null;
+  /** With the torch on (reading.ts glareOf): the smallest angle, degrees, between a
+   * pin's line of sight and the table's normal (the torch shines back from the
+   * heads' tops near 0), and the way to move the phone to make it larger (a unit
+   * vector in the frame's pixel axes, null if no move helps). null with the torch
+   * off, or no tilt read. Absent: the same as null. */
+  glare?: { deg: number; dir: Point | null } | null;
 }
 
 export type Problem =
@@ -72,7 +78,8 @@ export type Problem =
   | "too-far"        // the chain is small in the frame
   | "tilted"         // the camera is far from straight-on
   | "moving"         // the camera or the chain is moving
-  | "blurred";       // out of focus
+  | "blurred"        // out of focus
+  | "glare";         // the torch on, and pins near the point straight below the phone: it shines back from them
 
 export interface CoachState {
   phase:
@@ -93,6 +100,9 @@ export interface CoachState {
   /** Which way to move the phone to look straighter down on the chain, for an
    * arrow over it: a unit vector in the frame's pixel axes (x right, y down),
    * smoothed over readings, with the tilt (degrees) it was last read at; null
-   * when the tilt is small enough not to show one. */
-  arrow: { dir: Point; tiltDeg: number } | null;
+   * when the tilt is small enough not to show one. While the torch's glare is
+   * the problem shown, the way to move the phone off it instead, `glare` set and
+   * `tiltDeg` how many degrees short of the glare limit (coach.ts COACH.glareDeg)
+   * plus COACH.arrowDeg.enter, so that the arrow grows with it as with a tilt. */
+  arrow: { dir: Point; tiltDeg: number; glare?: boolean } | null;
 }

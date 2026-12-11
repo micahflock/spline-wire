@@ -236,4 +236,39 @@ describe("coach", () => {
     expect(s.arrow).toBeNull();
     expect(coach.update(reading(800, { tiltDeg: 18, tiltDir: [1, 0] })).arrow).toBeNull();     // captured
   });
+
+  it("with the torch on, sends the phone aside when the pins right below it shine back", () => {
+    const coach = new Coach();
+    const glare = { deg: 10, dir: [0, -1] as Point };
+    let s = coach.update(reading(0, { glare }));
+    expect(s.problems).toEqual([]);                          // not before PROBLEM_MS
+    s = run(coach, 100, 400, { glare, missing: 1 });
+    expect(s.phase).toBe("adjusting");
+    expect(s.problems.slice(0, 2)).toEqual(["glare", "pins-missing"]);   // the glare is the likely reason pins are missing
+    expect(s.arrow).toEqual({ dir: [0, -1], tiltDeg: COACH.arrowDeg.enter + COACH.glareDeg.enter - 10, glare: true });
+    // Moved aside: between the two limits it is still glare until passed...
+    s = run(coach, 500, 800, { glare: { deg: COACH.glareDeg.enter - 1, dir: [0, -1] } });
+    expect(s.problems).toContain("glare");
+    // ...and once past the limit to enter, the keep limit holds it through a wobble back.
+    run(coach, 900, 1000, { glare: { deg: COACH.glareDeg.enter + 2, dir: null } });
+    s = run(coach, 1100, 1600, { glare: { deg: COACH.glareDeg.keep + 0.5, dir: [0, -1] } });
+    expect(s.problems).not.toContain("glare");
+    expect(s.phase).toBe("capture");
+  });
+
+  it("with the torch on, shows no tilt nudge: straight over the chain is where the glare is", () => {
+    const coach = new Coach();
+    const s = run(coach, 0, 700, { tiltDeg: 18, tiltDir: [1, 0], glare: { deg: 30, dir: null } });
+    expect(s).toMatchObject({ phase: "capture", straighter: false, arrow: null });
+    // Without the torch the same frames nudge toward straight-on.
+    expect(run(new Coach(), 0, 700, { tiltDeg: 18, tiltDir: [1, 0] })).toMatchObject({ straighter: true });
+  });
+
+  it("shows the tilt arrow while tilted, the glare's only while the glare is the first problem", () => {
+    const coach = new Coach();
+    const s = run(coach, 0, 600, { tiltDeg: 40, tiltDir: [1, 0], glare: { deg: 30, dir: null } });
+    expect(s.problems[0]).toBe("tilted");
+    expect(s.arrow).toMatchObject({ dir: [1, 0], tiltDeg: 40 });
+    expect(s.arrow!.glare).toBeUndefined();
+  });
 });

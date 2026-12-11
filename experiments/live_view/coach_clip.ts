@@ -15,7 +15,8 @@
 // frames with every pin, `--focal estimate`) or given in video pixels.
 //
 //   cd web && npx esbuild ../experiments/live_view/coach_clip.ts --bundle --platform=node --format=esm --outfile=../out/live_view/coach_clip.mjs
-//   ffmpeg -v error -i CLIP.mov -f rawvideo -pix_fmt gray - | node ../out/live_view/coach_clip.mjs 1080 1920 30 [--focal estimate|PX] [--pitch 12.94]
+//   ffmpeg -v error -i CLIP.mov -f rawvideo -pix_fmt gray - | node ../out/live_view/coach_clip.mjs 1080 1920 30 [--focal estimate|PX] [--pitch 12.94] [--pins 14] [--torch]
+// --torch: taken with the torch on; the coach then reads the glare (FrameReading.glare).
 import { detectBlobs, shapeOf } from "../../web/src/overlay/blobs.ts";
 import { COACH } from "../../web/src/overlay/coach.ts";
 import { FAINT, OverlaySession, withoutFaint } from "../../web/src/overlay/session.ts";
@@ -116,6 +117,8 @@ let trackPx = 0, trackN = 0, trackMax = 0;
 let lastState: CoachState | null = null;
 const session = new OverlaySession({
   chain: spec, focalPx: () => focal,
+  // --torch: the clip was taken with the torch on (the coach keeps the pins off its glare, reading.ts glareOf).
+  torch: () => process.argv.includes("--torch"),
   // The answer arrives `--latency` frames later (the phone's worker takes tens of ms a frame).
   analyse: (p) => {
     const a = analyse(p.points, p.diameters, [p.width, p.height], p.chain, p.focal_px);
@@ -187,7 +190,7 @@ for (let k = 0; k < all.length; k++) {
   rows.push({ full: oracle[k]!, t, tracked: session.trackedPins, pins: rd ? rd.chain.length : -1, phase: s?.phase ?? "-", problems: s?.problems ?? [], capture });
   console.log(`${(t / 1000).toFixed(2).padStart(5)}  ${r.kind.padEnd(5)} ${String(session.trackedPins).padStart(4)} ${String(oracle[k]).padStart(3)} ${String(stray[k]).padStart(3)}${wrong ? ` WRONG ${wrong}` : ""} | ` +
     (rd ? `${String(rd.chain.length).padStart(4)} ${fmt(rd.tiltDeg).padStart(4)} ${fmt(spanOf(rd.chain), 2).padStart(5)} ${fmt(rd.motion, 2).padStart(6)} ${fmt(rd.sharpness, 2).padStart(5)}` : "   (no reading)                  ") +
-    ` | ${s ? `${s.phase}${s.problems.length ? " " + s.problems.join(",") : ""}${s.phase === "steady" ? ` hold ${s.hold.toFixed(2)}` : ""}${s.arrow ? ` arrow ${s.arrow.tiltDeg.toFixed(0)}°` : ""}${s.straighter ? " straighter" : ""}` : "-"}`);
+    ` | ${s ? `${s.phase}${s.problems.length ? " " + s.problems.join(",") : ""}${s.phase === "steady" ? ` hold ${s.hold.toFixed(2)}` : ""}${s.arrow ? ` ${s.arrow.glare ? "glare arrow" : "arrow"} ${s.arrow.tiltDeg.toFixed(0)}°` : ""}${rd?.glare ? ` glare ${rd.glare.deg.toFixed(0)}°` : ""}${s.straighter ? " straighter" : ""}` : "-"}`);
 }
 console.log(`\nper second: frames whose whole frame at full resolution orders every pin, frames tracking every pin, readings with every pin, phases (frames), shots it would take (autoCapture)`);
 for (let sec = 0; sec * 1000 < (all.length * 1000) / FPS; sec++) {

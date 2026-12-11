@@ -19,7 +19,11 @@ export const PROBLEM_WORDS: Record<Problem, Say> = {
   "tilted": { title: "Tilt the phone flatter over the chain", detail: "Look straight down on it." },
   "moving": { title: "Hold still", detail: "" },
   "blurred": { title: "Too blurry", detail: "Hold steadier, or add light: in a dim room any movement smears. Or move back a little to let it focus." },
+  "glare": { title: "Light glare: move the phone aside", detail: "The light shines back from the pins right below it. Keep the chain in view." },
 };
+
+/** The glare's detail while the arrow over the chain shows the way. */
+export const GLARE_ARROW_DETAIL = "Move the phone the way the arrow points, still aiming at the chain.";
 
 /** The tilt's detail while the arrow over the chain shows the way. */
 export const ARROW_DETAIL = "Move the phone the way the arrow points.";
@@ -44,6 +48,7 @@ export function sayFor(state: CoachState, ctx: SayContext): Say {
       // A problem is shown only once it has lasted (coach.ts PROBLEM_MS): until then, nothing new to say.
       if (!state.problems[0]) return { title: "Hold still…", detail: "" };
       if (state.problems[0] === "tilted" && state.arrow) return { title: PROBLEM_WORDS.tilted.title, detail: ARROW_DETAIL };
+      if (state.problems[0] === "glare" && state.arrow) return { title: PROBLEM_WORDS.glare.title, detail: GLARE_ARROW_DETAIL };
       return PROBLEM_WORDS[state.problems[0]];
   }
 }

@@ -78,6 +78,14 @@ export const BLOBS = {
    * owner's iPhone: no chain found by the scan, which reads the frame at 1200
    * px and finer; experiments/live_view/real_frame.ts). */
   maxCandidates: 400,
+  /** Two finds this close are one ring only if neither is this many times the
+   * other's size. Until 2026-12-10 any find within 0.4 of the larger's diameter
+   * was dropped: on the owner's iPhone video of the 14-pin chain on a wooden
+   * table, look-alikes 3-5 rims across (contrast ~20) were found first and hid
+   * the real rims within ~80 px, 1-8 pins at a time (the camera view's count
+   * falling from 14 to 6, and every hold broken). A ring's hole and rim give
+   * the same size within ~15%. */
+  sameRing: 1.5,
 };
 
 /** RGBA pixels (ImageData.data) to gray, by the usual luma weights, or one
@@ -159,7 +167,11 @@ export function detectBlobs(frame: GrayFrame, scale: number | Window = 1, shape:
   const found: Blob[] = [];
   const keep = (blob: Blob | null) => {
     // A ring can be found twice (by its hole and by its rim): keep the first.
-    if (blob && !found.some((f) => Math.hypot(f.x - blob.x, f.y - blob.y) < 0.4 * Math.max(f.d, blob.d))) found.push(blob);
+    // Twice means at about the same size: a look-alike several rims across
+    // (a dark patch of links and shadow, ringed by lighter table) is another
+    // thing, and does not hide the rims inside it (BLOBS.sameRing).
+    if (blob && !found.some((f) => Math.hypot(f.x - blob.x, f.y - blob.y) < 0.4 * Math.max(f.d, blob.d)
+      && Math.max(f.d, blob.d) < BLOBS.sameRing * Math.min(f.d, blob.d))) found.push(blob);
   };
   const masks = thresholds(frame, shape.inner > 0);
   if (shape.inner > 0) {
