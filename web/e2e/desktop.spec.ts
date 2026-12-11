@@ -354,7 +354,7 @@ test("the Fusion add-in can be downloaded from beside Copy points", async () => 
     "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", (await zip.path())!]).toString();
   const files = listing.split("\n").filter(Boolean);
   expect(files.filter((f) => !f.includes("/resources/")).sort()).toEqual(
-    ["splinewire/curvedata.py", "splinewire/palette.py", "splinewire/sketch.py", "splinewire/splinewire.manifest",
+    ["splinewire/LICENSE", "splinewire/curvedata.py", "splinewire/palette.py", "splinewire/sketch.py", "splinewire/splinewire.manifest",
       "splinewire/splinewire.py", "splinewire/toolbar.py"]);
   // The toolbar icons, light and dark (web/scripts/icons.ts).
   for (const icon of ["splinewire", "paste-from-splinewire"])
