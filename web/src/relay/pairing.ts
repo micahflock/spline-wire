@@ -40,7 +40,13 @@ export function forgetPairing(store: KeyValueStore): void {
 /** The address the QR code holds. `phonePage` is the phone page's URL without a fragment;
  * `chain`, the paired phone's chain card value, if the computer has one. */
 export function pairingUrl(phonePage: string, secret: string, chain: string | null = null): string {
-  return `${phonePage.split("#")[0]}#${PARAM}=${secret}${chain ? `&${CHAIN_PARAM}=${chain}` : ""}`;
+  return `${phonePage.split("#")[0]}#${PARAM}=${secret}${chain ? `&${CHAIN_PARAM}=${hashValue(chain)}` : ""}`;
+}
+
+/** A value for the fragment: a card's link value as written (its `;` and `=` read on), anything that would end it
+ * or start another parameter (`&`, `#`, `%`, spaces) percent-encoded, so a chain can only ever be the chain. */
+function hashValue(value: string): string {
+  return value.replace(/[^A-Za-z0-9;=.,:_~!*'()/?@$+-]/g, (c) => encodeURIComponent(c));
 }
 
 /** The chain a pairing code carries (its card link value), if any. */

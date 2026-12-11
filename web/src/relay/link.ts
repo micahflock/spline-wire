@@ -8,9 +8,9 @@
 // It has no DOM dependencies beyond WebSocket and timers, both injectable, so
 // it runs under vitest against relay/rules.ts.
 
-import { PING, PONG, roomPath } from "../../relay/rules";
-import { open, seal, type Keys, type Role } from "./crypto";
-import { parseMessage, type Message } from "./messages";
+import { CLOSE, MAX_FRAME_CHARS, PING, PONG, RATE_LIMIT, roomPath } from "../../relay/rules";
+import { open, seal, sealedLength, type Keys, type Role } from "./crypto";
+import { parseMessage, splitState, type Message } from "./messages";
 
 export type LinkState =
   /** No socket, and not trying (not started, or stopped). */
@@ -56,6 +56,8 @@ export interface LinkOptions {
   setTimeout?: (fn: () => void, ms: number) => unknown;
   clearTimeout?: (handle: unknown) => void;
   random?: () => number;
+  /** The clock for pacing (ms), injectable for tests. */
+  now?: () => number;
 }
 
 /** Reconnect waits: doubling from 1 s to 30 s, each with ±30% jitter so the
@@ -69,6 +71,15 @@ export const PING_MS = 25_000;
  * connection but does not answer the upgrade (a relay starting up, a captive
  * portal, a half-dead network), and a browser may wait minutes before failing it. */
 export const CONNECT_TIMEOUT_MS = 10_000;
+/** Frames the link sends at most in any window this long: under the relay's limit (RATE_LIMIT, 60 in 10 s),
+ * with room for frames that arrive bunched up. More wait their turn: a phone sending fifty queued curves,
+ * and the computer answering each, would otherwise be cut off by the relay and start again, for ever. */
+export const PACE = { frames: Math.floor(RATE_LIMIT.frames * 0.75), windowMs: RATE_LIMIT.windowMs + 1000 };
+
+/** Whether `message`, sealed by `role`, fits in one of the relay's frames. */
+export function fitsFrame(role: Role, message: Message): boolean {
+  return sealedLength(role, message) <= MAX_FRAME_CHARS;
+}
 
 export class RelayLink {
   private socket: SocketLike | null = null;
@@ -78,6 +89,8 @@ export class RelayLink {
   private pingTimer: unknown = null;
   private connectTimer: unknown = null;
   private heard = true;                 // anything received since the last ping
+  /** When the frames of the last PACE window went out (ms). */
+  private sentAt: number[] = [];
   private readonly o: Required<Omit<LinkOptions, "socket">> & { socket: (url: string) => SocketLike };
 
   constructor(options: LinkOptions) {
@@ -86,6 +99,7 @@ export class RelayLink {
       setTimeout: (fn, ms) => setTimeout(fn, ms),
       clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
       random: Math.random,
+      now: Date.now,
       ...options,
     };
   }
@@ -120,10 +134,25 @@ export class RelayLink {
     this.connect();
   }
 
-  /** Seal and send. False if there is no open connection: the message is not
-   * queued here (see outbox.ts). True means handed to the socket, not delivered. */
+  /** Seal and send. False if there is no open connection, or the message is too large for the relay
+   * (sending it would only get the socket closed): the message is not queued here (see outbox.ts). A state
+   * too large for one frame goes as several (messages.ts splitState). Frames are paced (PACE), so this may
+   * wait. True means handed to the socket, not delivered. */
   async send(message: Message): Promise<boolean> {
+    if (!fitsFrame(this.o.role, message)) {
+      if (message.type !== "state") return false;
+      const parts = splitState(message, (m) => fitsFrame(this.o.role, m));
+      if (!parts.length) return false;
+      let all = true;
+      for (const part of parts) all = (await this.sendFrame(part)) && all;
+      return all;
+    }
+    return this.sendFrame(message);
+  }
+
+  private async sendFrame(message: Message): Promise<boolean> {
     const frame = await seal(this.o.keys, this.o.role, message);
+    if (!(await this.slot())) return false;
     const s = this.socket;
     if (!s || this.status.state !== "open") return false;
     try {
@@ -131,6 +160,21 @@ export class RelayLink {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /** Wait until a frame may go out under PACE, and count it. False if the link is not open by then. */
+  private async slot(): Promise<boolean> {
+    for (;;) {
+      if (this.status.state !== "open") return false;
+      const now = this.o.now();
+      this.sentAt = this.sentAt.filter((t) => now - t < PACE.windowMs);
+      if (this.sentAt.length < PACE.frames) {
+        this.sentAt.push(now);
+        return true;
+      }
+      const wait = Math.max(1, PACE.windowMs - (now - this.sentAt[0]!));
+      await new Promise<void>((resolve) => this.o.setTimeout(resolve, wait));
     }
   }
 
@@ -175,9 +219,20 @@ export class RelayLink {
       this.o.clearTimeout(this.connectTimer);
       // 4001: the room is full. Retrying at once would not help, but a stale
       // tab may close, so keep trying at the slowest pace and say why.
-      if (ev.code === 4001) {
+      if (ev.code === CLOSE.roomFull) {
         this.attempt = 99;
         this.retry("this pairing is already open in too many tabs");
+      } else if (ev.code === CLOSE.tooFast) {
+        // Sent faster than the relay allows (an older build, or another tab of this pairing sharing
+        // nothing of this one's pace): come back once its window has passed, not at once, or the same
+        // burst closes the next socket too.
+        this.attempt = Math.max(this.attempt, 4);
+        this.sentAt = [];
+        this.retry("sent faster than the relay allows; trying again shortly");
+      } else if (ev.code === CLOSE.tooBig) {
+        // send() never sends what is too large; a frame from an older build might. Slowly.
+        this.attempt = 99;
+        this.retry("a message was too large for the relay");
       } else {
         this.retry();
       }

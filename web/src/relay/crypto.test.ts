@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveKeys, isSecret, newSecret, open, seal } from "./crypto";
+import { deriveKeys, isSecret, newSecret, open, seal, sealedLength, unb64url } from "./crypto";
 import { ROOM_RE } from "../../relay/rules";
 
 describe("pairing crypto", () => {
@@ -35,6 +35,28 @@ describe("pairing crypto", () => {
     for (const junk of ["", "{", "null", "[]", '{"v":1}', '{"v":1,"s":"phone","n":"!!","c":"!!"}']) {
       expect(await open(mine, junk)).toBeNull();
     }
+  });
+
+  it("refuses a frame whose nonce is not 12 bytes", async () => {
+    const mine = await deriveKeys(newSecret());
+    const f = JSON.parse(await seal(mine, "desktop", { n: 1 }));
+    expect(await open(mine, JSON.stringify({ ...f, n: f.n.slice(0, 15) }))).toBeNull();
+    expect(await open(mine, JSON.stringify({ ...f, n: f.n + "AAAA" }))).toBeNull();
+  });
+
+  it("knows a frame's length before sealing it", async () => {
+    const keys = await deriveKeys(newSecret());
+    for (const body of [{}, { a: "é".repeat(7) }, { list: Array.from({ length: 101 }, (_, i) => i) }, "x", "xx", "xxx"]) {
+      for (const role of ["phone", "desktop"] as const) {
+        expect(sealedLength(role, body)).toBe((await seal(keys, role, body)).length);
+      }
+    }
+  });
+
+  it("reads only base64url of a possible length", () => {
+    expect(() => unb64url("A")).toThrow("not base64url");
+    expect(() => unb64url("AAAAA")).toThrow("not base64url");
+    expect(unb64url("AA")).toEqual(new Uint8Array([0]));
   });
 
   it("refuses a malformed secret", async () => {

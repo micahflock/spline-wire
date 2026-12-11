@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../test-data/measurement.json";
 import type { MeasurementDocument } from "../core/types";
-import { MAX_PACKED_CHARS, pack, parseFiles, unpack } from "../relay/files";
+import { MAX_PACKED_CHARS, MAX_PACKED_CHARS_IN, pack, parseFiles, unpack } from "../relay/files";
 import { b64url } from "../relay/crypto";
 import { parseCurve, pointsTsv } from "../relay/messages";
 import { curveFrom } from "./curve";
@@ -37,7 +37,7 @@ describe("files in the message (D14)", () => {
     const packed = await pack(fixture.outputs);
     const size = Object.values(packed).reduce((n, s) => n + s!.length, 0);
     console.log(`packed files: ${size} base64 chars for ${Object.values(fixture.outputs).join("").length} chars of text`);
-    expect(size).toBeLessThan(MAX_PACKED_CHARS / 3);
+    expect(size).toBeLessThan(MAX_PACKED_CHARS / 2);       // a 13-pin chain: about 10 K of the 28 K
     expect(parseFiles(packed)).toEqual(packed);
     const back = await unpack(packed);
     for (const kind of ["json", "csv", "svg", "dxf", "fusion_csv"] as const) {
@@ -47,7 +47,8 @@ describe("files in the message (D14)", () => {
 
   it("refuses what is not packed files and survives junk", async () => {
     expect(parseFiles({ dxf: "not base64!" })).toBeNull();
-    expect(parseFiles({ dxf: "A".repeat(MAX_PACKED_CHARS + 1) })).toBeNull();
+    expect(parseFiles({ dxf: "A".repeat(MAX_PACKED_CHARS_IN + 1) })).toBeNull();
+    expect(parseFiles({ dxf: "A".repeat(MAX_PACKED_CHARS + 1) })).not.toBeNull();    // an older phone's larger files are still taken
     expect(parseFiles({ future_kind: "AAAA" })).toEqual({});
     expect(await unpack({ dxf: b64url(new TextEncoder().encode("not gzip")) })).toEqual({});
   });

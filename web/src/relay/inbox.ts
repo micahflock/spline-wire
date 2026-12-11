@@ -11,7 +11,7 @@
 
 import type { RelayLink } from "./link";
 import { STATE_LIMITS, type Curve, type CurveState, type Message } from "./messages";
-import { readJson, type KeyValueStore } from "./store";
+import { readJson, readMap, toMap, type KeyValueStore } from "./store";
 import {
   cleanCorners, cleanName, DeletedIds, laterCorners, laterName, laterStar, NO_CORNERS, NO_NAME, NO_STAR,
   sameCorners, sameName, sameStar, stamp, type Corners, type Name, type Star,
@@ -41,6 +41,9 @@ export interface InboxEvents {
   removed(curves: Curve[]): void;
   /** The phone starred, unstarred, renamed or marked corners on these. */
   edited(ids: string[]): void;
+  /** A curve arrived that this computer's storage could not keep, even with older curves' files dropped and the
+   * oldest curves let go: it was not taken, and the phone keeps it queued. */
+  unstored(curve: Curve): void;
 }
 
 export class Inbox {
@@ -59,15 +62,19 @@ export class Inbox {
     private readonly link: Pick<RelayLink, "send">,
     events: Partial<InboxEvents> = {},
   ) {
-    this.events = { arrived: () => {}, removed: () => {}, edited: () => {}, ...events };
-    this.list = readJson<Curve[]>(store, KEY, []);
-    this.revs = readJson<Record<string, number> | null>(store, REVS_KEY, null)
-      ?? Object.fromEntries(readJson<string[]>(store, SEEN_KEY, []).map((id) => [id, 1]));
-    this.here = readJson<string[]>(store, HERE_KEY, []);
-    this.stars = readJson<Record<string, Star>>(store, STARS_KEY, {});
-    this.names = readJson<Record<string, Name>>(store, NAMES_KEY, {});
-    this.corners = readJson<Record<string, Corners>>(store, CORNERS_KEY, {});
-    this.swaps = readJson<Record<string, number>>(store, SWAPPED_KEY, {});
+    this.events = { arrived: () => {}, removed: () => {}, edited: () => {}, unstored: () => {}, ...events };
+    // Kept by this page or an older one; checked as far as a bad entry could stop the page.
+    this.list = readJson<unknown[]>(store, KEY, []).filter(isStoredCurve);
+    // Maps without a prototype: an id is never read as one of Object.prototype's members (messages.ts isId).
+    const revs = readJson<Record<string, number> | null>(store, REVS_KEY, null);
+    this.revs = revs && !Array.isArray(revs)
+      ? toMap(revs)
+      : toMap(Object.fromEntries(readJson<unknown[]>(store, SEEN_KEY, []).filter((id) => typeof id === "string").map((id) => [id, 1])));
+    this.here = readJson<unknown[]>(store, HERE_KEY, []).filter((id): id is string => typeof id === "string");
+    this.stars = readMap<Star>(store, STARS_KEY);
+    this.names = readMap<Name>(store, NAMES_KEY);
+    this.corners = readMap<Corners>(store, CORNERS_KEY);
+    this.swaps = readMap<number>(store, SWAPPED_KEY);
     this.deleted = new DeletedIds(store, "inbox-deleted");
   }
 
@@ -94,9 +101,10 @@ export class Inbox {
     if (this.revs[curve.id]) return;
     this.revs[curve.id] = curve.rev ?? 1;
     this.list.unshift(curve);
-    this.cap();
     this.here.unshift(curve.id);
-    this.saveList();
+    this.cap();
+    // Shown for this visit even if the storage is full: nothing else is waiting on it.
+    this.saveList(curve.id);
     this.saveHere();
   }
 
@@ -187,6 +195,7 @@ export class Inbox {
       return;
     }
     if (rev > (this.revs[curve.id] ?? 0)) {
+      const before = { list: [...this.list], revs: toMap(this.revs) };
       this.revs[curve.id] = rev;
       const at = this.list.findIndex((c) => c.id === curve.id);
       if (at >= 0) this.list[at] = curve;
@@ -194,8 +203,19 @@ export class Inbox {
         this.list.unshift(curve);
         this.cap();
       }
-      // Stored before the reply goes out: a curve the phone settles is never lost.
-      this.saveList();
+      // Stored before the reply goes out: a curve the phone settles is never lost. A curve that could
+      // not be stored is not taken at all, and not acknowledged: the phone keeps it and sends it again.
+      if (!this.saveList(curve.id)) {
+        this.list = before.list;
+        this.revs = before.revs;
+        this.saveList();
+        this.events.unstored(curve);
+        return;
+      }
+      if (at < 0) {
+        this.saveStars();             // the cap may have let a curve go: its star, name and marks go too
+        this.saveHere();
+      }
       try {
         this.events.arrived(curve, at >= 0);
       } finally {
@@ -270,9 +290,25 @@ export class Inbox {
     }
   }
 
-  private saveList(): void {
-    this.store.set(KEY, JSON.stringify(this.list));
-    this.store.set(REVS_KEY, JSON.stringify(this.revs));
+  /** Store the list and the revisions; false if they could not be. With `keep`, a full store is made room in
+   * for that curve: first the other curves' files go (the page makes all of them again from the points but the
+   * phone's JSON), then the oldest curves, as the cap lets them go. */
+  private saveList(keep?: string): boolean {
+    const save = () => this.store.set(KEY, JSON.stringify(this.list)) && this.store.set(REVS_KEY, JSON.stringify(this.revs));
+    if (save()) return true;
+    if (keep === undefined) return false;
+    this.list = this.list.map((c) => (c.id === keep || !c.files ? c : withoutFiles(c)));
+    if (save()) return true;
+    while (this.list.length > 1) {
+      const oldest = this.list.map((c) => c.id).filter((id) => id !== keep).at(-1)!;
+      this.list = this.list.filter((c) => c.id !== oldest);
+      if (save()) {
+        this.saveStars();
+        this.saveHere();
+        return true;
+      }
+    }
+    return false;
   }
 
   /** The stars, names, corners and swaps, of curves still in the list. */
@@ -294,4 +330,17 @@ export class Inbox {
     this.here = this.here.filter((id) => ids.has(id));
     this.store.set(HERE_KEY, JSON.stringify(this.here));
   }
+}
+
+function withoutFiles(c: Curve): Curve {
+  const { files: _files, ...bare } = c;
+  return bare;
+}
+
+/** Enough of a stored curve for the page to show it without failing: older builds and other tabs write the list. */
+function isStoredCurve(v: unknown): v is Curve {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const c = v as Record<string, unknown>;
+  return typeof c.id === "string" && Array.isArray(c.points_mm) && Array.isArray(c.pins_mm)
+    && typeof c.chain === "object" && c.chain !== null && typeof c.diagnostics === "object" && c.diagnostics !== null;
 }

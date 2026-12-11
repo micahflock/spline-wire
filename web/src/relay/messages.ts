@@ -16,12 +16,16 @@
 
 import type { Role } from "./crypto";
 import { parseFiles, type PackedFiles } from "./files";
+import { isPrototypeKey } from "./store";
 import { CORNER_MARKS, cleanCorners } from "./sync";
 
 export const CURVE_VERSION = 1;
 
 /** Sanity limits for a curve off the network. */
-export const LIMITS = { points: 2000, texts: 50, textChars: 500, coordMm: 1e5 };
+export const LIMITS = { points: 2000, texts: 50, textChars: 500, coordMm: 1e5, chainMm: 1000, pins: 10_000 };
+/** The latest time a star, name or corners may say (ms; the year 10000): a stamp is that plus one (sync.ts stamp),
+ * which must still be a larger number. A later one from a peer would win every merge for ever. */
+export const MAX_TIME_MS = Date.UTC(10000, 0, 1);
 
 export type Point = [number, number];
 
@@ -99,6 +103,29 @@ const CHAIN_LINK_CHARS = 300;
 /** The longest name a state may carry (sync.ts NAME_CHARS keeps names shorter). */
 const NAME_LIMIT = 200;
 
+export type StateMessage = Extract<Message, { type: "state" }>;
+
+/** A state too large for one of the relay's frames, as several that each `fit`, in order: the first keeps `full`
+ * (so a full state is answered once), the rest are changes (full: false). Merging is per entry (sync.ts), so the
+ * parts say together what the whole said. An entry too large on its own is left out (it cannot be sent). */
+export function splitState(m: StateMessage, fits: (part: StateMessage) => boolean): StateMessage[] {
+  if (fits(m)) return [m];
+  const items: (CurveState | string)[] = [...m.curves, ...m.deleted];
+  if (items.length <= 1) return [];
+  const part = (xs: (CurveState | string)[], full: boolean): StateMessage => ({
+    type: "state", full,
+    curves: xs.filter((x): x is CurveState => typeof x !== "string"),
+    deleted: xs.filter((x): x is string => typeof x === "string"),
+  });
+  const half = Math.ceil(items.length / 2);
+  const [first, ...rest] = splitState(part(items.slice(0, half), m.full), fits);
+  const second = splitState(part(items.slice(half), false), fits);
+  // The first entry may itself have been too large: whichever part comes first carries `full`.
+  const all = [...(first ? [first] : []), ...rest, ...second];
+  if (all[0] && m.full) all[0] = { ...all[0], full: true };
+  return all;
+}
+
 /** A new curve id: time-ordered, so a list sorted by id is in order of measuring. */
 export function newCurveId(now: number = Date.now()): string {
   const rand = crypto.getRandomValues(new Uint8Array(8));
@@ -126,11 +153,11 @@ export function parseMessage(body: unknown): Message | null {
       if (!Array.isArray(deleted) || deleted.length > STATE_LIMITS.deleted || !deleted.every(isId)) return null;
       const out: CurveState[] = [];
       for (const c of curves) {
-        if (!isObject(c) || !isId(c.id) || !isRev(c.rev) || typeof c.star !== "boolean" || !isNum(c.star_at)) return null;
+        if (!isObject(c) || !isId(c.id) || !isRev(c.rev) || typeof c.star !== "boolean" || !isTime(c.star_at)) return null;
         const named = c.name !== undefined || c.name_at !== undefined;
-        if (named && (typeof c.name !== "string" || c.name.length > NAME_LIMIT || !isNum(c.name_at))) return null;
+        if (named && (typeof c.name !== "string" || c.name.length > NAME_LIMIT || !isTime(c.name_at))) return null;
         const cornered = c.corners !== undefined || c.corners_at !== undefined;
-        if (cornered && (!Array.isArray(c.corners) || c.corners.length > CORNER_MARKS || !isNum(c.corners_at))) return null;
+        if (cornered && (!Array.isArray(c.corners) || c.corners.length > CORNER_MARKS || !isTime(c.corners_at))) return null;
         out.push({
           id: c.id, rev: c.rev, star: c.star, star_at: c.star_at,
           ...(named ? { name: c.name as string, name_at: c.name_at as number } : {}),
@@ -168,6 +195,8 @@ export function parseCurve(c: unknown): Curve | null {
   if (!isText(c.measured_at) || Number.isNaN(Date.parse(c.measured_at)) || !isText(c.photo)) return null;
   if (c.object_side !== "inside" && c.object_side !== "outside") return null;
   if (!isText(chain.name) || !isNum(chain.pitch_mm) || !isNum(chain.half_width_mm) || !isNum(chain.n_pins)) return null;
+  if (!(chain.pitch_mm > 0 && chain.pitch_mm <= LIMITS.chainMm) || !(chain.half_width_mm >= 0 && chain.half_width_mm <= LIMITS.chainMm)) return null;
+  if (!Number.isInteger(chain.n_pins) || chain.n_pins < 0 || chain.n_pins > LIMITS.pins) return null;
   const sources = ["exif", "override", "default", "estimated"] as const;
   const source = sources.find((s) => s === d.focal_source);
   const nums = [d.focal_35mm, d.tilt_deg, d.missing_pins, d.link_residual_rms_mm, d.link_residual_max_mm];
@@ -232,8 +261,13 @@ function isText(v: unknown): v is string {
 function isRev(v: unknown): v is number {
   return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 1e9;
 }
-function isId(v: unknown): v is string {
-  return typeof v === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(v);
+/** A curve id. Ids are keys of the pages' maps (inbox.ts, desktop/fusion.ts): none may be one of
+ * Object.prototype's names ("constructor", "toString", "__proto__"). */
+export function isId(v: unknown): v is string {
+  return typeof v === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(v) && !isPrototypeKey(v);
+}
+function isTime(v: unknown): v is number {
+  return typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= MAX_TIME_MS;
 }
 function parsePoints(v: unknown): Point[] | null {
   if (!Array.isArray(v) || v.length > LIMITS.points) return null;

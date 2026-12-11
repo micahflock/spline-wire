@@ -191,6 +191,15 @@ describe("delivery", () => {
 const PRESETS = { snap: { pitch_mm: 13, half_width_mm: 4.39 } };
 
 describe("pairing", () => {
+  it("keeps a chain in the pairing code to its own parameter, whatever it says", () => {
+    const url = pairingUrl("https://example.org/phone/", "AAAAAAAAAAAAAAAAAAAAAA", "1;base=snap;p=13.2&cal=x#y z%");
+    const hash = new URL(url).hash;
+    expect(hashParam(hash, "cal")).toBeUndefined();
+    expect(chainFromHash(hash)).toBe("1;base=snap;p=13.2&cal=x#y z%");
+    expect(pairingUrl("https://example.org/phone/", "AAAAAAAAAAAAAAAAAAAAAA", "1;base=snap;p=13.2"))
+      .toBe("https://example.org/phone/#pair=AAAAAAAAAAAAAAAAAAAAAA&chain=1;base=snap;p=13.2");
+  });
+
   it("goes from the desktop to the phone through the QR link's fragment", () => {
     const desk = new MemoryStore(), phone = new MemoryStore();
     const secret = desktopSecret(desk);
