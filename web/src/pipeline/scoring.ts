@@ -8,6 +8,7 @@
 import { splineSamples } from "../desktop/spline";
 import { contactPoints } from "./contact";
 import { PipelineError } from "./errors";
+import { leastSquaresLM } from "./lm";
 import type { Vec2 } from "./numeric";
 import { gaugeByName, gaugeEdge, isPlaque, plaquePins, type Gauge } from "./targets";
 import { compareToTruth, type TruthComparison } from "./truth";
@@ -105,9 +106,12 @@ export function scoreGauge(contacts: readonly Vec2[], gauge: Gauge): GaugeScore 
   return { target: gauge.name, kind: "gauge", all: part(contacts), inner: part(contacts.slice(1, -1)) };
 }
 
-/** Least-squares circle through points, geometric distances (Kasa, then Gauss–Newton). */
+/** Least-squares circle through points, geometric distances (scoring.fit_circle):
+ * Kasa's algebraic fit, then Levenberg–Marquardt (lm.ts, SciPy's "lm"). Points on
+ * a line (or fewer than 3) have no circle: PipelineError. */
 export function fitCircle(pts: readonly Vec2[]): { center: Vec2; radius: number } {
-  // Kasa: 2x cx + 2y cy + c = x² + y², by the normal equations.
+  if (pts.length < 3 || collinear(pts)) throw new PipelineError(`the ${pts.length} contact points lie on a line: no circle to fit`);
+  // Kasa: 2x cx + 2y cy + c = x² + y², by the normal equations (well posed: not collinear).
   const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
   for (const [x, y] of pts) {
     const row = [2 * x, 2 * y, 1], rhs = x * x + y * y;
@@ -117,37 +121,22 @@ export function fitCircle(pts: readonly Vec2[]): { center: Vec2; radius: number 
     }
   }
   const [cx0, cy0, c0] = solve3(A, b) as [number, number, number];
-  let p: number[] = [cx0, cy0, Math.sqrt(Math.max(c0 + cx0 * cx0 + cy0 * cy0, 1e-12))];
-  let lambda = 1e-6;
-  const cost = (q: number[]) => pts.reduce((a, [x, y]) => a + (Math.hypot(x - q[0]!, y - q[1]!) - q[2]!) ** 2, 0);
-  let f = cost(p);
-  for (let it = 0; it < 200; it++) {
-    const JtJ = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], Jtr = [0, 0, 0];
-    for (const [x, y] of pts) {
-      const d = Math.max(Math.hypot(x - p[0]!, y - p[1]!), 1e-300);
-      const r = d - p[2]!;
-      const J = [-(x - p[0]!) / d, -(y - p[1]!) / d, -1];
-      for (let i = 0; i < 3; i++) {
-        Jtr[i]! += J[i]! * r;
-        for (let j = 0; j < 3; j++) JtJ[i]![j]! += J[i]! * J[j]!;
-      }
-    }
-    for (let i = 0; i < 3; i++) JtJ[i]![i]! *= 1 + lambda;
-    const step = solve3(JtJ, Jtr.map((v) => -v));
-    const q = p.map((v, i) => v + step[i]!) as number[];
-    const fq = cost(q);
-    if (fq <= f) {
-      const small = Math.max(...step.map(Math.abs)) < 1e-13 * (1 + Math.abs(q[2]!));
-      p = q;
-      f = fq;
-      lambda = Math.max(lambda / 10, 1e-12);
-      if (small) break;
-    } else {
-      lambda *= 10;
-      if (lambda > 1e12) break;
-    }
+  const guess = [cx0, cy0, Math.sqrt(Math.max(c0 + cx0 * cx0 + cy0 * cy0, 1e-12))];
+  const fit = leastSquaresLM((p) => pts.map(([x, y]) => Math.hypot(x - p[0]!, y - p[1]!) - p[2]!), guess);
+  return { center: [fit.x[0]!, fit.x[1]!], radius: fit.x[2]! };
+}
+
+/** The points' spread across their best line is nothing beside their spread along it (scoring._collinear). */
+function collinear(pts: readonly Vec2[]): boolean {
+  const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const [x, y] of pts) {
+    sxx += (x - mx) ** 2;
+    syy += (y - my) ** 2;
+    sxy += (x - mx) * (y - my);
   }
-  return { center: [p[0]!, p[1]!], radius: p[2]! };
+  const half = (sxx + syy) / 2, root = Math.hypot((sxx - syy) / 2, sxy);
+  return !(half - root > 1e-12 * (half + root));
 }
 
 function solve3(A: number[][], b: number[]): number[] {

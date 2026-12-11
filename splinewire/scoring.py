@@ -101,13 +101,28 @@ def score_gauge(contacts_mm: np.ndarray, gauge: Gauge) -> dict:
 
 
 def fit_circle(pts: np.ndarray) -> tuple[np.ndarray, float]:
-    """Least-squares circle through points (geometric distances): (center, radius)."""
+    """Least-squares circle through points (geometric distances): (center, radius).
+
+    Kasa's algebraic fit, then Levenberg-Marquardt (MINPACK's, as the
+    TypeScript port's lm.ts runs it). Points on a line (or fewer than 3
+    apart) have no circle: ValueError."""
+    pts = np.asarray(pts, dtype=float).reshape(-1, 2)
+    if len(pts) < 3 or _collinear(pts):
+        raise ValueError(f"the {len(pts)} contact points lie on a line: no circle to fit")
     A = np.c_[2 * pts, np.ones(len(pts))]
     b = np.sum(pts ** 2, axis=1)
     (cx, cy, c), *_ = np.linalg.lstsq(A, b, rcond=None)
     guess = np.array([cx, cy, math.sqrt(max(c + cx * cx + cy * cy, 1e-12))])
-    fit = least_squares(lambda p: np.linalg.norm(pts - p[:2], axis=1) - p[2], guess)
+    fit = least_squares(lambda p: np.linalg.norm(pts - p[:2], axis=1) - p[2], guess, method="lm")
     return fit.x[:2], float(fit.x[2])
+
+
+def _collinear(pts: np.ndarray) -> bool:
+    """The points' spread across their best line is nothing beside their spread along it."""
+    d = pts - pts.mean(axis=0)
+    sxx, syy, sxy = float(d[:, 0] @ d[:, 0]), float(d[:, 1] @ d[:, 1]), float(d[:, 0] @ d[:, 1])
+    half, root = (sxx + syy) / 2, math.hypot((sxx - syy) / 2, sxy)
+    return not (half - root > 1e-12 * (half + root))
 
 
 def _register(pts: np.ndarray, edge: np.ndarray, tree: cKDTree, closed: bool

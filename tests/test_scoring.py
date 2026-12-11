@@ -1,5 +1,6 @@
 """Test targets (gauges, plaque poses) and scoring against them."""
 import json
+import math
 from dataclasses import replace
 
 import numpy as np
@@ -189,3 +190,13 @@ def test_the_web_pages_targets_are_up_to_date(snap):
     from pathlib import Path
     web = json.loads((Path(__file__).parent.parent / "web" / "src" / "pipeline" / "targets.json").read_text())
     assert web == json.loads(json.dumps(targets_json(snap)))
+
+
+def test_fit_circle_refuses_points_on_a_line():
+    """The audit's item 4: the TypeScript fit gave NaN there; both now refuse."""
+    from splinewire.scoring import fit_circle
+    with pytest.raises(ValueError, match="on a line"):
+        fit_circle(np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]))
+    c, r = fit_circle(np.array([[3 + 50 * math.cos(0.15 * i), -2 + 50 * math.sin(0.15 * i)] for i in range(9)]))
+    assert r == pytest.approx(50, abs=1e-9) and c == pytest.approx([3, -2], abs=1e-9)
+
