@@ -3,7 +3,7 @@
 // when the photo's EXIF gives one (camera.focal_px_from_exif).
 
 import type { PhotoInfo } from "../core/types";
-import { readExif } from "../phone/exif";
+import { jpegSegments, readExif } from "../phone/exif";
 import type { Gray } from "./cv";
 import { focalPxFrom35mm } from "./session";
 
@@ -38,13 +38,8 @@ export function formatOf(u: Uint8Array): string | null {
 
 /** A JPEG with a Multi-Picture (MPF) APP2 segment, which Pillow opens as "MPO" (many iPhone photos). */
 function isMpo(u: Uint8Array): boolean {
-  let off = 2;
-  while (off + 8 <= u.length && u[off] === 0xff) {
-    const m = u[off + 1]!;
-    if (m === 0xda || m === 0xd9) return false;
-    const len = (u[off + 2]! << 8) | u[off + 3]!;
-    if (m === 0xe2 && String.fromCharCode(...u.subarray(off + 4, off + 7)) === "MPF") return true;
-    off += 2 + len;
+  for (const seg of jpegSegments(u)) {
+    if (seg.marker === 0xe2 && String.fromCharCode(...u.subarray(seg.body, seg.body + 3)) === "MPF") return true;
   }
   return false;
 }
