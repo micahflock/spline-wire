@@ -53,3 +53,18 @@ def test_same_curve_same_file():
     """No dates, GUIDs or anything else that changes: the browser writes it byte for byte."""
     assert dxf_text(CURVES["walk"]) == dxf_text(CURVES["walk"].copy())
     assert "-0.000000" not in dxf_text(np.array([[-1e-12, 0.0], [10.0, -1e-9], [20.0, 0.0]]))
+
+
+def test_a_repeated_point_is_left_out_of_the_spline_not_an_error():
+    """The audit's item 2: two equal points gave a LinAlgError (NaN in the TypeScript file)."""
+    pts = np.array([[0.0, 0.0], [10.0, 2.0], [10.0, 2.0], [20.0, 0.0], [20.0, 0.0]])
+    knots, control = cad_spline(pts)
+    want_knots, want_control = cad_spline(pts[[0, 1, 3]])
+    np.testing.assert_array_equal(knots, want_knots)
+    np.testing.assert_array_equal(control, want_control)
+    text = dxf_text(pts)
+    assert "nan" not in text.lower() and text.count("\nPOINT\n") == 5
+    assert "AcDbSpline" not in dxf_text([[3.0, 4.0], [3.0, 4.0]])
+    with pytest.raises(ValueError, match="2 distinct"):
+        cad_spline([[3.0, 4.0], [3.0, 4.0]])
+
