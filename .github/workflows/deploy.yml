@@ -11,7 +11,8 @@ name: Deploy
 # RELAY_URL (wss://…; not a secret, every page carries it), and the /buy/ page's
 # checkout from BUY_URL (the open run's https checkout link; unset, the page says
 # no run is open). Both jobs need the
-# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets.
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets; a run without them, or
+# without RELAY_URL, fails before it builds anything.
 
 on:
   workflow_dispatch:
@@ -49,14 +50,28 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
 
-      - name: Cloudflare secrets
+      - name: Cloudflare secrets and the relay's address
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELAY_URL: ${{ vars.RELAY_URL }}
         run: |
+          missing=0
           if [ -z "$TOKEN" ]; then
             echo "::error::No CLOUDFLARE_API_TOKEN secret: the site cannot be deployed (web/README.md, Deploying)."
-            exit 1
+            missing=1
           fi
+          if [ -z "$ACCOUNT" ]; then
+            echo "::error::No CLOUDFLARE_ACCOUNT_ID secret: the site cannot be deployed (web/README.md, Deploying)."
+            missing=1
+          fi
+          # Without it the pages would say they have no relay, and phones could not send curves.
+          case "$RELAY_URL" in
+            wss://*) ;;
+            "") echo "::error::The repository variable RELAY_URL is not set (wss://…): a site built without it cannot pair."; missing=1 ;;
+            *) echo "::error::RELAY_URL must start with wss://, not '$RELAY_URL'."; missing=1 ;;
+          esac
+          exit $missing
 
       - name: Build id, relay address and checkout
         env:
@@ -66,9 +81,6 @@ jobs:
           echo "BUILD_ID=${{ github.run_number }}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
           echo "VITE_RELAY_URL=$RELAY_URL" >> "$GITHUB_ENV"
           echo "VITE_BUY_URL=$BUY_URL" >> "$GITHUB_ENV"
-          if [ -z "$RELAY_URL" ]; then
-            echo "::warning::The repository variable RELAY_URL is not set: the pages will say they have no relay, and phones cannot send curves to a computer."
-          fi
 
       - name: Install
         run: |
@@ -110,6 +122,16 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/relay/package-lock.json
+
+      - name: Cloudflare secrets
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are both needed to deploy the relay (web/README.md, Deploying)."
+            exit 1
+          fi
 
       - name: Install
         run: npm ci
