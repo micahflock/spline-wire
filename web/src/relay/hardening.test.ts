@@ -7,6 +7,7 @@ import { Inbox } from "./inbox";
 import { PACE, RelayLink, fitsFrame, type LinkStatus, type SocketLike } from "./link";
 import { MAX_TIME_MS, newCurveId, parseMessage, splitState, type Curve, type Message, type StateMessage } from "./messages";
 import { Outbox, onWire } from "./outbox";
+import { InsertLog } from "../desktop/fusion";
 import { MemoryStore, isPrototypeKey, readJson, readMap, type KeyValueStore } from "./store";
 
 function curve(id = newCurveId(), extra: Partial<Curve> = {}): Curve {
@@ -75,6 +76,20 @@ describe("ids named like Object.prototype's members (item 10)", () => {
       expect(parseMessage({ type: "ack", ids: [id] }) === null, id).toBe(known);
       expect(parseMessage({ type: "curve", curve: curve(id) }) === null, id).toBe(known);
     }
+  });
+
+  it("have no mark in the Fusion palette's insert log", () => {
+    const store = new MemoryStore();
+    store.set("inserted", '{"__proto__":{"state":"waiting"},"abcdefgh":{"state":"waiting"}}');
+    const log = new InsertLog(store);
+    expect(log.get("constructor")).toBeUndefined();
+    expect(log.get("toString")).toBeUndefined();
+    expect(log.get("__proto__")).toBeUndefined();
+    expect(log.get("abcdefgh")).toEqual({ state: "waiting" });
+    log.forget("constructor");
+    log.set("__proto__", { state: "waiting" });
+    log.set("abcdefgh2", { state: "waiting" });
+    expect(Object.keys(JSON.parse(store.get("inserted")!))).toEqual(["abcdefgh", "abcdefgh2"]);
   });
 
   it("are not read from stored maps", () => {
