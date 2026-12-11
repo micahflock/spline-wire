@@ -186,7 +186,7 @@ const handlers: Handlers = {
       throw err;
     }
     const st = stem(s.name);
-    const names = Object.fromEntries(Object.entries(OUTPUT_NAMES).map(([k, v]) => [k, v.replace("{stem}", st)]));
+    const names = Object.fromEntries(Object.entries(OUTPUT_NAMES).map(([k, v]) => [k, v.replace("{stem}", () => st)]));
     return { files, names };
   },
 
