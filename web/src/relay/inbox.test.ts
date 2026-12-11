@@ -1,7 +1,8 @@
 // The desktop's list of curves: a curve measured on the desktop (D9) beside
 // those a phone sent.
 import { describe, expect, it } from "vitest";
-import { INBOX_CAP, Inbox } from "./inbox";
+import { readFileSync } from "node:fs";
+import { INBOX_CAP, INBOX_KEYS, Inbox } from "./inbox";
 import { newCurveId, type Curve, type Message } from "./messages";
 import { MemoryStore } from "./store";
 
@@ -80,5 +81,14 @@ describe("Swap side on this computer", () => {
     expect(JSON.parse(store.get("inbox-swapped")!)).toEqual({});
     box.setSwapped("nothing", true);
     expect(box.isSwapped("nothing")).toBe(false);
+  });
+});
+
+describe("INBOX_KEYS", () => {
+  it("names every key the inbox keeps, so another tab's change to any is read again (audit H13)", () => {
+    const source = new TextDecoder().decode(readFileSync(new URL("./inbox.ts", import.meta.url)));
+    const used = new Set(source.match(/"inbox(?:-[a-z]+)?"/g)!.map((k) => k.slice(1, -1)));
+    expect(used.size).toBeGreaterThan(5);
+    for (const k of used) expect(INBOX_KEYS).toContain(k);
   });
 });

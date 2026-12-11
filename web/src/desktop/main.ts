@@ -16,7 +16,7 @@ import { deriveKeys } from "../relay/crypto";
 import { phonePageUrl, pageRelaySetting, relayAddress } from "../relay/config";
 import { deviceName } from "../relay/device";
 import { unpack } from "../relay/files";
-import { Inbox } from "../relay/inbox";
+import { INBOX_KEYS, Inbox } from "../relay/inbox";
 import { RelayLink, type LinkStatus } from "../relay/link";
 import { pointsTsv, type Curve, type Message } from "../relay/messages";
 import { desktopSecret, forgetPairing, pairingUrl, storedSecret } from "../relay/pairing";
@@ -1292,6 +1292,7 @@ async function remove(): Promise<void> {
     "Delete");
   if (!sure) return;
   const at = ids().indexOf(c.id);
+  const was = title(c);                        // before remove: it takes the person's name for the curve with it
   inbox.remove(c.id);
   marks.keepOnly(ids());
   selection.keepIn(ids(), at);
@@ -1300,7 +1301,7 @@ async function remove(): Promise<void> {
   renderMain();
   const next = selection.id && $("list").querySelector<HTMLElement>(`[data-id="${CSS.escape(selection.id)}"]`);
   (next || $("main")).focus();
-  toast(`Deleted ${title(c)}`);
+  toast(`Deleted ${was}`);
 }
 
 async function unpair(): Promise<void> {
@@ -1318,6 +1319,8 @@ async function unpair(): Promise<void> {
 
 function confirmBox(title: string, body: string, yes: string): Promise<boolean> {
   const d = $<HTMLDialogElement>("confirm");
+  // One question at a time (showModal throws on an open dialog): a second, asked meanwhile, is declined.
+  if (d.open) return Promise.resolve(false);
   $("confirm-title").textContent = title;
   $("confirm-body").textContent = body;
   $("confirm-yes").textContent = yes;
@@ -1524,7 +1527,13 @@ window.addEventListener("storage", (ev) => {
     void connect().then(renderAll);
     return;
   }
-  if (key !== "inbox" && key !== "inbox-seen" && key !== "inbox-here" && key !== PHONE_KEY) return;
+  // Another tab's settings that this one only draws: drawn again from the store.
+  if (key === "phone-chain") return renderPairing();
+  if (key === INTO_CAD_KEY) return renderMain();
+  if (key === AUTO_KEY) return renderFusion();
+  // Any of the inbox's keys (its stars, names, corners, swaps and deletions too, not only its list):
+  // otherwise this tab's next save writes its old copy over the other tab's change.
+  if (!INBOX_KEYS.includes(key) && key !== PHONE_KEY) return;
   const shown = selection.id;
   loadInbox();
   selection.keepIn(ids());

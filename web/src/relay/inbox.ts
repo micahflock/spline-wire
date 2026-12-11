@@ -33,6 +33,8 @@ const NAMES_KEY = "inbox-names";
 const CORNERS_KEY = "inbox-corners";
 /** id → the revision the person swapped the side of here. */
 const SWAPPED_KEY = "inbox-swapped";
+/** Every key the inbox keeps (the deleted ids' too): another tab's change to any of them means read the inbox again. */
+export const INBOX_KEYS: readonly string[] = [KEY, REVS_KEY, SEEN_KEY, HERE_KEY, STARS_KEY, NAMES_KEY, CORNERS_KEY, SWAPPED_KEY, "inbox-deleted"];
 
 export interface InboxEvents {
   /** A curve arrived: new, or a newer revision of one in the list (`updated`). */

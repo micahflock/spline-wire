@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vitest";
+import { PipelineError } from "./errors";
 import createLibheif from "libheif-js/libheif-wasm/libheif.js";
 import type { MeasureOptions, MeasurementDocument, PhotoInfo } from "../core/types";
 import type { Gray } from "./cv";
@@ -110,6 +111,19 @@ describe("the pages' copy of a HEIC photo, which their browser cannot decode", (
 describe("HEIF decoding failures are for the person", () => {
   it("a HEIC file cut short", async () => {
     await expect(decodeHeif(heic.subarray(0, 2000), "cut.heic", factory, wasm)).rejects.toThrow(/could not read the photo cut\.heic/);
+  }, 60000);
+
+  it("a decoder that throws is a PipelineError, and frees its context (audit item 7)", async () => {
+    let freed = 0;
+    const thrower = ((o: Parameters<LibheifFactory>[0]) => {
+      const lib = factory(o);
+      class Throws { decoder = 1; decode(): never { throw new Error("bad box"); } }
+      return Object.assign(Object.create(lib), { HeifDecoder: Throws, heif_context_free: () => freed++ });
+    }) as LibheifFactory;
+    const err = await decodeHeif(heic, "bad.heic", thrower, wasm).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PipelineError);
+    expect((err as Error).message).toMatch(/could not read the photo bad\.heic: bad box/);
+    expect(freed).toBe(1);
   }, 60000);
 });
 

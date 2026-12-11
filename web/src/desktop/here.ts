@@ -154,6 +154,11 @@ export class Draft {
   private failure: Failure | null = null;
   private engineError: string | null = null;
   private editing = false;
+  /** The chain and pin count are set (from the settings once the presets are in, or by the person): a
+   * later start of the engine (after it was lost) or a person's choice made while it loaded is kept. */
+  private chainSet = false;
+  /** An Undo being measured: the edits it took off the history, put back if the core refuses them. */
+  private undoing: Edits | null = null;
   private pending: Pt | null = null;
   private adding = false;
   private closed = false;
@@ -227,10 +232,13 @@ export class Draft {
     try {
       await this.engine.load();
       this.chains = await this.engine.chains;
-      const { chain, cal } = newPhotoChain(this.settings, this.chains);
-      this.chain = chain;
-      this.cal = cal ?? null;
-      this.pins = this.settings.pins ?? defaultPins(this.settings, this.chains);
+      if (!this.chainSet) {
+        const { chain, cal } = newPhotoChain(this.settings, this.chains);
+        this.chain = chain;
+        this.cal = cal ?? null;
+        this.pins = this.settings.pins ?? defaultPins(this.settings, this.chains);
+        this.chainSet = true;
+      }
       if (this.closed) return;
       this.measurer.coreReady();
     } catch (e) {
@@ -261,6 +269,9 @@ export class Draft {
         if (this.editing) {
           this.history.rollback();
           this.edits = this.doc?.view?.edits ?? NO_EDITS;
+        } else if (this.undoing) {
+          this.history.restore(this.undoing);            // the Undo failed: it can be tried again
+          this.edits = this.doc?.view?.edits ?? NO_EDITS;
         }
         if (u.failure.type === "WorkerError") {
           this.engine.lost();
@@ -269,6 +280,7 @@ export class Draft {
         }
       }
       this.editing = false;
+      this.undoing = null;
       this.pending = null;
     }
     this.render();
@@ -299,16 +311,19 @@ export class Draft {
     this.render();
     let found = null;
     try {
-      found = await findColours((c) => {
+      // With the engine to itself (Measurer.exclusive): no queued measurement runs between its trials.
+      found = await this.measurer.exclusive(() => findColours((c) => {
+        if (this.closed) throw new Closed();                      // closed while the colours were tried
         const o = this.options();
         return this.engine.core.measure(this.id, { ...o, chain: { ...o.chain, fiducial_shade: c.shade, gray_channel: c.channel } },
           { name: this.name, bytes: () => this.file.arrayBuffer() });
       }, before, (i, n) => {
+        if (this.closed) return;
         this.finding = `Trying other colours: ${i + 1} of ${n}…`;
         this.render();
-      });
+      }));
     } catch (e) {
-      this.host.toast(`Find colours: ${(e as Error).message}`);
+      if (!(e instanceof Closed)) this.host.toast(`Find colours: ${(e as Error).message}`);
     } finally {
       this.finding = null;
     }
@@ -383,13 +398,16 @@ export class Draft {
   /** The files of the last measurement; the photo is opened and measured again if the worker let it go. */
   private async outputs(): Promise<Commands["outputs"]["result"]> {
     const core = this.engine.core;
-    try {
-      return await core.call("outputs", { photo: this.id });
-    } catch (err) {
-      if (!(err instanceof CoreError) || err.failure.kind !== "closed") throw err;
-    }
-    await core.measure(this.id, this.options(), { name: this.name, bytes: () => this.file.arrayBuffer() });
-    return core.call("outputs", { photo: this.id });
+    // Between measurements (Measurer.exclusive): the engine's last measurement of the photo is this page's.
+    return this.measurer.exclusive(async () => {
+      try {
+        return await core.call("outputs", { photo: this.id });
+      } catch (err) {
+        if (!(err instanceof CoreError) || err.failure.kind !== "closed") throw err;
+      }
+      await core.measure(this.id, this.options(), { name: this.name, bytes: () => this.file.arrayBuffer() });
+      return core.call("outputs", { photo: this.id });
+    });
   }
 
   /** Chain style's choices: the presets, then the calibrated chains this page knows (the phone's among
@@ -435,6 +453,7 @@ export class Draft {
         if (this.measurer.busy(this.id)) return;
         const e = this.history.undo();
         if (!e) return;
+        this.undoing = e;
         this.edits = e;
         this.remeasure();
       } else if (act === "reset") {
@@ -473,6 +492,7 @@ export class Draft {
         this.saveSettings({ chain: this.chain, cal: null, pins: null });
       }
       this.pins = this.settings.pins ?? this.chains[this.chain]?.n_pins ?? this.pins;    // a new chain brings its own pin count
+      this.chainSet = true;
       this.remeasure();
     });
     this.q<HTMLSelectElement>("[data-field=colours]").addEventListener("change", (ev) => {
@@ -509,6 +529,7 @@ export class Draft {
       return;
     }
     this.pins = v;
+    this.chainSet = true;
     this.saveSettings({ pins: v });
     this.remeasure();
   }
@@ -664,3 +685,6 @@ function layout(name: string): string {
     </div>
   </aside>`;
 }
+
+/** Thrown inside a task on a photo whose view was closed meanwhile: the task ends without a word. */
+class Closed extends Error {}

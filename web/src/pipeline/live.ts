@@ -8,6 +8,7 @@ import { fixed, type Vec2 } from "./numeric";
 import { orderChain } from "./order";
 import { minLinks, rectifyChain } from "./rectify";
 import type { ChainSpec } from "./types";
+import { PipelineError } from "./errors";
 
 // More candidates than this is a busy background, not a chain worth ordering at video rate.
 export const MAX_POINTS = 120;
@@ -34,7 +35,8 @@ export function analyse(
       axesPx: diameters.map((d) => [d, d] as Vec2), pitchPerDiameter: spec.pitch_mm / spec.fiducial_mm,
       nPins: spec.n_pins, maxTurnDeg: spec.max_bend_deg,
     });
-  } catch {
+  } catch (e) {
+    if (!(e instanceof PipelineError)) throw e;  // live.py catches ValueError only: anything else is a bug
     return none;
   }
   const out: LiveAnalysis = { order: order.indices, gaps: order.gaps, tilt_deg: null, link_residual_max_mm: null, tilt_dir: null };
@@ -44,7 +46,8 @@ export function analyse(
       out.tilt_deg = Number(fixed(rect.tilt_deg, 1));
       out.link_residual_max_mm = Number(fixed(rect.residual_max_mm, 3));
       out.tilt_dir = farSide(rect.normal);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof PipelineError)) throw e;
       return out;
     }
   }

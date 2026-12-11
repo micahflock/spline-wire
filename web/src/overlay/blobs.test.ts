@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOBS, components, detectBlobs, largest, localThreshold, noiseSigma, rescaleSharpness, shapeOf, thresholds, toGray, workSize } from "./blobs";
+import { BLOBS, components, detectBlobs, dotAt, largest, localThreshold, noiseSigma, rescaleSharpness, shapeOf, thresholds, toGray, workSize } from "./blobs";
 import { analyse } from "../pipeline/live";
 import { specFromDict } from "../pipeline/chain";
 import { fullRegion, region, REGIONS, RegionTracker } from "./region";
@@ -205,6 +205,23 @@ describe("detectBlobs", { timeout: 60_000 }, () => {
       expect(on).toBe(12);                                             // 11 until 2026-11-30; the 13th is washed out
       expect(blobs.length - on).toBeLessThanOrEqual(1);                // as before: a look-alike on the palm rest
     }
+  });
+
+  // The owner's 14-pin chain on a wooden table under the phone's torch (iPhone
+  // video, 2026-12-10; test-data/lookalike-wood.png, a tracked region as the
+  // camera view drew it, rims ~43 px across): a look-alike 195 px across round a
+  // dark patch of links was found first, and as "the same ring found twice" hid
+  // the two rims at the chain's end inside it.
+  it("does not let a look-alike several rims across hide the rims inside it", () => {
+    const work = readGrayPng(new URL("./test-data/lookalike-wood.png", import.meta.url));
+    const pins = [[726.9, 209.0], [669.7, 168.0], [614.0, 127.8], [581.6, 184.2], [548.8, 241.3], [515.0, 299.6], [455.8, 261.7],
+      [397.8, 224.2], [340.8, 187.2], [308.5, 245.6], [274.7, 305.3], [240.3, 366.6], [183.8, 325.3], [128.7, 283.8]];
+    const blobs = detectBlobs(work, 1, shapeOf(SNAP));
+    const on = pins.filter(([x, y]) => blobs.some((b) => Math.hypot(b.x - x!, b.y - y!) < 8));
+    expect(on.length).toBe(14);                                        // 12 until 2026-12-10
+    expect(blobs.some((b) => b.d > 150)).toBe(true);                   // the look-alike is still found, beside them
+    // A ring found by its hole and again by its rim is still one ring.
+    for (const [x, y] of pins) expect(blobs.filter((b) => Math.hypot(b.x - x!, b.y - y!) < 20).length).toBe(1);
   });
 
   it("finds dark rims on light links when the chain says so (fiducial_shade dark), and only then", () => {
@@ -433,5 +450,22 @@ describe("the live view's reach with the snap-fit chain (13 pins, a 3024×4032 v
     expect(at(0.3, 128)).toBeLessThan(13);
     expect(at(0.3, 200)).toBeLessThan(13);
     expect(at(0.22, 128)).toBeLessThan(13);
+  });
+});
+
+describe("dotAt with glare beside the dot", () => {
+  it("gives no centre when the rays' mean contrast is reversed though the median passes (audit H16)", () => {
+    // A dot (100) on a link (60), but over three of the 16 rays the dot is dark (0) and the margin
+    // glare (255): the median ray has contrast, the mean is reversed, and the weights had no level.
+    const w = 64, h = 64, cx = 32, cy = 32, R = 8;
+    const data = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x - cx, dy = y - cy, a = Math.atan2(dy, dx);
+        const glare = a >= -Math.PI / 16 && a < (5 * Math.PI) / 16;
+        data[y * w + x] = Math.hypot(dx, dy) < R ? (glare ? 0 : 100) : (glare ? 255 : 60);
+      }
+    }
+    expect(dotAt({ width: w, height: h, data }, cx, cy, R, R)).toBeNull();
   });
 });

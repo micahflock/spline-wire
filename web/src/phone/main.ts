@@ -16,7 +16,7 @@ import type { ChainSpec, Edits, MeasureOptions, MeasurementDocument, OutputKind,
 import { LiveAnalyser } from "../pipeline/live-client";
 import { EditHistory, editsAfterTap } from "../editor/edits";
 import type { Pt } from "../editor/viewport";
-import { greyCopy, previews } from "../photo/preview";
+import { greyCopy, pixelsOf, previews } from "../photo/preview";
 import { PhotoEditor } from "../photo/view";
 import { pageRelaySetting, relayAddress } from "../relay/config";
 import { deriveKeys } from "../relay/crypto";
@@ -105,6 +105,8 @@ const memBlobs = new Map<string, Blob>();
 const histories = new Map<string, EditHistory>();
 /** Photos whose measurement under way carries an edit just committed to the history. */
 const editing = new Set<string>();
+/** Undos being measured: the edits each took off its photo's history, put back if the core refuses them. */
+const undoing = new Map<string, Edits>();
 
 function focalKey(): string {
   return JSON.stringify([savedFocal(settings)?.focal35 ?? null, settings.focalOverride35]);
@@ -183,20 +185,27 @@ async function findPhotoColours(r: PhotoRecord): Promise<void> {
   const before = { photo: photoColours(r), settings: { shade: settings.shade, channel: settings.channel } };
   finding = { id: r.id, text: "Trying other colours…" };
   renderResult();
+  const here = () => records.get(r.id) === r && !r.photoDeleted;
   let found;
   try {
-    found = await findColours((c) => {
-      const o = options(r.id)!;
+    // With the core to itself (Measurer.exclusive): no queued measurement of this photo runs between its trials.
+    found = await measurer.exclusive(() => findColours((c) => {
+      const o = here() ? options(r.id) : null;
+      if (!o) throw new PhotoGone();                          // deleted while the colours were tried
       return core.measure(r.id, { ...o, chain: { ...o.chain, fiducial_shade: c.shade, gray_channel: c.channel } }, source(r.id));
     }, before.photo, (i, n) => {
       finding = { id: r.id, text: `Trying other colours: ${i + 1} of ${n}…` };
       renderResult();
-    });
+    }));
   } catch (err) {
-    toast(`Find colours: ${(err as Error).message}`, 8000);
+    if (!(err instanceof PhotoGone)) toast(`Find colours: ${(err as Error).message}`, 8000);
     found = null;
   } finally {
     finding = null;
+  }
+  if (!here()) {                                // deleted meanwhile: nothing to set, nothing to say
+    renderResult();
+    return;
   }
   if (!found) {
     remeasure(r.id, true);                  // the worker last measured a trial: measure as before again
@@ -270,10 +279,14 @@ function onUpdate(r: PhotoRecord, u: Update): void {
       if (editing.has(r.id)) {
         histories.get(r.id)?.rollback();
         r.edits = r.doc?.view?.edits ?? NO_EDITS;
+      } else if (undoing.has(r.id)) {
+        histories.get(r.id)?.restore(undoing.get(r.id)!);   // the Undo failed: it can be tried again
+        r.edits = r.doc?.view?.edits ?? NO_EDITS;
       }
       if (u.failure.type === "WorkerError") engineLost();
     }
     editing.delete(r.id);
+    undoing.delete(r.id);
     if (r.id === selected) pending = null;
     persist(r);
     if (u.doc?.ok) {
@@ -287,6 +300,8 @@ function onUpdate(r: PhotoRecord, u: Update): void {
 }
 
 async function addFiles(files: File[], via: PhotoRecord["via"], still: Still | null = null): Promise<void> {
+  // A photo taken before the presets are in would lose a calibrated chain (newPhotoChain needs them).
+  await chainsLoaded?.catch(() => {});
   for (const [i, file] of files.entries()) {
     const id = newPhotoId(Date.now() + i);
     const [made, exif] = await Promise.all([previews(file, { thumb: true }), exifOfFile(file)]);
@@ -483,6 +498,7 @@ function drop(id: string): void {
   order = order.filter((x) => x !== id);
   measurer.forget(id);
   histories.delete(id);
+  undoing.delete(id);
   for (const k of ["original", "preview", "thumb", "outputs"]) memBlobs.delete(`${id}:${k}`);
   if (selected === id) void select(order[0] ?? null);
   renderList();
@@ -511,6 +527,7 @@ async function deletePhotoFiles(id: string): Promise<boolean> {
   }
   for (const k of PHOTO_FILES) memBlobs.delete(`${id}:${k}`);
   histories.delete(id);
+  undoing.delete(id);
   void core.call("close", { photo: id }).catch(() => {});
   if (selected === id) void select(id);         // shown again, without its photo
   return true;
@@ -695,6 +712,7 @@ $("undo").onclick = () => {
   if (!r || measurer.busy(r.id)) return;
   const e = history(r.id).undo();
   if (!e) return;
+  undoing.set(r.id, e);
   r.edits = e;
   remeasure(r.id, true);
   renderResult();
@@ -1333,16 +1351,24 @@ async function keptOutputs(id: string): Promise<KeptOutputs | null> {
 }
 
 async function coreOutputs(id: string): Promise<Outputs> {
-  try {
-    return await core.call("outputs", { photo: id });
-  } catch (err) {
-    if (!(err instanceof CoreError) || err.failure.kind !== "closed") throw err;
-  }
-  // The worker closed the photo (memory) or the page was reloaded: open and
-  // measure it again with the same options, which gives the same measurement.
-  await core.measure(id, options(id)!, source(id));
-  return core.call("outputs", { photo: id });
+  // Between measurements (Measurer.exclusive): the worker's last measurement of the photo is the page's.
+  return measurer.exclusive(async () => {
+    try {
+      return await core.call("outputs", { photo: id });
+    } catch (err) {
+      if (!(err instanceof CoreError) || err.failure.kind !== "closed") throw err;
+    }
+    // The worker closed the photo (memory) or the page was reloaded: open and
+    // measure it again with the same options, which gives the same measurement.
+    const o = options(id);
+    if (!o) throw new Error("its photo was deleted, and the curve's files with it");
+    await core.measure(id, o, source(id));
+    return core.call("outputs", { photo: id });
+  });
 }
+
+/** Thrown inside a task on a photo that was deleted meanwhile: the task ends without a word. */
+class PhotoGone extends Error {}
 
 $("copy").onclick = async () => {
   const doc = selected ? records.get(selected)?.doc : null;
@@ -1553,28 +1579,52 @@ function onState(m: Extract<Message, { type: "state" }>, p: Pairing): void {
   }
 }
 
-/** After a measurement: the photo's curve to each computer it goes to (send.ts), with one id on all. */
-async function syncCurve(r: PhotoRecord): Promise<void> {
+/** A photo's sync under way, and the measurement it sends: a second call for the same measurement
+ * (Send tapped as the measurement's own sync starts) joins it rather than take a second revision. */
+const syncing = new Map<string, { doc: MeasurementDocument | null; done: Promise<SyncResult> }>();
+
+/** What a sync did: queued the curve for at least one computer, had nothing to send (none paired, sent
+ * already, or measured again meanwhile, which sends its own), or failed (and said why). */
+type SyncResult = "sent" | "nothing" | "failed";
+
+/** After a measurement: the photo's curve to each computer it goes to (send.ts), with one id on all.
+ * One at a time for a photo: a later measurement's sync waits for the one under way. */
+function syncCurve(r: PhotoRecord): Promise<SyncResult> {
+  const now = syncing.get(r.id);
+  if (now && now.doc === (r.doc ?? null)) return now.done;
+  const done = (now ? now.done.catch((): SyncResult => "failed") : Promise.resolve<SyncResult>("nothing")).then(() => syncCurveNow(r));
+  const entry = { doc: r.doc ?? null, done };
+  syncing.set(r.id, entry);
+  void done.finally(() => {
+    if (syncing.get(r.id) === entry) syncing.delete(r.id);
+  });
+  return done;
+}
+
+async function syncCurveNow(r: PhotoRecord): Promise<SyncResult> {
   const doc = r.doc;
-  if (!computers.length || !doc?.ok) return;
+  if (!computers.length || !doc?.ok) return "nothing";
   const todo = computers.map((p) => ({ p, next: nextRevision(r, p.room) })).filter((t): t is { p: Pairing; next: CurveSync } => t.next !== null);
-  if (!todo.length) return;
+  if (!todo.length) return "nothing";
   const id = curveIdOf(r) ?? todo[0]!.next.id;
   try {
     const out = await outputsOf(r.id);
     // Measured again meanwhile (another tap): that measurement sends its own.
-    if (r.doc !== doc || !records.has(r.id)) return;
+    if (r.doc !== doc || !records.has(r.id)) return "nothing";
     const spec = specOf(r);
     const curve = curveFrom(doc, { chainName: chainLabel(r.chain), pitch_mm: spec.pitch_mm, half_width_mm: spec.half_width_mm, n_pins: r.pins },
       await pack(out.files));
-    if (!curve || r.doc !== doc) return;
+    if (!curve || r.doc !== doc) return "nothing";
     const going = todo.filter((t) => computers.includes(t.p));
+    if (!going.length) return "nothing";               // unpaired meanwhile
     for (const { p, next } of going) setSync(r, p.room, { ...next, id, remoteRev: syncOf(r, p.room)?.remoteRev ?? 0 });
     r.autoSend = true;
     persist(r);
     for (const { p, next } of going) await p.outbox.put({ ...curve, id, rev: next.rev });
+    return "sent";
   } catch (e) {
     toast(`Couldn't send: ${(e as Error).message}`);
+    return "failed";
   } finally {
     renderPairing();
     if (r.id === selected) renderResult();
@@ -1636,8 +1686,9 @@ $("send").onclick = $("x-send").onclick = async () => {
   if (!r?.doc?.ok || !computers.length) return;
   for (const id of ["send", "x-send"]) $<HTMLButtonElement>(id).disabled = true;
   r.autoSend = true;
-  await syncCurve(r);
-  toast("Sent to the computer. Changes you make to it here follow.");
+  // Said only when it went: a failure has said why (syncCurve), and nothing to send says nothing.
+  if ((await syncCurve(r)) === "sent") toast("Sent to the computer. Changes you make to it here follow.");
+  else renderResult();                                   // the keys as they now are
 };
 
 /** The setup card (setup.ts): while nothing has been measured, what the phone still needs. Debug mode only for now.
@@ -2154,7 +2205,7 @@ $<HTMLInputElement>("s-teach").onchange = async (e) => {
     return;
   }
   // The photo's size, upright: from the browser, or for a HEIC it cannot decode, from the engine.
-  let pixels = (await previews(file))?.pixels ?? null;
+  let pixels = await pixelsOf(file);            // the size alone: no 2560 px preview made only to be thrown away
   if (!pixels) {
     const id = `learn-${Date.now()}`;
     try {

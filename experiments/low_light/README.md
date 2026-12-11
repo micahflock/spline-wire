@@ -60,3 +60,33 @@ What is left is motion blur: at a quarter of a rim of smear the rims on light pa
 | dark | 5.9–6.0 | 6.1 / 6.7 | 30–138 |
 
 Brought to mid gray, the noise no longer depends on the table (the dark table reads as paper does). The limit is set between indoors and dim (`LIGHT.noise`, 2.6 to warn, 2.4 to keep warning). Wood grain reads as noise (4.2 at span 0.25 in daylight), and a variant using only the flattest blocks did no better: the meter may warn on a grained table in good light. The picture's level cannot tell a dark table from a dim room (a dark table in daylight reads 50, paper in the "dark" level 138), so it warns only under 30, nearly black. All of it is a model of a phone's sensor and denoising: the readings are shown in debug mode's diagnostics ("light …") to set the limits from a phone.
+
+## The owner's clip with the torch (2026-12-10)
+
+The owner, iPhone, Safari, build 83, the 14-pin chain on a dark wooden table at night, the torch on: the camera view went from 14 pins to 6–8 and back, every hold was broken ("holds broken pins-missing"), and no still was taken. The light meter read level 101, noise 1.3: not low light. (A first recording with Colors set to dark showed only look-alikes; the owner had the setting wrong.) A Camera app video of the same table, with the torch on (`IMG_5160.mov`, 1080×1920 HLG, tone-mapped to gray by ffmpeg, median gray 101–133 as Safari's frames), was replayed through `experiments/live_view/coach_clip.ts` (`--pins 14 --focal estimate`).
+
+**Look-alikes hid real rims.** `detectBlobs` keeps the first of two finds closer than 0.4 of the larger's diameter, as one ring found by its hole and again by its rim. Look-alikes 3–5 rims across (d 112–206 px against the rims' ~40, contrast 17–31: a dark patch of links and shadow ringed by lighter table) were found first and hid every rim within ~80 px: 1–8 pins at a time, the pins falling out together as the owner saw. A merged hole (the hole joined through a gap in the rim's line to the dark link beside it, a box twice the hole's) did the same to its own rim, and its offset centre was not ordered. Now two finds are one ring only if their sizes agree within `BLOBS.sameRing` (1.5×); a hole and a rim of one ring agree within ~15%.
+
+| the clip, 30 fps, per second 0–14 | before | after |
+|---|---|---|
+| whole frame (full resolution) orders all 14 | 1–29 frames | 28–30 |
+| tracked all 14, seconds 1–11 | 6–30 of 30 | 30 of 30 |
+| stills the coach would take (autoCapture off) | 5 | 8 |
+
+(Test: `blobs.test.ts`, on a tracked region of this clip, `overlay/test-data/lookalike-wood.png`: 12 of 14 rims before, 14 after.)
+
+**What the torch does to the holes.** In the clip's last 1.5 s the phone is straight over the chain: the torch, beside the lens, lights each hole's floor (the printed top of the black head below the rim) and its printed lines catch it, so the hole reads mid-gray and striped, nearly as bright as the rim. The dark mask breaks it into pieces and no candidate is a hole; the rim merges with the light table in the bright mask. Those pins are not found before or after (14–16 s: 0–18 of 30 frames tracked with all pins). It happens where the head's top faces the lens, near the middle of the picture, so it comes and goes as the phone moves. Not fixed: a rim found without its hole, at the pins the tracker expects, would be a new test; a matte or deeper hole floor would be a change to the link.
+
+**Where the glare starts, by angle (the coach's glare limit).** The torch shines back from a head whose top faces the lens, that is, from pins whose line of sight is near the table's normal: near the point straight below the phone. On the same clip, for 3,307 pins, the angle between each pin's line of sight and the table's normal (from the live tilt and the estimated focal length), against the hole's gray over the rim's and the share found:
+
+| angle from the normal | hole / rim | found |
+|---|---|---|
+| over 24° | 0.11–0.14 | 100% |
+| 18–22° | 0.19–0.27 | 100% |
+| 16–18° | 0.32 | 99% |
+| 14–16° | 0.34 | 95% |
+| 10–14° | 0.49–0.62 | 72–83% |
+
+And the frame's largest link residual (the live rectification, the pitch's misfit), by the frame's smallest angle: 0.080–0.093 mm at 18° and more, 0.099 mm at 15–18°, 0.111 mm (p90 0.881) at 12–15° (3 frames), 0.554 mm at 9–12°. So with the torch on the coach asks for every pin 16° off the normal before a hold (`COACH.glareDeg`, enter 16, keep 14), and says **Light glare: move the phone aside**, with an arrow the way that clears every pin soonest (`overlay/reading.ts` `glareOf`: the point below the phone in the picture is the centre less f·tan(tilt) along the tilt's way; 32 ways tried, the point stepped 0.02 f at a time). With the torch on there is no "straighter" nudge: straight over the chain is where the glare is. Tested on 15 projected tilted chains: the angle within 0.3° of the truth (`reading.test.ts`).
+
+Replayed with the glare check (`coach_clip.ts --pins 14 --focal estimate --torch`): the same 8 stills as without it (seconds 1–8), "Light glare" in 17 frames of second 15–16, where the phone is straight over the chain and pins are lost. A gap: at 14.0–14.5 s the angle fell from 19° to 14° during a hold, and once pins dropped the live tilt jumped (46°), so the glare was not seen for 14.5–14.9 s ("pins missing" instead). The tilt read from a chain with pins missing is the weak point.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { followChain } from "./trace";
 import type { CoachState } from "./types";
-import { ARROW_DETAIL, PROBLEM_WORDS, pinsText, sayFor } from "./words";
+import { ARROW_DETAIL, GLARE_ARROW_DETAIL, PROBLEM_WORDS, pinsText, sayFor } from "./words";
 
 const state = (s: Partial<CoachState>): CoachState =>
   ({ phase: "adjusting", problems: [], hold: 0, pinsFound: 11, pinsExpected: 13, straighter: false, arrow: null, ...s });
@@ -26,6 +26,12 @@ describe("what the camera view says", () => {
     expect(sayFor(state({ phase: "capture" }), ready).title).toBe("Taking the photo…");
     expect(sayFor(state({ problems: [] }), ready).title).toBe("Hold still…");      // a problem not shown yet
     expect(sayFor(state({}), { engineReady: false }).title).toMatch(/engine/);
+  });
+
+  it("says to move the phone aside for the torch's glare, pointing to the arrow when there is one", () => {
+    expect(sayFor(state({ problems: ["glare", "pins-missing"] }), ready)).toEqual(PROBLEM_WORDS.glare);
+    const arrow = { dir: [0, -1] as [number, number], tiltDeg: 16, glare: true };
+    expect(sayFor(state({ problems: ["glare"], arrow }), ready)).toEqual({ title: PROBLEM_WORDS.glare.title, detail: GLARE_ARROW_DETAIL });
   });
 
   it("points to the arrow when the phone is tilted and there is one", () => {
