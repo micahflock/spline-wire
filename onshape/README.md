@@ -6,10 +6,14 @@ sketch on that plane: one fitted spline through the points (`skFitSpline`), brok
 sharp corners (a line where a piece is two points). The points live in the feature, so editing it
 and pasting again replaces the curve. Design and open questions: [docs/cad-targets.md](../docs/cad-targets.md), Onshape.
 
-**Not yet run in Onshape.** Its parsing rules were checked against the Fusion add-in's
-(`fusion/splinewire/curvedata.py`) with a Python transliteration; the FeatureScript itself has not
-been compiled. To check in a real Onshape: that it compiles, the Points box's length limit and what
-it does with pasted line breaks, and that the pieces meet at corners.
+**Not yet run in Onshape.** Its parser is checked against the Fusion add-in's
+(`fusion/splinewire/curvedata.py`) by a Python transliteration, `tests/test_onshape_addon.py`: what
+Copy points copies reads the same with its line breaks kept, turned into spaces, or dropped (a
+browser may drop them on pasting into a one-line box, so the last number of a row runs into the first
+of the next; Copy points' four decimals are what tell them apart). The FeatureScript itself has not
+been compiled. To check in a real Onshape, in Chrome, Safari and Firefox: that it compiles, the
+Points box's length limit and what it does with pasted line breaks, and that the pieces meet at
+corners (no coincident constraint is added between them: they start on the same coordinates).
 
 ## Trying it (once, by hand)
 
