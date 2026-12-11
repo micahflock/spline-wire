@@ -126,6 +126,17 @@ describe(`cv.ts against cv2 ${golden.opencv}`, () => {
     }
   });
 
+  it("fitEllipse on 5 collinear or coincident points: a flat ellipse, not endless recursion (the audit's H10)", () => {
+    // cv2.fitEllipse: ((1.89, 1.90), (0.019, 5.58), 135.0) on the diagonal, ((1.62, 0.004), (0.003, 4.19), 90.0) on a row.
+    const diag = fitEllipse(Int32Array.from([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]));
+    expect([diag.cx, diag.cy, diag.width, diag.angle]).toEqual([2, 2, 0, 135]);
+    expect(diag.height).toBeCloseTo(4 * Math.SQRT2, 5);
+    const row = fitEllipse(Int32Array.from([0, 0, 1, 0, 2, 0, 3, 0, 4, 0]));
+    expect([row.cx, row.cy, row.width, row.height, row.angle]).toEqual([2, 0, 0, 4, 90]);
+    const dot = fitEllipseDirect(Int32Array.from([3, 3, 3, 3, 3, 3, 3, 3, 3, 3]));
+    expect([dot.cx, dot.cy, dot.width, dot.height]).toEqual([3, 3, 0, 0]);
+  });
+
   it("fitEllipseDirect on noisy ellipses", () => {
     for (const d of golden.direct) expectSameEllipse(fitEllipseDirect(f32(d.points)), d.ellipse);
   });
