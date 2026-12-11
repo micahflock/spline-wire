@@ -5,13 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Privacy · splinewire</title>
+<meta name="description" content="The photo never leaves your phone; only the curve travels, end-to-end encrypted, to the computer you paired. No accounts, no analytics.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="splinewire">
+<meta property="og:title" content="Privacy · splinewire">
+<meta property="og:description" content="The photo never leaves your phone; only the curve travels, end-to-end encrypted, to the computer you paired. No accounts, no analytics.">
+<meta property="og:url" content="https://splinewire.com/privacy/">
 <!-- Privacy (/privacy/): what the site and the relay see and keep. Every statement is checked against the
      code it describes (docs/web-build.md, Log 2026-12-06): the photo stays on the phone (src/phone/,
      src/relay/messages.ts Curve), the curve is sealed with AES-GCM from the pairing secret in the QR
      link's #fragment (src/relay/crypto.ts), the relay forwards and stores nothing (relay/rules.ts,
      relay/worker.ts), the pages keep their data in localStorage and IndexedDB, no third-party requests.
-     Change it when any of that changes. Loads none of the tool's code. Not linked from the tool's
-     pages outside debug mode until it is promoted. -->
+     Change it when any of that changes. Loads none of the tool's code. Linked from the desktop page's footer (src/desktop/main.ts,
+     renderSiteLinks), not inside Fusion. -->
 <link rel="stylesheet" href="../src/pages/pages.css">
 <script type="module" src="../src/pages/main.ts"></script>
 </head>

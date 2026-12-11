@@ -7,6 +7,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>splinewire</title>
+<meta name="description" content="Photograph the splinewire chain and measure the curve on your phone. The photo stays on the phone; only the curve goes to your computer.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="splinewire">
+<meta property="og:title" content="splinewire on the phone">
+<meta property="og:description" content="Photograph the splinewire chain and measure the curve on your phone. The photo stays on the phone; only the curve goes to your computer.">
+<meta property="og:url" content="https://splinewire.com/phone/">
 <!-- The phone page (web-build.md, step 2; layout and look from for UI review/phone/BRIEF.md): take a
      photo of the chain, measure it here with the core worker, fix it by touch, then copy, download or send the curve. -->
 <script type="module" src="../src/phone/main.ts"></script>
@@ -149,7 +155,7 @@
     <div class="grp">
       <h3>Focal length</h3>
       <div class="row"><span>Detected camera</span><span class="v cam-v" id="s-camera" role="status"></span></div>
-      <div class="row"><label for="s-focal">Focal length override, mm <small class="mono muted">(35 mm eq.)</small></label>
+      <div class="row"><label for="s-focal">Focal length for photos without one, mm <small class="mono muted">(35 mm eq.)</small></label>
         <input id="s-focal" class="num" inputmode="decimal" placeholder="none"></div>
       <p class="small" id="s-focal-status" role="status"></p>
       <div class="row"><span>Teach from a photo</span><label class="btn">Choose photo<input type="file" accept="image/*" id="s-teach" class="file"></label></div>
@@ -198,7 +204,7 @@
     <div class="grp tips">
       <h3>For a good photo</h3>
       <ul>
-        <li>Lay the chain flat on a plain surface, dots facing up.</li>
+        <li>Lay the chain flat on a plain surface, rims facing up.</li>
         <li>Get the whole chain in the frame and fill most of it.</li>
         <li>Shoot at 1× (no zoom), straight down. The camera takes the photo once the chain has been still for a moment.</li>
         <li>Avoid glare and hard shadows on the chain.</li>
@@ -247,7 +253,7 @@
       <span class="spacer"></span>
       <button type="button" class="btn plain danger" id="delete">Delete</button>
     </div>
-    <p class="hint" id="hint">Tap a pin to remove it, a dot to add one. Drag to move, pinch to zoom, double-tap to fit.</p>
+    <p class="hint" id="hint">Tap a pin to remove it, a rim to add one. Drag to move, pinch to zoom, double-tap to fit.</p>
     <div class="row"><label for="r-chain">Chain style</label><select id="r-chain"></select></div>
     <div class="row"><span>Pins in this photo</span>
       <div class="pins" id="r-pins" role="group" aria-label="Pins in this photo"><input type="number" inputmode="numeric" min="3" max="999"

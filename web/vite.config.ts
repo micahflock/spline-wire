@@ -34,7 +34,7 @@ export default defineConfig({
     target: "es2022",
     rollupOptions: {
       input: {
-        desktop: "index.html", phone: "phone/index.html", sw: "src/phone/sw.ts",
+        desktop: "index.html", phone: "phone/index.html",
         print: "print/index.html", buy: "buy/index.html", start: "start/index.html", privacy: "privacy/index.html",
         // The S2/S3 test page, for the owner to open on a phone at spikes/phone-capabilities/.
         capabilities: "spikes/phone-capabilities/index.html",
@@ -45,9 +45,6 @@ export default defineConfig({
         // The Fusion palette spike (spikes/fusion-palette/README.md), opened by fusion/SplineWirePaletteSpike/.
         fusion: "spikes/fusion-palette/index.html",
       },
-      // The service worker keeps a fixed name at the site's root: its scope is
-      // its own folder, and the pages register it by name.
-      output: { entryFileNames: (chunk) => (chunk.name === "sw" ? "sw.js" : "assets/[name]-[hash].js") },
     },
   },
   define: {

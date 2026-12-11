@@ -16,5 +16,5 @@ directory = "./dist"
 # /phone answers with a redirect to /phone/, so the pages' relative addresses
 # (Vite base "./") resolve; browsers keep the #… part (pairing, chain cards).
 html_handling = "auto-trailing-slash"
-# A missing file is a plain 404, not the desktop page.
-not_found_handling = "none"
+# A missing file is a 404 with the site's 404.html (public/404.html), not the desktop page.
+not_found_handling = "404-page"
