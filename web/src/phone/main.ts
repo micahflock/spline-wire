@@ -181,6 +181,8 @@ function setPhotoColours(r: PhotoRecord, c: Colours): void {
 async function findPhotoColours(r: PhotoRecord): Promise<void> {
   if (finding || r.photoDeleted) return;
   const before = { photo: photoColours(r), settings: { shade: settings.shade, channel: settings.channel } };
+  const nPins = options(r.id)?.chain.n_pins;
+  if (nPins === undefined) return;
   finding = { id: r.id, text: "Trying other colours…" };
   renderResult();
   let found;
@@ -188,7 +190,7 @@ async function findPhotoColours(r: PhotoRecord): Promise<void> {
     found = await findColours((c) => {
       const o = options(r.id)!;
       return core.measure(r.id, { ...o, chain: { ...o.chain, fiducial_shade: c.shade, gray_channel: c.channel } }, source(r.id));
-    }, before.photo, (i, n) => {
+    }, before.photo, nPins, (i, n) => {
       finding = { id: r.id, text: `Trying other colours: ${i + 1} of ${n}…` };
       renderResult();
     });
@@ -207,7 +209,7 @@ async function findPhotoColours(r: PhotoRecord): Promise<void> {
   setPhotoColours(r, found.colours);
   setSettings({ ...settings, shade: found.colours.shade, channel: found.colours.channel });
   const res = found.doc.result!;
-  const all = whole(found.doc) ? "" : ` (${res.pins} pins, ${res.missing_pins} missing)`;
+  const all = whole(found.doc, nPins) ? "" : ` (${res.pins} pins, ${res.missing_pins} missing)`;
   toast(`Found: ${coloursText(found.colours)}${all}. Used for this photo and new photos.`, 10000, {
     label: "Undo", run: () => {
       setPhotoColours(r, before.photo);

@@ -303,7 +303,7 @@ export class Draft {
         const o = this.options();
         return this.engine.core.measure(this.id, { ...o, chain: { ...o.chain, fiducial_shade: c.shade, gray_channel: c.channel } },
           { name: this.name, bytes: () => this.file.arrayBuffer() });
-      }, before, (i, n) => {
+      }, before, this.options().chain.n_pins, (i, n) => {
         this.finding = `Trying other colours: ${i + 1} of ${n}…`;
         this.render();
       });

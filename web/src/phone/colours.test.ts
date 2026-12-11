@@ -43,14 +43,23 @@ describe("colours from a photo", () => {
     const found = await findColours(async (c) => {
       tried.push(`${c.shade}/${c.channel}`);
       return doc(c.shade === "dark" && c.channel === "b");
-    }, current);
+    }, current, 13);
     expect(found?.colours).toEqual({ shade: "dark", channel: "b" });
     expect(tried).toEqual(["dark/luma", "light/b", "dark/b"]);
     expect(TRIALS).toHaveLength(8);
   });
   it("else keeps the reading that found most pins, else none", async () => {
-    const most = await findColours(async (c) => (c.channel === "g" ? doc(true, 12, 1) : c.channel === "r" ? doc(true, 10, 3) : doc(false)), current);
+    const most = await findColours(async (c) => (c.channel === "g" ? doc(true, 12, 1) : c.channel === "r" ? doc(true, 10, 3) : doc(false)), current, 13);
     expect(most?.colours.channel).toBe("g");
-    expect(await findColours(async () => doc(false), current)).toBeNull();
+    expect(await findColours(async () => doc(false), current, 13)).toBeNull();
+  });
+  it("does not stop at a gap-free part of the chain: 6 of 13 pins is not the whole chain (the audit's item 1)", async () => {
+    const tried: string[] = [];
+    const found = await findColours(async (c) => {
+      tried.push(`${c.shade}/${c.channel}`);
+      return c.channel === "luma" ? doc(true, 6, 0) : c.channel === "b" && c.shade === "light" ? doc(true, 13, 0) : doc(false);
+    }, current, 13);
+    expect(found?.colours).toEqual({ shade: "light", channel: "b" });
+    expect(tried).toEqual(["dark/luma", "light/b"]);
   });
 });
