@@ -1292,6 +1292,7 @@ async function remove(): Promise<void> {
     "Delete");
   if (!sure) return;
   const at = ids().indexOf(c.id);
+  const was = title(c);                        // before remove: it takes the person's name for the curve with it
   inbox.remove(c.id);
   marks.keepOnly(ids());
   selection.keepIn(ids(), at);
@@ -1300,7 +1301,7 @@ async function remove(): Promise<void> {
   renderMain();
   const next = selection.id && $("list").querySelector<HTMLElement>(`[data-id="${CSS.escape(selection.id)}"]`);
   (next || $("main")).focus();
-  toast(`Deleted ${title(c)}`);
+  toast(`Deleted ${was}`);
 }
 
 async function unpair(): Promise<void> {
@@ -1318,6 +1319,8 @@ async function unpair(): Promise<void> {
 
 function confirmBox(title: string, body: string, yes: string): Promise<boolean> {
   const d = $<HTMLDialogElement>("confirm");
+  // One question at a time (showModal throws on an open dialog): a second, asked meanwhile, is declined.
+  if (d.open) return Promise.resolve(false);
   $("confirm-title").textContent = title;
   $("confirm-body").textContent = body;
   $("confirm-yes").textContent = yes;

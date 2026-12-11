@@ -154,6 +154,11 @@ export class Draft {
   private failure: Failure | null = null;
   private engineError: string | null = null;
   private editing = false;
+  /** The chain and pin count are set (from the settings once the presets are in, or by the person): a
+   * later start of the engine (after it was lost) or a person's choice made while it loaded is kept. */
+  private chainSet = false;
+  /** An Undo being measured: the edits it took off the history, put back if the core refuses them. */
+  private undoing: Edits | null = null;
   private pending: Pt | null = null;
   private adding = false;
   private closed = false;
@@ -227,10 +232,13 @@ export class Draft {
     try {
       await this.engine.load();
       this.chains = await this.engine.chains;
-      const { chain, cal } = newPhotoChain(this.settings, this.chains);
-      this.chain = chain;
-      this.cal = cal ?? null;
-      this.pins = this.settings.pins ?? defaultPins(this.settings, this.chains);
+      if (!this.chainSet) {
+        const { chain, cal } = newPhotoChain(this.settings, this.chains);
+        this.chain = chain;
+        this.cal = cal ?? null;
+        this.pins = this.settings.pins ?? defaultPins(this.settings, this.chains);
+        this.chainSet = true;
+      }
       if (this.closed) return;
       this.measurer.coreReady();
     } catch (e) {
@@ -261,6 +269,9 @@ export class Draft {
         if (this.editing) {
           this.history.rollback();
           this.edits = this.doc?.view?.edits ?? NO_EDITS;
+        } else if (this.undoing) {
+          this.history.restore(this.undoing);            // the Undo failed: it can be tried again
+          this.edits = this.doc?.view?.edits ?? NO_EDITS;
         }
         if (u.failure.type === "WorkerError") {
           this.engine.lost();
@@ -269,6 +280,7 @@ export class Draft {
         }
       }
       this.editing = false;
+      this.undoing = null;
       this.pending = null;
     }
     this.render();
@@ -441,6 +453,7 @@ export class Draft {
         if (this.measurer.busy(this.id)) return;
         const e = this.history.undo();
         if (!e) return;
+        this.undoing = e;
         this.edits = e;
         this.remeasure();
       } else if (act === "reset") {
@@ -479,6 +492,7 @@ export class Draft {
         this.saveSettings({ chain: this.chain, cal: null, pins: null });
       }
       this.pins = this.settings.pins ?? this.chains[this.chain]?.n_pins ?? this.pins;    // a new chain brings its own pin count
+      this.chainSet = true;
       this.remeasure();
     });
     this.q<HTMLSelectElement>("[data-field=colours]").addEventListener("change", (ev) => {
@@ -515,6 +529,7 @@ export class Draft {
       return;
     }
     this.pins = v;
+    this.chainSet = true;
     this.saveSettings({ pins: v });
     this.remeasure();
   }

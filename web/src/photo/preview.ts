@@ -32,6 +32,19 @@ export function thumbSizeOf(pixels: Size): Size {
   return { width: Math.round(pixels.width * t), height: Math.round(pixels.height * t) };
 }
 
+/** The photo's size, upright as the core reads it, without making its previews; null if this browser
+ * cannot decode it (HEIC outside Safari). */
+export async function pixelsOf(file: Blob): Promise<Size | null> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const size = { width: bmp.width, height: bmp.height };
+    bmp.close();
+    return size;
+  } catch {
+    return null;
+  }
+}
+
 /** null if this browser cannot decode the file (HEIC outside Safari): the core
  * still reads it, and makes the same previews for it (CoreClient.onPreviews). */
 export async function previews(file: Blob, opts: { thumb?: boolean } = {}): Promise<Previews | null> {

@@ -16,7 +16,7 @@ import type { ChainSpec, Edits, MeasureOptions, MeasurementDocument, OutputKind,
 import { LiveAnalyser } from "../pipeline/live-client";
 import { EditHistory, editsAfterTap } from "../editor/edits";
 import type { Pt } from "../editor/viewport";
-import { greyCopy, previews } from "../photo/preview";
+import { greyCopy, pixelsOf, previews } from "../photo/preview";
 import { PhotoEditor } from "../photo/view";
 import { pageRelaySetting, relayAddress } from "../relay/config";
 import { deriveKeys } from "../relay/crypto";
@@ -105,6 +105,8 @@ const memBlobs = new Map<string, Blob>();
 const histories = new Map<string, EditHistory>();
 /** Photos whose measurement under way carries an edit just committed to the history. */
 const editing = new Set<string>();
+/** Undos being measured: the edits each took off its photo's history, put back if the core refuses them. */
+const undoing = new Map<string, Edits>();
 
 function focalKey(): string {
   return JSON.stringify([savedFocal(settings)?.focal35 ?? null, settings.focalOverride35]);
@@ -277,10 +279,14 @@ function onUpdate(r: PhotoRecord, u: Update): void {
       if (editing.has(r.id)) {
         histories.get(r.id)?.rollback();
         r.edits = r.doc?.view?.edits ?? NO_EDITS;
+      } else if (undoing.has(r.id)) {
+        histories.get(r.id)?.restore(undoing.get(r.id)!);   // the Undo failed: it can be tried again
+        r.edits = r.doc?.view?.edits ?? NO_EDITS;
       }
       if (u.failure.type === "WorkerError") engineLost();
     }
     editing.delete(r.id);
+    undoing.delete(r.id);
     if (r.id === selected) pending = null;
     persist(r);
     if (u.doc?.ok) {
@@ -294,6 +300,8 @@ function onUpdate(r: PhotoRecord, u: Update): void {
 }
 
 async function addFiles(files: File[], via: PhotoRecord["via"], still: Still | null = null): Promise<void> {
+  // A photo taken before the presets are in would lose a calibrated chain (newPhotoChain needs them).
+  await chainsLoaded?.catch(() => {});
   for (const [i, file] of files.entries()) {
     const id = newPhotoId(Date.now() + i);
     const [made, exif] = await Promise.all([previews(file, { thumb: true }), exifOfFile(file)]);
@@ -490,6 +498,7 @@ function drop(id: string): void {
   order = order.filter((x) => x !== id);
   measurer.forget(id);
   histories.delete(id);
+  undoing.delete(id);
   for (const k of ["original", "preview", "thumb", "outputs"]) memBlobs.delete(`${id}:${k}`);
   if (selected === id) void select(order[0] ?? null);
   renderList();
@@ -518,6 +527,7 @@ async function deletePhotoFiles(id: string): Promise<boolean> {
   }
   for (const k of PHOTO_FILES) memBlobs.delete(`${id}:${k}`);
   histories.delete(id);
+  undoing.delete(id);
   void core.call("close", { photo: id }).catch(() => {});
   if (selected === id) void select(id);         // shown again, without its photo
   return true;
@@ -702,6 +712,7 @@ $("undo").onclick = () => {
   if (!r || measurer.busy(r.id)) return;
   const e = history(r.id).undo();
   if (!e) return;
+  undoing.set(r.id, e);
   r.edits = e;
   remeasure(r.id, true);
   renderResult();
@@ -2194,7 +2205,7 @@ $<HTMLInputElement>("s-teach").onchange = async (e) => {
     return;
   }
   // The photo's size, upright: from the browser, or for a HEIC it cannot decode, from the engine.
-  let pixels = (await previews(file))?.pixels ?? null;
+  let pixels = await pixelsOf(file);            // the size alone: no 2560 px preview made only to be thrown away
   if (!pixels) {
     const id = `learn-${Date.now()}`;
     try {
