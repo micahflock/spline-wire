@@ -200,3 +200,25 @@ def test_fit_circle_refuses_points_on_a_line():
     c, r = fit_circle(np.array([[3 + 50 * math.cos(0.15 * i), -2 + 50 * math.sin(0.15 * i)] for i in range(9)]))
     assert r == pytest.approx(50, abs=1e-9) and c == pytest.approx([3, -2], abs=1e-9)
 
+
+
+def test_score_report_reads_with_the_channel_given_and_names_a_missing_field(tmp_path, capsys, monkeypatch):
+    """The audit's item 6: --report ignored --channel, and a report missing a
+    field was blamed on args.chain (an AttributeError for chain-link)."""
+    import splinewire.scoring as scoring
+    seen = []
+
+    def fake(data, name, target, spec, **kw):
+        seen.append(spec)
+        raise ValueError("stop here")
+
+    monkeypatch.setattr(scoring, "score_photo", fake)
+    (tmp_path / "p.jpg").write_bytes(b"x")
+    test = {"id": "t1", "photo": "p.jpg", "target": "convex-r40", "pins": 13, "shade": "dark"}
+    (tmp_path / "r.json").write_text(json.dumps({"schema": REPORT_SCHEMA, "tests": [test]}))
+    assert main(["score", "--report", str(tmp_path / "r.json"), "--channel", "b"]) == 1
+    assert seen and seen[0].gray_channel == "b" and seen[0].fiducial_shade == "dark"
+    del test["pins"]
+    (tmp_path / "r.json").write_text(json.dumps({"schema": REPORT_SCHEMA, "tests": [test]}))
+    assert main(["score", "--report", str(tmp_path / "r.json")]) == 1
+    assert "r.json: a test with no pins" in capsys.readouterr().err

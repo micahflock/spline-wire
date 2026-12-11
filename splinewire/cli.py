@@ -164,8 +164,6 @@ def main(argv: list[str] | None = None) -> int:
         if getattr(args, "channel", None):
             spec = replace(spec, gray_channel=args.channel)
         return commands[args.command](args, spec)
-    except KeyError as err:
-        print(f"error: {args.chain} has no {err.args[0]}", file=sys.stderr)
     except (ValueError, OSError) as err:
         print(f"error: {err}", file=sys.stderr)
     return 1
@@ -174,10 +172,10 @@ def main(argv: list[str] | None = None) -> int:
 def _chain_spec(args) -> ChainSpec:
     """The chain from --chain, or for measure from --chain-link (its preset with the card's numbers)."""
     if args.command != "measure":
-        return load_chain_spec(args.chain)
+        return _load_chain(args.chain)
     if args.chain_link is None:
         args.chain = args.chain or DEFAULT_CHAIN
-        return load_chain_spec(args.chain)
+        return _load_chain(args.chain)
     if args.chain is not None:
         raise ValueError("give --chain or --chain-link, not both: a chain card's link names its chain")
     from splinewire.chainlink import apply_link, parse_link, preset_specs
@@ -186,6 +184,14 @@ def _chain_spec(args) -> ChainSpec:
     args.chain = chain_presets()[link.base]
     args.link = link
     return apply_link(presets[link.base], link)
+
+
+def _load_chain(path) -> ChainSpec:
+    """load_chain_spec, a chain file without one of its numbers a ValueError naming them both."""
+    try:
+        return load_chain_spec(path)
+    except KeyError as err:
+        raise ValueError(f"{path} has no {err.args[0]}") from None
 
 
 def _presets() -> dict:
@@ -376,15 +382,21 @@ def _score(args, spec: ChainSpec) -> int:
             raise ValueError(f"{args.report.name} is not a test page report ({REPORT_SCHEMA})")
         folder = args.photo_dir or args.report.parent
         presets = chain_presets()
-        for t in doc["tests"]:
+        for t in doc.get("tests", []):
             if t.get("target") in (None, "object"):
                 continue
-            s = load_chain_spec(presets[t.get("chain") or "snap"])
-            s = replace(s, n_pins=int(t["pins"]), fiducial_shade=t.get("shade") or s.fiducial_shade)
-            if t.get("pitch_mm") and t["target"] not in PLAQUE_POSES:
-                s = replace(s, pitch_mm=float(t["pitch_mm"]))
-            jobs.append((t["id"], folder / t["photo"], t["target"], s, t.get("saved_focal_35mm"),
-                         t.get("focal_override_35mm")))
+            try:
+                s = _load_chain(presets[t.get("chain") or "snap"])
+                # --dark-fiducials and --channel as for photos, over the report's own colours.
+                shade = "dark" if args.dark_fiducials else t.get("shade") or s.fiducial_shade
+                s = replace(s, n_pins=int(t["pins"]), fiducial_shade=shade,
+                            gray_channel=args.channel or t.get("channel") or s.gray_channel)
+                if t.get("pitch_mm") and t["target"] not in PLAQUE_POSES:
+                    s = replace(s, pitch_mm=float(t["pitch_mm"]))
+                jobs.append((t["id"], folder / t["photo"], t["target"], s, t.get("saved_focal_35mm"),
+                             t.get("focal_override_35mm")))
+            except KeyError as err:
+                raise ValueError(f"{args.report.name}: a test with no {err.args[0]} (or no chain of that name)") from None
     else:
         if not args.photos or not args.target:
             raise ValueError("give photos and --target, or --report")
