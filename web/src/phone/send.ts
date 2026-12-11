@@ -12,7 +12,7 @@
 // curve's star and name in step, and a curve deleted on one goes on the other.
 //
 // A phone may be paired with two computers (the website and the Fusion palette,
-// for UI review/FLOW.md; debug mode for now). A photo's curve keeps one id on
+// for UI review/FLOW.md). A photo's curve keeps one id on
 // both, so a star, a name or a deletion means the same curve everywhere; each
 // pairing keeps its own revisions and what its computer holds (`syncs`).
 

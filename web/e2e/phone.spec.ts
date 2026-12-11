@@ -570,7 +570,7 @@ test("dark rims on light links are found once the photo's Colors says so; Settin
   // The photo's own Colors, in its expanded view, does.
   await expand();
   await expect(page.locator("#r-shade")).toHaveValue("light");
-  await expect(page.locator("#r-channel-row")).toBeHidden();             // outside debug mode, no Channel
+  await expect(page.locator("#r-channel-row")).toBeVisible();            // Channel, an ordinary setting (D34)
   await page.locator("#r-shade").selectOption("dark");
   await expect(item).toHaveAttribute("data-status", "done", { timeout: 120_000 });
   await expect(page.locator("#numbers")).toContainText("13 / 13");
@@ -584,10 +584,8 @@ test("dark rims on light links are found once the photo's Colors says so; Settin
   await expect(tile(photoId)).toHaveAttribute("data-status", "done");
 });
 
-test("orange rims on off-white links: not found in gray, found and measured through blue (debug mode)", async () => {
-  await expect(page.locator("#s-channel-row")).toBeHidden();             // outside debug mode, no Channel
-  await page.goto("phone/?debug");
-  await expect(page.locator("#s-channel-row")).toBeVisible();
+test("orange rims on off-white links: not found in gray, found and measured through blue", async () => {
+  await expect(page.locator("#s-channel-row")).toBeVisible();            // an ordinary setting (D34)
   await expect(page.locator("#s-channel")).toHaveValue("luma");
   const before = await page.locator("#photos .tile").first().getAttribute("data-id");
   await page.setInputFiles("#choose", orangeRims);
@@ -615,20 +613,15 @@ test("orange rims on off-white links: not found in gray, found and measured thro
   await expect(page.locator("#r-channel")).toHaveValue("luma");
   await collapse();
   await expect(tile(photoId)).toHaveAttribute("data-status", "done");
-  // A channel left on outside debug mode applies, and is named; a photo read through one shows its Channel.
-  await page.goto("phone/?debug=0");
-  await expect(page.locator("#s-channel-row")).toBeHidden();
-  await expect(page.locator("#debug-note")).toHaveText(
-    "Debug settings still on: blue channel. Open the page with ?debug to change them.");
+  // A channel left on is not a debug leftover; a photo read through one shows its Channel.
+  await page.reload();
+  await expect(page.locator("#debug-note")).toBeHidden();
+  await expect(page.locator("#s-channel")).toHaveValue("b");
   await tile(orangeId).tap();
   await expand();
-  await expect(page.locator("#r-channel-row")).toBeVisible();
   await expect(page.locator("#r-channel")).toHaveValue("b");
   await collapse();
-  await page.goto("phone/?debug");
   await page.locator("#s-channel").selectOption("luma");
-  await page.goto("phone/?debug=0");
-  await expect(page.locator("#debug-note")).toBeHidden();
   await expect(tile(orangeId)).toHaveAttribute("data-status", "done");    // measured with its own channel, kept
 });
 
@@ -991,7 +984,7 @@ test.describe("paired with a computer", () => {
     }
   });
 
-  test("debug mode: a phone paired with the website and the Fusion palette sends to both, one curve id, deletions on both", async ({ browser }) => {
+  test("a phone paired with the website and the Fusion palette sends to both, one curve id, deletions on both", async ({ browser }) => {
     const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
     const siteCtx = await browser.newContext(), paletteCtx = await browser.newContext(), phoneCtx = await browser.newContext({ ...PHONE });
     try {
@@ -1001,10 +994,10 @@ test.describe("paired with a computer", () => {
       const code = async (d: Page) => new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
       const [siteCode, paletteCode] = [await code(site), await code(palette)];
       const p = await phoneCtx.newPage();
-      await p.goto(`phone/?debug&${relay}${siteCode}`);
+      await p.goto(`phone/?${relay}${siteCode}`);
       await expect(p.locator("#link-text")).toHaveText(/^Linked/);
       await p.goto("about:blank");
-      await p.goto(`phone/?${relay}${paletteCode}`);                     // debug mode is remembered: it joins
+      await p.goto(`phone/?${relay}${paletteCode}`);                     // it joins the website's pairing
       await expect(p.locator("#link-who")).toContainText("Fusion");
       await expect(p.locator("#link-who")).toContainText(" + ");
       await expect(p.locator("#link-text")).toHaveText(/linked · Fusion linked$/);
@@ -1033,11 +1026,6 @@ test.describe("paired with a computer", () => {
       await expect(p.locator("#link-text")).toHaveText(/^Linked/);
       const stored = await p.evaluate(() => JSON.parse(localStorage.getItem("splinewire-phone:pairings") ?? "[]") as { secret: string }[]);
       expect(stored.map((e) => `#pair=${e.secret}`)).toEqual([siteCode]);
-      // Outside debug mode a new code replaces the pairing, as it always has.
-      await p.goto("about:blank");
-      await p.goto(`phone/?debug=0&${relay}${paletteCode}`);
-      await expect(p.locator("#link-who")).toHaveText("Fusion");
-      expect(await p.evaluate(() => (JSON.parse(localStorage.getItem("splinewire-phone:pairings") ?? "[]") as unknown[]).length)).toBe(1);
     } finally {
       await siteCtx.close();
       await paletteCtx.close();
@@ -1045,7 +1033,7 @@ test.describe("paired with a computer", () => {
     }
   });
 
-  test("debug mode: the computer's coach ticks what the phone says, and the first curve offers the add-in", async ({ browser }) => {
+  test("the computer's coach ticks what the phone says, and the first curve offers the add-in", async ({ browser }) => {
     // A computer and a phone of their own: a new pairing, apart from the tests above.
     const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
     const phoneCtx = await browser.newContext({ ...PHONE });
@@ -1053,7 +1041,7 @@ test.describe("paired with a computer", () => {
       const d = await deskCtx.newPage();
       d.on("pageerror", (e) => log(`[desktop error] ${e.message}`));
       const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
-      await d.goto(`./?debug&${relay}`);
+      await d.goto(`./?${relay}`);
       const secret = new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
       await expect(d.locator("#main .coach")).toHaveCount(0);            // not before a phone has paired
       const p = await phoneCtx.newPage();
@@ -1098,11 +1086,6 @@ test.describe("paired with a computer", () => {
       await expect(panel).toHaveCount(0);
       await expect(d.locator(".out > details.addin")).toHaveCount(1);
       await d.reload();
-      await expect(d.locator("#list button.tile[data-id]")).toHaveCount(1);
-      await expect(d.locator(".into-cad")).toHaveCount(0);
-      // Without debug mode: the page as before.
-      await d.evaluate(() => localStorage.removeItem("splinewire-desktop:into-cad-done"));
-      await d.goto(`./?${relay}`);
       await expect(d.locator("#list button.tile[data-id]")).toHaveCount(1);
       await expect(d.locator(".into-cad")).toHaveCount(0);
     } finally {
@@ -1240,13 +1223,11 @@ test("photos shown grey while the live camera is (the default), in colour when i
   await ctx.close();
 });
 
-test("debug mode: before the first photo the setup card says what is missing; a chain card ticks the chain; a photo ends it", async ({ browser }) => {
+test("before the first photo the setup card says what is missing; a chain card ticks the chain; a photo ends it", async ({ browser }) => {
   const ctx = await browser.newContext({ ...PHONE });
   const p = await ctx.newPage();
   await p.goto("phone/");
   await expect(p.locator("#s-chain option").first()).toBeAttached();     // the presets are in
-  await expect(p.locator("#setup")).toBeHidden();                         // debug mode only, until promoted
-  await p.goto("phone/?debug");
   const setup = p.locator("#setup");
   const chain = setup.locator('[data-row="chain"]'), computer = setup.locator('[data-row="computer"]');
   await expect(setup).toBeVisible();

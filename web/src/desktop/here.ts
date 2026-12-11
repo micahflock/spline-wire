@@ -24,7 +24,7 @@ import type { Pt } from "../editor/viewport";
 import { curveFrom } from "../phone/curve";
 import { Measurer, type Update } from "../phone/measurer";
 import type { Status } from "../phone/photos";
-import { CHANNEL_TEXT, GRAY_CHANNELS, SHADE_TEXT, chainLabel, chainSpec, debugFromQuery, defaultPins, loadSettings,
+import { CHANNEL_TEXT, GRAY_CHANNELS, SHADE_TEXT, chainLabel, chainSpec, defaultPins, loadSettings,
   newPhotoChain, parseFocal, parsePins, saveSettings, useChain, type GrayChannel, type Settings, type Shade } from "../phone/settings";
 import { calLabel, findChain, photoCalibration, type PhotoCalibration } from "../phone/calibration";
 import { ENGINE_STAGE, errorAdvice, errorTitle, failureText, numbers, readNote, readWarning } from "../phone/wording";
@@ -146,8 +146,6 @@ export class Draft {
   private cal: PhotoCalibration | null = null;
   /** The colour channel this photo is read with (ChainSpec gray_channel), kept with it as its chain style is. */
   private channel: GrayChannel;
-  /** The Channel choice is for testing coloured rims: shown with ?debug in the page's address. */
-  private readonly debug = debugFromQuery(location.search) === true;
   private pins: number;
   private side: Side;
   private edits: Edits = NO_EDITS;
@@ -527,8 +525,6 @@ export class Draft {
     }
     chainSel.value = this.cal ? `cal:${this.cal.key}` : this.chain;
     this.q<HTMLSelectElement>("[data-field=shade]").value = this.settings.shade;
-    // With ?debug, or while another channel than gray is in use (so the page never hides one that applies).
-    this.q("[data-out=channel]").hidden = !this.debug && this.channel === "luma";
     this.q<HTMLSelectElement>("[data-field=channel]").value = this.channel;
     const pinsInput = this.q<HTMLInputElement>("[data-field=pins]");
     if (document.activeElement !== pinsInput) pinsInput.value = String(this.pins);
@@ -582,7 +578,7 @@ function layout(name: string): string {
       <label class="field"><span>Chain style</span><select data-field="chain"></select></label>
       <label class="field"><span>Colors</span><select data-field="shade">
         <option value="light">${SHADE_TEXT.light}</option><option value="dark">${SHADE_TEXT.dark}</option></select></label>
-      <label class="field" data-out="channel" hidden><span>Channel</span><select data-field="channel">
+      <label class="field" data-out="channel"><span>Channel</span><select data-field="channel">
         ${GRAY_CHANNELS.map((c) => `<option value="${c}">${CHANNEL_TEXT[c]}</option>`).join("")}</select></label>
       <div class="field"><span>Pins in the chain</span>
         <span class="stepper"><input type="number" data-field="pins" min="3" max="999" aria-label="Pins in the chain"><button

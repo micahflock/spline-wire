@@ -4,9 +4,7 @@
 // pairing, and a new code replaced it. Now it can hold two, at most one of each kind: the
 // splinewire website and the Fusion add-in's palette. They are two browsers with two secrets, so
 // two rooms on the relay; each pairing has its own link and outbox (main.ts), and a photo's curve
-// goes to both with one id (send.ts). Two pairings are for debug mode until the owner promotes
-// them: outside it, a new code replaces the pairing as before, its queued curves going on to the
-// new computer.
+// goes to both with one id (send.ts). On the ordinary pages since 2026-12-11 (D34).
 //
 // The kind is learned from the computer's hello (the palette says "Fusion"); a pairing of a kind
 // the phone already has replaces that one. The first pairing is mirrored in the one-pairing keys
@@ -62,12 +60,10 @@ export interface Change {
   dropped: PairingEntry[];
 }
 
-/** A computer's code scanned. `keepOthers` (debug mode): it joins the pairings, the oldest going past
- * MAX_PAIRINGS; otherwise it replaces them, and takes over the first one's outbox, so curves queued
- * for the old computer go to the new one, as they always have. A code already held changes nothing. */
-export function addPairing(list: readonly PairingEntry[], secret: string, keepOthers: boolean): Change {
+/** A computer's code scanned: it joins the pairings, the oldest going past MAX_PAIRINGS (its hello then
+ * drops another of its kind, learnComputer). A code already held changes nothing. */
+export function addPairing(list: readonly PairingEntry[], secret: string): Change {
   if (list.some((p) => p.secret === secret)) return { list: [...list], dropped: [] };
-  if (!keepOthers) return { list: [{ secret, outbox: list[0]?.outbox ?? FIRST_OUTBOX }], dropped: [...list] };
   const next = [...list, { secret, outbox: freeOutbox(list) }];
   return { list: next.slice(-MAX_PAIRINGS), dropped: next.slice(0, -MAX_PAIRINGS) };
 }

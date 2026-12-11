@@ -5,9 +5,8 @@ const base = { cal: null, presetPitch: 13, computer: null };
 
 describe("setup card", () => {
   it("shows only in debug mode, and only before the first photo", () => {
-    expect(showSetup(true, 0)).toBe(true);
-    expect(showSetup(true, 1)).toBe(false);
-    expect(showSetup(false, 0)).toBe(false);
+    expect(showSetup(0)).toBe(true);
+    expect(showSetup(1)).toBe(false);
   });
 
   it("asks for the chain's card or pitch while the design's numbers are in use", () => {

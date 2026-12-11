@@ -112,6 +112,7 @@ function otherProgramsHelp(): string {
     <li><b>AutoCAD:</b> open the DXF, or <b>INSERT</b> it as a block. <b>NX:</b> <b>File</b> → <b>Import</b> → <b>AutoCAD DXF/DWG</b>.
       <b>Creo:</b> in a sketch, <b>Get Data</b> → <b>File System</b>, scale 1. The DXF is in mm and says so.</li>
   </ul>
+  <p><a href="start/#other">More on each</a></p>
 </details>`;
 }
 /** Whether the other programs' section is open. */
@@ -158,8 +159,8 @@ let linkStatus: LinkStatus = { state: "off", peers: 0 };
 let retryAt = 0;
 /** The phone in the room now, from its hello. */
 let phoneHere: PhoneSeen | null = null;
-/** The coach and the Into CAD panel at the first curve (coach.ts; for UI review/FLOW.md): debug mode only for now, never in Fusion. */
-const COACH = !FUSION && debugFromQuery(location.search) === true;
+/** The coach and the Into CAD panel at the first curve (coach.ts; for UI review/FLOW.md): never in Fusion. */
+const COACH = !FUSION;
 /** What the phone has said this visit, for the coach: whether it said its chain, and its camera open now. */
 let phoneSaidChain = false;
 let phoneCamera = false;
@@ -250,10 +251,9 @@ async function phoneChainArrived(link: string | null): Promise<void> {
   }
 }
 
-/** Debug mode only for now: the footer's links to /start/, /print/, /buy/ and /privacy/, never in the Fusion
- * palette (a tool panel). */
+/** The footer's links to /start/, /print/, /buy/ and /privacy/, never in the Fusion palette (a tool panel). */
 function renderSiteLinks(): void {
-  const show = !FUSION && debugFromQuery(location.search) === true;
+  const show = !FUSION;
   for (const id of ["foot-start", "foot-print", "foot-buy", "foot-privacy"]) $(id).hidden = !show;
 }
 
@@ -880,7 +880,7 @@ function welcomeHtml(): string {
       <ol><li>Scan this code with the phone's Camera app and open the page.</li>
         <li>Open a sketch here, and photograph the chain on the phone.</li>
         <li>The curve goes into the sketch as one undo step.</li></ol>
-      <p class="then">Done once per phone. A phone pairs with one place at a time: pairing it here unpairs it from the splinewire website on your computer.</p>
+      <p class="then">Done once per phone. The phone stays paired with the splinewire website too, if it is: each curve goes to both.</p>
       <div class="url" data-pair-link>${esc(link)}</div>
     </div>
   </section>`;

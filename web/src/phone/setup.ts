@@ -2,7 +2,7 @@
 // empty, a card in place of the working curve says what the phone still needs before a first
 // curve. Two rows, each either done or saying how: the chain (a card's link or a typed pitch,
 // else the design's numbers) and the computer (paired or not; optional, since the phone
-// measures, copies and shares alone). Debug mode only until the owner promotes it (D31).
+// measures, copies and shares alone). On the ordinary pages since 2026-12-11 (D34).
 //
 // Pure: the page passes in what it knows and draws the rows (main.ts, renderSetup).
 
@@ -30,9 +30,9 @@ export interface SetupRow {
   action?: { id: "type-pitch"; label: string };
 }
 
-/** The card is shown while nothing has been measured yet, in debug mode only for now. */
-export function showSetup(debug: boolean, photos: number): boolean {
-  return debug && photos === 0;
+/** The card is shown while nothing has been measured yet. */
+export function showSetup(photos: number): boolean {
+  return photos === 0;
 }
 
 export function setupRows(i: SetupInput): SetupRow[] {
