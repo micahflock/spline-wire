@@ -40,9 +40,11 @@ export class Outbox {
     private readonly store: KeyValueStore,
     private readonly link: Pick<RelayLink, "send" | "current">,
     private readonly changed: () => void = () => {},
+    /** Where it keeps its curves: one outbox a pairing (phone/pairings.ts). */
+    private readonly key: string = KEY,
   ) {
     // After a reload nothing is "sent": nothing settled it, so all of it goes again.
-    this.list = readJson<Curve[]>(store, KEY, []).map((curve) => ({ curve, state: "queued" }));
+    this.list = readJson<Curve[]>(store, key, []).map((curve) => ({ curve, state: "queued" }));
   }
 
   get items(): readonly OutboxItem[] {
@@ -114,7 +116,7 @@ export class Outbox {
   }
 
   private save(): void {
-    this.store.set(KEY, JSON.stringify(this.list.map((i) => i.curve)));
+    this.store.set(this.key, JSON.stringify(this.list.map((i) => i.curve)));
     this.changed();
   }
 }

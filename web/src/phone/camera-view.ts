@@ -89,6 +89,8 @@ export interface CameraDeps {
   teach(): void;
   /** The view closed by itself (not the person's Close, Upload or back gesture): why, in a few words. */
   closedBy?(why: string): void;
+  /** The view opened (true) or closed (false), whatever closed it: the computer's coach is told. */
+  opened?(open: boolean): void;
   /** A QR code seen in the frames (once per code while the view is open): the desktop page's pairing code. */
   code?(text: string): void;
   /** This camera's still came back small with the fast stream (camera/stream.ts): open it at full size from now on. */
@@ -362,6 +364,7 @@ export class CameraView {
   async start(): Promise<void> {
     if (this.open) return;
     this.open = true;
+    this.deps.opened?.(true);
     const gen = ++this.gen;
     Object.assign(this.stats, blankStats());
     this.shooting = false;
@@ -555,6 +558,7 @@ export class CameraView {
   close(fromButton = true): void {
     if (!this.open) return;
     this.open = false;
+    this.deps.opened?.(false);
     this.gen++;
     if (this.stream) stop(this.stream);
     this.stream = this.track = null;

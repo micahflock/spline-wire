@@ -101,6 +101,23 @@ button { cursor: pointer; touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) { .ck { transition: none; } }
 
 /* The computer pill, and the pairing details it opens in place. */
+/* The setup card (setup.ts): McMaster rows, a mono legend left, a mark right; done rows ticked in green. */
+.setup { margin-top: 12px; background: var(--card); border: 1px solid var(--rule); border-radius: 3px; padding: 10px 14px 4px; }
+.setup-h { margin: 0 0 2px; font: 500 10px/1.3 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.setup-rows { list-style: none; margin: 0; padding: 0; }
+.setup-rows li { display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 0;
+  border-top: 1px solid var(--rule); min-height: 44px; }
+.setup-rows li:first-child { border-top: 0; }
+.setup-rows .lg { font: 500 10px/1.2 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.setup-rows .tx { font-size: 14px; }
+.setup-rows .todo .tx { color: var(--ink); }
+.setup-rows .opt .tx { color: var(--muted); }
+.setup-rows .mk { width: 22px; height: 22px; border: 1.5px solid var(--rule-2); border-radius: 2px; display: grid; place-items: center;
+  font: 600 13px/1 var(--f-data); color: transparent; justify-self: end; }
+.setup-rows .done .mk { background: var(--link); border-color: var(--link); color: #fff; }
+.setup-rows .opt .mk { width: auto; height: auto; border: 0; font: 500 9.5px/1 var(--f-data); letter-spacing: .08em; color: var(--muted); }
+.setup-rows .btn { grid-column: 2 / 4; justify-self: start; min-height: 40px; }
+.setup-next { margin: 0; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); }
 .pill { margin-top: 10px; width: 100%; display: flex; align-items: center; gap: 9px; min-height: 44px; border: 1px solid var(--rule-2); border-radius: 999px;
   background: var(--card); padding: 6px 14px; text-align: left; }
 .lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--rule-2); flex: none; }
@@ -119,6 +136,9 @@ button { cursor: pointer; touch-action: manipulation; }
 .pair { border: 1px solid var(--rule-2); border-top: 0; padding: 10px 16px 14px; background: var(--card); font-size: 14px; border-radius: 0 0 22px 22px; }
 .pair p { margin: 0 0 8px; }
 .pair > .btn.plain { padding-left: 0; padding-right: 0; }
+/* A second computer (debug mode, pairings.ts): below the first, on a rule. */
+.pair-one { border-top: 1px solid var(--rule); margin-top: 8px; padding-top: 10px; }
+.pair-one > .btn.plain { padding-left: 0; padding-right: 0; }
 .outbox { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; }
 .outbox:empty { display: none; }
 .outbox li { display: flex; align-items: center; gap: 10px; min-height: 40px; border-top: 1px solid var(--rule); padding: 2px 0; }

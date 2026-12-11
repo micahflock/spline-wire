@@ -69,7 +69,10 @@ export type Message =
   /** The phone's chain for new photos, a calibrated chain as its card link's cal value
    * (pipeline/chainlink.ts, checked by the desktop against its presets), or null for a preset's
    * nominal numbers. Sent on meeting the computer and when it changes (work queue item 14). */
-  | { type: "chain"; link: string | null };
+  | { type: "chain"; link: string | null }
+  /** What the phone is doing, for the desktop's coach before the first curve (for UI review/FLOW.md):
+   * the camera view open or closed. Sent when it opens or closes and on meeting the computer. */
+  | { type: "activity"; camera: "open" | "closed" };
 
 /** One curve as a page holds it: the revision it has and the star. */
 export interface CurveState {
@@ -145,6 +148,8 @@ export function parseMessage(body: unknown): Message | null {
         return { type: "chain", link: body.link };
       }
       return null;
+    case "activity":
+      return body.camera === "open" || body.camera === "closed" ? { type: "activity", camera: body.camera } : null;
     default:
       return null;
   }

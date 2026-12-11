@@ -28,6 +28,14 @@
     <div class="tx"><span><span id="engine-stage">Getting the measuring engine ready…</span> <span id="engine-note"></span></span><span id="engine-pct"></span></div>
   </div>
 
+  <!-- The setup card (src/phone/setup.ts; for UI review/FLOW.md): what the phone still needs before a first curve,
+       while the history is empty. Debug mode only until promoted. -->
+  <section class="setup" id="setup" hidden aria-labelledby="setup-title">
+    <h2 class="setup-h" id="setup-title">Before your first curve</h2>
+    <ul class="setup-rows" id="setup-rows"></ul>
+    <p class="setup-next" id="setup-next"></p>
+  </section>
+
   <div class="capture" aria-label="Photo">
     <button type="button" class="ck scan" id="take-camera">
       <span class="leg">A</span>
@@ -51,6 +59,8 @@
     <p id="pair-text"></p>
     <ul class="outbox" id="outbox" aria-label="Curves sent to the computer"></ul>
     <button type="button" class="btn plain" id="unpair" hidden>Forget this computer</button>
+    <!-- A second computer (debug mode, src/phone/pairings.ts): its sentence, outbox and Forget. -->
+    <div id="pair-more"></div>
   </div>
 
   <div class="engine-fail" id="engine-fail" hidden role="alert">

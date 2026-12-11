@@ -990,6 +990,126 @@ test.describe("paired with a computer", () => {
       await other.close();
     }
   });
+
+  test("debug mode: a phone paired with the website and the Fusion palette sends to both, one curve id, deletions on both", async ({ browser }) => {
+    const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
+    const siteCtx = await browser.newContext(), paletteCtx = await browser.newContext(), phoneCtx = await browser.newContext({ ...PHONE });
+    try {
+      const site = await siteCtx.newPage(), palette = await paletteCtx.newPage();
+      await site.goto(`./?${relay}`);
+      await palette.goto(`./?fusion&${relay}`);                       // outside Fusion: it pairs and lists curves all the same
+      const code = async (d: Page) => new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
+      const [siteCode, paletteCode] = [await code(site), await code(palette)];
+      const p = await phoneCtx.newPage();
+      await p.goto(`phone/?debug&${relay}${siteCode}`);
+      await expect(p.locator("#link-text")).toHaveText(/^Linked/);
+      await p.goto("about:blank");
+      await p.goto(`phone/?${relay}${paletteCode}`);                     // debug mode is remembered: it joins
+      await expect(p.locator("#link-who")).toContainText("Fusion");
+      await expect(p.locator("#link-who")).toContainText(" + ");
+      await expect(p.locator("#link-text")).toHaveText(/linked · Fusion linked$/);
+      await p.locator("#link-chip").tap();
+      await expect(p.locator("#pair-more .pair-one")).toHaveCount(1);
+      await expect(p.locator("#pair-more .pair-one p")).toContainText("Fusion: Paired. The computer's page is open");
+      await p.screenshot({ path: path.join(SHOTS, "two-computers.png") });
+      // A photo: its curve on both computers, with one id.
+      await p.setInputFiles("#choose", pipe.photo);
+      const inbox = (d: Page, prefix: string) => d.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "[]") as Curve[], `${prefix}:inbox`);
+      await expect.poll(async () => (await inbox(site, "splinewire-desktop")).length, { timeout: 120_000 }).toBe(1);
+      await expect.poll(async () => (await inbox(palette, "splinewire-fusion")).length, { timeout: 30_000 }).toBe(1);
+      const id = (await inbox(site, "splinewire-desktop"))[0]!.id;
+      expect((await inbox(palette, "splinewire-fusion"))[0]!.id).toBe(id);
+      // Deleted on the website: gone from the phone, and so from the palette.
+      await site.locator(`#list [data-id="${id}"]`).click();
+      await site.locator("[data-act=delete]").click();
+      await site.locator("#confirm-yes").click();
+      await expect(p.locator("#photos .tile")).toHaveCount(0, { timeout: 30_000 });
+      await expect.poll(async () => (await inbox(palette, "splinewire-fusion")).length, { timeout: 30_000 }).toBe(0);
+      // Forget the palette: one computer again, the website's, as before.
+      p.once("dialog", (d) => void d.accept());
+      await p.locator("#pair-more").getByRole("button", { name: "Forget Fusion" }).tap();
+      await expect(p.locator("#pair-more .pair-one")).toHaveCount(0);
+      await expect(p.locator("#link-who")).not.toContainText("Fusion");
+      await expect(p.locator("#link-text")).toHaveText(/^Linked/);
+      const stored = await p.evaluate(() => JSON.parse(localStorage.getItem("splinewire-phone:pairings") ?? "[]") as { secret: string }[]);
+      expect(stored.map((e) => `#pair=${e.secret}`)).toEqual([siteCode]);
+      // Outside debug mode a new code replaces the pairing, as it always has.
+      await p.goto("about:blank");
+      await p.goto(`phone/?debug=0&${relay}${paletteCode}`);
+      await expect(p.locator("#link-who")).toHaveText("Fusion");
+      expect(await p.evaluate(() => (JSON.parse(localStorage.getItem("splinewire-phone:pairings") ?? "[]") as unknown[]).length)).toBe(1);
+    } finally {
+      await siteCtx.close();
+      await paletteCtx.close();
+      await phoneCtx.close();
+    }
+  });
+
+  test("debug mode: the computer's coach ticks what the phone says, and the first curve offers the add-in", async ({ browser }) => {
+    // A computer and a phone of their own: a new pairing, apart from the tests above.
+    const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
+    const phoneCtx = await browser.newContext({ ...PHONE });
+    try {
+      const d = await deskCtx.newPage();
+      d.on("pageerror", (e) => log(`[desktop error] ${e.message}`));
+      const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
+      await d.goto(`./?debug&${relay}`);
+      const secret = new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
+      await expect(d.locator("#main .coach")).toHaveCount(0);            // not before a phone has paired
+      const p = await phoneCtx.newPage();
+      await p.goto(`phone/?${relay}${secret}`);
+      const step = (key: string) => d.locator(`#main .coach li[data-step="${key}"]`);
+      await expect(step("phone")).toHaveClass("done");
+      await expect(step("chain")).toHaveClass("now");                    // the phone uses the design's numbers
+      await expect(step("chain")).toContainText("the design's 13 mm pitch");
+      await expect(step("photo")).toHaveClass("todo");
+      // The chain's card, scanned on the phone: the chain is ticked, the photo is next.
+      await p.goto("about:blank");
+      await p.goto(`phone/?${relay}${offPitch.card}`);
+      await expect(step("chain")).toHaveClass("done");
+      await expect(step("chain")).toHaveText(/Calibrated · pitch 13\.2 mm/);
+      await expect(step("photo")).toHaveClass("now");
+      await expect(step("photo")).toContainText("tap Scan on the phone");
+      // The camera view opened and closed on the phone (no camera here: it opens to its failure, which is enough).
+      await p.evaluate(() => { void (window as unknown as { phone: { cameraView: { start(): Promise<void> } } }).phone.cameraView.start(); });
+      await expect(step("photo")).toContainText("The camera is open");
+      await d.screenshot({ path: path.join(SHOTS, "desktop-coach.png") });
+      await p.evaluate(() => (window as unknown as { phone: { cameraView: { close(b: boolean): void } } }).phone.cameraView.close(false));
+      await expect(step("photo")).toContainText("tap Scan on the phone");
+      // The phone's page closed: the coach asks for it.
+      await p.close();
+      await expect(step("phone")).toHaveClass("now");
+      // The first curve: the coach goes, and Into CAD offers the add-in above Copy points.
+      const p2 = await phoneCtx.newPage();
+      await p2.goto(`phone/?${relay}`);
+      await expect(step("phone")).toHaveClass("done");
+      await p2.setInputFiles("#choose", offPitch.photo);
+      await expect(d.locator("#list button.tile[data-id]")).toHaveCount(1, { timeout: 120_000 });
+      await expect(d.locator("#main .coach")).toHaveCount(0);
+      const panel = d.locator(".into-cad");
+      await expect(panel).toBeVisible();
+      await expect(panel.getByRole("link", { name: "Download the add-in" })).toHaveAttribute("href", "splinewire-fusion-addin.zip");
+      await expect(panel.locator("details.addin")).toHaveCount(1);       // the install steps, folded
+      await expect(d.locator(".read table.spec")).toBeInViewport();      // the measurement stays in view
+      await expect(d.locator(".out > details.addin")).toHaveCount(0);   // the add-in once, in the panel
+      await d.screenshot({ path: path.join(SHOTS, "desktop-into-cad.png") });
+      // Copy points ends it, for good.
+      await d.locator("[data-act=copy]").click();
+      await expect(panel).toHaveCount(0);
+      await expect(d.locator(".out > details.addin")).toHaveCount(1);
+      await d.reload();
+      await expect(d.locator("#list button.tile[data-id]")).toHaveCount(1);
+      await expect(d.locator(".into-cad")).toHaveCount(0);
+      // Without debug mode: the page as before.
+      await d.evaluate(() => localStorage.removeItem("splinewire-desktop:into-cad-done"));
+      await d.goto(`./?${relay}`);
+      await expect(d.locator("#list button.tile[data-id]")).toHaveCount(1);
+      await expect(d.locator(".into-cad")).toHaveCount(0);
+    } finally {
+      await deskCtx.close();
+      await phoneCtx.close();
+    }
+  });
 });
 
 test("past Photos kept and with Delete photos, keep curves, photos go and their curves stay; Clear history empties the list", async ({ browser }) => {
@@ -1117,6 +1237,43 @@ test("photos shown grey while the live camera is (the default), in colour when i
   await p.selectOption("#s-view", "color");
   await expect.poll(async () => (await spreads(p, "#photo-img"))?.least ?? 0).toBeGreaterThan(100);
   await expect.poll(async () => (await spreads(p, "#card-pic image"))?.least ?? 0).toBeGreaterThan(100);
+  await ctx.close();
+});
+
+test("debug mode: before the first photo the setup card says what is missing; a chain card ticks the chain; a photo ends it", async ({ browser }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  const p = await ctx.newPage();
+  await p.goto("phone/");
+  await expect(p.locator("#s-chain option").first()).toBeAttached();     // the presets are in
+  await expect(p.locator("#setup")).toBeHidden();                         // debug mode only, until promoted
+  await p.goto("phone/?debug");
+  const setup = p.locator("#setup");
+  const chain = setup.locator('[data-row="chain"]'), computer = setup.locator('[data-row="computer"]');
+  await expect(setup).toBeVisible();
+  await expect(chain).toHaveClass("todo");
+  await expect(chain.locator(".tx")).toContainText("the design's 13 mm pitch");
+  await expect(computer).toHaveClass("opt");                              // optional: the phone measures alone
+  await expect(computer.locator(".mk")).toHaveText("OPTIONAL");
+  await p.screenshot({ path: path.join(SHOTS, "setup-card.png") });
+  await p.emulateMedia({ colorScheme: "dark" });
+  await p.screenshot({ path: path.join(SHOTS, "setup-card-dark.png") });
+  await p.emulateMedia({ colorScheme: "light" });
+  await chain.getByRole("button", { name: "Type a pitch" }).tap();
+  await expect(p.locator("#s-cal-pitch")).toBeFocused();
+  // A chain card scanned with the Camera app opens the page with its link.
+  await p.goto("about:blank");
+  await p.goto(`phone/?debug${offPitch.card}`);
+  await expect(chain).toHaveClass("done");
+  await expect(chain.locator(".tx")).toHaveText("Set from its card · pitch 13.2 mm");
+  await expect(chain.getByRole("button")).toHaveCount(0);
+  await p.screenshot({ path: path.join(SHOTS, "setup-card-chain-set.png") });
+  await p.setInputFiles("#take", pipe.photo);
+  // The card goes once the photo is read and stored: on a loaded runner over 5 s (see addPhoto).
+  await expect(setup).toBeHidden({ timeout: 30_000 });
+  await expect(p.locator("#result")).toBeVisible();
+  await p.reload();
+  await expect(p.locator("#photos .tile")).toHaveCount(1);
+  await expect(setup).toBeHidden();                                       // a returning visit with a history
   await ctx.close();
 });
 

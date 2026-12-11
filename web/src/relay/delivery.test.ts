@@ -277,6 +277,12 @@ describe("messages", () => {
     for (const link of [undefined, "", 3, "x".repeat(301)]) expect(parseMessage({ type: "chain", link }), String(link)).toBeNull();
   });
 
+  it("carries what the phone is doing: the camera open or closed", () => {
+    expect(parseMessage({ type: "activity", camera: "open" })).toEqual({ type: "activity", camera: "open" });
+    expect(parseMessage({ type: "activity", camera: "closed", extra: 1 })).toEqual({ type: "activity", camera: "closed" });
+    for (const camera of [undefined, "", "on", true]) expect(parseMessage({ type: "activity", camera }), String(camera)).toBeNull();
+  });
+
   it("checks a curve off the network and drops what it does not know", () => {
     const c = curve();
     expect(parseCurve({ ...c, extra: "from a newer build" })).toEqual(c);

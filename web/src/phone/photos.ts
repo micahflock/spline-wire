@@ -81,8 +81,10 @@ export interface PhotoRecord {
   preview: { width: number; height: number } | null;
   /** Before D26; records since have `sync`. */
   sent?: SentCurve[];
-  /** Its curve on the paired computer (send.ts). */
+  /** Before a phone could pair with two computers: its curve on the one (send.ts syncsOf). */
   sync?: CurveSync | null;
+  /** Its curve on each paired computer it has been sent to, one id on all (send.ts). */
+  syncs?: CurveSync[];
   /** Added while paired: its curve goes to the computer by itself once measured. */
   autoSend?: boolean;
   /** Starred, kept in step with the computer (relay/sync.ts). */
