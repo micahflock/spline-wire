@@ -1,8 +1,8 @@
 # splinewire: the first-time flow, across the site
 
-**Status: draft for m (2026-12-07).** Maps every way a person first arrives, from the first visit to a curve in CAD,
-against what the pages do today and what the desktop landing draft (`desktop/BRIEF.md`) adds. High level: no
-wording yet. Nothing here is built.
+**Status: agreed with m (2026-12-11), not built.** Maps every way a person first arrives, from the first visit to a
+curve in CAD, against what the pages do today and what the desktop landing draft (`desktop/BRIEF.md`) adds. High
+level: no wording yet. The principles, the answers to the brief's questions and the decisions at the end are m's.
 
 ## Principles (agreed with m, 2026-12-07)
 
@@ -45,12 +45,31 @@ page shows **what's missing**, not a fixed sequence of steps.
 - **Measure a photo…** (orange, top right) stays, but is quieter on the landing: there it competes with **Get a
   chain**, and a chainless visitor has no photo.
 
-### What the coach can know
+### The coach ticks live (m, 2026-12-11)
 
-The phone already sends `hello { device }`. For the coach to say "chain set ✓, now Scan", the phone would also
-report its chain (the curve message carries the chain's card link already; the hello doesn't) and, optionally,
-"camera open". That's a relay message change (`src/relay/messages.ts`, both sides together). Without it, the
-coach can show the steps statically and tick only "paired".
+A checklist that ticks itself from what the phone tells the desktop:
+
+| Step | Ticked by | Exists? |
+|---|---|---|
+| Phone paired | the phone's `hello` | yes |
+| Chain set | the phone's `chain` message: a card link (from a card or a typed pitch), or `null` (the design's 13 mm, so the coach says "scan your chain's card") | yes |
+| Camera open | a new message, `{ type: "activity", camera: "open" \| "closed" }`, sent when Scan opens and closes | **new** |
+| First curve | the first `curve` | yes |
+
+Only "camera open" is new. `parseMessage` returns `null` for a type it doesn't know, so an older desktop ignores
+the new message and a newer desktop simply never ticks that step against an older phone: no protocol version
+change. Both sides change together in `src/relay/messages.ts` (the contract file).
+
+After the first curve, the checklist's last row, **Into CAD**, is ticked by the first Copy points or download on
+this computer, or by an insert in the palette (a local flag; nothing crosses the relay).
+
+### The add-in is pushed at the first curve (m, 2026-12-11)
+
+When the first curve lands, the readout opens a one-time **Into CAD** panel above Copy points: the add-in's
+install (today's `addinHelp`, Windows or macOS by platform) as the main route, with "or save a DXF" as the
+no-install route. Dismissed, or once the add-in has been used (the palette has paired, or Paste has been used:
+the page can't see Paste, so dismissing is the usual end), it folds back into the dock's **Fusion add-in** row.
+Before the first curve the add-in appears only on the landing and in the dock, never in the coach.
 
 ## The phone page's first run
 
@@ -129,9 +148,8 @@ Installed from the desktop page's zip or, later, the Autodesk App Store.
 
 **Gaps.**
 - No "No chain yet?" link in the palette (it should open splinewire.com in the system browser).
-- **A phone pairs with one place at a time:** pairing with the palette unpairs it from the website. Someone who
-  went P2 then installed the add-in silently moves their phone. The desktop page should notice the phone leaving
-  ("this phone is now paired with Fusion") rather than sit in **coach** or **tool** waiting.
+- **A phone pairs with one place at a time** today: pairing with the palette unpairs it from the website. Someone
+  who went P2 then installed the add-in silently moves their phone. Decided: a phone pairs with both (below).
 
 ### P6. Returning
 
@@ -161,12 +179,38 @@ Installed from the desktop page's zip or, later, the Autodesk App Store.
    first curve, into CAD), derived from real state, not from chapters watched. Only "into CAD" (copied or
    downloaded once) needs a new flag.
 
-## New open questions for m
+## Decisions (m, 2026-12-11)
 
-- **Coach detail:** should the phone tell the desktop its chain and "camera open", so the coach ticks live? This
-  is a relay message change (both sides together). Without it, the coach ticks only "paired".
-- **The first-curve nudge:** push the add-in at the first curve, or keep it quiet in the dock?
-- **Palette vs. website pairing:** keep one pairing per phone (today) and make the move visible, or let a phone pair
-  with both?
-- **Debug-mode rollout:** the landing, the coach and the phone's setup card each go behind `?debug` first (repo
-  convention), and are promoted separately. Order: phone setup card, then coach, then landing.
+- **The coach ticks live:** see "The coach ticks live" above. One new relay message.
+- **The add-in is pushed at the first curve:** see "The add-in is pushed at the first curve" above.
+- **A phone pairs with both the website and the Fusion palette**, if feasible: it is (next section).
+- **Rollout, each behind `?debug` first and promoted separately:** (1) the phone's setup card, (2) the coach,
+  (3) the landing. Pairing with both is its own change, and can go in any time before the landing, since the
+  landing's P5 depends on it.
+
+## Pairing with both: feasibility
+
+**Feasible, and on the phone only.** The relay and both desktop pages work as they are, because each pairing is
+already its own room. Today a desktop's secret makes one room; any number of phones can join it. The palette and
+the website are two browsers with two secrets, so two rooms. The phone holds one secret, so scanning the palette's
+code replaces the website's (`phoneSecret` in `src/relay/pairing.ts`).
+
+What changes, all on the phone page:
+
+1. **Storage:** `pairing` becomes a short list, one pairing per kind: **website** and **Fusion**. The kind is
+   learned from the desktop's `hello` (the palette says `device: "Fusion"`). Scanning a code adds it. Scanning a
+   new code of a kind already held replaces that one, so the list can't grow. The single key is read once as the
+   first entry (migration).
+2. **One link, one outbox and one sync state per pairing:** `RelayLink`, `Outbox` (its storage key per room) and
+   the sync state in `send.ts`, two of each. Each curve goes to every pairing, settled separately, so a closed
+   palette still gets the curve when Fusion next opens, whatever the website did.
+3. **Stars, names and deletions** keep today's rules, with the phone in the middle: a change from either desktop
+   reaches the phone and, through it, the other desktop. A deletion anywhere deletes everywhere (today's rule,
+   extended).
+4. **The computer pill** shows both ("Linked · Fusion, Chrome on Mac"), and its details list each pairing with its
+   own outbox and **Forget**.
+5. **Wording:** the palette's "A phone pairs with one place at a time…" line goes (`welcomeHtml` in
+   `src/desktop/main.ts`), and so do `/start/`'s and the add-in help's equivalents if they say the same.
+
+Costs: two sockets open on the phone while both are paired. Tests:
+`delivery.test.ts` and `sync.test.ts` gain a second desktop; `e2e/phone.spec.ts` pairs with both.
