@@ -66,6 +66,18 @@ export function rectifyChain(
         }
         throw err;
       }
+      // Every pin on one side of the camera: m and -m fit alike, a plane through the camera never.
+      const m0 = [sol.x[0]! / d0, sol.x[1]! / d0, sol.x[2]! / d0], f1 = focalOf(sol.x, f0);
+      let front = 0, behind = 0;
+      for (const [u, v] of pointsPx) {
+        const t = ((u - cx) / f1) * m0[0]! + ((v - cy) / f1) * m0[1]! + m0[2]!;
+        if (t > 0) front++;
+        else if (t < 0) behind++;
+      }
+      if (decide("rectify", "one_side", key(guess, start), Math.max(front, behind), "<", pointsPx.length, "count")) {
+        if (tracing()) solves.push({ guess, start, cost: null, x: null, f0, d0 });
+        continue;
+      }
       if (tracing()) solves.push({ guess, start, cost: sol.cost, x: sol.x, f0, d0 });
       if (best === null || decide("rectify", "best_cost", key(guess, start), sol.cost, "<", best.cost, "cost")) best = { x: sol.x, cost: sol.cost, f0, d0 };
     }
@@ -85,6 +97,8 @@ export function rectifyChain(
   const n = m.map((v) => v / mn);           // plane normal, away from the camera
   // Image +x projected into the plane, and image "up" (-n x e1).
   let e1 = [1 - n[0]! * n[0]!, -n[0]! * n[1]!, -n[0]! * n[2]!];
+  // The plane's normal along x: image +y instead.
+  if (Math.hypot(e1[0]!, e1[1]!, e1[2]!) < 1e-9) e1 = [-n[1]! * n[0]!, 1 - n[1]! * n[1]!, -n[1]! * n[2]!];
   const e1n = Math.sqrt(e1[0]! ** 2 + e1[1]! ** 2 + e1[2]! ** 2);
   e1 = e1.map((v) => v / e1n);
   const e2 = cross([-n[0]!, -n[1]!, -n[2]!], e1);

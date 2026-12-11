@@ -87,3 +87,43 @@ def test_a_focal_length_that_is_not_one_is_refused(focal):
     pins, px = _photo(SHAPES["s-curve"])
     with pytest.raises(ValueError, match="focal length"):
         rectify_chain(px, _links(len(pins)), 10.0, SIZE, focal)
+
+
+def test_a_plane_through_the_camera_never_wins_however_low_its_cost(monkeypatch):
+    """The audit's H12: the multi-start kept the lowest cost without checking
+    that every pin lies on one side of the camera. A solve whose plane has
+    pins in front and behind is now no candidate, whatever its cost."""
+    import splinewire.rectify as rectify
+    pins, px = _photo(SHAPES["pipe"])
+    want = rectify_chain(px, _links(len(pins)), 10.0, SIZE, FOCAL)
+    real = rectify.least_squares
+    calls = []
+
+    def first_one_straddles(fun, x0, **kw):
+        calls.append(1)
+        sol = real(fun, x0, **kw)
+        if len(calls) == 1:     # a plane tilted about the image's centre column: half the pins behind
+            sol.x = np.r_[[50.0, 0.0, 0.0], sol.x[3:]]
+            sol.cost = 0.0
+        return sol
+
+    monkeypatch.setattr(rectify, "least_squares", first_one_straddles)
+    got = rectify_chain(px, _links(len(pins)), 10.0, SIZE, FOCAL)
+    assert np.all(got.depth_mm > 0)
+    np.testing.assert_allclose(got.pins_mm, want.pins_mm, atol=1e-9)
+
+
+def test_a_plane_edge_on_to_the_image_rows_has_a_basis(monkeypatch):
+    """A normal along the image's x axis left e1 zero, so the pins were NaN."""
+    import splinewire.rectify as rectify
+    px = np.array([[1500.0 + 10 * k, 700.0 + 25 * k] for k in range(12)])       # right of centre
+    real = rectify.least_squares
+    monkeypatch.setattr(rectify, "least_squares", lambda fun, x0, **kw: _fixed(real(fun, x0, **kw)))
+    r = rectify_chain(px, _links(len(px)), 10.0, SIZE, FOCAL)
+    assert np.all(np.isfinite(r.pins_mm)) and r.tilt_deg == pytest.approx(90.0)
+
+
+def _fixed(sol):
+    sol.x = np.r_[[1.0, 0.0, 0.0], sol.x[3:]]
+    sol.cost = 0.0
+    return sol
