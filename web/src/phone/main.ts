@@ -27,6 +27,7 @@ import { pointsTsv, type Message } from "../relay/messages";
 import { DeletedIds } from "../relay/sync";
 import { Outbox } from "../relay/outbox";
 import { codeMeaning } from "../camera/qr";
+import { SETUP_NEXT, setupRows, showSetup } from "./setup";
 import { chainFromHash, forgetPairing, hashParam, hashWithout, phoneSecret, secretFromHash } from "../relay/pairing";
 import { ChainLinkError, hasLink, parseLink } from "../pipeline/chainlink";
 import { calLabel, findChain, forgetChain, linkText, photoCalibration, typedChain, type Calibration } from "./calibration";
@@ -981,6 +982,7 @@ function renderList(): void {
   more.setAttribute("aria-expanded", String(fullHistory));
   more.setAttribute("aria-label", fullHistory ? "Show less history" : "Show the full history");
   more.firstElementChild!.textContent = fullHistory ? "▲" : "•••";
+  renderSetup();
 }
 
 /** A past curve: only the chain and the curve, no photo; its star and name, and a dot for Check or Failed. */
@@ -1489,6 +1491,44 @@ $("send").onclick = $("x-send").onclick = async () => {
   toast("Sent to the computer. Changes you make to it here follow.");
 };
 
+/** The setup card (setup.ts): while nothing has been measured, what the phone still needs. Debug mode only for now.
+ * Waits for the stored photos, so a returning visit doesn't flash it. */
+function renderSetup(): void {
+  const box = $("setup");
+  box.hidden = !recordsLoaded || !Object.keys(chains).length || !showSetup(settings.debug, order.length);
+  if (box.hidden) return;
+  const cal = activeChain(settings, chains) ?? null;
+  const rows = setupRows({
+    cal,
+    presetPitch: chains[presetKey(chains, settings.chain)]?.pitch_mm ?? 0,
+    computer: secret ? { name: computerName(), linked: linkStatus.state === "open" && linkStatus.peers > 0 } : null,
+  });
+  $("setup-rows").replaceChildren(...rows.map((r) => {
+    const li = el("li", { className: r.done ? "done" : r.optional ? "opt" : "todo" });
+    li.dataset.row = r.key;
+    li.append(
+      el("span", { className: "lg", textContent: r.label }),
+      el("span", { className: "tx", textContent: r.text }),
+      el("span", { className: "mk", textContent: r.done ? "✓" : r.optional ? "OPTIONAL" : "" }),
+    );
+    if (r.action) {
+      const key = el("button", { type: "button", className: "btn", textContent: r.action.label });
+      key.dataset.act = r.action.id;
+      li.append(key);
+    }
+    return li;
+  }));
+  $("setup-next").textContent = SETUP_NEXT;
+}
+
+$("setup-rows").onclick = (e) => {
+  const act = (e.target as HTMLElement).closest<HTMLElement>("[data-act]")?.dataset.act;
+  if (act !== "type-pitch") return;
+  const pitch = $<HTMLInputElement>("s-cal-pitch");
+  pitch.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  pitch.focus({ preventScroll: true });
+};
+
 /** The computer pill: a lamp, the computer's name and how it is (linked; off, with curves queued; not paired). */
 function renderPairing(): void {
   const lamp = $("lamp");
@@ -1553,6 +1593,7 @@ function renderPairing(): void {
     return li;
   }));
   refreshUnsent();
+  renderSetup();
 }
 
 function recordOfCurve(id: string): PhotoRecord | undefined {
@@ -1697,6 +1738,7 @@ function renderSettings(): void {
   $("s-camera").replaceChildren(...(shown
     ? [el("span", { textContent: shown.camera }), el("b", { textContent: shown.focal })]
     : [el("span", { textContent: "None yet" })]));
+  renderSetup();
 }
 
 // Settings, Camera: which back camera Scan opens (it was a menu in the camera view). The phone names its cameras

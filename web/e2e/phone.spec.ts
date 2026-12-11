@@ -1120,6 +1120,42 @@ test("photos shown grey while the live camera is (the default), in colour when i
   await ctx.close();
 });
 
+test("debug mode: before the first photo the setup card says what is missing; a chain card ticks the chain; a photo ends it", async ({ browser }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  const p = await ctx.newPage();
+  await p.goto("phone/");
+  await expect(p.locator("#s-chain option").first()).toBeAttached();     // the presets are in
+  await expect(p.locator("#setup")).toBeHidden();                         // debug mode only, until promoted
+  await p.goto("phone/?debug");
+  const setup = p.locator("#setup");
+  const chain = setup.locator('[data-row="chain"]'), computer = setup.locator('[data-row="computer"]');
+  await expect(setup).toBeVisible();
+  await expect(chain).toHaveClass("todo");
+  await expect(chain.locator(".tx")).toContainText("the design's 13 mm pitch");
+  await expect(computer).toHaveClass("opt");                              // optional: the phone measures alone
+  await expect(computer.locator(".mk")).toHaveText("OPTIONAL");
+  await p.screenshot({ path: path.join(SHOTS, "setup-card.png") });
+  await p.emulateMedia({ colorScheme: "dark" });
+  await p.screenshot({ path: path.join(SHOTS, "setup-card-dark.png") });
+  await p.emulateMedia({ colorScheme: "light" });
+  await chain.getByRole("button", { name: "Type a pitch" }).tap();
+  await expect(p.locator("#s-cal-pitch")).toBeFocused();
+  // A chain card scanned with the Camera app opens the page with its link.
+  await p.goto("about:blank");
+  await p.goto(`phone/?debug${offPitch.card}`);
+  await expect(chain).toHaveClass("done");
+  await expect(chain.locator(".tx")).toHaveText("Set from its card · pitch 13.2 mm");
+  await expect(chain.getByRole("button")).toHaveCount(0);
+  await p.screenshot({ path: path.join(SHOTS, "setup-card-chain-set.png") });
+  await p.setInputFiles("#take", pipe.photo);
+  await expect(setup).toBeHidden();
+  await expect(p.locator("#result")).toBeVisible();
+  await p.reload();
+  await expect(p.locator("#photos .tile")).toHaveCount(1);
+  await expect(setup).toBeHidden();                                       // a returning visit with a history
+  await ctx.close();
+});
+
 test("in a private tab photos are kept for the visit, and the page says so", async ({ browser }) => {
   const ctx = await browser.newContext({ ...PHONE });
   // How Safari 17 and later refuse the origin private file system in a private tab (storage.ts, lookPrivate).
