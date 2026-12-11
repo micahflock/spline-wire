@@ -65,7 +65,8 @@
   <h2 id="cad">5. Into CAD</h2>
   <ul class="plain">
     <li><strong>Autodesk Fusion, two clicks:</strong> on the computer's page, click <b>Copy points</b>; in Fusion, with a sketch
-      open, <b>Insert</b> → <b>Paste from splinewire</b>. The points and a spline through them go into the sketch, in mm.
+      open, <b>Insert</b> → <b>Paste from splinewire</b>. A spline through the points goes into the sketch, in mm, its fit points
+      the points.
       Needs the add-in (below).</li>
     <li><strong>Fusion, no clicks:</strong> with the add-in installed, select the splinewire icon on the <b>Solid</b> or <b>Sketch</b> toolbar and scan
       its code with the phone. Each curve you measure then goes straight into the open sketch, in under 5 seconds. The phone
@@ -73,15 +74,16 @@
     <li><strong>Other programs:</strong> Onshape, FreeCAD and Blender have splinewire add-ons; Inkscape and OpenSCAD take
       the curve from <b>Copy as SVG</b> and <b>Copy as OpenSCAD</b>; everything else reads the <b>DXF</b>. Steps for each
       <a href="#other">below</a>.</li>
-    <li><strong>Anything else:</strong> the computer's page has the curve as <b>DXF</b>, <b>SVG</b> (1:1) and <b>CSV</b>, under
+    <li><strong>Anything else:</strong> the computer's page has the curve as <b>DXF</b>, <b>SVG</b> (1:1), <b>CSV</b>, <b>JSON</b>,
+      <b>Fusion CSV</b> (cm, for Fusion's own Import Splines from CSV) and <b>TSV</b> (Copy points as a file), under
       <b>Save as</b>.</li>
   </ul>
   <p>Has the object a sharp corner, a step or a ledge, that the chain rounds off? Click the point at the corner on the computer's
     drawing: the curve gets a real corner there.</p>
 
   <h3 id="addin">Install the Fusion add-in</h3>
-  <p>The computer's page has the add-in and its steps under <b>Copy points</b>, in <b>Fusion Add-in</b> (they show once a curve is
-    there). In short:</p>
+  <p>The computer's page has the add-in and its steps in <b>Fusion Add-in</b>, once a curve is there: in the <b>Into CAD</b> box
+    above <b>Copy points</b> at first, and under <b>Copy points</b> once that box is done. In short:</p>
   <ol class="steps">
     <li><a href="../splinewire-fusion-addin.zip" download>Download the add-in</a>.</li>
     <li>Open Fusion's add-ins folder. On Windows, press <kbd>Win</kbd>+<kbd>R</kbd> and paste
@@ -95,7 +97,7 @@
     <b>splinewire</b>, tick <b>Run on Startup</b>, click <b>Run</b>.</p>
 
   <h3 id="other">Other programs</h3>
-  <p>The computer's page has these under <b>Copy points</b>, in <b>Other programs</b>. They are new: tell us how they go.</p>
+  <p>The computer's page has these in <b>Other programs</b>, beside the Fusion add-in's steps. They are new: tell us how they go.</p>
   <ul class="plain">
     <li><strong>Onshape:</strong> <a href="../splinewire-onshape.fs" download>download the splinewire curve feature</a>. In an
       Onshape document, make a Feature Studio (the <b>+</b> at the bottom left), replace its text with the file's and commit.

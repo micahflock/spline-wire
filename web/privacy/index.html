@@ -31,7 +31,7 @@
   <h1>Privacy</h1>
   <p class="lede">splinewire measures your photo on your phone and keeps it there. Only the curve travels, encrypted, to the
     computer you paired. There are no accounts, no analytics and no tracking.</p>
-  <p class="small">Updated 2026-12-06.</p>
+  <p class="small">Updated 2026-12-11.</p>
 
   <h2 id="photo">Your photo stays on your phone</h2>
   <p>The phone page measures the photo in the phone's browser. The photo is never uploaded: not to us, not to the relay, not to the
@@ -42,16 +42,22 @@
   <p>When the phone is paired, it sends each measured curve to the paired computer through a small relay, a server whose only job
     is to pass messages between the two. What it sends:</p>
   <ul class="plain">
-    <li>the curve: its points and its files (DXF, SVG, CSV), with any corners you mark and the name you give it;</li>
+    <li>the curve: its points and its files (DXF, SVG, CSV, JSON and a Fusion CSV), with any corners you mark and the name you
+      give it;</li>
+    <li>changes made to a curve afterwards on either side, such as a star, a new name, corners marked or a deletion, so the phone
+      and the computer keep the same list;</li>
     <li>the chain's numbers (pitch, width, pins) and a few details of the measurement, such as the camera's tilt and focal length;</li>
     <li>the photo's file name, to tell curves apart;</li>
+    <li>the chain set up on the phone (a chain card's pitch and width), so the computer measures with it too;</li>
+    <li>whether the phone's camera is open, so the computer's page can say what to do next;</li>
     <li>the kind of phone and browser, such as "iPhone, Safari", so the computer can show who's connected.</li>
   </ul>
   <p>All of it is encrypted end to end. Pairing makes a random secret on the computer, which reaches the phone in the QR code. It is
     in the part of the link after the <code>#</code>, which browsers never send to a server. From that secret both pages make an
     encryption key (AES-GCM) that the relay never sees, and a room name that the relay uses to route messages. The relay can't
     read what it passes on, and it keeps nothing: it stores no messages and writes no logs of its own. A curve the computer
-    hasn't received yet waits on the phone, not on the relay.</p>
+    hasn't received yet waits on the phone, not on the relay. The phone can be paired with two computers at once (the website and
+    the Fusion add-in's palette), each with its own secret.</p>
 
   <h2 id="device">What's kept on your devices</h2>
   <p>Everything splinewire keeps is in the browser's own storage on your device (<code>localStorage</code> and IndexedDB), for this
@@ -74,10 +80,12 @@
       computer talk only to the relay at relay.splinewire.com.</li>
   </ul>
 
-  <h2 id="fusion">The Fusion add-in</h2>
+  <h2 id="fusion">The add-ins</h2>
   <p>The add-in's palette in Autodesk Fusion shows this same site (<code>splinewire.com/?fusion</code>), paired with your phone
     in the same way, with the same encryption. The add-in itself sends nothing anywhere: it puts the curves the palette receives
-    into your sketch. What Fusion itself collects is up to Autodesk.</p>
+    into your sketch. What Fusion itself collects is up to Autodesk. The FreeCAD and Blender add-ons and the Onshape feature
+    send nothing themselves: they draw the points you copied (<b>Copy points</b>). Onshape keeps them in your document, as it
+    keeps everything you draw there.</p>
 
   <h2 id="host">What our host sees</h2>
   <p>The site and the relay run on Cloudflare. Like any web host, Cloudflare handles every request to them, and with it your IP

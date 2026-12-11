@@ -24,7 +24,7 @@ splinewire gets from object to sketch in well under a minute: wrap a chain aroun
 1. **Wrap.** Press the chain around the curve. Its joints hold the shape.
 2. **Lift and lay flat.** Take it off and lay it on a table, white rims up.
 3. **Photograph.** Open [splinewire.com](https://splinewire.com) on the computer and scan its pairing code with the phone, once. Then take the photo on the phone. The phone measures it in the browser and sends only the curve to the computer; the photo stays on the phone. There is no app to install.
-4. **Into CAD.** With the Autodesk Fusion add-in's palette open, the curve lands in the sketch you're editing, as points and a fitted spline in millimetres: under 5 seconds from photo to sketch. Without it, **Copy points** on the computer's page and **Insert → Paste from splinewire** in Fusion, or download DXF, SVG (1:1) or CSV for any other CAD tool.
+4. **Into CAD.** With the Autodesk Fusion add-in's palette open, the curve lands in the sketch you're editing as a fitted spline in millimetres, its fit points the measured points: under 5 seconds from photo to sketch. Without it, **Copy points** on the computer's page and **Insert → Paste from splinewire** in Fusion, or download DXF, SVG (1:1), CSV or JSON for any other CAD tool. FreeCAD, Blender and Onshape have add-ons too, and Copy as SVG and Copy as OpenSCAD cover Inkscape and OpenSCAD.
 
 No ruler or reference card goes in the photo: the chain is its own scale. Where the object has a sharp corner (a step, a ledge) that the chain rounds off, click the point at the corner on the computer's page and the curve gets a real corner there.
 
@@ -45,7 +45,7 @@ The chain is the measuring instrument. It rests on a few design rules:
 - **Friction, not springs.** Each joint is a printed clip that grips the next link's pin and holds its angle. Anything elastic would spring back when the chain comes off the object.
 - **Round where it touches.** The sleeves and heads around each pin are what touch the object, so the contact point is the pin offset by a known radius.
 
-The snap-fit chain is one printed part per link, no hardware: a start link, 11 links and an end pin, 13 rims, about 18 cm long. The model files are in [`models/`](models/), free to print and remix ([license](#license)); [splinewire.com/print/](https://splinewire.com/print/) has them with a print guide and the calibration calculator. Design and numbers: [docs/snap-chain.md](docs/snap-chain.md).
+The snap-fit chain is one printed part per link, no hardware: a start link, 11 links and an end pin, 13 rims, about 16.5 cm long. The model files are in [`models/`](models/), free to print and remix ([license](#license)); [splinewire.com/print/](https://splinewire.com/print/) has them with a print guide and the calibration calculator. Design and numbers: [docs/snap-chain.md](docs/snap-chain.md).
 
 Two earlier designs, an assembled chain with O-rings and a print-in-place chain, both with a 10 mm pitch, are recorded in [docs/printed-chain.md](docs/printed-chain.md).
 
