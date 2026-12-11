@@ -3,7 +3,10 @@ import type { MeasurementDocument, Point } from "../core/types";
 import type { OutboxItem } from "../relay/outbox";
 import type { Curve } from "../relay/messages";
 import type { PhotoRecord } from "./photos";
-import { applyState, curveKey, delivery, deliveryText, displayName, nameOf, nextRevision, phoneState, sendOffer, setName, setStar, starOf, type CurveSync } from "./send";
+import {
+  applyState, curveIdOf, curveKey, delivery, deliveryText, displayName, nameOf, nextRevision, phoneState, sendOffer, setName, setStar, setSync,
+  starOf, syncOf, syncsOf, type CurveSync,
+} from "./send";
 
 function doc(points: Point[], side: "inside" | "outside" = "inside", ok = true): MeasurementDocument {
   return {
@@ -133,3 +136,41 @@ describe("the state a phone keeps in step", () => {
     expect(starOf(r)).toEqual({ on: false, at: 9001 });
   });
 });
+
+describe("two pairings (the website and the Fusion palette)", () => {
+  const ROOM_B = "room-b";
+  const first = doc([[0, 0], [10, 0]]);
+
+  it("sends a photo's curve to both with one id, each with its own revisions", () => {
+    const r = record(first, { autoSend: true });
+    const a = nextRevision(r, ROOM, () => "c1")!;
+    setSync(r, ROOM, a);
+    const b = nextRevision(r, ROOM_B, () => "never")!;
+    expect(b).toEqual({ id: "c1", room: ROOM_B, rev: 1, key: curveKey(first), remoteRev: 0 });
+    setSync(r, ROOM_B, b);
+    expect(syncsOf(r).map((x) => x.room)).toEqual([ROOM, ROOM_B]);
+    expect(curveIdOf(r)).toBe("c1");
+    r.doc = doc([[0, 0], [10, 2]]);
+    expect(nextRevision(r, ROOM)!.rev).toBe(2);
+    setSync(r, ROOM, nextRevision(r, ROOM));
+    expect(syncOf(r, ROOM)!.rev).toBe(2);
+    expect(syncOf(r, ROOM_B)!.rev).toBe(1);                      // its own: the change goes there as its revision 2
+    expect(nextRevision(r, ROOM_B)!.rev).toBe(2);
+  });
+
+  it("reads a record from before as its one pairing's, and keeps each pairing's state apart", () => {
+    const r = record(first, { sync: { id: "c1", room: ROOM, rev: 3, key: "k", remoteRev: 2 } });
+    expect(syncsOf(r)).toEqual([r.sync]);
+    expect(syncOf(r, ROOM_B)).toBeNull();
+    expect(sendOffer(ROOM_B, r)).toEqual({ kind: "send" });     // sent before the second pairing: the button
+    setSync(r, ROOM_B, { id: "c1", room: ROOM_B, rev: 1, key: "k", remoteRev: 0 });
+    expect(r.sync).toBeUndefined();
+    expect(phoneState([r], [], ROOM_B, true).curves.map((c) => c.rev)).toEqual([1]);
+    applyState([r], { type: "state", full: true, deleted: [], curves: [{ id: "c1", rev: 1, star: false, star_at: 0 }] }, ROOM_B);
+    expect(syncOf(r, ROOM_B)!.remoteRev).toBe(1);
+    expect(syncOf(r, ROOM)!.remoteRev).toBe(2);
+    setSync(r, ROOM_B, null);
+    expect(syncsOf(r).map((x) => x.room)).toEqual([ROOM]);
+  });
+});
+

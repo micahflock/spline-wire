@@ -10,6 +10,11 @@
 // A photo from before the pairing (or before D26) is sent with a button, once;
 // from then on it follows the same way. The computer and the phone keep each
 // curve's star and name in step, and a curve deleted on one goes on the other.
+//
+// A phone may be paired with two computers (the website and the Fusion palette,
+// for UI review/FLOW.md; debug mode for now). A photo's curve keeps one id on
+// both, so a star, a name or a deletion means the same curve everywhere; each
+// pairing keeps its own revisions and what its computer holds (`syncs`).
 
 import type { LinkStatus } from "../relay/link";
 import type { CurveState, Message } from "../relay/messages";
@@ -41,14 +46,33 @@ export function curveKey(doc: MeasurementDocument): string | null {
   return `${doc.result.object_side}\n${pointsTsv(doc.curve.points)}`;
 }
 
+/** The photo's curve on each pairing it has been sent on. Records from before two
+ * pairings have `sync`, one pairing's. */
+export function syncsOf(r: PhotoRecord): CurveSync[] {
+  return r.syncs ?? (r.sync ? [r.sync] : []);
+}
+
+/** Keep `s` as the photo's curve on its pairing (replacing that pairing's), or forget the pairing's with null. */
+export function setSync(r: PhotoRecord, room: string, s: CurveSync | null): void {
+  r.syncs = [...syncsOf(r).filter((x) => x.room !== room), ...(s ? [s] : [])];
+  delete r.sync;
+}
+
+/** The photo's curve id, the same on every pairing; null if it has never been sent. */
+export function curveIdOf(r: PhotoRecord): string | null {
+  return syncsOf(r)[0]?.id ?? r.sent?.at(-1)?.id ?? null;
+}
+
 /** The photo's curve for this pairing, if it has been sent on it. Records from
  * before revisions (`sent`, a list of separate curves) count their last as revision 1. */
 export function syncOf(r: PhotoRecord, room: string): CurveSync | null {
-  if (r.sync) return r.sync.room === room ? r.sync : null;
+  const s = syncsOf(r).find((x) => x.room === room);
+  if (s || syncsOf(r).length) return s ?? null;
   const last = r.sent?.at(-1);
   if (!last) return null;
-  r.sync = { id: last.id, room, rev: 1, key: last.key, remoteRev: last.delivered ? 1 : 0 };
-  return r.sync;
+  const made = { id: last.id, room, rev: 1, key: last.key, remoteRev: last.delivered ? 1 : 0 };
+  setSync(r, room, made);
+  return made;
 }
 
 /** After a measurement: the revision to send, or null when there is nothing new
@@ -58,7 +82,8 @@ export function nextRevision(r: PhotoRecord, room: string, newId: () => string =
   if (!key) return null;
   const s = syncOf(r, room);
   if (s) return s.key === key ? null : { ...s, rev: s.rev + 1, key };
-  return r.autoSend ? { id: newId(), room, rev: 1, key, remoteRev: 0 } : null;
+  // Already sent on another pairing: the same curve, so a star or a deletion means it on both.
+  return r.autoSend ? { id: curveIdOf(r) ?? newId(), room, rev: 1, key, remoteRev: 0 } : null;
 }
 
 export type SendOffer =
@@ -152,7 +177,7 @@ export function applyState(records: Iterable<PhotoRecord>, m: Extract<Message, {
   for (const c of m.curves) {
     const r = byId.get(c.id);
     if (!r || deleted.includes(r)) continue;
-    const s = r.sync!;
+    const s = syncOf(r, room)!;
     if (c.rev > s.remoteRev) {
       s.remoteRev = c.rev;
       changed.add(r);

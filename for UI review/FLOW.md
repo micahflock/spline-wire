@@ -186,8 +186,8 @@ Installed from the desktop page's zip or, later, the Autodesk App Store.
 - **A phone pairs with both the website and the Fusion palette**, if feasible: it is (next section).
 - **Rollout, each behind `?debug` first and promoted separately:** (1) the phone's setup card (**built
   2026-12-11**, `web/src/phone/setup.ts`; placeholder wording, no preamble yet), (2) the coach and Into CAD (**built
-  2026-12-11**, `web/src/desktop/coach.ts`, the `activity` message; placeholder wording), (3) the landing. Pairing with both is its own change, and can go in any time before the landing, since the
-  landing's P5 depends on it.
+  2026-12-11**, `web/src/desktop/coach.ts`, the `activity` message; placeholder wording), (3) the landing. Pairing with both is its own change, before the landing, since the landing's P5 depends on
+  it (**built 2026-12-11**, debug mode on the phone, `web/src/phone/pairings.ts`).
 
 ## Pairing with both: feasibility
 
@@ -212,6 +212,12 @@ What changes, all on the phone page:
    own outbox and **Forget**.
 5. **Wording:** the palette's "A phone pairs with one place at a time…" line goes (`welcomeHtml` in
    `src/desktop/main.ts`), and so do `/start/`'s and the add-in help's equivalents if they say the same.
+
+**As built (2026-12-11):** as above, with three differences. Outside the phone's debug mode a code still replaces
+the pairing, so nothing changes until it is promoted. A code scanned before its computer has said hello joins the
+list, and the list holds at most two: a third drops the oldest. The palette's wording (5) stays until promotion,
+since the palette can't know the phone's debug mode; it goes then. `delivery.test.ts` and `sync.test.ts` are
+unchanged: the second computer is tested in `send.test.ts`, `pairings.test.ts` and `e2e/phone.spec.ts`.
 
 Costs: two sockets open on the phone while both are paired. Tests:
 `delivery.test.ts` and `sync.test.ts` gain a second desktop; `e2e/phone.spec.ts` pairs with both.

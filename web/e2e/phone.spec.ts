@@ -991,6 +991,60 @@ test.describe("paired with a computer", () => {
     }
   });
 
+  test("debug mode: a phone paired with the website and the Fusion palette sends to both, one curve id, deletions on both", async ({ browser }) => {
+    const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
+    const siteCtx = await browser.newContext(), paletteCtx = await browser.newContext(), phoneCtx = await browser.newContext({ ...PHONE });
+    try {
+      const site = await siteCtx.newPage(), palette = await paletteCtx.newPage();
+      await site.goto(`./?${relay}`);
+      await palette.goto(`./?fusion&${relay}`);                       // outside Fusion: it pairs and lists curves all the same
+      const code = async (d: Page) => new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
+      const [siteCode, paletteCode] = [await code(site), await code(palette)];
+      const p = await phoneCtx.newPage();
+      await p.goto(`phone/?debug&${relay}${siteCode}`);
+      await expect(p.locator("#link-text")).toHaveText(/^Linked/);
+      await p.goto("about:blank");
+      await p.goto(`phone/?${relay}${paletteCode}`);                     // debug mode is remembered: it joins
+      await expect(p.locator("#link-who")).toContainText("Fusion");
+      await expect(p.locator("#link-who")).toContainText(" + ");
+      await expect(p.locator("#link-text")).toHaveText(/linked · Fusion linked$/);
+      await p.locator("#link-chip").tap();
+      await expect(p.locator("#pair-more .pair-one")).toHaveCount(1);
+      await expect(p.locator("#pair-more .pair-one p")).toContainText("Fusion: Paired. The computer's page is open");
+      await p.screenshot({ path: path.join(SHOTS, "two-computers.png") });
+      // A photo: its curve on both computers, with one id.
+      await p.setInputFiles("#choose", pipe.photo);
+      const inbox = (d: Page, prefix: string) => d.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "[]") as Curve[], `${prefix}:inbox`);
+      await expect.poll(async () => (await inbox(site, "splinewire-desktop")).length, { timeout: 120_000 }).toBe(1);
+      await expect.poll(async () => (await inbox(palette, "splinewire-fusion")).length, { timeout: 30_000 }).toBe(1);
+      const id = (await inbox(site, "splinewire-desktop"))[0]!.id;
+      expect((await inbox(palette, "splinewire-fusion"))[0]!.id).toBe(id);
+      // Deleted on the website: gone from the phone, and so from the palette.
+      await site.locator(`#list [data-id="${id}"]`).click();
+      await site.locator("[data-act=delete]").click();
+      await site.locator("#confirm-yes").click();
+      await expect(p.locator("#photos .tile")).toHaveCount(0, { timeout: 30_000 });
+      await expect.poll(async () => (await inbox(palette, "splinewire-fusion")).length, { timeout: 30_000 }).toBe(0);
+      // Forget the palette: one computer again, the website's, as before.
+      p.once("dialog", (d) => void d.accept());
+      await p.locator("#pair-more").getByRole("button", { name: "Forget Fusion" }).tap();
+      await expect(p.locator("#pair-more .pair-one")).toHaveCount(0);
+      await expect(p.locator("#link-who")).not.toContainText("Fusion");
+      await expect(p.locator("#link-text")).toHaveText(/^Linked/);
+      const stored = await p.evaluate(() => JSON.parse(localStorage.getItem("splinewire-phone:pairings") ?? "[]") as { secret: string }[]);
+      expect(stored.map((e) => `#pair=${e.secret}`)).toEqual([siteCode]);
+      // Outside debug mode a new code replaces the pairing, as it always has.
+      await p.goto("about:blank");
+      await p.goto(`phone/?debug=0&${relay}${paletteCode}`);
+      await expect(p.locator("#link-who")).toHaveText("Fusion");
+      expect(await p.evaluate(() => (JSON.parse(localStorage.getItem("splinewire-phone:pairings") ?? "[]") as unknown[]).length)).toBe(1);
+    } finally {
+      await siteCtx.close();
+      await paletteCtx.close();
+      await phoneCtx.close();
+    }
+  });
+
   test("debug mode: the computer's coach ticks what the phone says, and the first curve offers the add-in", async ({ browser }) => {
     // A computer and a phone of their own: a new pairing, apart from the tests above.
     const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
