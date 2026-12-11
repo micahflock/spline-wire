@@ -75,11 +75,24 @@ export async function decodeHeif(bytes: Uint8Array, name: string, factory: Libhe
   const lib = factory({ wasmBinary: wasm, onRuntimeInitialized: () => ready() });
   await initialized;
   const decoder = new lib.HeifDecoder();
-  const images = decoder.decode(bytes);
+  let images: HeifImage[] = [];
+  // A file libheif cannot read is the photo's problem (a PipelineError, for the person), not a bug;
+  // the decoder's context is freed below either way.
+  const unreadable = (e: unknown) => new PipelineError(`could not read the photo ${name}: ${(e as Error)?.message || "the HEIF file could not be decoded"}`);
   try {
+    try {
+      images = decoder.decode(bytes);
+    } catch (e) {
+      throw unreadable(e);
+    }
     const image = images.find((im) => im.is_primary()) ?? images[0];
     if (!image) throw new PipelineError(`could not read the photo ${name}: no image in the HEIF file`);
-    const out = await lib.heif_js_decode_image2(image.handle, lib.heif_colorspace.heif_colorspace_RGB, lib.heif_chroma.heif_chroma_interleaved_RGB);
+    let out;
+    try {
+      out = await lib.heif_js_decode_image2(image.handle, lib.heif_colorspace.heif_colorspace_RGB, lib.heif_chroma.heif_chroma_interleaved_RGB);
+    } catch (e) {
+      throw unreadable(e);
+    }
     if (!out || out.code) throw new PipelineError(`could not read the photo ${name}: ${out?.message || "the HEIF image could not be decoded"}`);
     try {
       const ch = out.channels.find((c) => c.id === lib.heif_channel.heif_channel_interleaved);

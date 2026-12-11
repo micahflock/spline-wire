@@ -94,11 +94,21 @@ async function decodeHeif(bytes: Uint8Array, name: string, withPreview: boolean,
 async function decode(bytes: Uint8Array, name: string, channel: GrayChannel, withPreview: boolean) {
   try {
     return { gray: await decodeToGray(new Blob([bytes as Uint8Array<ArrayBuffer>]), channel), preview: null };
-  } catch {
-    if (!isHeif(bytes)) throw new Failed({ kind: "person", message: `${name} is not a photo this program can read (JPEG, HEIC, PNG, TIFF, BMP or WebP)` });
+  } catch (err) {
     // The browser cannot decode it, so the page cannot draw it either: make its previews here.
-    return decodeHeif(bytes, name, withPreview, channel);
+    if (isHeif(bytes)) return decodeHeif(bytes, name, withPreview, channel);
+    // Only the browser refusing the file is the person's (not a photo it reads); a decoded photo that
+    // then fails (no canvas, out of memory) is a bug, shown with its type (CLAUDE.md, errors).
+    if (notDecodable(err)) throw new Failed({ kind: "person", message: `${name} is not a photo this program can read (JPEG, HEIC, PNG, TIFF, BMP or WebP)` });
+    throw err;
   }
+}
+
+/** createImageBitmap's refusals of the file itself: InvalidStateError ("the source image could not be
+ * decoded", Chrome, Safari and Firefox), EncodingError and DataError (older specs and engines). */
+function notDecodable(err: unknown): boolean {
+  const name = (err as { name?: unknown } | null)?.name;
+  return name === "InvalidStateError" || name === "EncodingError" || name === "DataError";
 }
 
 function channelOf(options: unknown): GrayChannel | null {
@@ -187,7 +197,8 @@ const handlers: Handlers = {
 
   async analyse(frame) {
     if (typeof frame !== "object" || frame === null || typeof frame.chain !== "object" || frame.chain === null) {
-      throw new Failed({ kind: "person", message: "a frame must be an object with points, diameters, width, height and a chain" });
+      // The page builds the frame: a malformed one is the page's bug, not something a person can fix.
+      throw new Failed({ kind: "bug", type: "TypeError", message: "a frame must be an object with points, diameters, width, height and a chain" });
     }
     const spec = specFromDict(frame.chain as unknown as Record<string, unknown>);
     return analyse(frame.points, frame.diameters, [frame.width, frame.height], spec, frame.focal_px);

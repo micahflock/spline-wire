@@ -7,6 +7,7 @@ import type { MeasureOptions, MeasurementDocument } from "./types";
 class FakeWorker implements WorkerLike {
   onmessage: WorkerLike["onmessage"] = null;
   onerror: WorkerLike["onerror"] = null;
+  onmessageerror: WorkerLike["onmessageerror"] = null;
   sent: { msg: Request; transfer: Transferable[] }[] = [];
   terminated = false;
 
