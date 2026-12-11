@@ -85,10 +85,9 @@ camera ─▶ overlay ─▶ still      relay/outbox ══ relay ══▶ rela
 `dist/` as static assets, no script), the relay at `wss://relay.splinewire.com` (`relay/wrangler.toml`;
 `relay/README.md`, "Deploying", has the account steps). It runs only when started by hand (Actions,
 Deploy, Run workflow), after the Web workflow has passed on the same commit.
-There is no staging address (D31 in `docs/web-build.md`). New things that can be switched off ship
-behind debug mode (`?debug`) and are tried there on the live site; what cannot be switched off (the
-pipeline, shared layout and CSS, the camera view's drawing, the relay) is deployed only after the Web
-workflow passes. To undo a bad deploy, revert the change on `main` and run Deploy again.
+There is no staging address (D31 in `docs/web-build.md`). User-facing features ship on the ordinary
+pages, even before they are fully tried; debug mode (`?debug`) holds only data capture for testing and
+its controls (D34). Everything is deployed only after the Web workflow passes. To undo a bad deploy, revert the change on `main` and run Deploy again.
 
 Before the first run the owner sets up, once:
 

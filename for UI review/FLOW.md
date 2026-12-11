@@ -184,7 +184,7 @@ Installed from the desktop page's zip or, later, the Autodesk App Store.
 - **The coach ticks live:** see "The coach ticks live" above. One new relay message.
 - **The add-in is pushed at the first curve:** see "The add-in is pushed at the first curve" above.
 - **A phone pairs with both the website and the Fusion palette**, if feasible: it is (next section).
-- **Rollout, each behind `?debug` first and promoted separately:** (1) the phone's setup card (**built
+- **Rollout, each behind `?debug` first and promoted separately** (superseded 2026-12-11 by D34 in `docs/web-build.md`: user-facing features ship on the ordinary pages, so these are to be promoted): (1) the phone's setup card (**built
   2026-12-11**, `web/src/phone/setup.ts`; placeholder wording, no preamble yet), (2) the coach and Into CAD (**built
   2026-12-11**, `web/src/desktop/coach.ts`, the `activity` message; placeholder wording), (3) the landing. Pairing with both is its own change, before the landing, since the landing's P5 depends on
   it (**built 2026-12-11**, debug mode on the phone, `web/src/phone/pairings.ts`).
