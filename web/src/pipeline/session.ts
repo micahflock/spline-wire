@@ -195,6 +195,7 @@ export class PhotoSession {
 
   /** Measure with these options; throws PipelineError with a message for the person. */
   run(options: Options): Measured {
+    this.last = null;     // first: a run that fails leaves no curve from an earlier one
     if (options.spec.gray_channel !== this.channel) {
       // A bug: the engine decodes the photo again for the chain's channel before measuring it.
       throw new Error(`the photo was read as its ${this.channel}, the chain reads its ${options.spec.gray_channel}`);
@@ -210,7 +211,6 @@ export class PhotoSession {
       source = "default";
     }
     this.edits = options.edits;
-    this.last = null;
     const needsPhoto = options.edits.add_px.length > 0;
     if (needsPhoto && !this.grayf) this.grayf = { width: size[0], height: size[1], data: Float32Array.from(this.image.data) };
     // The search box first, if there is one: kept only if it gives every pin.
@@ -243,6 +243,7 @@ export class PhotoSession {
   /** Measure and describe the outcome as one document (session.measure). A
    * photo with no chain is a document with ok false, not an exception. */
   measure(options: MeasureOptions | Options): MeasurementDocument {
+    this.last = null;     // a failure, even in reading the options, leaves no earlier curve behind
     try {
       const opts = "spec" in options ? options : optionsFromJson(options, this.size);
       this.run(opts);

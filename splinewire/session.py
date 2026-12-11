@@ -241,6 +241,7 @@ class PhotoSession:
     def run(self, options: Options) -> Measured:
         """Measure with these options. Raises ValueError with a message for the
         person when no chain can be measured; `measure` reports that instead."""
+        self.last = None            # first: a run that fails leaves no curve from an earlier one
         self.use_channel(options.spec.gray_channel)
         size = self.size
         focal, source = self.exif_focal_px, "exif" if self.exif_focal_px is not None else "estimated"
@@ -249,7 +250,6 @@ class PhotoSession:
         elif focal is None and options.saved_focal_35mm is not None:
             focal, source = focal_px_from_35mm(options.saved_focal_35mm, size), "default"
         self._edits = options.edits
-        self.last = None
         m = None
         # The search box first, if there is one: kept only if it gives every pin.
         found = self.region_detections(options.spec, options.search_px) if options.search_px is not None else None
@@ -287,6 +287,7 @@ class PhotoSession:
         can fix it by hand. Anything other than a ValueError is a bug and
         comes back as its type and message.
         """
+        self.last = None        # a failure, even in reading the options, leaves no earlier curve behind
         try:
             if not isinstance(options, Options):
                 options = Options.from_json(options, self.size)

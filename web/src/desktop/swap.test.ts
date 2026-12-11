@@ -72,8 +72,7 @@ describe("swap.ts", () => {
       const s = new PhotoSession(c.photo, photoGray(c.photo, channel), null, c.document.info, channel);
       const mine = s.measure(c.options);
       const theirs = s.measure({ ...c.options, side: other });
-      // The golden cases of bad options (no pitch, side "up", a 600 mm focal length): refused on either side.
-      if (!mine.ok) continue;
+      expect(mine.ok, `${c.photo}: ${mine.error}`).toBe(true);
       expect(theirs.ok, `${c.photo}: ${theirs.error}`).toBe(true);
       const got = swapped(curveOf(mine, c.options.chain));
       expect(got, `${c.photo}`).not.toBeNull();

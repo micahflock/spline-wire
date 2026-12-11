@@ -125,6 +125,20 @@ def test_search_px_off_the_chain_falls_back_to_the_whole_photo(spec, photo):
     assert s._detected is not None
 
 
+def test_a_failed_measure_leaves_no_curve_from_an_earlier_one(spec, photo):
+    """A re-measure that fails, even in reading its options, has ok false and
+    no curve: never the error beside the last good curve (the audit's H9)."""
+    path, _ = photo
+    s = PhotoSession.open(path.read_bytes(), "chain.jpg")
+    assert s.measure(options(spec))["ok"]
+    for bad in (options(spec, side="up"), {"chain": {k: v for k, v in asdict(spec).items() if k != "pitch_mm"}},
+                options(spec, focal_override_35mm=600)):
+        doc = s.measure(bad)
+        assert not doc["ok"] and doc["error"] and doc["curve"] is None and doc["result"] is None
+        assert s.last is None
+    assert s.measure(options(spec))["ok"]                # and measures again after
+
+
 def test_search_px_must_be_a_box(spec, photo):
     path, _ = photo
     doc = PhotoSession.open(path.read_bytes(), "chain.jpg").measure(options(spec, search_px=[1, 2, "x"]))
