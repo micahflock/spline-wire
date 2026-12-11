@@ -817,3 +817,197 @@ def test_the_palettes_paste_points_runs_paste_from_spline_wire_as_a_command(addi
     assert len(app.userInterface.commandDefinitions.itemById(module.CMD_ID).runs) == 1   # one undo step
     assert [(p.geometry.x, p.geometry.y) for p in sketch.points] == [(0, 0), (1.0, 0.5), (2.0, 0.3)]
     assert app.userInterface.messages == []
+
+
+# --- the pre-release audit's findings (2026-12-11): H20, H21, H22 and medium items 16-17 ---------
+
+@pytest.mark.parametrize("text, message", [
+    ("x_mm\ty_mm\n1\tnan\n3\t4\n", "isn't one"),
+    ("x_mm\ty_mm\n1\tinf\n3\t4\n", "isn't one"),
+    ("x_mm\ty_mm\n1\t-Infinity\n3\t4\n", "isn't one"),
+    ("x_mm\ty_mm\n1\t200000\n3\t4\n", "more than 100000 mm"),
+    ("x_in\ty_in\n1\t5000\n3\t4\n", "more than 100000 mm"),      # within the limit only before scaling
+    ("x_mm\ty_mm\n" + "".join(f"{i}\t0\n" for i in range(2001)), "more than 2000 points"),
+    ("x_mm\ty_mm\n1\t2\n1\t2\n1\t2\n", "no points"),            # all at one place
+])
+def test_a_pasted_table_is_checked_as_the_palettes_curves_are(text, message):
+    from splinewire_addin import curvedata
+    with pytest.raises(ValueError, match=message):
+        curvedata.parse_table(text)
+
+
+def test_a_pasted_table_drops_repeated_points_keeping_their_corners():
+    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
+    try:
+        import curvedata
+    finally:
+        sys.path.pop(0)
+    text = ("x_mm\ty_mm\tcorner\n0\t0\t0\n10\t0\t0\n10\t0\t1\n20\t5\t0\n20\t5\t0\n30\t0\t1\n30\t0\t0\n40\t0\t0\n")
+    points, corners = curvedata.parse_table(text)
+    assert points == [(0, 0), (10, 0), (20, 5), (30, 0), (40, 0)] and corners == [1, 3]
+    assert len(curvedata.parse_table("2000 points\n" + "".join(f"{i}\t0\n" for i in range(2000)))[0]) == 2000
+
+
+def test_a_pasted_table_reads_a_bom_and_a_spaced_corner_header():
+    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
+    try:
+        import curvedata
+    finally:
+        sys.path.pop(0)
+    assert curvedata.parse_table("\ufeffx_mm\ty_mm\n1\t2\n3\t4\n")[0] == [(1, 2), (3, 4)]
+    assert curvedata.parse_table("\ufeff1\t2\n3\t4\n")[0] == [(1, 2), (3, 4)]     # the first point kept
+    spaced = "X (mm)\tY (mm)\tcorner\n0\t0\t0\n10\t0\t1\n20\t5\t0\n"
+    assert curvedata.parse_table(spaced) == ([(0, 0), (10, 0), (20, 5)], [1])
+
+
+def test_dedupe_maps_corners_to_the_points_kept():
+    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
+    try:
+        import curvedata as c
+    finally:
+        sys.path.pop(0)
+    assert c.dedupe([(0, 0), (1, 1), (1, 1), (2, 2), (3, 3)], [2, 3]) == ([(0, 0), (1, 1), (2, 2), (3, 3)], [1, 2])
+    assert c.dedupe([(0, 0), (0, 0), (1, 1)], [1]) == ([(0, 0), (1, 1)], [])       # a corner at an end goes
+
+
+def test_an_inserted_curve_with_repeated_points_goes_in_without_them(phone):
+    _, app, _ = phone
+    sketch = app.activeEditObject = FakeSketch()
+    curve = (CURVE % "auto").replace("[[0, 0], [10, 5], [20, 3]]", "[[0, 0], [10, 5], [10, 5], [20, 3]]") \
+        .replace('"how"', '"corners": [2], "how"')
+    assert _request(app, "insert", curve)["queued"]
+    _deliver(app)
+    assert [(p.geometry.x, p.geometry.y) for p in sketch.points] == [(0, 0), (1.0, 0.5), (2.0, 0.3)]
+    assert len(sketch.lines) == 2 and sketch.lines[0][1] is sketch.lines[1][0]    # corner kept on (10, 5)
+
+
+@pytest.mark.parametrize("data", ['{"v": true}', '{"v": 1.0}', '{"v": "1"}'])
+def test_the_protocol_version_must_be_the_number_1(phone, data):
+    _, app, _ = phone
+    reply = _request(app, "status", data)
+    assert reply["ok"] is False and "don't match" in reply["error"]
+
+
+def test_sketch_names_keep_only_the_photos_own_name(phone):
+    palette, _, _ = phone
+    assert palette.sketch_name("../../etc/passwd") == "splinewire · passwd"
+    assert palette.sketch_name(r"C:\Users\me\IMG_7.HEIC") == "splinewire · IMG_7"
+    assert palette.sketch_name("..") == "splinewire"
+
+
+def test_an_unexpected_failure_reaches_the_page_without_its_traceback(phone, monkeypatch):
+    palette, app, _ = phone
+    logged = []
+    app.log = logged.append
+    monkeypatch.setattr(palette.sketch, "active_sketch", lambda app: (_ for _ in ()).throw(KeyError("C:/Users/me")))
+    reply = _request(app, "status", '{"v": 1}')
+    assert reply["ok"] is False and "KeyError" in reply["error"] and "Users" not in reply["error"]
+    assert "Traceback" not in reply["error"] and "Traceback" in logged[0]
+
+
+def test_a_failure_mid_curve_is_undone_and_the_page_gets_no_traceback(phone, monkeypatch):
+    palette, app, _ = phone
+    app.log = lambda text: None
+    app.activeEditObject = FakeSketch()
+    _request(app, "insert", CURVE % "auto")
+    monkeypatch.setattr(palette.sketch, "add_curve", lambda *a: (_ for _ in ()).throw(RuntimeError("at C:/x")))
+    _deliver(app)
+    [run] = app.userInterface.commandDefinitions.itemById(palette.INTO_ID).runs
+    assert run.args.executeFailed and "Traceback" in run.args.executeFailedMessage    # Fusion's own message
+    error = _pushed(app)[0][1]["error"]
+    assert "RuntimeError" in error and "C:/x" not in error
+
+
+def test_a_palette_that_cannot_be_told_does_not_undo_the_insert(phone):
+    """H21: telling the page used to be inside the try that undoes the command."""
+    palette, app, _ = phone
+    sketch = app.activeEditObject = FakeSketch()
+    _request(app, "insert", CURVE % "auto")
+    shown = app.userInterface.palettes.itemById(palette.PALETTE_ID)
+    shown.sendInfoToHTML = lambda *a: (_ for _ in ()).throw(RuntimeError("the palette is reloading"))
+    app.log = lambda text: None
+    _deliver(app)
+    [run] = app.userInterface.commandDefinitions.itemById(palette.INTO_ID).runs
+    assert not run.args.executeFailed and len(sketch.splines) == 1
+
+
+def test_another_command_starting_keeps_an_open_dialogs_handlers(phone):
+    """H21: the logo pressed while the Sketch plane dialog is open used to drop the dialog's handlers,
+    so the page waited on "Inserting..." for ever."""
+    palette, app, _ = phone
+    defs = app.userInterface.commandDefinitions
+    _request(app, "insert", CURVE % "ask")
+    fired, app.fired = app.fired, []
+    [(eid, info)] = fired
+    palette._state["current"] = palette._state["pending"].pop(info)
+    dialog = types.SimpleNamespace(execute=Event(), destroy=Event())
+    dialog.commandInputs = types.SimpleNamespace(addSelectionInput=lambda *a: SelectionInput([]))
+    defs.itemById(palette.NEW_ID).commandCreated.fire(types.SimpleNamespace(command=dialog))   # the dialog opens
+    defs.itemById(palette.SHOW_ID).execute()                                              # the logo, meanwhile
+    kept = [h for keep in palette._command_handlers.values() for _, h in keep]
+    assert all(h in kept for h in dialog.destroy.handlers)
+    dialog.destroy.fire()                                                                  # cancelled
+    assert _pushed(app)[-1][1]["cancelled"] is True
+    assert palette._command_handlers == {}                                                 # all let go
+
+
+def test_the_palette_keeps_to_its_own_site(phone):
+    palette, app, _ = phone
+    assert palette.on_page("https://splinewire.com/?fusion") and palette.on_page("https://splinewire.com/print/")
+    for url in ("https://splinewire.com.evil.example/", "http://splinewire.com/", "https://evil.example/",
+                "https://splinewire.com:8443/", "https://me@splinewire.com/", "javascript:alert(1)", ""):
+        assert not palette.on_page(url), url
+    args = types.SimpleNamespace(navigationURL="https://github.com/micahflock/spline-wire", launchExternally=False)
+    palette._navigating(args)
+    assert args.launchExternally
+    args = types.SimpleNamespace(navigationURL="https://splinewire.com/?fusion", launchExternally=False)
+    palette._navigating(args)
+    assert not args.launchExternally
+
+
+def test_each_paste_lets_its_handlers_go_and_a_failure_mid_curve_is_undone(addin, monkeypatch):
+    module, app, _ = addin
+    module.run({})
+    monkeypatch.setattr(module.curvedata, "read_clipboard", lambda: TABLE)
+    app.activeEditObject = FakeSketch()
+    paste = app.userInterface.commandDefinitions.itemById(module.CMD_ID)
+    for _ in range(3):
+        paste.execute()
+    assert module._runs == {}                                          # H22: no handler kept per Paste
+    monkeypatch.setattr(module.sketch, "add_curve", lambda *a: (_ for _ in ()).throw(RuntimeError("half way")))
+    paste.execute()
+    assert paste.runs[-1].args.executeFailed and "half way" in app.userInterface.messages[-1]
+
+
+def test_stop_carries_on_past_a_step_that_fails(addin, monkeypatch):
+    module, app, panels = addin
+    module.run({})
+    monkeypatch.setattr(module.toolbar, "remove", lambda *a: (_ for _ in ()).throw(RuntimeError("gone")))
+    module.stop({})
+    assert app.userInterface.commandDefinitions.items == {} and app.custom == {}
+
+
+def test_the_mac_clipboard_is_read_as_utf8_by_pbpastes_full_path(monkeypatch):
+    """Item 16: an app started with LANG=C made pbpaste's non-ASCII text fail to decode, and PATH may
+    not hold /usr/bin."""
+    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
+    try:
+        import curvedata
+    finally:
+        sys.path.pop(0)
+    calls = []
+
+    def run(args, **kw):
+        calls.append((args, kw))
+        return types.SimpleNamespace(stdout="x_mm\ty_mm\n1\t2\nµ\n".encode("utf-8") + b"\xff")
+    monkeypatch.setattr(curvedata.sys, "platform", "darwin")
+    monkeypatch.setattr(curvedata.subprocess, "run", run)
+    text = curvedata.read_clipboard()
+    assert text.startswith("x_mm") and "µ" in text and text.endswith("�")
+    [(args, kw)] = calls
+    assert args[0] == "/usr/bin/pbpaste" and kw["timeout"] and kw["env"]["LC_ALL"].endswith("UTF-8")
+
+    def broken(args, **kw):
+        raise curvedata.subprocess.TimeoutExpired(args, 5)
+    monkeypatch.setattr(curvedata.subprocess, "run", broken)
+    assert curvedata.read_clipboard() == ""

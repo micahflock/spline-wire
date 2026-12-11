@@ -100,3 +100,20 @@ def test_the_version_must_agree_with_palette_py(app_store, monkeypatch, tmp_path
     monkeypatch.setattr(app_store, "ADDIN", addin)
     with pytest.raises(SystemExit, match="make them the same"):
         app_store.manifest()
+
+
+def test_the_bundle_carries_the_add_ins_own_license_and_no_junk(app_store, tmp_path, monkeypatch):
+    """The audit (2026-12-11, item 17): the root LICENSE names models/, which the bundle doesn't hold,
+    and a .DS_Store left in the folder went into the zip."""
+    addin = tmp_path / "splinewire"
+    import shutil
+    shutil.copytree(FUSION / "splinewire", addin, ignore=shutil.ignore_patterns("__pycache__"))
+    (addin / ".DS_Store").write_bytes(b"junk")
+    (addin / "resources" / "Thumbs.db").write_bytes(b"junk")
+    monkeypatch.setattr(app_store, "ADDIN", addin)
+    bundle, archive = app_store.build(tmp_path / "out")
+    license_text = (bundle / "Contents" / "LICENSE.txt").read_text(encoding="utf-8")
+    assert license_text.startswith("MIT License") and "models/" not in license_text
+    import zipfile
+    names = zipfile.ZipFile(archive).namelist()
+    assert not any(n.endswith((".DS_Store", "Thumbs.db")) for n in names)

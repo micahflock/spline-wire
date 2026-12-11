@@ -20,18 +20,25 @@ Inserts run as commands (a custom event, then a command's execute()), never insi
 HTML event: each is one undo step (checked in Fusion, S6), and no API call waits on the palette.
 With a sketch being edited the curve goes into it with no dialog; otherwise, when the person
 pressed Insert, a dialog asks for a plane or planar face (XY if none) for a new sketch.
+
+The page is the only thing the palette shows: a link to any other address opens in the browser
+(navigatingURL). A failure's traceback goes to Fusion's Text Commands window, never to the page.
 """
+import itertools
 import json
 import os
+import re
 import traceback
+from urllib.parse import urlsplit
 
 import adsk.core
 import adsk.fusion
 
 from . import curvedata, sketch, toolbar
 
-VERSION = "0.5.2"          # the manifest's; the page shows it
+VERSION = "0.5.3"          # the manifest's; the page shows it
 PAGE_URL = "https://splinewire.com/?fusion"
+PAGE_ORIGIN = ("https", "splinewire.com")     # where the palette may go; anything else opens in the browser
 PALETTE_ID, PALETTE_NAME = "SplineWirePhone", "splinewire"
 SHOW_ID, SHOW_NAME = "SplineWireAddFromPhone", "splinewire"     # the id from when it was Add from phone
 SHOW_TOOLTIP = ("Shows or hides the splinewire palette. Pair your phone in it once; then each curve "
@@ -42,7 +49,9 @@ PASTE_EVENT = "paste:clipboard"        # the custom event's info for a paste: ne
 MAX_PENDING = 20
 
 _handlers = []             # (event, handler) for the add-in's life: Fusion holds handlers weakly
-_command_handlers = []     # the same for the command running now (one at a time)
+_command_handlers = {}     # the same for each command that has started and not yet ended, by a key of its own
+_command_keys = itertools.count()
+MAX_COMMANDS = 20          # commands whose destroy never came are let go after this many more
 _state = {"pending": {}, "current": None, "made": False, "visible": False, "paste": None}
 
 
@@ -67,8 +76,7 @@ def start(app, paste_id=None):
     defs = ui.commandDefinitions
     show = defs.itemById(SHOW_ID) or defs.addButtonDefinition(SHOW_ID, SHOW_NAME, SHOW_TOOLTIP,
                                                                     toolbar.icons("splinewire"))
-    _on(show.commandCreated, adsk.core.CommandCreatedEventHandler, lambda a: _on(
-        a.command.execute, adsk.core.CommandEventHandler, lambda _: toggle(_app()), _fresh()))
+    _on(show.commandCreated, adsk.core.CommandCreatedEventHandler, _show_created)
     for cid, name, created in ((INTO_ID, "Insert splinewire curve", _into_created),
                                (NEW_ID, "Insert splinewire curve in a new sketch", _new_created)):
         cmd = defs.itemById(cid) or defs.addButtonDefinition(cid, name, "")
@@ -83,9 +91,10 @@ def start(app, paste_id=None):
 
 
 def stop(app):
-    """Remove the palette, its events and commands (take the button off the toolbars first: toolbar.remove)."""
+    """Remove the palette, its events and commands (take the button off the toolbars first: toolbar.remove).
+    Each step on its own: one that fails doesn't keep the others from running."""
     ui = app.userInterface
-    for event, handler in _handlers + _command_handlers:
+    for event, handler in _handlers + [h for keep in _command_handlers.values() for h in keep]:
         try:
             event.remove(handler)
         except Exception:
@@ -96,13 +105,19 @@ def stop(app):
         app.unregisterCustomEvent(EVENT_ID)
     except Exception:
         pass
-    palette = ui.palettes.itemById(PALETTE_ID)
-    if palette:
-        palette.deleteMe()
+    try:
+        palette = ui.palettes.itemById(PALETTE_ID)
+        if palette:
+            palette.deleteMe()
+    except Exception:
+        pass
     for cid in (SHOW_ID, INTO_ID, NEW_ID):
-        cmd = ui.commandDefinitions.itemById(cid)
-        if cmd:
-            cmd.deleteMe()
+        try:
+            cmd = ui.commandDefinitions.itemById(cid)
+            if cmd:
+                cmd.deleteMe()
+        except Exception:
+            pass
     _state.update(pending={}, current=None, made=False, visible=False, paste=None)
 
 
@@ -129,6 +144,9 @@ def _make_palette(app):
     except Exception:
         pass                                        # floating is fine too
     _on(palette.incomingFromHTML, adsk.core.HTMLEventHandler, _incoming)
+    navigating = getattr(palette, "navigatingURL", None)
+    if navigating is not None and hasattr(adsk.core, "NavigationEventHandler"):
+        _on(navigating, adsk.core.NavigationEventHandler, _navigating)
     _on(palette.closed, adsk.core.UserInterfaceGeneralEventHandler, lambda a: _state.update(visible=False))
     _state["made"] = True
     return palette
@@ -136,9 +154,47 @@ def _make_palette(app):
 
 def _restore(app):
     """Palettes may be deleted by a workspace switch (it kept it in S6, on Windows): make it again."""
-    if _state["made"] and not app.userInterface.palettes.itemById(PALETTE_ID):
-        palette = _make_palette(app)
-        palette.isVisible = _state["visible"]
+    try:
+        if _state["made"] and not app.userInterface.palettes.itemById(PALETTE_ID):
+            palette = _make_palette(app)
+            palette.isVisible = _state["visible"]
+    except Exception:
+        _log(app, "The splinewire palette could not be made again:\n" + traceback.format_exc())
+
+
+def on_page(url):
+    """Whether `url` is on the page's own site, where the palette may go."""
+    try:
+        parts = urlsplit(url or "")
+    except ValueError:
+        return False
+    return (parts.scheme, parts.hostname) == PAGE_ORIGIN and parts.port is None and not parts.username
+
+
+def _navigating(args):
+    """The palette is about to load `navigationURL`: only the page's own site stays in it. A web
+    address elsewhere opens in the browser instead; Fusion gives no way to refuse any other."""
+    try:
+        url = args.navigationURL
+        if not on_page(url) and urlsplit(url or "").scheme in ("http", "https"):
+            args.launchExternally = True
+    except Exception:
+        pass
+
+
+def _log(app, text):
+    """A message in Fusion's Text Commands window (where tracebacks go: never to the page)."""
+    try:
+        app.log(text)
+    except Exception:
+        pass
+
+
+def failed(err):
+    """What the page is told about an exception that is not a ValueError: its kind, not its
+    traceback (which names folders on this computer)."""
+    return (f"The splinewire add-in failed ({type(err).__name__}). Fusion's Text Commands window "
+            "(File > View > Show Text Commands) has the details.")
 
 
 def _incoming(args):
@@ -147,8 +203,9 @@ def _incoming(args):
         reply = answer(_app(), html.action, html.data)
     except ValueError as err:
         reply = {"ok": False, "error": str(err)}
-    except Exception:
-        reply = {"ok": False, "error": "The splinewire add-in failed:\n" + traceback.format_exc()}
+    except Exception as err:
+        _log(_app(), "The splinewire add-in failed:\n" + traceback.format_exc())
+        reply = {"ok": False, "error": failed(err)}
     html.returnData = json.dumps(reply)
 
 
@@ -178,36 +235,67 @@ def answer(app, action, data):
 
 def _on_event(args):
     app = _app()
-    if args.additionalInfo == PASTE_EVENT:
-        paste = app.userInterface.commandDefinitions.itemById(_state["paste"] or "")
-        if paste:
-            paste.execute()
-        return
-    req = _state["pending"].pop(args.additionalInfo, None)
-    if req is None:
-        return
-    if sketch.active_sketch(app):
-        cid = INTO_ID
-    elif req["how"] == "ask":
-        cid = NEW_ID
-    else:
-        _report(app, req, error="No sketch is being edited any more: open one, or press Insert.")
-        return
-    _state["current"] = req
-    app.userInterface.commandDefinitions.itemById(cid).execute()
+    req = None
+    try:
+        if args.additionalInfo == PASTE_EVENT:
+            paste = app.userInterface.commandDefinitions.itemById(_state["paste"] or "")
+            if paste:
+                paste.execute()
+            return
+        req = _state["pending"].pop(args.additionalInfo, None)
+        if req is None:
+            return
+        if sketch.active_sketch(app):
+            cid = INTO_ID
+        elif req["how"] == "ask":
+            cid = NEW_ID
+        else:
+            _report(app, req, error="No sketch is being edited any more: open one, or press Insert.")
+            return
+        command = app.userInterface.commandDefinitions.itemById(cid)
+        if command is None:
+            raise RuntimeError(f"the command {cid} is gone")
+        _state["current"] = req
+        command.execute()
+    except Exception as err:
+        _state["current"] = None
+        _log(app, "The splinewire add-in failed:\n" + traceback.format_exc())
+        _report(app, req, error=failed(err))
 
 
-def _fresh():
-    """The handler list for a command just created: the last command's handlers are done with."""
-    _command_handlers.clear()
-    return _command_handlers
+def _command(command):
+    """The handler list for a command just created. It is kept until the command's destroy event,
+    whatever other commands start meanwhile (one that clears the lot would let Fusion drop the
+    handlers of a dialog still open): call _until_destroyed last, once its handlers are added."""
+    while len(_command_handlers) >= MAX_COMMANDS:
+        _command_handlers.pop(next(iter(_command_handlers)))
+    key = next(_command_keys)
+    _command_handlers[key] = keep = []
+    return key, keep
+
+
+def _until_destroyed(command, key):
+    """Let a command's handlers go when it ends. Added after its other handlers, so it runs after them."""
+    _on(command.destroy, adsk.core.CommandEventHandler,
+        lambda a: _command_handlers.pop(key, None), _command_handlers[key])
+
+
+def _show_created(args):
+    """The logo button: show or hide the palette."""
+    cmd = args.command
+    key, keep = _command(cmd)
+    _on(cmd.execute, adsk.core.CommandEventHandler, lambda _: toggle(_app()), keep)
+    _until_destroyed(cmd, key)
 
 
 def _into_created(args):
     """Into the sketch being edited: no inputs, so Fusion runs it at once."""
     req, _state["current"] = _state["current"], None
-    _on(args.command.execute, adsk.core.CommandEventHandler,
-        lambda a: _insert(a, req, lambda: sketch.active_sketch(_app()) or sketch.new_sketch(_app())), _fresh())
+    cmd = args.command
+    key, keep = _command(cmd)
+    _on(cmd.execute, adsk.core.CommandEventHandler,
+        lambda a: _insert(a, req, lambda: sketch.active_sketch(_app()) or sketch.new_sketch(_app())), keep)
+    _until_destroyed(cmd, key)
 
 
 def _new_created(args):
@@ -226,41 +314,56 @@ def _new_created(args):
         plane = pick.selection(0).entity if pick.selectionCount else None
         _insert(a, req, lambda: sketch.new_sketch(_app(), plane, sketch_name(req["photo"] if req else "")))
 
-    keep = _fresh()
+    key, keep = _command(cmd)
     _on(cmd.execute, adsk.core.CommandEventHandler, execute, keep)
     _on(cmd.destroy, adsk.core.CommandEventHandler,
         lambda a: ran or _report(_app(), req, error="Not inserted: the dialog was cancelled.", cancelled=True), keep)
+    _until_destroyed(cmd, key)
 
 
 def sketch_name(photo):
-    """'splinewire · IMG_0042' for a new sketch."""
-    stem = os.path.splitext(photo or "")[0].strip()[:60]
+    """'splinewire · IMG_0042' for a new sketch: the photo's name without its folders or extension."""
+    base = re.split(r"[\\/]", photo or "")[-1]
+    stem = os.path.splitext(base)[0].strip(" .")[:60]
     return f"{sketch.SKETCH_NAME} · {stem}" if stem else sketch.SKETCH_NAME
 
 
 def _insert(args, req, target):
-    app = _app()
+    """A command's execute: the curve into the sketch `target()` gives. If it fails, Fusion undoes
+    what the command did (executeFailed); the page is told how it ended once it has ended."""
     if req is None:
         return
+    app = _app()
     try:
         sketch.design_of(app)
         made = target()
         sketch.add_curve(made, req["points"], req.get("corners", []))
-        _report(app, req, into=made.name)
+        into = made.name
     except Exception as err:
-        message = str(err) if isinstance(err, ValueError) else "The splinewire add-in failed:\n" + traceback.format_exc()
+        if isinstance(err, ValueError):
+            message = page_message = str(err)
+        else:
+            message = "The splinewire add-in failed:\n" + traceback.format_exc()
+            page_message = failed(err)
+            _log(app, message)
         args.executeFailed = True                  # Fusion undoes what the command did
         args.executeFailedMessage = message
-        _report(app, req, error=message)
+        _report(app, req, error=page_message)
+        return
+    _report(app, req, into=into)
 
 
 def _report(app, req, into=None, error=None, cancelled=False):
-    """Tell the page how an insert ended."""
+    """Tell the page how an insert ended. The palette may be closing or reloading: a failure to
+    tell it changes nothing in the design."""
     if req is None:
         return
     reply = {"v": curvedata.PROTOCOL, "id": req["id"]}
     reply.update({"ok": True, "sketch": into, "points": len(req["points"])} if error is None
                  else {"ok": False, "error": error, "cancelled": cancelled})
-    palette = app.userInterface.palettes.itemById(PALETTE_ID)
-    if palette:
-        palette.sendInfoToHTML("inserted", json.dumps(reply))
+    try:
+        palette = app.userInterface.palettes.itemById(PALETTE_ID)
+        if palette:
+            palette.sendInfoToHTML("inserted", json.dumps(reply))
+    except Exception:
+        _log(app, "The splinewire palette could not be told how an insert ended:\n" + traceback.format_exc())

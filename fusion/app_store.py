@@ -11,7 +11,7 @@ nothing copied into the repo, and a zip of it to upload:
     splinewire.bundle/
       PackageContents.xml
       Contents/
-        LICENSE.txt
+        LICENSE.txt          the add-in's own (MIT): fusion/splinewire/LICENSE
         Resources/           app-store-icon-120.png, the store's icon (brand/generated/)
         splinewire/          fusion/splinewire, the same folder the desktop page's zip holds
           splinewire.manifest, splinewire.py, palette.py, toolbar.py, sketch.py, curvedata.py,
@@ -76,10 +76,15 @@ def manifest() -> dict:
     return data
 
 
+# Files a computer leaves in folders that no zip should carry (macOS, Windows).
+JUNK = {".DS_Store", "Thumbs.db", "desktop.ini"}
+
+
 def addin_files() -> list[Path]:
-    """The add-in's files, as the desktop page's zip takes them: no caches."""
+    """The add-in's files, as the desktop page's zip takes them: no caches, no hidden or junk files."""
     return sorted(p for p in ADDIN.rglob("*")
-                  if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
+                  if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
+                  and p.name not in JUNK and not any(part.startswith(".") for part in p.relative_to(ADDIN).parts))
 
 
 def package_contents(meta: dict) -> bytes:
@@ -127,7 +132,8 @@ def build(out: Path) -> tuple[Path, Path]:
         dest = contents / "splinewire" / src.relative_to(ADDIN)
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest)
-    shutil.copyfile(ROOT / "LICENSE", contents / "LICENSE.txt")
+    # The add-in's own license: the repo's root LICENSE names models/, which the bundle doesn't hold.
+    shutil.copyfile(ADDIN / "LICENSE", contents / "LICENSE.txt")
     icon = bundle / ICON
     icon.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ICON_SOURCE, icon)
