@@ -35,6 +35,8 @@ export interface PlotGeometry {
 const PAD_MM = 8;
 /** Beyond this extent in mm the grid coarsens, else a big curve is all grid. */
 const BIG_MM = 160;
+/** The most grid lines a drawing holds, across and up together. */
+export const MAX_GRID_LINES = 400;
 
 /** `aspect`: the width over the height of the box the drawing fills; omitted, the extent is the curve's own. */
 export function plotGeometry(points: readonly Point[], pins: readonly Point[], spline: readonly Point[], aspect?: number): PlotGeometry {
@@ -66,13 +68,17 @@ export function plotGeometry(points: readonly Point[], pins: readonly Point[], s
       y1 += grow;
     }
   }
+  // A curve off the network may be metres across, and a box very wide: the minor lines thin out (5, 25, … times
+  // apart) so the drawing never holds more than MAX_GRID_LINES.
+  let step = minor;
+  while ((x1 - x0 + y1 - y0) / step > MAX_GRID_LINES) step *= 5;
   const lines = (from: number, to: number) => {
     const out: { at: number; major: boolean }[] = [];
     // On whole minor lines inside the extent, counted in whole steps, so float drift never drops the last line.
-    const first = Math.ceil(from / minor - 1e-9);
-    const steps = Math.floor(to / minor + 1e-9) - first;
+    const first = Math.ceil(from / step - 1e-9);
+    const steps = Math.floor(to / step + 1e-9) - first;
     for (let i = 0; i <= steps; i++) {
-      const at = (first + i) * minor;
+      const at = (first + i) * step;
       out.push({ at, major: Math.abs(at / major - Math.round(at / major)) < 1e-6 });
     }
     return out;

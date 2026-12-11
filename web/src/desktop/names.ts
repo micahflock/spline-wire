@@ -30,7 +30,8 @@ export function stemOf(photo: string): string {
 /** `photo`'s download, or with `title` (a person's name for the curve) the name's. */
 export function downloadName(kind: DownloadKind, photo: string, title = ""): string {
   const d = DOWNLOADS.find((x) => x.kind === kind)!;
-  return d.name.replace("{stem}", title ? fileStem(title) : stemOf(photo));
+  const stem = title ? fileStem(title) : stemOf(photo);
+  return d.name.replace("{stem}", () => stem);       // a function: "$&" in a name is not a pattern
 }
 
 /** A person's name for a curve as a file's stem: what file systems refuse

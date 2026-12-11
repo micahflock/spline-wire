@@ -13,7 +13,7 @@
 // through esc(): curves come from the paired phone, which may run another build.
 
 import { deriveKeys } from "../relay/crypto";
-import { phonePageUrl, pageRelaySetting, relayAddress } from "../relay/config";
+import { phonePageUrl, pageRelaySetting, relayAddress, relayOverride, warnOtherRelay } from "../relay/config";
 import { deviceName } from "../relay/device";
 import { unpack } from "../relay/files";
 import { Inbox } from "../relay/inbox";
@@ -33,7 +33,7 @@ import {
   chainLabel, chainSpec, defaultPins, loadSettings, presetKey, saveSettings, settingsChainLabel, useChain, withPhoneChain,
 } from "../phone/settings";
 import { coachSteps } from "./coach";
-import { ChainLinkError, fmtMm, hasLink, parseLink } from "../pipeline/chainlink";
+import { ChainLinkError, fmtMm, hasLink, linkValue, parseLink } from "../pipeline/chainlink";
 import { hashWithout } from "../relay/pairing";
 import { dxfText } from "../pipeline/dxf";
 import { pieces, shape, toggleMark, type Shaped } from "./corners";
@@ -148,7 +148,8 @@ const UNDO = IS_MAC ? "⌘Z" : "Ctrl+Z";
 const PREFIX = FUSION ? "splinewire-fusion:" : "splinewire-desktop:";
 const persistent = storageWorks();
 const store: KeyValueStore = persistent ? new LocalStore(PREFIX) : new MemoryStore();
-const relayUrl = relayAddress(pageRelaySetting());
+const relaySetting = pageRelaySetting();
+const relayUrl = relayAddress(relaySetting);
 const selection = new Selection();
 const unseen = new UnseenTitle("splinewire");
 
@@ -167,8 +168,10 @@ let phoneCamera = false;
 /** The Into CAD panel is shown until dismissed, or a first Copy points or download (kept). */
 const INTO_CAD_KEY = "into-cad-done";
 let flashId: string | null = null;
-/** Downloads of the curve on show; their blob: addresses are freed when it changes. */
-let blobUrls: string[] = [];
+/** Downloads of the curve on show; their blob: addresses are freed when they are made again or it changes. */
+let downloadUrls: string[] = [];
+/** fillDownloads calls made: only the latest one's downloads are shown. */
+let downloadsGen = 0;
 /** A photo being measured on this computer, not yet added to the list; one at a time. */
 let draft: Draft | null = null;
 /** Whether the draft, rather than a curve, is on show. */
@@ -202,6 +205,7 @@ if (FUSION) {
 }
 $("storage-note").hidden = persistent;
 $("relay-note").hidden = relayUrl !== null;
+if (relayOverride(relaySetting)?.warn) warnOtherRelay(relayUrl!);
 $("build").textContent = `${APP} · build ${BUILD}`;
 $("relay-name").textContent = relayUrl ? `relay ${new URL(relayUrl).host}` : "no relay";
 
@@ -239,8 +243,13 @@ async function phoneChainArrived(link: string | null): Promise<void> {
   if ((store.get(KEY) ?? "") === (link ?? "")) return;
   try {
     const all = await loadPresets();
-    const next = withPhoneChain(loadSettings(store), link === null ? null : parseLink(link, all), all);
-    store.set(KEY, link ?? "");
+    const card = link === null ? null : parseLink(link, all);
+    // Kept as this build writes it, not as it came: it goes into the pairing code (pairUrl), and nothing a phone
+    // sends may add parameters there.
+    const value = card ? linkValue(card, all) : "";
+    if ((store.get(KEY) ?? "") === value) return;
+    const next = withPhoneChain(loadSettings(store), card, all);
+    store.set(KEY, value);
     saveSettings(store, next);
     void renderChainMark();
     renderPairing();                // its code carries the phone's chain
@@ -319,8 +328,24 @@ function lookOf(c: Curve): ChainLook | null {
 /** Join the pairing's room (again, after unpairing). */
 async function connect(): Promise<void> {
   link?.stop();
+  link = null;
   phoneHere = null;
-  const keys = await deriveKeys(secret);
+  // The list first: the page shows its curves and measures photos without a relay.
+  loadInbox();
+  let keys;
+  try {
+    keys = await deriveKeys(secret);
+  } catch (e) {
+    // No Web Crypto: an address that is not https or localhost (http://192.168.…), where browsers leave
+    // crypto.subtle out. The rest of the page works; pairing can't.
+    console.warn("pairing:", (e as Error).message);
+    const note = $("relay-note");
+    note.textContent = window.isSecureContext
+      ? `Pairing doesn't work in this browser: ${(e as Error).message}.`
+      : "Pairing needs a secure address: open this page at https://… (or http://localhost) to pair a phone. Measuring a photo here still works.";
+    note.hidden = false;
+    return;
+  }
   // Only the current link speaks: a frame the old one was still opening when it
   // stopped must not mark the new pairing as paired.
   const next: RelayLink | null = relayUrl
@@ -330,13 +355,15 @@ async function connect(): Promise<void> {
       } })
     : null;
   link = next;
-  loadInbox();
   link?.start();
 }
 
 /** The inbox reads its list from the store, so a new one keeps every curve. */
 function loadInbox(): void {
-  inbox = new Inbox(store, { send: (m) => link?.send(m) ?? Promise.resolve(false) }, { arrived, removed: removedOnPhone, edited: editedOnPhone });
+  inbox = new Inbox(store, { send: (m) => link?.send(m) ?? Promise.resolve(false) }, {
+    arrived, removed: removedOnPhone, edited: editedOnPhone,
+    unstored: (c) => toast(`This browser's storage for the site is full: ${title(c)} could not be kept. Delete curves you no longer need; the phone sends it again.`, 10000),
+  });
 }
 
 function onStatus(s: LinkStatus): void {
@@ -817,7 +844,7 @@ function markTag(id: string): string {
 /** The pairing code's address: with the paired phone's chain (its card's link, kept as "phone-chain"),
  * so a phone that has lost its chains (a private tab, a wiped Safari) gets it back by pairing again. */
 function pairUrl(): string {
-  return pairingUrl(phonePageUrl(SITE_ROOT, location.search), secret, store.get("phone-chain") || null);
+  return pairingUrl(phonePageUrl(SITE_ROOT, location.search, relaySetting), secret, store.get("phone-chain") || null);
 }
 
 function renderPairing(): void {
@@ -847,8 +874,9 @@ function renderPairing(): void {
 
 function renderMain(): void {
   const main = $("main");
-  for (const u of blobUrls) URL.revokeObjectURL(u);
-  blobUrls = [];
+  for (const u of downloadUrls) URL.revokeObjectURL(u);
+  downloadUrls = [];
+  downloadsGen++;
   if (showingDraft && draft) {
     main.classList.remove("empty");
     main.replaceChildren(draft.root);
@@ -1076,14 +1104,20 @@ function curveHtml(c: Curve): string {
   </aside>`;
 }
 
-/** The downloads: the phone's files unpacked, and the clipboard table. With
- * sharp corners, the files of points are made here from the curve with its
- * corners; the SVG and the Fusion CSV have one smooth spline, so they go. A
- * curve swapped here has its files made here from its points (swap.ts); the
- * phone's JSON, its whole measurement of the other side, goes. */
+/** The downloads, made here from the curve's points (as swap.ts makes a swapped curve's), never the phone's
+ * files: a file from the network opened in a tab of this site (an SVG with a script) would run as the site. Only
+ * the phone's JSON, its whole measurement document, comes from the phone, and every file is served as bytes to
+ * save (application/octet-stream), not to show. With sharp corners, the files of points are made with the
+ * corners; the SVG and the Fusion CSV have one smooth spline, so they go. A curve swapped here has no JSON:
+ * it is the phone's measurement of the other side. */
 async function fillDownloads(c: Curve): Promise<void> {
+  const gen = ++downloadsGen;
   const swappedHere = inbox.isSwapped(c.id);
-  const texts: Partial<Record<DownloadKind, string>> = swappedHere ? swappedFiles(c) : c.files ? await unpack(c.files) : {};
+  const texts: Partial<Record<DownloadKind, string>> = swappedFiles(c);
+  if (!swappedHere && c.files?.json) {
+    const { json } = await unpack({ json: c.files.json });
+    if (json !== undefined) texts.json = json;
+  }
   const s = shapedOf(c);
   texts.tsv = pointsTsv(s.points, s.corners);
   if (s.corners.length) {
@@ -1092,17 +1126,20 @@ async function fillDownloads(c: Curve): Promise<void> {
     delete texts.svg;
     delete texts.fusion_csv;
   }
-  if (selection.id !== c.id || !$("exp")) return;      // another curve is on show by now
+  // Another curve is on show by now, or a newer call (a rename) is making these again.
+  if (gen !== downloadsGen || selection.id !== c.id || !$("exp")) return;
+  for (const u of downloadUrls) URL.revokeObjectURL(u);
+  downloadUrls = [];
   const links = DOWNLOADS.filter((d) => texts[d.kind] !== undefined).map((d) => {
-    const url = URL.createObjectURL(new Blob([texts[d.kind]!], { type: d.type }));
-    blobUrls.push(url);
+    const url = URL.createObjectURL(new Blob([texts[d.kind]!], { type: "application/octet-stream" }));
+    downloadUrls.push(url);
     const name = downloadName(d.kind, c.photo, inbox.nameOf(c.id));
     return `<a class="btn" href="${url}" download="${esc(name)}" data-kind="${d.kind}" title="${esc(name)}">${d.label}</a>`;
   });
   const notes = [
     swappedHere ? "Swapped here, so no JSON: it is the phone's measurement of the other side." : "",
     s.corners.length ? "Sharp corners, so no SVG or Fusion CSV: they hold one smooth spline." : "",
-    !swappedHere && !c.files ? `The phone sent this curve without its files (too long for one message): only ${s.corners.length ? "the files of points" : "the points"} can be saved.` : "",
+    !swappedHere && !c.files?.json && !inbox.isLocal(c.id) ? "The phone sent this curve without its JSON file (too long for one message): the other files are made here from the points." : "",
   ].filter(Boolean).map((n) => `<span>${n}</span>`).join("");
   $("exp").innerHTML = `<span class="lg">Save as</span><div class="keys">${links.join("")}</div>${notes}`;
 }
@@ -1310,6 +1347,7 @@ async function unpair(): Promise<void> {
   if (!sure) return;
   forgetPairing(store);
   store.remove(PHONE_KEY);
+  store.remove("phone-chain");               // the old phone's chain stays out of the new code
   secret = desktopSecret(store);
   await connect();
   renderAll();
