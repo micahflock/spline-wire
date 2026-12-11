@@ -472,10 +472,9 @@ export class CameraView {
       analyse: (p) => this.deps.analyse(p),
       show: (v) => this.draw(v),
       capture: () => this.shoot(),
-      // Estimating the focal length costs more: once a second, as when it took 400-640 ms in Python (web-build.md,
-      // step 1); in debug mode, three times as long as the last took (focal.ts estimatingIntervalMs).
-      minIntervalMs: () => (this.focal() ? 0
-        : this.deps.settings().debug ? estimatingIntervalMs(this.session?.stats.lastAnalyseMs ?? 0) : 1000),
+      // Estimating the focal length costs more: three times as long as the last took, a second at most
+      // (focal.ts estimatingIntervalMs; once a second until 2026-12-11).
+      minIntervalMs: () => (this.focal() ? 0 : estimatingIntervalMs(this.session?.stats.lastAnalyseMs ?? 0)),
       // Standard unless chosen in debug mode (Settings, Live work size).
       workSize: liveWorkSize(this.deps.settings()),
     });
@@ -1169,17 +1168,17 @@ export class CameraView {
     }
     this.el["cam-teach"]!.hidden = !!f || this.nudgeOn;
     // Taught while the view is open (the offer below, or the key above): the stream it would have opened at
-    // now (stream.ts: fast once the focal length is known), without closing the view. Debug mode for now.
+    // now (stream.ts: fast once the focal length is known), without closing the view.
     const busy = this.shooting || this.switching;
-    if (f && this.focalWasKnown === false && !busy && this.deps.settings().debug) void this.resize();
+    if (f && this.focalWasKnown === false && !busy) void this.resize();
     if (!busy) this.focalWasKnown = !!f;
   }
 
   /** Can't lock on? With the frames' focal length unknown and the chain in view for a while without
-   * the still (camera/nudge.ts), offer to teach it from a photo. Debug mode only for now (CLAUDE.md). */
+   * the still (camera/nudge.ts), offer to teach it from a photo. */
   private nudge(st: CoachState): void {
     const stuck = this.lock.update(performance.now(), st);
-    const on = stuck && !this.nudgeDismissed && !this.shooting && this.deps.settings().debug && !this.focal();
+    const on = stuck && !this.nudgeDismissed && !this.shooting && !this.focal();
     if (on !== this.nudgeOn) this.showNudge(on);
   }
 

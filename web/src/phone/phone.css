@@ -405,7 +405,7 @@ html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Ch
 .cam-say > span { display: block; font-size: 13px; margin-top: 2px; opacity: .9; }
 .cam-say > :empty { display: none; }
 .cam-teach { border: none; background: rgba(239, 138, 0, .9); color: #111; font-size: 14px; padding: 8px 14px; border-radius: 2px; min-height: 40px; margin-left: auto; }
-/* Can't lock on? (camera/nudge.ts, debug mode): a card over the picture's middle, the coach's words still under it. */
+/* Can't lock on? (camera/nudge.ts): a card over the picture's middle, the coach's words still under it. */
 .cam-nudge { position: absolute; left: var(--cam-pad); right: var(--cam-pad); top: 50%; transform: translateY(-50%); z-index: 2;
   background: rgba(17, 17, 17, .92); color: #fff; border: 1px solid rgba(239, 138, 0, .9); border-radius: 2px; padding: 14px;
   text-align: left; }

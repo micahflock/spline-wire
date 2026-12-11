@@ -88,8 +88,8 @@ export function stillSearchBox(frameChain: readonly [number, number][], frame: S
  * from the chain (overlay/session.ts minIntervalMs), from how long the last one took (`lastMs`,
  * 0 before the first). Estimating costs 9-94 ms an analysis in Node against 1-2 ms with the focal
  * length known, the most for a part of the chain near straight on (13 and 7 pins of the snap-fit
- * chain at 5-35 degrees, 2026-12-11); a phone is slower. The fixed second it replaces (debug mode
- * for now) was set when the analysis ran in Python in the browser at 400-640 ms (web-build.md,
+ * chain at 5-35 degrees, 2026-12-11); a phone is slower. The fixed second it replaced (2026-12-11)
+ * was set when the analysis ran in Python in the browser at 400-640 ms (web-build.md,
  * step 1). Three times the last keeps the analysis's worker busy a third of the time at most,
  * leaving the phone's cores to the frames; a second at most, as before. */
 export function estimatingIntervalMs(lastMs: number): number {

@@ -348,7 +348,7 @@ test("Scan opens the camera and closing it gives it back; Upload never opens it;
   await expect(page.locator("#debug-box")).toBeHidden();
 });
 
-test("debug mode: a live view that cannot lock on, the focal length unknown, offers to teach it; taught, the stream goes fast", async () => {
+test("a live view that cannot lock on, the focal length unknown, offers to teach it; taught, the stream goes fast", async () => {
   // A phone photo's EXIF: the lens it teaches (lenses.learn), a main camera.
   const lensPhoto = path.join(OUT, "lens.jpg");
   execFileSync("uv", ["run", "python", "-c", [
@@ -365,14 +365,14 @@ test("debug mode: a live view that cannot lock on, the focal length unknown, off
     localStorage.setItem(key as string, JSON.stringify({ ...s, ...(extra as Record<string, unknown>) }));
   }, [key, extra] as const);
   await put({ chain: "oring", pins: 15, savedFocal35: null, focalOverride35: null, lenses: [], cameras: {}, liveSize: "fast", fullStreamCameras: [] });
-  await page.goto("phone/?debug");
+  await page.goto("phone/?debug=0");                                   // on the ordinary page
   await openCamera();
   await expect(page.locator("#cam-teach")).toBeVisible({ timeout: 10_000 });
   expect((await stats()).size).not.toContain("(fast)");
   await expect(page.locator("#cam-nudge")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("#cam-teach")).toBeHidden();                // the card says it instead
   await page.screenshot({ path: path.join(SHOTS, "cant-lock.png") });
-  // Estimating the focal length, debug mode analyses as often as the analysis's cost allows (focal.ts
+  // Estimating the focal length, the view analyses as often as the analysis's cost allows (focal.ts
   // estimatingIntervalMs), not once a second.
   const a0 = (await stats()).analysed;
   await page.waitForTimeout(3000);
@@ -391,10 +391,9 @@ test("debug mode: a live view that cannot lock on, the focal length unknown, off
   await expect(page.locator("#cam-teach")).toBeHidden();
   log(`taught while open: ${(await stats()).size}, ${(await stats()).stream}`);
   await closeCamera();
-  // Not offered outside debug mode; the settings as the tests after expect them.
+  // The settings as the tests after expect them.
   await put({ savedFocal35: 24, lenses: [], cameras: {}, liveSize: "full" });
-  await page.goto("phone/?debug=0");
-  await expect(page.locator("#debug-box")).toBeHidden();
+  await page.goto("phone/");
 });
 
 test("a permission prompt that hides the page does not close the camera view (iOS, the first tap of a visit)", async () => {
