@@ -358,13 +358,13 @@ test("debug mode: a live view that cannot lock on, the focal length unknown, off
     "Image.new('L', (4032, 3024), 128).save(sys.argv[1], 'JPEG', exif=e)",
   ].join("\n"), lensPhoto], { cwd: ROOT, stdio: "inherit" });
   // 15 pins for the 13 in view: it never locks. No focal length typed or learned, and the fast stream allowed.
-  await setChain("oring", 15);
+  await page.goto("phone/");
   const key = "splinewire-phone:phone-settings";
   const put = (extra: Record<string, unknown>) => page.evaluate(([key, extra]) => {
     const s = JSON.parse(localStorage.getItem(key as string) ?? "{}") as Record<string, unknown>;
     localStorage.setItem(key as string, JSON.stringify({ ...s, ...(extra as Record<string, unknown>) }));
   }, [key, extra] as const);
-  await put({ savedFocal35: null, focalOverride35: null, lenses: [], cameras: {}, liveSize: "fast", fullStreamCameras: [] });
+  await put({ chain: "oring", pins: 15, savedFocal35: null, focalOverride35: null, lenses: [], cameras: {}, liveSize: "fast", fullStreamCameras: [] });
   await page.goto("phone/?debug");
   await openCamera();
   await expect(page.locator("#cam-teach")).toBeVisible({ timeout: 10_000 });
