@@ -59,3 +59,19 @@ def test_the_snap_fit_chain_is_the_default_preset():
     assert presets["oring"] == oring_chain_path() and oring_chain_path().name == "chain.yaml"
     assert load_chain_spec(default_chain_path()).contact == "round"
     assert load_chain_spec(oring_chain_path()).fiducial == "dot"
+
+
+@pytest.mark.parametrize("key", ["pitch_mm", "half_width_mm", "fiducial_mm", "max_bend_deg"])
+@pytest.mark.parametrize("bad", [float("inf"), float("nan")])
+def test_a_chain_number_that_is_not_finite_is_refused(key, bad):
+    """The audit's item 7: NaN and infinity passed the range checks (NaN <= 0 is false)."""
+    raw = {"pitch_mm": 13.0, "half_width_mm": 4.39, "fiducial_mm": 5.0, "n_pins": 13, key: bad}
+    with pytest.raises(ValueError, match=f"{key} must be a finite number"):
+        spec_from_dict(raw)
+
+
+@pytest.mark.parametrize("bad", [float("inf"), float("nan"), "many"])
+def test_a_pin_count_that_is_no_whole_number_is_a_message(bad):
+    raw = {"pitch_mm": 13.0, "half_width_mm": 4.39, "fiducial_mm": 5.0, "n_pins": bad}
+    with pytest.raises(ValueError, match="n_pins must be a whole number"):
+        spec_from_dict(raw)

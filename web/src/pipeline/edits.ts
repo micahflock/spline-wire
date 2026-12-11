@@ -40,12 +40,16 @@ export function editsFromJson(doc: unknown, size?: readonly [number, number]): E
   return { add_px: points(d.add ?? [], "add", size), remove_px: points(d.remove ?? [], "remove", size) };
 }
 
+/** A decimal number as text, which float() and Number() read alike. */
+const DECIMAL = /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*$/;
+
 function points(raw: unknown, name: string, size?: readonly [number, number]): Vec2[] {
   if (!Array.isArray(raw) || raw.length > MAX_EDITS) {
     throw new PipelineError(`${name} must be a list of at most ${MAX_EDITS} points`);
   }
   return raw.map((p) => {
-    if (!Array.isArray(p) || p.length !== 2 || !p.every((v) => typeof v === "number" || typeof v === "string")) {
+    // Numbers, or strings Python's float() reads as a number ("" and " " are none; Number() makes them 0).
+    if (!Array.isArray(p) || p.length !== 2 || !p.every((v) => typeof v === "number" || (typeof v === "string" && DECIMAL.test(v)))) {
       throw new PipelineError(`${name}: each point is [x, y] in pixels`);
     }
     const [x, y] = p.map(Number) as [number, number];

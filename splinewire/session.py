@@ -122,8 +122,10 @@ class Options:
         if not isinstance(side, str):
             try:
                 side = (float(side[0]), float(side[1]))
-            except (TypeError, ValueError, IndexError):
+            except (TypeError, ValueError, IndexError, KeyError):
                 raise ValueError("side must be inside, outside or a photo point [x, y]") from None
+            if not (math.isfinite(side[0]) and math.isfinite(side[1])):
+                raise ValueError("side must be inside, outside or a photo point [x, y]")
         elif side not in ("inside", "outside"):
             raise ValueError("side must be inside, outside or a photo point [x, y]")
         truth = doc.get("truth")

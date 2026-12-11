@@ -143,3 +143,11 @@ def test_search_px_must_be_a_box(spec, photo):
     path, _ = photo
     doc = PhotoSession.open(path.read_bytes(), "chain.jpg").measure(options(spec, search_px=[1, 2, "x"]))
     assert not doc["ok"] and "search_px" in doc["error"]
+
+
+def test_a_side_point_at_infinity_is_refused(spec, photo):
+    """The audit's item 7: side [inf, 0] passed as a photo point."""
+    path, _ = photo
+    doc = PhotoSession.open(path.read_bytes(), "chain.jpg").measure(options(spec, side=["inf", 0]))
+    assert not doc["ok"] and "side must be" in doc["error"]
+

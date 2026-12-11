@@ -1,6 +1,7 @@
 """Physical chain model: rigid links of fixed pitch joined at pins."""
 from __future__ import annotations
 
+import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,6 +41,9 @@ class ChainSpec:
     gray_channel: str = "luma"     # what of the photo's colour detection reads: see GRAY_CHANNELS
 
     def __post_init__(self) -> None:
+        for name in ("pitch_mm", "half_width_mm", "fiducial_mm", "ring_inner_mm", "max_bend_deg"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(f"{name} must be a finite number, got {getattr(self, name)}")
         if self.pitch_mm <= 0:
             raise ValueError(f"pitch_mm must be positive, got {self.pitch_mm}")
         if self.half_width_mm < 0:
@@ -116,6 +120,15 @@ def load_chain_spec(path: Path) -> ChainSpec:
     return spec_from_dict(raw)
 
 
+def _whole(value, name: str) -> int:
+    """int(value), or a ValueError for the person: int() of infinity is an
+    OverflowError, of NaN or a word a message about conversion."""
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{name} must be a whole number") from None
+
+
 def spec_from_dict(raw: dict) -> ChainSpec:
     """ChainSpec from chain.yaml or saved settings. Older files describe a
     ring as ring_outer_mm + ring_inner_mm, with no `fiducial` key."""
@@ -127,7 +140,7 @@ def spec_from_dict(raw: dict) -> ChainSpec:
         pitch_mm=float(raw["pitch_mm"]),
         half_width_mm=float(raw["half_width_mm"]),
         fiducial_mm=float(size),
-        n_pins=int(raw["n_pins"]),
+        n_pins=_whole(raw["n_pins"], "n_pins"),
         fiducial=str(kind),
         ring_inner_mm=float(raw.get("ring_inner_mm") or 0.0) if kind == "ring" else 0.0,
         max_bend_deg=float(raw.get("max_bend_deg") or ChainSpec.max_bend_deg),

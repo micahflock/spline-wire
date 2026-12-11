@@ -29,7 +29,7 @@ export function specFromDict(raw: Record<string, unknown>): ChainSpec {
     pitch_mm: num("pitch_mm"),
     half_width_mm: num("half_width_mm"),
     fiducial_mm: size,
-    n_pins: Math.trunc(num("n_pins")),
+    n_pins: whole(num("n_pins"), "n_pins"),
     fiducial: kind as ChainSpec["fiducial"],
     ring_inner_mm: kind === "ring" ? Number(raw.ring_inner_mm || 0) : 0,
     max_bend_deg: Number(raw.max_bend_deg || 80),
@@ -39,8 +39,22 @@ export function specFromDict(raw: Record<string, unknown>): ChainSpec {
   });
 }
 
+/** int(value), or chain._whole's message: Infinity and NaN are no whole number. */
+function whole(value: number, name: string): number {
+  if (!Number.isFinite(value)) throw new PipelineError(`${name} must be a whole number`);
+  return Math.trunc(value);
+}
+
+/** Python's str() of a float that is not finite. */
+const pyNonFinite = (x: number) => (Number.isNaN(x) ? "nan" : x > 0 ? "inf" : "-inf");
+
 /** A ChainSpec, checked as ChainSpec.__post_init__ checks it. */
 export function makeSpec(s: ChainSpec): ChainSpec {
+  for (const name of ["pitch_mm", "half_width_mm", "fiducial_mm", "ring_inner_mm", "max_bend_deg"] as const) {
+    const v = s[name] ?? 0;
+    if (!Number.isFinite(v)) throw new PipelineError(`${name} must be a finite number, got ${pyNonFinite(v)}`);
+  }
+  if (!Number.isFinite(s.n_pins)) throw new PipelineError("n_pins must be a whole number");
   if (!(s.pitch_mm > 0)) throw new PipelineError(`pitch_mm must be positive, got ${f(s.pitch_mm)}`);
   if (!(s.half_width_mm >= 0)) throw new PipelineError(`half_width_mm must be >= 0, got ${f(s.half_width_mm)}`);
   if (!FIDUCIALS.includes(s.fiducial)) throw new PipelineError(`fiducial must be one of ('dot', 'ring'), got '${s.fiducial}'`);

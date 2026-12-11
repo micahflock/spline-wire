@@ -173,6 +173,14 @@ describe("search_px: the chain looked for in a box first (the live view knows wh
     expect(bad.error).toMatch(/search_px/);
   });
 
+  it("refuses a side at infinity, an empty truth and a chain number that is not finite (the audit's item 7)", () => {
+    const s = fresh();
+    expect(s.measure({ ...c.options, side: [Infinity, 0] }).error).toMatch(/side must be/);
+    expect(s.measure({ ...c.options, truth: { name: "t", pin_points: [] } }).error).toMatch(/pin_points must be \[x, y\] pairs/);
+    expect(s.measure({ ...c.options, chain: { ...c.options.chain, pitch_mm: Infinity } }).error).toBe("pitch_mm must be a finite number, got inf");
+    expect(s.measure({ ...c.options, chain: { ...c.options.chain, n_pins: Infinity } }).error).toBe("n_pins must be a whole number");
+  });
+
   it("grows a box to aligned corners and 512 px, inside the photo, as detect.search_box does", () => {
     expect(searchBox(3024, 4032, [10, 10, 20, 20])).toEqual([0, 0, 512, 512]);
     expect(searchBox(3024, 4032, [3000, 100, 3010, 110])).toEqual([2512, 0, 3024, 512]);

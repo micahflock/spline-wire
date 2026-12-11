@@ -65,7 +65,7 @@ export function optionsFromJson(doc: unknown, size?: readonly [number, number]):
     side = raw;
   } else {
     const p = Array.isArray(raw) ? raw.slice(0, 2).map(Number) : [];
-    if (p.length < 2 || p.some(Number.isNaN)) throw new PipelineError("side must be inside, outside or a photo point [x, y]");
+    if (p.length < 2 || !p.every(Number.isFinite)) throw new PipelineError("side must be inside, outside or a photo point [x, y]");
     side = [p[0]!, p[1]!];
   }
   const truth = d.truth;
@@ -112,7 +112,8 @@ function formatG(x: number): string {
 function truthFromJson(doc: unknown, name: string): Truth {
   const pins = (doc as Record<string, unknown>).pin_points;
   if (!Array.isArray(pins)) throw new PipelineError(`${name} is not a truth file: it has no pin_points list`);
-  if (!pins.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(Number(v))))) {
+  // An empty list is no [x, y] pairs (numpy reads it as shape (0,)).
+  if (pins.length === 0 || !pins.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(Number(v))))) {
     throw new PipelineError(`${name} is not a truth file: pin_points must be [x, y] pairs`);
   }
   return { name, pins_mm: pins.map((p) => [Number(p[0]), Number(p[1])] as Vec2) };
