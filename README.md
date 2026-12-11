@@ -125,11 +125,12 @@ More commands (test plaques, gauges, scoring, the benchmark): [CLAUDE.md](CLAUDE
 | [`splinewire/`](splinewire/) | The pipeline (`detect` → `order` → `rectify` → `contact`), the photo simulators and the test-part generators |
 | [`web/`](web/) | The website: phone and desktop pages, the TypeScript port of the pipeline, the relay |
 | [`fusion/splinewire/`](fusion/splinewire/) | The Fusion add-in: the palette paired with the phone, and Paste from splinewire |
+| [`onshape/`](onshape/), [`freecad/`](freecad/), [`blender/`](blender/) | The other programs' add-ons: an Onshape custom feature, FreeCAD's Paste from splinewire, a Blender extension ([CAD targets](docs/cad-targets.md)) |
 | [`data/`](data/) | Chain presets: [`chain-snap.yaml`](data/chain-snap.yaml) is the default; `chain.yaml` is the earlier O-ring chain, kept for the benchmark and tests |
 | [`models/`](models/) | The snap-fit link's model files |
 | [`tests/`](tests/) | pytest suite, end to end on synthetic photos |
 | [`experiments/`](experiments/) | Standalone studies: detection benchmark, fiducial designs, lens distortion, deskew accuracy |
-| [`docs/`](docs/) | [Architecture](docs/architecture.md) · [Snap-fit chain](docs/snap-chain.md) · [Detection robustness](docs/cv-robustness.md) · [Earlier chains](docs/printed-chain.md) · [Fusion import](docs/fusion-import.md) · [Fusion App Store](docs/fusion-app-store.md) · [Website build](docs/web-build.md) · [Chain card links](docs/chain-link.md) · [Test plan](docs/real-world-tests.md) · [Open items](docs/open-items.md) · [Future work](docs/future-work.md) |
+| [`docs/`](docs/) | [Architecture](docs/architecture.md) · [Snap-fit chain](docs/snap-chain.md) · [Detection robustness](docs/cv-robustness.md) · [Earlier chains](docs/printed-chain.md) · [Fusion import](docs/fusion-import.md) · [Fusion App Store](docs/fusion-app-store.md) · [Other CAD](docs/cad-targets.md) · [Import notes](docs/cad-import.md) · [Website build](docs/web-build.md) · [Chain card links](docs/chain-link.md) · [Test plan](docs/real-world-tests.md) · [Open items](docs/open-items.md) · [Future work](docs/future-work.md) |
 
 ## License
 

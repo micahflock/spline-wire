@@ -1,0 +1,17 @@
+schema_version = "1.0.0"
+
+id = "splinewire"
+version = "0.1.0"
+name = "splinewire"
+tagline = "Paste a curve measured with a splinewire chain as a curve object"
+maintainer = "splinewire"
+type = "add-on"
+website = "https://splinewire.com"
+tags = ["Add Curve", "Import-Export"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:MIT"]
+
+[permissions]
+clipboard = "Reads the points copied with Copy points on splinewire.com"

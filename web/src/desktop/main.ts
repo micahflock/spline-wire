@@ -42,6 +42,7 @@ import { TEST_CARD, testCardCode, testCardHtml } from "./test-card";
 import { debugFromQuery } from "../phone/settings";
 import { Selection } from "./selection";
 import { splineSamples } from "./spline";
+import { curveScad, curveSvg } from "./copy-as";
 import { swapped, swappedFiles } from "./swap";
 import { statusLine, type PhoneSeen } from "./status";
 import { UnseenTitle } from "./title";
@@ -92,6 +93,30 @@ function addinHelp(): string {
   <button type="button" class="btn small plain" data-act="addin-os">Steps for ${mac ? "Windows" : "Mac"}</button>
 </details>`;
 }
+/** Other programs than Fusion (docs/cad-targets.md, docs/cad-import.md): the add-ons' downloads and
+ * the import steps in short, as /start/ has them. Closed until opened, like the Fusion add-in's. */
+function otherProgramsHelp(): string {
+  return `<details class="others"${othersOpen ? " open" : ""}><summary>Other programs</summary>
+  <ul>
+    <li><b>Onshape:</b> <a href="splinewire-onshape.fs" download>download the splinewire curve feature</a>. In a document,
+      make a Feature Studio, replace its text with the file's and commit. Then in a Part Studio: <b>Custom features</b> →
+      <b>splinewire curve</b>, a plane, <b>Copy points</b> here and paste into <b>Points</b>.</li>
+    <li><b>FreeCAD:</b> <a href="splinewire-freecad-addon.zip" download>download the add-on</a> and put its <b>splinewire</b>
+      folder in FreeCAD's <b>Mod</b> folder (in FreeCAD's Python console, <code>App.getUserAppDataDir()</code> shows where), then
+      restart FreeCAD. <b>Copy points</b> here, then <b>Edit</b> → <b>Paste from splinewire</b>.</li>
+    <li><b>Blender</b> 4.2 or later: <a href="splinewire-blender-extension.zip" download>download the extension</a> and drag the
+      zip onto Blender's window. <b>Copy points</b> here, then <b>Add</b> → <b>Curve</b> → <b>splinewire curve</b>.</li>
+    <li><b>Inkscape</b> and other drawing programs: <b>Copy as SVG</b>, then <b>Edit</b> → <b>Paste</b>. Or <b>Save as</b> SVG 1:1.</li>
+    <li><b>OpenSCAD:</b> <b>Copy as OpenSCAD</b> and paste it into your file.</li>
+    <li><b>SOLIDWORKS:</b> <b>Save as</b> DXF. Select a plane, <b>Insert</b> → <b>DXF/DWG</b>, import as a 2D sketch in millimeters.</li>
+    <li><b>AutoCAD:</b> open the DXF, or <b>INSERT</b> it as a block. <b>NX:</b> <b>File</b> → <b>Import</b> → <b>AutoCAD DXF/DWG</b>.
+      <b>Creo:</b> in a sketch, <b>Get Data</b> → <b>File System</b>, scale 1. The DXF is in mm and says so.</li>
+  </ul>
+</details>`;
+}
+/** Whether the other programs' section is open. */
+let othersOpen = false;
+
 /** Whether the add-in's section is open: kept when the curve's side is drawn again. */
 let addinOpen = false;
 
@@ -910,7 +935,7 @@ function intoCadHtml(): string {
       or pair its palette with the phone and each curve goes straight into the open sketch.</p>
     <a class="btn small" href="splinewire-fusion-addin.zip" download>Download the add-in</a>
     ${addinHelp()}
-    <p class="small">Another CAD program, or no install: <b>Save as</b> DXF below.</p>
+    ${otherProgramsHelp()}
   </div>`;
 }
 
@@ -1042,7 +1067,10 @@ function curveHtml(c: Curve): string {
       ${COACH && !store.get(INTO_CAD_KEY) ? intoCadHtml() : ""}
       <button type="button" class="copy" data-act="copy"><span>Copy points</span><kbd>${IS_MAC ? "⌘ C" : "Ctrl C"}</kbd></button>
       <div class="then">then in Fusion: <b>Insert</b> → <b>Paste from splinewire</b></div>
-      ${COACH && !store.get(INTO_CAD_KEY) ? "" : addinHelp()}
+      <div class="copy-as"><span>Copy as</span>
+        <button type="button" class="btn small" data-act="copy-svg" title="The curve as an SVG path, 1:1 in mm: paste into Inkscape or another drawing program">SVG</button>
+        <button type="button" class="btn small" data-act="copy-scad" title="The points and the curve as OpenSCAD lists, with a module that draws the curve">OpenSCAD</button></div>
+      ${COACH && !store.get(INTO_CAD_KEY) ? "" : addinHelp() + otherProgramsHelp()}
       <div class="exp" id="exp"><span class="lg">Save as …</span></div>
     </div>`}
   </aside>`;
@@ -1098,24 +1126,57 @@ async function copyPoints(): Promise<void> {
   const c = current();
   if (!c) return;
   const s = shapedOf(c);
-  const text = pointsTsv(s.points, s.corners);
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch {
-    // No Clipboard API (a page served over plain http on the network): the old way, through the copy event below.
-    copying = text;
-    try {
-      ok = document.execCommand("copy");
-    } finally {
-      copying = null;
-    }
-  }
+  const ok = await putOnClipboard(pointsTsv(s.points, s.corners));
   const sharp = s.corners.length ? ` and ${plural(s.corners.length, "sharp corner")}` : "";
   toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion: Insert → Paste from splinewire.`
     : "Couldn't copy. Use Save as TSV instead.");
   if (ok) intoCadDone();
+}
+
+/** Copy as SVG or OpenSCAD (copy-as.ts): the curve the page draws, for programs that paste those. */
+async function copyAs(kind: "svg" | "scad"): Promise<void> {
+  const c = current();
+  if (!c) return;
+  const s = shapedOf(c);
+  const name = inbox.nameOf(c.id);
+  const ok = kind === "svg" ? await putOnClipboard(curveSvg(s.points, s.corners, name), true)
+    : await putOnClipboard(curveScad(s.points, s.corners, name));
+  toast(!ok ? "Couldn't copy. Use Save as instead."
+    : kind === "scad" ? "Copied the curve as OpenSCAD: its points, and the curve as a list. Paste it into your .scad file."
+    : svgTypeOnClipboard() ? "Copied the curve as SVG, 1:1 in mm. In Inkscape: Edit → Paste."
+    : "Copied the SVG as text: drawing programs may not paste it from this browser. Save as SVG 1:1 instead, or copy from Chrome or Edge.");
+  if (ok) intoCadDone();
+}
+
+/** Whether this browser can put image/svg+xml on the clipboard (Chromium can: e2e/desktop.spec.ts). */
+function svgTypeOnClipboard(): boolean {
+  const item = typeof ClipboardItem === "undefined" ? undefined
+    : (ClipboardItem as unknown as { supports?: (type: string) => boolean });
+  return !!item?.supports?.("image/svg+xml");
+}
+
+/** `text` onto the clipboard; with `svg`, also as image/svg+xml where the browser offers it: Inkscape
+ * pastes that type as a path, and pastes nothing from text alone (Inkscape 1.2 on Linux, 2026-12-11). */
+async function putOnClipboard(text: string, svg = false): Promise<boolean> {
+  try {
+    if (svg && svgTypeOnClipboard()) {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/plain": new Blob([text], { type: "text/plain" }),
+        "image/svg+xml": new Blob([text], { type: "image/svg+xml" }),
+      })]);
+    } else {
+      await navigator.clipboard.writeText(text);
+    }
+    return true;
+  } catch {
+    // No Clipboard API (a page served over plain http on the network): the old way, through the copy event below.
+    copying = text;
+    try {
+      return document.execCommand("copy");
+    } finally {
+      copying = null;
+    }
+  }
 }
 
 function clipboardOf(c: Curve): string {
@@ -1301,6 +1362,8 @@ document.addEventListener("click", (ev) => {
   if (t.hasAttribute("data-draft")) return showDraft();
   const act = t.dataset.act;
   if (act === "copy") void copyPoints();
+  else if (act === "copy-svg") void copyAs("svg");
+  else if (act === "copy-scad") void copyAs("scad");
   else if (act === "into-cad-done") intoCadDone();
   else if (act === "copy-link") void copyLink();
   else if (act === "delete") void remove();
@@ -1316,9 +1379,11 @@ document.addEventListener("click", (ev) => {
   else if (act === "copy-path") void copyPath(t.dataset.path ?? "");
   else if (act === "addin-os") switchAddinOs(t);
 });
-// The add-in's section remembers being open, so drawing the curve's side again does not close it.
+// The add-in's and other programs' sections remember being open, so drawing the curve's side again does not close them.
 document.addEventListener("toggle", (ev) => {
-  if ((ev.target as Element).classList?.contains("addin")) addinOpen = (ev.target as HTMLDetailsElement).open;
+  const el = ev.target as Element;
+  if (el.classList?.contains("others")) othersOpen = (el as HTMLDetailsElement).open;
+  else if (el.classList?.contains("addin")) addinOpen = (el as HTMLDetailsElement).open;
 }, true);
 // The name's chip renames from the keyboard too (a span, so a click on it is not a button's).
 document.addEventListener("keydown", (ev) => {

@@ -270,17 +270,17 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .copy:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--key-2); filter: brightness(.9); }
 .then { font-size: 12.5px; color: var(--muted); }
 .then b { color: var(--ink); }
-.addin { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-.addin summary { cursor: pointer; }
-.addin summary:hover { color: var(--ink); }
-.addin ol { margin: 6px 0 2px; padding-left: 18px; }
-.addin li { margin: 3px 0; }
-.addin b { color: var(--ink); font-weight: 600; }
-.addin .path { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
-.addin code { font: 11.5px/1.3 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: 2px;
+.addin, .others { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.addin summary, .others summary { cursor: pointer; }
+.addin summary:hover, .others summary:hover { color: var(--ink); }
+.addin ol, .addin ul, .others ol, .others ul { margin: 6px 0 2px; padding-left: 18px; }
+.addin li, .others li { margin: 3px 0; }
+.addin b, .others b { color: var(--ink); font-weight: 600; }
+.addin .path, .others .path { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.addin code, .others code { font: 11.5px/1.3 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: 2px;
   padding: 3px 5px; overflow-wrap: anywhere; user-select: all; }
-.addin .path code { flex: 1; min-width: 0; }
-.addin p { margin: 6px 0; }
+.addin .path code, .others .path code { flex: 1; min-width: 0; }
+.addin p, .others p { margin: 6px 0; }
 .exp { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--rule); }
 /* The downloads: a row of equal grey keys in mono, as in the phone's This curve. */
 .exp .keys { display: flex; gap: 6px; }
@@ -352,3 +352,5 @@ body.fusion .read .out { order: -1; border-top: 0; border-bottom: 1px solid var(
   .lamp.wait { animation: none; }
   #toast { transition: none; }
 }
+.copy-as { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.copy-as > span { margin-inline-end: 2px; }

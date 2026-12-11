@@ -65,6 +65,9 @@
     <li><strong>Fusion, no clicks:</strong> with the add-in installed, select the splinewire icon on the <b>Solid</b> or <b>Sketch</b> toolbar and scan
       its code with the phone. Each curve you measure then goes straight into the open sketch, in under 5 seconds. A phone pairs
       with one place at a time: pairing it with Fusion replaces its pairing with the website.</li>
+    <li><strong>Other programs:</strong> Onshape, FreeCAD and Blender have splinewire add-ons; Inkscape and OpenSCAD take
+      the curve from <b>Copy as SVG</b> and <b>Copy as OpenSCAD</b>; everything else reads the <b>DXF</b>. Steps for each
+      <a href="#other">below</a>.</li>
     <li><strong>Anything else:</strong> the computer's page has the curve as <b>DXF</b>, <b>SVG</b> (1:1) and <b>CSV</b>, under
       <b>Save as</b>.</li>
   </ul>
@@ -85,6 +88,36 @@
   <p class="small">Folder not found? Newer installs may say <code>Autodesk Fusion</code> without the 360; Fusion shows its folder in
     <b>Preferences</b> → <b>General</b> → <b>API</b>. No icon after the restart? <b>Utilities</b> → <b>Add-Ins</b>: select
     <b>splinewire</b>, tick <b>Run on Startup</b>, click <b>Run</b>.</p>
+
+  <h3 id="other">Other programs</h3>
+  <p>The computer's page has these under <b>Copy points</b>, in <b>Other programs</b>. They are new: tell us how they go.</p>
+  <ul class="plain">
+    <li><strong>Onshape:</strong> <a href="../splinewire-onshape.fs" download>download the splinewire curve feature</a>. In an
+      Onshape document, make a Feature Studio (the <b>+</b> at the bottom left), replace its text with the file's and commit.
+      Then in a Part Studio: <b>Custom features</b> → <b>splinewire curve</b>, pick a plane, <b>Copy points</b> on the computer's
+      page and paste into <b>Points</b>. The points stay in the feature: edit it and paste again to replace the curve.</li>
+    <li><strong>FreeCAD:</strong> <a href="../splinewire-freecad-addon.zip" download>download the add-on</a>, put its
+      <b>splinewire</b> folder in FreeCAD's <b>Mod</b> folder and restart FreeCAD. The Mod folder is in the folder that
+      <code>App.getUserAppDataDir()</code> shows in FreeCAD's Python console (for FreeCAD 26.3 on Windows,
+      <code>%APPDATA%\FreeCAD\v26-3\Mod</code>; make the Mod folder if it is not there). Then <b>Copy points</b>, and in FreeCAD <b>Edit</b> → <b>Paste from splinewire</b>, or its button at the end of the
+      Sketcher toolbar: the curve goes into the sketch you are editing, or a new one on the XY plane.</li>
+    <li><strong>Blender</strong> (4.2 or later): <a href="../splinewire-blender-extension.zip" download>download the extension</a>
+      and drag the zip onto Blender's window. Then <b>Copy points</b>, and in Blender <b>Add</b> → <b>Curve</b> →
+      <b>splinewire curve</b>: a Bézier curve at the 3D cursor, true size in a scene set to mm.</li>
+    <li><strong>Inkscape</strong> and other drawing programs: <b>Copy as SVG</b>, then <b>Edit</b> → <b>Paste</b>: the curve as one
+      path, 1:1 in mm. If it pastes nothing, <b>Save as</b> SVG 1:1 and import the file.</li>
+    <li><strong>OpenSCAD:</strong> <b>Copy as OpenSCAD</b> and paste it into your file: the points and the curve as lists, and a thin
+      line that shows it.</li>
+    <li><strong>SOLIDWORKS:</strong> <b>Save as</b> DXF. In a part, select a plane, <b>Insert</b> → <b>DXF/DWG</b> and pick the file;
+      import it as a 2D sketch, units millimeters, layer <code>CURVE</code> (<code>CURVE_POINTS</code> holds the points).</li>
+    <li><strong>AutoCAD:</strong> open the DXF, or <b>INSERT</b> it into a drawing as a block and explode it (AutoCAD scales it
+      if your drawing is not in mm). Set <b>PDMODE</b> to see the points.</li>
+    <li><strong>Siemens NX:</strong> <b>File</b> → <b>Import</b> → <b>AutoCAD DXF/DWG</b>, metric, into the work part; then in a
+      sketch, <b>Add Existing Curves</b>.</li>
+    <li><strong>PTC Creo:</strong> in a sketch, <b>Get Data</b> → <b>File System</b>, pick the DXF, place it and set the scale to 1.</li>
+  </ul>
+  <p class="small">The DXF is in mm and says so, with the curve on layer <code>CURVE</code> and the points on
+    <code>CURVE_POINTS</code>. These import steps have not all been tried in each program yet.</p>
 
   <h2 id="tips">For a good measurement</h2>
   <ul class="plain">

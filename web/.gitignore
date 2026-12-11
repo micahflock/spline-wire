@@ -8,4 +8,7 @@ public/core-manifest.json
 test-results/
 playwright-report/
 public/splinewire-fusion-addin.zip
+public/splinewire-freecad-addon.zip
+public/splinewire-blender-extension.zip
+public/splinewire-onshape.fs
 public/models/

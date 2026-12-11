@@ -2,7 +2,18 @@
 
 [← Back to the README](../README.md) · [fusion-import.md](fusion-import.md) · [fusion-palette.md](fusion-palette.md) · [future-work.md](future-work.md)
 
-Research of 2026-12-03, done from documentation only. Nothing here has been run in the CAD packages, and the claims that still need a check are listed at the end. The question: which CAD packages besides Fusion deserve a splinewire integration? Each is judged on (1) how common it is among home 3D-printing hobbyists, and (2) how smoothly splinewire would fit into it, with today's Fusion add-in as the benchmark.
+Research of 2026-12-03, done from documentation only; the claims that still need a check are listed at the end. **2026-12-11 (the owner): work started in the recommended order** (*Built so far*, below); SOLIDWORKS gets import instructions and no add-in, Inkscape and Blender move to before release, and NX, Creo and AutoCAD get import notes ([cad-import.md](cad-import.md)). The question: which CAD packages besides Fusion deserve a splinewire integration? Each is judged on (1) how common it is among home 3D-printing hobbyists, and (2) how smoothly splinewire would fit into it, with today's Fusion add-in as the benchmark.
+
+## Built so far (2026-12-11)
+
+| Target | What | Where | Tried |
+|---|---|---|---|
+| **Onshape** | *splinewire curve* custom feature: a plane and a Points box, Copy points pasted in, `skFitSpline` per stretch between sharp corners | `onshape/splinewire.fs` (offered on the desktop page as `splinewire-onshape.fs`) | **Not run in Onshape.** Its parsing rules checked against `curvedata.py` by a Python transliteration. |
+| **FreeCAD** | *Paste from splinewire* in the Edit menu (after Paste) and on the Sketcher toolbar: interpolated B-splines with their knot points (the measured points) shown, lines between corners, coincident joints, one undo step; a new sketch in the active Body | `freecad/splinewire` (`splinewire-freecad-addon.zip`) | **FreeCAD 26.3** (conda-forge, Linux): `tests/test_freecad_addon.py` with `FREECADCMD`, and the GUI offscreen (menu, toolbar, clipboard, an open sketch). Not on Windows or a Mac. |
+| **OpenSCAD** | *Copy as OpenSCAD* on the desktop page: the points, the curve sampled every 0.5 mm, a module that draws it | `web/src/desktop/copy-as.ts` | **OpenSCAD 2021.01** (Ubuntu, CLI): the copied text, with and without sharp corners, renders as one 2D contour of the right size. |
+| **Inkscape** (and anything that pastes SVG) | *Copy as SVG*: the page's spline as exact cubic Béziers in one path, sized in mm with px user units; `image/svg+xml` on the clipboard where the browser offers it (Chromium does), else text with a toast saying so | `web/src/desktop/copy-as.ts` | **Inkscape 1.2.2** (Ubuntu, under Xvfb, pasted over D-Bus): `image/svg+xml` on the clipboard pastes as the path, **1:1** (13.0062 mm for a 13.0062 mm gap); text alone pastes nothing. Inkscape reads a pasted path's coordinates as px and ignores the document's mm size: with mm user units the curve came in 3.78 times too small, hence px. Not tried on Windows or macOS, or from Chrome's own clipboard (the test put the type on the X clipboard with xclip). |
+| **Blender** | *Add → Curve → splinewire curve*: a Bézier with the page's spline's exact handles (free at sharp corners), or a poly spline; mm scaled to the scene's unit scale; one undo step | `blender/splinewire` (`splinewire-blender-extension.zip`) | **Blender 5.0** (`bpy` module): `tests/test_blender_addon.py` with `BLENDER_PYTHON`, and the zip installed through Blender's extension system. Not in a desktop Blender. |
+| **SOLIDWORKS, NX, Creo, AutoCAD** | Import notes, no add-in | [cad-import.md](cad-import.md), `/start/` | Not tried. |
 
 ## The benchmark: what the Fusion integration does
 
@@ -66,11 +77,11 @@ How splinewire would fit:
 2. **Phone-direct:** only if FreeCAD users ask for it, and then preferably through a relay feature that needs no client crypto beyond what the allow-list offers. That would be a design decision (a new D-number), not a port.
 3. **No install:** the DXF, if the importer keeps mm (to check).
 
-To check in a real FreeCAD (26.3): how an interpolated B-spline behaves in the Sketcher. It may be stored by its poles, so the fit points would not stay draggable as they do in Fusion; the Sketcher's own interpolation tool would be the model to follow. Also check that `sketch.addGeometry` of an interpolated `Part.BSplineCurve` gives the expected curve, and the transaction's undo.
+**Found in FreeCAD 26.3 (2026-12-11, conda-forge on Linux, `tests/test_freecad_addon.py`).** An interpolated `Part.BSplineCurve` added to a sketch is stored by its poles, with no fit points; OCC puts a knot at every point for four or more points (three give one quadratic piece with no knot in the middle). `exposeInternalGeometry` adds the knot points (and control-point circles, which the add-on deletes): those are the measured points, held on the spline by internal-alignment constraints, and dragging one reshapes the spline, moving its neighbours a little (nothing holds them; Fusion keeps the other fit points where they are). The middle point of a three-point stretch gets a construction point held on the curve instead. `openTransaction`/`commitTransaction` give one undo step. A workbench manipulator finds a menu item only at a menu's top level: the Sketch menu's geometry tools are in a submenu, so the command goes in the Edit menu after Paste (every workbench) and at the end of the Sketcher toolbar. *Before:* to check in a real FreeCAD (26.3): how an interpolated B-spline behaves in the Sketcher. It may be stored by its poles, so the fit points would not stay draggable as they do in Fusion; the Sketcher's own interpolation tool would be the model to follow. Also check that `sketch.addGeometry` of an interpolated `Part.BSplineCurve` gives the expected curve, and the transaction's undo.
 
 ## SOLIDWORKS
 
-**Market: low. Integration: capable but heavy. Park it.**
+**Market: low. Integration: capable but heavy. No add-in (the owner, 2026-12-11): import instructions ([cad-import.md](cad-import.md)); the copy-and-paste route (the VBA macro below) is still to evaluate.**
 
 - **API:** `ISketchManager.CreateSpline2` puts a spline through x,y,z points (in **metres**) into the active sketch, and makes a sketch if none is active ([CreateSpline](https://help.solidworks.com/2018/English/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.ISketchManager~CreateSpline.html), [CSV example](https://www.codestack.net/solidworks-api/document/sketch/csv-create-spline/)). Task panes can host any WinForms control ([task pane](https://www.codestack.net/labs/solidworks/swex/add-in/hosting-user-controls/task-pane/)). A WebView2 control there would run the hosted page, but nobody has documented doing it.
 - **The cost:** a C#/.NET COM add-in, registered with `regasm` (the usual keys are in HKLM, so an admin installer) ([add-ins](https://www.codestack.net/solidworks-api/getting-started/add-ins/csharp/)). That is a third language next to Python and TypeScript, and Windows only. We have no SOLIDWORKS licence to test with.
@@ -82,11 +93,12 @@ To check in a real FreeCAD (26.3): how an interpolated B-spline behaves in the S
 - **Tinkercad:** a large beginner audience, but no sketches. It imports SVG, so the 1:1 SVG is the route, if Tinkercad's SVG import keeps scale (to check).
 - **OpenSCAD:** popular with makers who script. A "Copy as OpenSCAD" (`polygon([[x,y],…])` or a points list) on the desktop page is minutes of work and needs no add-in.
 - **Shapr3D, Plasticity:** DXF or SVG fallbacks only. No action.
-- **Inkscape, Blender:** not CAD, but post-release targets for the add-in (the owner, 2026-12-04). See the next section.
+- **Inkscape, Blender:** not CAD, but targets before release (the owner, 2026-12-04; moved from after release on 2026-12-11). See the next section.
+- **NX, Creo, AutoCAD:** common in industry, no add-in planned: import notes in [cad-import.md](cad-import.md) (the owner, 2026-12-11).
 
 ## Beyond CAD: Inkscape and Blender
 
-A post-release target (the owner, 2026-12-04): the same two-click path into software that is not CAD but that makers use for curves. Not researched against live documentation yet; what follows is a first sketch from what is known of each, and every point marked *to check* needs a real install.
+A target **before release** (the owner, 2026-12-04; moved from after release on 2026-12-11): the same two-click path into software that is not CAD but that makers use for curves. Built 2026-12-11: *Copy as SVG* and the Blender add-on (*Built so far*, above). Not researched against live documentation yet; what follows is a first sketch from what is known of each, and every point marked *to check* needs a real install.
 
 **Why these two.** Inkscape is the free vector editor behind most hobby laser cutting, vinyl and plotter cutting and pen plotting, and many 2D CNC jobs: a captured profile there is a cut path. Blender is the free modeller many 3D-printing hobbyists already have for organic shapes: a captured profile there is a curve to spin (Screw modifier), extrude, bevel along, or model against. Both are free on Windows, macOS and Linux, so like FreeCAD they reach people without Fusion.
 
@@ -115,7 +127,7 @@ After the CAD packages' Paste tiers above, cheapest first: (1) *Copy as SVG* on 
 | **Fusion** (benchmark) | Highest | ✔ Paste from splinewire | ✔ palette, into the open sketch | DXF, ImportSplineCSV |
 | **Onshape** | High | ✔ **About equal:** a public custom feature, paste into a text box, and the curve is parametric | ◐ An iframe extension like the palette, but the curve lands as a new sketch feature, not the open sketch, and it needs OAuth, a backend and an App Store listing | DXF (units chosen first) |
 | **FreeCAD** | Medium (strong on Linux) | ✔ **Equal:** a near-direct Python port, mm natively | ✘ No embedded browser. A Python relay client would be a second crypto/link implementation | DXF (needs a library add-on; units to check) |
-| **SOLIDWORKS** | Low (Windows, paid) | ◐ A VBA macro, untested; Makers may block macros | ◐ C# add-in plus WebView2 task pane: heavy, Windows only, no licence to test | DXF |
+| **SOLIDWORKS** | Low (Windows, paid) | ◐ A VBA macro, untested; Makers may block macros (still to evaluate) | ✘ No add-in (the owner, 2026-12-11) | DXF, with import instructions ([cad-import.md](cad-import.md)) |
 
 **Recommended order** (after open items 4 and 5, the real-phone checks and the end-to-end Fusion run):
 
@@ -124,13 +136,15 @@ After the CAD packages' Paste tiers above, cheapest first: (1) *Copy as SVG* on 
 3. **"Copy as OpenSCAD"** on the desktop page, if wanted. Trivial.
    Then the non-CAD targets (section above): *Copy as SVG* for Inkscape, a Blender Paste add-on.
 4. **Onshape phone-direct extension.** Only once (1) is used. Plan the OAuth backend in the Worker and the App Store listing as the bulk of the work, and make the `?fusion` bridge host-neutral then.
-5. **SOLIDWORKS:** park it. First find out whether Makers runs macros; until then the DXF is the answer.
+5. **SOLIDWORKS:** no add-in (the owner, 2026-12-11); import instructions ([cad-import.md](cad-import.md)). The macro (Paste tier) is still to evaluate: first find out whether Makers runs macros.
+
+*2026-12-11:* 1, 2, 3 and the non-CAD targets are built (*Built so far*); 4 waits, as planned, until the custom feature is used.
 
 ## Open questions (each needs a real install)
 
 - Onshape: the length limit of a FeatureScript string parameter, and whether pasting into the feature dialog is comfortable. Whether REST can instantiate a custom feature, whether Free accounts can use App Store apps, and how an API-added feature undoes.
 - FreeCAD: how interpolated B-splines behave in the Sketcher (fit points kept or not), one-step undo, and DXF import units.
-- SOLIDWORKS for Makers: macros, the API and third-party add-ins, allowed or not.
+- SOLIDWORKS for Makers: macros, the API and third-party add-ins, allowed or not. And the import steps in [cad-import.md](cad-import.md) (as for NX, Creo and AutoCAD).
 - Tinkercad: SVG import scale.
 - Inkscape: whether SVG markup on the clipboard (text/plain from the browser) pastes as objects, and at what scale; SVG import scale.
 - Blender: curve scale in the default and the mm scene setup, which spline type suits, SVG and DXF import scale.

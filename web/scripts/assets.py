@@ -4,6 +4,10 @@
 
 - data/chain*.yaml as one JSON file -> public/chains.json
 - fusion/splinewire as a zip -> public/splinewire-fusion-addin.zip
+- the other programs' add-ons (docs/cad-targets.md): freecad/splinewire as a zip
+  -> public/splinewire-freecad-addon.zip, blender/splinewire as an extension zip
+  -> public/splinewire-blender-extension.zip, onshape/splinewire.fs
+  -> public/splinewire-onshape.fs
 - the chain's model files and their license (models/) -> public/models/, with
   public/models/files.json listing them for the /print/ page
 
@@ -32,20 +36,23 @@ RETIRED = ["pyodide", "wheels", "core-manifest.json", "SplineWire-fusion-addin.z
 
 
 ADDIN_ZIP = "splinewire-fusion-addin.zip"
+FREECAD_ZIP = "splinewire-freecad-addon.zip"
+BLENDER_ZIP = "splinewire-blender-extension.zip"
+ONSHAPE_FS = "splinewire-onshape.fs"
 
 
-def addin_zip(dest: Path) -> None:
-    """fusion/splinewire as a zip with a splinewire/ folder inside, for the
-    desktop page's download (decision O5). Fixed timestamps and order, so the
-    same add-in gives the same bytes and a cached copy stays valid."""
+def addin_zip(dest: Path, src: Path = ROOT / "fusion" / "splinewire", folder: str = "splinewire/") -> None:
+    """An add-in's folder as a zip, its files under `folder` ("splinewire/": a splinewire folder
+    inside, to drag into Fusion's AddIns or FreeCAD's Mod; "": at the top, as a Blender extension
+    has its manifest), for the desktop page's downloads (decision O5). Fixed timestamps and order,
+    so the same add-in gives the same bytes and a cached copy stays valid."""
     import zipfile
 
-    src = ROOT / "fusion" / "splinewire"
     files = sorted(p for p in src.rglob("*")
                    if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
         for p in files:
-            info = zipfile.ZipInfo(f"splinewire/{p.relative_to(src).as_posix()}", date_time=(2026, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo(f"{folder}{p.relative_to(src).as_posix()}", date_time=(2026, 1, 1, 0, 0, 0))
             info.external_attr = 0o644 << 16
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, p.read_bytes())
@@ -103,9 +110,12 @@ def main() -> None:
             path.unlink()
     (PUBLIC / "chains.json").write_text(json.dumps(chains(), indent=2) + "\n")
     addin_zip(PUBLIC / ADDIN_ZIP)
+    addin_zip(PUBLIC / FREECAD_ZIP, ROOT / "freecad" / "splinewire")
+    addin_zip(PUBLIC / BLENDER_ZIP, ROOT / "blender" / "splinewire", "")
+    shutil.copyfile(ROOT / "onshape" / "splinewire.fs", PUBLIC / ONSHAPE_FS)
     models(PUBLIC / "models")
     total = sum(p.stat().st_size for p in PUBLIC.rglob("*") if p.is_file())
-    print(f"public/: {total / 2**10:.0f} KiB (chains.json, {ADDIN_ZIP}, models/)")
+    print(f"public/: {total / 2**10:.0f} KiB (chains.json, {ADDIN_ZIP}, {FREECAD_ZIP}, {BLENDER_ZIP}, {ONSHAPE_FS}, models/)")
 
 
 if __name__ == "__main__":

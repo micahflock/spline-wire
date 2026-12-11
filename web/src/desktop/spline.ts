@@ -33,6 +33,41 @@ export function splineSamples(points: readonly Point[], perSegment = 12): Point[
   return out;
 }
 
+/** The same spline as cubic Béziers, one per gap between points: [start, control, control, end].
+ * Exact, not an approximation: on each gap both coordinates are cubics in the chord parameter,
+ * which is what a cubic Bézier is, with its controls a third of the gap along the end slopes.
+ * Fewer than 3 points, or two at one place: straight segments, as splineSamples draws them. */
+export function splineBeziers(points: readonly Point[]): [Point, Point, Point, Point][] {
+  const n = points.length;
+  const straight = () => points.slice(1).map((b, i): [Point, Point, Point, Point] => {
+    const a = points[i]!;
+    const at = (f: number): Point => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    return [[a[0], a[1]], at(1 / 3), at(2 / 3), [b[0], b[1]]];
+  });
+  if (n < 3) return straight();
+  const s = [0];
+  for (let i = 1; i < n; i++) s.push(s[i - 1]! + Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1]));
+  for (let i = 1; i < n; i++) if (!(s[i]! > s[i - 1]!)) return straight();
+  const dX = derivatives(s, points.map((p) => p[0]));
+  const dY = derivatives(s, points.map((p) => p[1]));
+  return points.slice(1).map((b, i): [Point, Point, Point, Point] => {
+    const a = points[i]!;
+    const h = (s[i + 1]! - s[i]!) / 3;
+    return [[a[0], a[1]], [a[0] + dX[i]! * h, a[1] + dY[i]! * h], [b[0] - dX[i + 1]! * h, b[1] - dY[i + 1]! * h], [b[0], b[1]]];
+  });
+}
+
+/** The spline's first derivative at each point, for one coordinate. */
+function derivatives(x: readonly number[], y: readonly number[]): number[] {
+  const dx: number[] = [];
+  const slope: number[] = [];
+  for (let i = 0; i < x.length - 1; i++) {
+    dx.push(x[i + 1]! - x[i]!);
+    slope.push((y[i + 1]! - y[i]!) / dx[i]!);
+  }
+  return slopes(x, dx, slope);
+}
+
 /** SciPy's CubicSpline(x, y, bc_type="not-a-knot") for one coordinate. */
 function cubic(x: readonly number[], y: readonly number[]): (t: number) => number {
   const n = x.length;

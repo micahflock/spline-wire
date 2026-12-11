@@ -377,6 +377,46 @@ test("the add-in's steps copy Fusion's add-ins folder, for this system or the ot
   await page.locator(".addin summary").click();         // closed again for the tests after
 });
 
+test("Copy as SVG and Copy as OpenSCAD: the curve for Inkscape and OpenSCAD", async () => {
+  await page.locator('[data-act="copy-svg"]').click();
+  await expect(page.locator("#toast")).toContainText("as SVG");
+  const svg = await page.evaluate(() => navigator.clipboard.readText());
+  expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="[\d.]+mm" height="[\d.]+mm" viewBox="0 0 [\d. ]+">/);
+  expect(svg).toMatch(/<path id="splinewire-curve" d="M [\d.]+ [\d.]+ C /);
+  // Chromium offers image/svg+xml on the async clipboard: Inkscape reads that type.
+  const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => [...i.types]));
+  log(`Copy as SVG: clipboard types ${types.join(", ")}`);
+  expect(types).toEqual(expect.arrayContaining(["text/plain", "image/svg+xml"]));
+  await page.locator('[data-act="copy-scad"]').click();
+  await expect(page.locator("#toast")).toContainText("OpenSCAD");
+  const scad = await page.evaluate(() => navigator.clipboard.readText());
+  expect(scad).toMatch(/^splinewire_points = \[\[/m);
+  expect(scad).toMatch(/^splinewire_curve = \[\[/m);
+  expect(scad).toMatch(/^splinewire_line\(\);$/m);
+});
+
+test("Other programs: the Onshape feature, and the FreeCAD and Blender add-ons as their programs want them", async () => {
+  await page.locator(".others summary").click();
+  const zipFiles = async (link: string) => {
+    const download = page.waitForEvent("download");
+    await page.locator(`.others a[href="${link}"]`).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(link);
+    return execFileSync("python3", ["-c",
+      "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", (await file.path())!]).toString().split("\n").filter(Boolean);
+  };
+  // FreeCAD: a splinewire folder for its Mod folder. Blender: the manifest at the zip's top, as an extension has it.
+  expect(await zipFiles("splinewire-freecad-addon.zip")).toEqual(expect.arrayContaining(["splinewire/InitGui.py", "splinewire/package.xml",
+    "splinewire/splinewirefc/sketch.py", "splinewire/splinewirefc/curvedata.py"]));
+  expect(await zipFiles("splinewire-blender-extension.zip")).toEqual(expect.arrayContaining(["blender_manifest.toml", "__init__.py",
+    "curvedata.py", "geometry.py"]));
+  const download = page.waitForEvent("download");
+  await page.locator('.others a[href="splinewire-onshape.fs"]').click();
+  const feature = await download;
+  expect(fs.readFileSync((await feature.path())!, "utf8")).toMatch(/^FeatureScript \d+;/);
+  await page.locator(".others summary").click();         // closed again for the tests after
+});
+
 test("a reload keeps the curve and its mark", async () => {
   await page.reload();
   await expect(page.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
