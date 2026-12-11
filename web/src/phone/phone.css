@@ -452,3 +452,7 @@ html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Ch
 .cam-fail > b { font-size: 20px; }
 .cam-fail p { margin: 0; }
 .cam-fail .ck { min-height: 64px; }
+
+/* The chain's colours by name, with Find colours beside them (colours.ts); a failed photo's Try other colours. */
+.colours { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.problem .acts { margin-top: 6px; }

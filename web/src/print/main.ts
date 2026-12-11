@@ -6,12 +6,17 @@ import type { ChainSpec } from "../pipeline/types";
 import { qrSvg } from "../desktop/qr";
 import { esc } from "../desktop/wording";
 import { calibrate, cardLink, type CalipersText, type Design, type Field } from "./calibrate";
+import { FILAMENTS, coloursFor, coloursText } from "../phone/colours";
 
 /** The preset the guide prints (data/chain-snap.yaml). */
 const BASE = "snap";
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 const FIELDS: Field[] = ["rims", "outside", "inside", "widths"];
 const input = (f: Field) => $<HTMLInputElement | HTMLTextAreaElement>(`c-${f}`);
+const rimSel = $<HTMLSelectElement>("c-rim"), linkSel = $<HTMLSelectElement>("c-link");
+for (const [sel, chosen] of [[rimSel, "white"], [linkSel, "black"]] as const) {
+  sel.replaceChildren(...Object.entries(FILAMENTS).map(([k, f]) => new Option(f.label, k, false, k === chosen)));
+}
 
 $("build").textContent = `splinewire ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;
 
@@ -66,8 +71,9 @@ function render(): void {
     out.innerHTML = `<p class="error" role="alert">${esc(r.error)}</p>`;
     return;
   }
-  const scan = cardLink(r, design, presets);
-  const here = cardLink(r, design, presets, new URL("../phone/", location.href).href);
+  const colours = coloursFor(rimSel.value, linkSel.value);
+  const scan = cardLink(r, design, presets, undefined, colours);
+  const here = cardLink(r, design, presets, new URL("../phone/", location.href).href, colours);
   const half = r.half_width_mm !== undefined
     ? `${mm(r.half_width_mm)} <span class="small">(${r.widths!.n} width${r.widths!.n === 1 ? "" : "s"}, spread ${mm(r.widths!.spread_mm)})</span>`
     : `<span class="small">the design's ${mm(design.half_width_mm)} (no widths typed)</span>`;
@@ -75,7 +81,11 @@ function render(): void {
     `<tr><th>Pitch</th><td class="mono">${mm(r.pitch_mm)} <span class="small">(${r.pitch_raw_mm.toFixed(3)})</span></td></tr>`,
     `<tr><th>Half width</th><td class="mono">${half}</td></tr>`,
     ...(r.rim_mm !== undefined ? [`<tr><th>Rims across</th><td class="mono">${mm(r.rim_mm)} <span class="small">(design ${mm(design.rim_mm)})</span></td></tr>`] : []),
+    `<tr><th>Colours</th><td>${esc(coloursText(colours))}</td></tr>`,
   ];
+  if (colours.weak) {
+    r.notes.push(`${FILAMENTS[rimSel.value]!.label} rims on ${FILAMENTS[linkSel.value]!.label.toLowerCase()} links are hard to tell apart in a photo: rims of a colour further from the links' are safer.`);
+  }
   const notes = r.notes.length > 0 ? `<ul class="notes">${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
   if ("error" in scan || "error" in here) {
     out.innerHTML = `<table class="kv">${rows.join("")}</table>${notes}<p class="error" role="alert">${esc("error" in scan ? scan.error : (here as { error: string }).error)}</p>`;
@@ -97,10 +107,12 @@ function render(): void {
     <div class="title">Snap-fit chain</div>
     <div class="num">pitch ${r.pitch_mm.toFixed(2)} mm</div>
     <div class="num">half width ${(r.half_width_mm ?? design.half_width_mm).toFixed(2)} mm</div>
+    ${colours.shade !== "light" || colours.channel !== "luma" ? `<div class="num">${esc(coloursText(colours))}</div>` : ""}
     <p>Scan with your phone's camera: the tool opens set up for this chain.</p></div>`;
 }
 
 for (const f of FIELDS) input(f).addEventListener("input", render);
+for (const sel of [rimSel, linkSel]) sel.addEventListener("change", render);
 $("calc").addEventListener("submit", (e) => e.preventDefault());
 void renderFiles();
 loadDesign().then(render, (e: Error) => {

@@ -456,29 +456,33 @@ test("dropped files: one that is not a photo, and a photo with too few pins, sho
       `then a cropped photo ${crop.sinceDrop} ms (engine loaded)`);
 });
 
-test("Channel: orange rims on off-white links are found through blue, not in gray", async () => {
-  const channel = page.locator(".here [data-out=channel]");
+test("Colours: orange rims on off-white links are not found in gray; Find colours finds them through blue", async () => {
+  const colours = page.locator(".here [data-field=colours]");
   await page.goto("./");
   await page.setInputFiles("#pick", orangeRims);
   await expect(page.locator(".here .problem .raw")).toContainText("need the whole chain in view", { timeout: 120_000 });
-  await expect(channel).toBeVisible();
-  await expect(page.locator(".here [data-field=channel]")).toHaveValue("luma");
-  await page.locator(".here [data-field=shade]").selectOption("dark");
+  await expect(colours).toHaveValue("light");
+  await expect(page.locator(".here [data-out=colours-other]")).toBeHidden();
+  await colours.selectOption("dark");
   await expect(page.locator(".here .problem .raw")).toContainText("pins in a row", { timeout: 120_000 });     // gray: two rims of 13
-  await page.locator(".here [data-field=channel]").selectOption("b");
-  await expect(pins()).toHaveCount(13, { timeout: 120_000 });
+  await page.locator(".here .read [data-here=find]").click();
+  await expect(pins()).toHaveCount(13, { timeout: 180_000 });
   await expect(page.locator(".here .nums")).toContainText("13 of 13");
+  await expect(colours).toHaveValue("orange");
   await expect(page.locator(".here [data-here=add]")).toBeEnabled();
   await page.screenshot({ path: path.join(SHOTS, "measure-here-blue-channel.png") });
-  // Back to gray and light for what follows; the choice stays shown (D34: an ordinary setting).
-  await page.locator(".here [data-field=channel]").selectOption("luma");
-  await expect(page.locator(".here .problem .raw")).toContainText("pins in a row", { timeout: 120_000 });
-  await page.locator(".here [data-field=shade]").selectOption("light");
+  // Other shows Colors and Channel themselves.
+  await colours.selectOption("other");
+  await expect(page.locator(".here [data-field=channel]")).toHaveValue("b");
+  await expect(page.locator(".here [data-field=shade]")).toHaveValue("dark");
+  // Back to light rims in gray for what follows.
+  await colours.selectOption("light");
+  await expect(page.locator(".here .problem .raw")).toContainText("need the whole chain in view", { timeout: 120_000 });
   await page.getByRole("button", { name: "Discard" }).click();
   await page.goto("./");
   await page.setInputFiles("#pick", pipe.photo);
   await expect(pins()).toHaveCount(13, { timeout: 120_000 });
-  await expect(channel).toBeVisible();
+  await expect(colours).toHaveValue("light");
   await page.getByRole("button", { name: "Discard" }).click();
 });
 

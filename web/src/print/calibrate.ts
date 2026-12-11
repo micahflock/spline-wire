@@ -168,12 +168,16 @@ export function calibrate(typed: CalipersText, design: Design): Calibrated | Ref
   return result;
 }
 
-/** The chain-card link for a result (the address a card's QR code carries), or why there is none. */
-export function cardLink(c: Calibrated, design: Design, presets: PresetNumbers, page = PHONE_PAGE): { url: string } | { error: string } {
+/** The chain-card link for a result (the address a card's QR code carries), or why there is none.
+ * `colours`, when not the design's own (light rims read in gray), go in it too, so the card sets them. */
+export function cardLink(c: Calibrated, design: Design, presets: PresetNumbers, page = PHONE_PAGE,
+  colours: { shade: "light" | "dark"; channel: "luma" | "r" | "g" | "b" } = { shade: "light", channel: "luma" }): { url: string } | { error: string } {
   try {
     return {
-      url: linkUrl({ base: design.base, pitch_mm: c.pitch_mm, ...(c.half_width_mm !== undefined ? { half_width_mm: c.half_width_mm } : {}) },
-        presets, page),
+      url: linkUrl({
+        base: design.base, pitch_mm: c.pitch_mm, ...(c.half_width_mm !== undefined ? { half_width_mm: c.half_width_mm } : {}),
+        ...(colours.shade !== "light" || colours.channel !== "luma" ? { fiducial_shade: colours.shade, gray_channel: colours.channel } : {}),
+      }, presets, page),
     };
   } catch (e) {
     if (e instanceof ChainLinkError) return { error: e.message };

@@ -60,6 +60,7 @@ import {
   ENGINE_STAGE, errorAdvice, errorTitle, failureText, focalStatus, keptText, measurementRows, photoFocalText, readNote, readWarning,
   spaceText, visitNote, visitToast, type VisitOnly,
 } from "./wording";
+import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, whole, type Colours } from "./colours";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) => {
@@ -150,6 +151,70 @@ async function getBlob(id: string, kind: BlobKind): Promise<Blob | undefined> {
 function remeasure(id: string, urgent = false): void {
   if (records.get(id)?.photoDeleted) return;
   measurer.request(id, urgent);
+}
+
+// ---- the chain's colours (colours.ts) ----
+
+for (const id of ["s-colours", "r-colours"]) {
+  $<HTMLSelectElement>(id).replaceChildren(...NAMED.map((n) => new Option(n.label, n.key)), new Option(OTHER_LABEL, OTHER));
+}
+/** Other chosen in a Colours menu: its two raw settings stay shown even while they match a name. */
+let otherOpen = { settings: false, photo: null as string | null };
+/** The photo Find colours is trying, and how far it has got. */
+let finding: { id: string; text: string } | null = null;
+
+const photoColours = (r: PhotoRecord): Colours => ({ shade: r.shade ?? "light", channel: r.channel ?? "luma" });
+
+/** Measure this photo with these colours from now on. */
+function setPhotoColours(r: PhotoRecord, c: Colours): void {
+  r.shade = c.shade;
+  if (c.channel === "luma") delete r.channel;
+  else r.channel = c.channel;
+  clearTimeout(pinsTimer);
+  remeasure(r.id, true);
+  renderList();
+  renderResult();
+}
+
+/** Find colours: measure the photo with each other reading until one finds the whole chain (colours.ts),
+ * then use it for this photo and for new photos, with Undo. */
+async function findPhotoColours(r: PhotoRecord): Promise<void> {
+  if (finding || r.photoDeleted) return;
+  const before = { photo: photoColours(r), settings: { shade: settings.shade, channel: settings.channel } };
+  finding = { id: r.id, text: "Trying other colours…" };
+  renderResult();
+  let found;
+  try {
+    found = await findColours((c) => {
+      const o = options(r.id)!;
+      return core.measure(r.id, { ...o, chain: { ...o.chain, fiducial_shade: c.shade, gray_channel: c.channel } }, source(r.id));
+    }, before.photo, (i, n) => {
+      finding = { id: r.id, text: `Trying other colours: ${i + 1} of ${n}…` };
+      renderResult();
+    });
+  } catch (err) {
+    toast(`Find colours: ${(err as Error).message}`, 8000);
+    found = null;
+  } finally {
+    finding = null;
+  }
+  if (!found) {
+    remeasure(r.id, true);                  // the worker last measured a trial: measure as before again
+    renderResult();
+    toast("No other colours find the chain in this photo. Check the whole chain is in view, sharp and on a plain surface.", 9000);
+    return;
+  }
+  setPhotoColours(r, found.colours);
+  setSettings({ ...settings, shade: found.colours.shade, channel: found.colours.channel });
+  const res = found.doc.result!;
+  const all = whole(found.doc) ? "" : ` (${res.pins} pins, ${res.missing_pins} missing)`;
+  toast(`Found: ${coloursText(found.colours)}${all}. Used for this photo and new photos.`, 10000, {
+    label: "Undo", run: () => {
+      setPhotoColours(r, before.photo);
+      setSettings({ ...settings, ...before.settings });
+      toast("Undone: the colours are as before.");
+    },
+  });
 }
 
 /** From now on photos are kept in memory for this visit: a private tab, a store that stopped
@@ -728,6 +793,24 @@ $<HTMLSelectElement>("r-channel").onchange = (e) => {
   toast(channel === "luma" ? "This photo is read in gray." : `This photo is read through its ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
 };
 
+/** This photo's colours by name; Other shows Colors and Channel themselves. */
+$<HTMLSelectElement>("r-colours").onchange = (e) => {
+  const r = selected ? records.get(selected) : undefined;
+  if (!r || r.photoDeleted) return;
+  const n = named((e.target as HTMLSelectElement).value);
+  otherOpen.photo = n ? null : r.id;
+  if (!n) return renderResult();
+  if (namedKey(photoColours(r)) === n.key) return renderResult();
+  setPhotoColours(r, n);
+  const same = settings.shade === n.shade && settings.channel === n.channel;
+  toast(`This photo: ${coloursText(n)}.`, same ? 3500 : 8000, same ? undefined
+    : { label: "New photos too", run: () => { setSettings({ ...settings, shade: n.shade, channel: n.channel }); toast(`New photos: ${coloursText(n)}.`); } });
+};
+$("r-find").onclick = () => {
+  const r = selected ? records.get(selected) : undefined;
+  if (r) void findPhotoColours(r);
+};
+
 /** The chains a menu offers: the presets, then the phone's calibrated chains, and `own` (a photo's
  * calibrated chain the phone no longer lists) last. Values: a preset's key, or cal:<key>. */
 function chainChoices(own: { key: string; label: string } | null): [string, string][] {
@@ -844,6 +927,14 @@ function renderResult(): void {
     problem.append(el("b", { textContent: errorTitle(doc.error) }), el("div", { className: "raw", textContent: doc.error }));
     const advice = errorAdvice(doc.error, fixable);
     if (advice) problem.append(el("div", { className: "advice", textContent: advice }));
+    // Perhaps the chain's colours: try the others on this photo (colours.ts).
+    if (!gone) {
+      const b = el("button", { type: "button", className: "btn small", id: "try-colours",
+        textContent: finding?.id === r.id ? finding.text : "Try other colours" }) as HTMLButtonElement;
+      b.disabled = !!finding;
+      b.onclick = () => void findPhotoColours(r);
+      problem.append(el("div", { className: "acts" }, b));
+    }
   }
   problem.hidden = !problem.childElementCount;
 
@@ -890,6 +981,15 @@ function renderResult(): void {
   chainSelect.value = r.cal ? `cal:${r.cal.key}` : presetKey(chains, r.chain);
   chainSelect.disabled = gone;
   for (const c of $("r-pins").querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button")) c.disabled = gone;
+  const colours = photoColours(r);
+  const coloursSelect = $<HTMLSelectElement>("r-colours");
+  const rOther = otherOpen.photo === r.id || namedKey(colours) === OTHER;
+  coloursSelect.value = rOther ? OTHER : namedKey(colours);
+  coloursSelect.disabled = gone || !!finding;
+  $("r-colours-other").hidden = !rOther;
+  const find = $<HTMLButtonElement>("r-find");
+  find.disabled = gone || !!finding;
+  find.textContent = finding?.id === r.id ? "Finding…" : "Find colours";
   const shadeSelect = $<HTMLSelectElement>("r-shade");
   shadeSelect.value = r.shade ?? "light";
   shadeSelect.disabled = gone;
@@ -1776,6 +1876,9 @@ function renderSettings(): void {
   select.value = cal ? `cal:${calKeyOf(cal)}` : presetKey(chains, settings.chain);
   $("s-cal-forget").hidden = !cal;
   $("s-cal-forget").parentElement!.hidden = !cal;        // its row too: no gap above Colors
+  const sOther = otherOpen.settings || namedKey(settings) === OTHER;
+  $<HTMLSelectElement>("s-colours").value = sOther ? OTHER : namedKey(settings);
+  $("s-colours-other").hidden = !sOther;
   $<HTMLSelectElement>("s-shade").value = settings.shade;
   $<HTMLSelectElement>("s-channel").value = settings.channel;
   $<HTMLSelectElement>("s-live").value = settings.liveSize;
@@ -1933,6 +2036,13 @@ function restoreChainNow(value: string): void {
 
 // Colors and Channel in Settings are for the photos taken from now on (as Chain and the pin
 // count are); a photo already taken is changed in its expanded view (r-shade, r-channel).
+$<HTMLSelectElement>("s-colours").onchange = (e) => {
+  const n = named((e.target as HTMLSelectElement).value);
+  otherOpen.settings = !n;
+  if (!n) return renderSettings();
+  setSettings({ ...settings, shade: n.shade, channel: n.channel });
+  toast(`New photos: ${coloursText(n)}.`);
+};
 $<HTMLSelectElement>("s-shade").onchange = (e) => {
   const shade = (e.target as HTMLSelectElement).value as Shade;
   setSettings({ ...settings, shade });

@@ -42,6 +42,20 @@ test("/print/: the files, the license, and the owner's spans make the owner's ca
   await page.screenshot({ path: path.join(SHOTS, "print-card.png") });
   await page.emulateMedia({ media: "screen" });
 
+  // The filaments' colours go in the link: orange rims on off-white links are read dark, through blue.
+  await expect(out).toContainText("light rims on dark links");
+  await page.selectOption("#c-rim", "orange");
+  await page.selectOption("#c-link", "natural");
+  await expect(out.locator("[data-card-link]")).toContainText(";shade=dark;ch=b;");
+  await expect(out).toContainText("orange rims on white links");
+  await expect(page.locator("#print-card")).toContainText("orange rims on white links");
+  // Colours too close to tell apart: said, and the card still made.
+  await page.selectOption("#c-rim", "white");
+  await expect(out.locator(".notes")).toContainText("hard to tell apart");
+  await page.selectOption("#c-rim", "white");
+  await page.selectOption("#c-link", "black");
+  await expect(out.locator("[data-card-link]")).toHaveText(OWNER);
+
   // A miscounted rim: refused, with the count that fits.
   await page.fill("#c-rims", "11");
   await expect(out.locator('[role="alert"]')).toContainText("Were there 10 rims?");

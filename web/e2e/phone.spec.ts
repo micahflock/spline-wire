@@ -551,7 +551,7 @@ test("an error is shown as is, and the photo can still be fixed by hand", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.viewport.width);
 });
 
-test("dark rims on light links are found once the photo's Colors says so; Settings' Colors is for new photos", async () => {
+test("dark rims on light links are found once the photo's Colours says so; Settings' Colours is for new photos", async () => {
   // The test before leaves its failed photo first in the list, already "error": wait for
   // this photo's tile to take its place before reading the status, or the check passes on
   // the old one and the message below gets only toContainText's 5 s (failed in CI run 45883557855).
@@ -561,68 +561,72 @@ test("dark rims on light links are found once the photo's Colors says so; Settin
   await expect(item).not.toHaveAttribute("data-id", before!, { timeout: 30_000 });
   await expect(item).toHaveAttribute("data-status", "error", { timeout: 120_000 });
   await expect(page.locator("#r-problem")).toContainText("No chain found");
-  await expect(page.locator("#r-problem")).toContainText("choose that under Colors in the expanded photo");
-  // Settings' Colors does not measure a photo already taken again.
-  await page.locator("#s-shade").selectOption("dark");
+  await expect(page.locator("#r-problem")).toContainText("choose Dark rims on light links under Colours in the expanded photo");
+  await expect(page.locator("#try-colours")).toBeVisible();               // or let the page try them
+  // Settings' Colours does not measure a photo already taken again.
+  await page.locator("#s-colours").selectOption("dark");
   await page.waitForTimeout(1000);
   await expect(item).toHaveAttribute("data-status", "error");
-  await page.locator("#s-shade").selectOption("light");
-  // The photo's own Colors, in its expanded view, does.
+  await page.locator("#s-colours").selectOption("light");
+  // The photo's own Colours, in its expanded view, does; the two raw settings stay folded away.
   await expand();
-  await expect(page.locator("#r-shade")).toHaveValue("light");
-  await expect(page.locator("#r-channel-row")).toBeVisible();            // Channel, an ordinary setting (D34)
-  await page.locator("#r-shade").selectOption("dark");
+  await expect(page.locator("#r-colours")).toHaveValue("light");
+  await expect(page.locator("#r-colours-other")).toBeHidden();
+  await page.locator("#r-colours").selectOption("dark");
   await expect(item).toHaveAttribute("data-status", "done", { timeout: 120_000 });
   await expect(page.locator("#numbers")).toContainText("13 / 13");
   await collapse();
-  await expect(page.locator("#s-shade")).toHaveValue("light");            // new photos as before
+  await expect(page.locator("#s-colours")).toHaveValue("light");          // new photos as before
   // The light photo keeps its own colours.
   await tile(photoId).tap();
   await expand();
-  await expect(page.locator("#r-shade")).toHaveValue("light");
+  await expect(page.locator("#r-colours")).toHaveValue("light");
   await collapse();
   await expect(tile(photoId)).toHaveAttribute("data-status", "done");
 });
 
-test("orange rims on off-white links: not found in gray, found and measured through blue", async () => {
-  await expect(page.locator("#s-channel-row")).toBeVisible();            // an ordinary setting (D34)
-  await expect(page.locator("#s-channel")).toHaveValue("luma");
+test("orange rims on off-white links: not found in gray; Try other colours finds them through blue, for new photos too", async () => {
+  await expect(page.locator("#s-colours")).toHaveValue("light");
+  await expect(page.locator("#s-colours-other")).toBeHidden();
   const before = await page.locator("#photos .tile").first().getAttribute("data-id");
   await page.setInputFiles("#choose", orangeRims);
   const item = page.locator("#photos .tile").first();
   await expect(item).not.toHaveAttribute("data-id", before!, { timeout: 30_000 });
   await expect(item).toHaveAttribute("data-status", "error", { timeout: 120_000 });
   const orangeId = (await item.getAttribute("data-id"))!;
-  // Dark rims, as the chain is: still not found in gray on a dark table (orange is lighter than the table there).
   await expect(page.locator("#r-problem")).toContainText("No chain found");
-  await expand();
-  await expect(page.locator("#r-channel-row")).toBeVisible();
-  await page.locator("#r-shade").selectOption("dark");
-  await expect(page.locator("#r-problem")).toContainText("pins in a row", { timeout: 120_000 });   // two rims of 13
-  await expect(item).toHaveAttribute("data-status", "error");
-  // Through the blue channel orange is about as dark as black: every pin, measured.
-  await page.locator("#r-channel").selectOption("b");
+  // The page tries the other readings on the photo: gray dark finds two rims of 13 in a row, then blue.
+  await page.locator("#try-colours").tap();
+  await expect(page.locator("#toast")).toContainText("Found: orange rims on white links. Used for this photo and new photos.", { timeout: 180_000 });
   await expect(item).toHaveAttribute("data-status", "done", { timeout: 120_000 });
   await expect(page.locator("#numbers")).toContainText("13 / 13");
-  await expect(page.locator("#r-meta")).toContainText("blue channel");
-  await collapse();
-  // Settings' Channel is for new photos: the gray pipe photo is still read in gray.
-  await tile(photoId).tap();
-  await page.locator("#s-channel").selectOption("b");
+  await expect(page.locator("#s-colours")).toHaveValue("orange");
   await expand();
-  await expect(page.locator("#r-channel")).toHaveValue("luma");
+  await expect(page.locator("#r-colours")).toHaveValue("orange");
+  await expect(page.locator("#r-meta")).toBeAttached();
+  // Other shows the two raw settings, as found.
+  await page.locator("#r-colours").selectOption("other");
+  await expect(page.locator("#r-colours-other")).toBeVisible();
+  await expect(page.locator("#r-shade")).toHaveValue("dark");
+  await expect(page.locator("#r-channel")).toHaveValue("b");
+  await page.screenshot({ path: path.join(SHOTS, "colours-other.png") });
+  await collapse();
+  // Settings' Colours is for new photos: the gray pipe photo is still read in gray.
+  await tile(photoId).tap();
+  await expand();
+  await expect(page.locator("#r-colours")).toHaveValue("light");
   await collapse();
   await expect(tile(photoId)).toHaveAttribute("data-status", "done");
-  // A channel left on is not a debug leftover; a photo read through one shows its Channel.
+  // Kept: not a debug leftover, and the orange photo keeps its own.
   await page.reload();
   await expect(page.locator("#debug-note")).toBeHidden();
-  await expect(page.locator("#s-channel")).toHaveValue("b");
+  await expect(page.locator("#s-colours")).toHaveValue("orange");
   await tile(orangeId).tap();
   await expand();
   await expect(page.locator("#r-channel")).toHaveValue("b");
   await collapse();
-  await page.locator("#s-channel").selectOption("luma");
-  await expect(tile(orangeId)).toHaveAttribute("data-status", "done");    // measured with its own channel, kept
+  await page.locator("#s-colours").selectOption("light");
+  await expect(tile(orangeId)).toHaveAttribute("data-status", "done");    // measured with its own colours, kept
 });
 
 test.describe("paired with a computer", () => {

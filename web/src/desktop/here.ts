@@ -24,6 +24,7 @@ import type { Pt } from "../editor/viewport";
 import { curveFrom } from "../phone/curve";
 import { Measurer, type Update } from "../phone/measurer";
 import type { Status } from "../phone/photos";
+import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, type Colours } from "../phone/colours";
 import { CHANNEL_TEXT, GRAY_CHANNELS, SHADE_TEXT, chainLabel, chainSpec, defaultPins, loadSettings,
   newPhotoChain, parseFocal, parsePins, saveSettings, useChain, type GrayChannel, type Settings, type Shade } from "../phone/settings";
 import { calLabel, findChain, photoCalibration, type PhotoCalibration } from "../phone/calibration";
@@ -159,6 +160,10 @@ export class Draft {
   private previewUrl: string | null = null;
   private readonly unlisten: () => void;
   private readonly unlistenPreviews: () => void;
+  /** Other chosen in Colours: Colors and Channel stay shown. */
+  private otherOpen = false;
+  /** Find colours under way: how far it has got. */
+  private finding: string | null = null;
 
   constructor(private readonly file: File, private readonly host: DraftHost) {
     this.name = file.name || "photo.jpg";
@@ -273,6 +278,48 @@ export class Draft {
   private remeasure(): void {
     this.measurer.request(this.id, true);
     this.render();
+  }
+
+  private colours(): Colours {
+    return { shade: this.settings.shade, channel: this.channel };
+  }
+
+  /** This photo's colours, kept for the next photo too (as Colors and Channel are). */
+  private setColours(c: Colours): void {
+    this.channel = c.channel;
+    this.saveSettings({ shade: c.shade, channel: c.channel });
+    this.remeasure();
+  }
+
+  /** Find colours (phone/colours.ts): each other reading in turn, the first that finds the whole chain kept. */
+  private async findColours(): Promise<void> {
+    if (this.finding) return;
+    const before = this.colours();
+    this.finding = "Trying other colours…";
+    this.render();
+    let found = null;
+    try {
+      found = await findColours((c) => {
+        const o = this.options();
+        return this.engine.core.measure(this.id, { ...o, chain: { ...o.chain, fiducial_shade: c.shade, gray_channel: c.channel } },
+          { name: this.name, bytes: () => this.file.arrayBuffer() });
+      }, before, (i, n) => {
+        this.finding = `Trying other colours: ${i + 1} of ${n}…`;
+        this.render();
+      });
+    } catch (e) {
+      this.host.toast(`Find colours: ${(e as Error).message}`);
+    } finally {
+      this.finding = null;
+    }
+    if (this.closed) return;
+    if (!found) {
+      this.remeasure();                     // the engine last measured a trial: measure as before again
+      this.host.toast("No other colours find the chain in this photo. Check the whole chain is in view, sharp and on a plain surface.");
+      return;
+    }
+    this.setColours(found.colours);
+    this.host.toast(`Found: ${coloursText(found.colours)}. Used for this photo and the next.`);
   }
 
   private tap(p: Pt, slack: number): void {
@@ -403,6 +450,8 @@ export class Draft {
         this.side = now === "inside" ? "outside" : "inside";
         this.saveSettings({ side: this.side });
         this.remeasure();
+      } else if (act === "find") {
+        void this.findColours();
       } else if (act === "fewer" || act === "more") {
         this.setPins(this.pins + (act === "more" ? 1 : -1));
       }
@@ -425,6 +474,12 @@ export class Draft {
       }
       this.pins = this.settings.pins ?? this.chains[this.chain]?.n_pins ?? this.pins;    // a new chain brings its own pin count
       this.remeasure();
+    });
+    this.q<HTMLSelectElement>("[data-field=colours]").addEventListener("change", (ev) => {
+      const n = named((ev.target as HTMLSelectElement).value);
+      this.otherOpen = !n;
+      if (!n) return this.render();
+      this.setColours(n);
     });
     this.q<HTMLSelectElement>("[data-field=shade]").addEventListener("change", (ev) => {
       this.saveSettings({ shade: (ev.target as HTMLSelectElement).value as Shade });
@@ -500,7 +555,8 @@ export class Draft {
       const fixable = !!doc.view && (doc.view.pins.length + doc.view.unused.length) > 0;
       const advice = errorAdvice(doc.error, fixable, "mouse");
       problem.innerHTML = `<b>${esc(errorTitle(doc.error))}</b><div class="raw">${esc(doc.error)}</div>` +
-        (advice ? `<div class="advice">${esc(advice)}</div>` : "");
+        (advice ? `<div class="advice">${esc(advice)}</div>` : "") +
+        `<div class="acts"><button type="button" class="btn small" data-here="find"${this.finding ? " disabled" : ""}>${esc(this.finding ?? "Try other colours")}</button></div>`;
     } else {
       problem.innerHTML = "";
     }
@@ -524,6 +580,14 @@ export class Draft {
       chainSel.replaceChildren(...choices.map(([v, t]) => new Option(t, v)));
     }
     chainSel.value = this.cal ? `cal:${this.cal.key}` : this.chain;
+    const other = this.otherOpen || namedKey(this.colours()) === OTHER;
+    const coloursSel = this.q<HTMLSelectElement>("[data-field=colours]");
+    coloursSel.value = other ? OTHER : namedKey(this.colours());
+    coloursSel.disabled = !!this.finding;
+    this.q("[data-out=colours-other]").hidden = !other;
+    const find = this.q<HTMLButtonElement>(".read [data-here=find]");
+    find.disabled = !!this.finding || busy;
+    find.textContent = this.finding ? "Finding…" : "Find colours";
     this.q<HTMLSelectElement>("[data-field=shade]").value = this.settings.shade;
     this.q<HTMLSelectElement>("[data-field=channel]").value = this.channel;
     const pinsInput = this.q<HTMLInputElement>("[data-field=pins]");
@@ -576,10 +640,15 @@ function layout(name: string): string {
     <div class="sec"><span>Measure a photo</span><span class="mono" data-out="status" role="status" aria-live="polite"></span></div>
     <div class="scroll">
       <label class="field"><span>Chain style</span><select data-field="chain"></select></label>
+      <label class="field"><span>Colours</span><select data-field="colours">
+        ${NAMED.map((n) => `<option value="${n.key}">${n.label}</option>`).join("")}<option value="${OTHER}">${OTHER_LABEL}</option></select></label>
+      <div class="field"><button type="button" class="btn small" data-here="find">Find colours</button></div>
+      <div data-out="colours-other" hidden>
       <label class="field"><span>Colors</span><select data-field="shade">
         <option value="light">${SHADE_TEXT.light}</option><option value="dark">${SHADE_TEXT.dark}</option></select></label>
       <label class="field" data-out="channel"><span>Channel</span><select data-field="channel">
         ${GRAY_CHANNELS.map((c) => `<option value="${c}">${CHANNEL_TEXT[c]}</option>`).join("")}</select></label>
+      </div>
       <div class="field"><span>Pins in the chain</span>
         <span class="stepper"><input type="number" data-field="pins" min="3" max="999" aria-label="Pins in the chain"><button
           type="button" data-here="more" aria-label="One pin more">+</button><button type="button" data-here="fewer" aria-label="One pin fewer">−</button></span></div>

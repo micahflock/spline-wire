@@ -61,6 +61,10 @@ describe("calibrate: the owner's chain (open-items.md item 2, 2026-11-30)", () =
     if (!r.ok) throw new Error(r.error);
     expect(cardLink(r, SNAP, PRESETS)).toEqual({ url: "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;k=m" });
     expect(cardLink(r, SNAP, PRESETS, "../phone/")).toEqual({ url: "../phone/#cal=1;base=snap;p=12.94;k=m" });
+    // The chain's colours, when not the design's light rims read in gray, go in the link too.
+    const orange = cardLink(r, SNAP, PRESETS, undefined, { shade: "dark", channel: "b" });
+    expect("url" in orange && orange.url).toMatch(/#cal=1;base=snap;p=12\.94;shade=dark;ch=b;k=.$/);
+    expect(cardLink(r, SNAP, PRESETS, undefined, { shade: "light", channel: "luma" })).toEqual(cardLink(r, SNAP, PRESETS));
   });
 });
 
