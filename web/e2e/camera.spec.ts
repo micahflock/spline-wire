@@ -348,6 +348,55 @@ test("Scan opens the camera and closing it gives it back; Upload never opens it;
   await expect(page.locator("#debug-box")).toBeHidden();
 });
 
+test("debug mode: a live view that cannot lock on, the focal length unknown, offers to teach it; taught, the stream goes fast", async () => {
+  // A phone photo's EXIF: the lens it teaches (lenses.learn), a main camera.
+  const lensPhoto = path.join(OUT, "lens.jpg");
+  execFileSync("uv", ["run", "python", "-c", [
+    "import sys; from PIL import Image",
+    "e = Image.Exif(); e[0x010F] = 'Maker'; e[0x0110] = 'Phone'",
+    "x = e.get_ifd(0x8769); x[0xA405] = 24; x[0x920A] = 6.3; x[0xA434] = 'Phone back camera 6.3mm f/1.8'",
+    "Image.new('L', (4032, 3024), 128).save(sys.argv[1], 'JPEG', exif=e)",
+  ].join("\n"), lensPhoto], { cwd: ROOT, stdio: "inherit" });
+  // 15 pins for the 13 in view: it never locks. No focal length typed or learned, and the fast stream allowed.
+  await setChain("oring", 15);
+  const key = "splinewire-phone:phone-settings";
+  const put = (extra: Record<string, unknown>) => page.evaluate(([key, extra]) => {
+    const s = JSON.parse(localStorage.getItem(key as string) ?? "{}") as Record<string, unknown>;
+    localStorage.setItem(key as string, JSON.stringify({ ...s, ...(extra as Record<string, unknown>) }));
+  }, [key, extra] as const);
+  await put({ savedFocal35: null, focalOverride35: null, lenses: [], cameras: {}, liveSize: "fast", fullStreamCameras: [] });
+  await page.goto("phone/?debug");
+  await openCamera();
+  await expect(page.locator("#cam-teach")).toBeVisible({ timeout: 10_000 });
+  expect((await stats()).size).not.toContain("(fast)");
+  await expect(page.locator("#cam-nudge")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#cam-teach")).toBeHidden();                // the card says it instead
+  await page.screenshot({ path: path.join(SHOTS, "cant-lock.png") });
+  // Estimating the focal length, debug mode analyses as often as the analysis's cost allows (focal.ts
+  // estimatingIntervalMs), not once a second.
+  const a0 = (await stats()).analysed;
+  await page.waitForTimeout(3000);
+  const estimating = await stats();
+  log(`focal estimated: ${((estimating.analysed - a0) / 3).toFixed(1)} analyses/s, analysis ${med(estimating.analyseMs).toFixed(0)} ms`);
+  expect(estimating.analysed - a0).toBeGreaterThan(6);
+  // Choose photo: the same picker as Settings' Teach from a photo; the view stays open.
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("#cam-nudge-teach").click();
+  await (await chooser).setFiles(lensPhoto);
+  await expect(page.locator("#cam-nudge")).toBeHidden();
+  await expect(page.locator("#toast")).toContainText("Learned 24mm");
+  await expect(page.locator("#cam")).toBeVisible();
+  await expect.poll(async () => (await stats()).focal, { timeout: 10_000 }).toContain("24.0 mm");
+  await expect.poll(async () => (await stats()).size, { timeout: 10_000 }).toContain("(fast)");
+  await expect(page.locator("#cam-teach")).toBeHidden();
+  log(`taught while open: ${(await stats()).size}, ${(await stats()).stream}`);
+  await closeCamera();
+  // Not offered outside debug mode; the settings as the tests after expect them.
+  await put({ savedFocal35: 24, lenses: [], cameras: {}, liveSize: "full" });
+  await page.goto("phone/?debug=0");
+  await expect(page.locator("#debug-box")).toBeHidden();
+});
+
 test("a permission prompt that hides the page does not close the camera view (iOS, the first tap of a visit)", async () => {
   // WebKit on iOS asks for the camera once a visit, and the page can be
   // reported hidden while it asks. The view used to close then: the person was

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cameraRank, chooseCamera, isFrontLabel, labelled, rearCameras, type CameraInfo } from "./choose";
-import { focal35FromPx, focalPxFrom35, fovRatio, frame35, frameFocalPx, stillSearchBox } from "./focal";
+import { estimatingIntervalMs, focal35FromPx, focalPxFrom35, fovRatio, frame35, frameFocalPx, stillSearchBox } from "./focal";
 
 const cam = (label: string, deviceId = label) => ({ deviceId, label });
 // The cameras the phones listed (S3, 2026-11-17).
@@ -78,5 +78,14 @@ describe("stillSearchBox", () => {
     // ×2.1: x 1260-1890, y 1890; margin 2 links (420) + 202.
     expect(box).toEqual([1260 - 622, 1890 - 622, 1890 + 622, 1890 + 622].map(Math.round));
     expect(stillSearchBox(chain.slice(0, 2), { width: 1440, height: 1920 }, { width: 3024, height: 4032 })).toBeNull();
+  });
+});
+
+describe("estimatingIntervalMs", () => {
+  it("is three times the last analysis, a second at most", () => {
+    expect(estimatingIntervalMs(0)).toBe(0);
+    expect(estimatingIntervalMs(50)).toBe(150);
+    expect(estimatingIntervalMs(400)).toBe(1000);
+    expect(estimatingIntervalMs(-1)).toBe(0);
   });
 });

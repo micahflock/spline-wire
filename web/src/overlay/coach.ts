@@ -31,11 +31,12 @@ export const COACH = {
   /** Good readings must span this long before the shot. */
   HOLD_MS: 700,
   /** A gap between readings longer than this starts the hold again: the page
-   * was hidden or the analysis stalled. Analysing a frame takes 76-105 ms in
-   * desktop Chromium with a known focal length and 400-640 ms estimating it
-   * (web-build.md, step 1), and the camera view then analyses at most once a
-   * second (camera-view.ts), so readings can be ~1 s apart and a phone is
-   * slower: 1.5 s. */
+   * was hidden or the analysis stalled. Estimating the focal length, the
+   * camera view analyses at most once a second outside debug mode
+   * (camera-view.ts; it took 400-640 ms in Python in the browser, web-build.md
+   * step 1, and 9-94 ms in TypeScript, camera/focal.ts estimatingIntervalMs),
+   * so readings can be ~1 s apart and a phone is slower: 1.5 s. A phone whose
+   * estimate takes longer than that gets no hold at all. */
   STALE_MS: 1500,
   /** A problem is shown, and breaks a hold, once it has lasted this long. One
    * is the exception: the still is taken only once every reading of a whole

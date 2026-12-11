@@ -27,13 +27,15 @@ import { QR_CHAIN_PINS, QR_QUIET_MS, QrScan } from "../camera/qr-scan";
 import { FULL_STREAM, smallStill, stillSize, streamFor, type StreamSize } from "../camera/stream";
 import { canvasAsked, compareGrays, FrameGrab, grayCorrelation, grayDifference, turnsFor, whyNotWorker, type GrabWorkerLike } from "../camera/grab";
 import { frameLight, FrameRate, LightMeter, trackExposure } from "../camera/light";
-import type { Size } from "../camera/focal";
+import { estimatingIntervalMs, type Size } from "../camera/focal";
+import { PartialLock } from "../camera/nudge";
 import type { FrameAnalysis, FramePoints } from "../core/protocol";
 import type { ChainSpec, Point } from "../core/types";
 import { toGray } from "../overlay/blobs";
 import { ArrowAnimator, HoldAnimator, lockAlpha, lockRadius } from "../overlay/animate";
 import { COACH } from "../overlay/coach";
 import type { Region } from "../overlay/region";
+import type { CoachState } from "../overlay/types";
 import { OverlaySession, type OverlayView } from "../overlay/session";
 import { regionLine } from "../overlay/work-size";
 import { followChain } from "../overlay/trace";
@@ -274,6 +276,13 @@ export class CameraView {
   private torchCan = false;
   private shown = { title: "", detail: "", pins: "", phase: "", info: "" };
   private infoAt = 0;
+  /** The live view half-locked (camera/nudge.ts): the chain in view, the still not taken. */
+  private readonly lock = new PartialLock();
+  /** The offer to teach the focal length, put away for the rest of the visit. */
+  private nudgeDismissed = false;
+  private nudgeOn = false;
+  /** Whether the frames' focal length was known at the last info(): the stream goes fast when it becomes known. */
+  private focalWasKnown: boolean | null = null;
   private readonly el: Record<string, HTMLElement>;
   private readonly video: VideoWithCallback;
   private readonly canvas: HTMLCanvasElement;
@@ -282,7 +291,7 @@ export class CameraView {
     void uaData().then((d) => (this.ua = d));
     const $ = (id: string) => document.getElementById(id) as HTMLElement;
     this.el = Object.fromEntries(["cam", "cam-say-title", "cam-say-detail", "cam-count", "cam-info", "cam-fail",
-      "cam-fail-title", "cam-fail-text", "cam-teach", "cam-live", "cam-torch", "cam-dim"].map((id) => [id, $(id)]));
+      "cam-fail-title", "cam-fail-text", "cam-teach", "cam-live", "cam-torch", "cam-dim", "cam-nudge"].map((id) => [id, $(id)]));
     this.video = $("cam-video") as VideoWithCallback;
     this.canvas = $("cam-overlay") as HTMLCanvasElement;
     const sized = (what: string) => {
@@ -304,6 +313,16 @@ export class CameraView {
     }, { passive: false });
     $("cam-fail-close").onclick = () => this.close();
     this.el["cam-teach"]!.onclick = () => deps.teach();
+    // Can't lock on? (camera/nudge.ts): either answer puts it away for the rest of the visit.
+    $("cam-nudge-teach").onclick = () => {
+      this.nudgeDismissed = true;
+      this.showNudge(false);
+      deps.teach();
+    };
+    $("cam-nudge-later").onclick = () => {
+      this.nudgeDismissed = true;
+      this.showNudge(false);
+    };
     this.el["cam-torch"]!.onclick = () => void this.setTorch(!this.torchOn);
     $("cam-fail-system").onclick = () => {
       this.close();
@@ -356,6 +375,9 @@ export class CameraView {
     this.lightAt = -Infinity;
     this.torchCan = false;
     this.lightShown();
+    this.lock.reset();
+    this.showNudge(false);
+    this.focalWasKnown = null;
     // What the last opening left on the view goes with it: say() and render() write only what changed
     // from `shown`, so an empty detail or count left the last one showing.
     for (const id of ["cam-say-title", "cam-say-detail", "cam-count", "cam-info"]) this.el[id]!.replaceChildren();
@@ -450,8 +472,10 @@ export class CameraView {
       analyse: (p) => this.deps.analyse(p),
       show: (v) => this.draw(v),
       capture: () => this.shoot(),
-      // Estimating the focal length costs 400-640 ms an analysis (step 1's log): once a second is enough.
-      minIntervalMs: () => (this.focal() ? 0 : 1000),
+      // Estimating the focal length costs more: once a second, as when it took 400-640 ms in Python (web-build.md,
+      // step 1); in debug mode, three times as long as the last took (focal.ts estimatingIntervalMs).
+      minIntervalMs: () => (this.focal() ? 0
+        : this.deps.settings().debug ? estimatingIntervalMs(this.session?.stats.lastAnalyseMs ?? 0) : 1000),
       // Standard unless chosen in debug mode (Settings, Live work size).
       workSize: liveWorkSize(this.deps.settings()),
     });
@@ -1093,6 +1117,7 @@ export class CameraView {
 
   private render(view: OverlayView): void {
     const st = view.state;
+    this.nudge(st);
     const say = this.shooting ? { title: "Taking the photo…", detail: "Keep still for a moment." } : sayFor(st, { engineReady: this.deps.engineReady() });
     this.say(say.title, say.detail);
     const pins = pinsText(st);
@@ -1142,7 +1167,26 @@ export class CameraView {
       // The opening's timeline wraps too (it is long, and all of it matters).
       this.el["cam-info"]!.replaceChildren(...lines.map((l) => Object.assign(document.createElement("div"), { textContent: l, className: l.startsWith("open ") ? "wrap" : "" })));
     }
-    this.el["cam-teach"]!.hidden = !!f;
+    this.el["cam-teach"]!.hidden = !!f || this.nudgeOn;
+    // Taught while the view is open (the offer below, or the key above): the stream it would have opened at
+    // now (stream.ts: fast once the focal length is known), without closing the view. Debug mode for now.
+    const busy = this.shooting || this.switching;
+    if (f && this.focalWasKnown === false && !busy && this.deps.settings().debug) void this.resize();
+    if (!busy) this.focalWasKnown = !!f;
+  }
+
+  /** Can't lock on? With the frames' focal length unknown and the chain in view for a while without
+   * the still (camera/nudge.ts), offer to teach it from a photo. Debug mode only for now (CLAUDE.md). */
+  private nudge(st: CoachState): void {
+    const stuck = this.lock.update(performance.now(), st);
+    const on = stuck && !this.nudgeDismissed && !this.shooting && this.deps.settings().debug && !this.focal();
+    if (on !== this.nudgeOn) this.showNudge(on);
+  }
+
+  private showNudge(on: boolean): void {
+    this.nudgeOn = on;
+    this.el["cam-nudge"]!.hidden = !on;
+    if (on) this.el["cam-teach"]!.hidden = true;
   }
 
   private say(title: string, detail: string): void {

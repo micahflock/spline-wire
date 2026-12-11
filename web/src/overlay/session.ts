@@ -50,7 +50,7 @@ export interface OverlayOptions {
   autoCapture?: boolean;
   /** Start an analysis at most this often, ms (default 0: whenever the last
    * one is done). For when each costs more than the phone should spend, such
-   * as estimating the focal length (400-640 ms). */
+   * as estimating the focal length (camera/focal.ts estimatingIntervalMs). */
   minIntervalMs?: () => number;
   /** How finely the regions are drawn (work-size.ts; debug mode's Settings,
    * Work size): "standard" (the default) as measured, smaller for a slow phone,
