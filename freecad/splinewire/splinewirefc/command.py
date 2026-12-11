@@ -1,5 +1,6 @@
 """The Paste from splinewire command, and where it shows: the Edit menu after Paste, and the Sketcher toolbar."""
 import os
+import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -11,7 +12,8 @@ ICON = os.path.join(os.path.dirname(__file__), "icons", "paste-from-splinewire.s
 def clipboard_text():
     from PySide import QtGui
 
-    return QtGui.QGuiApplication.clipboard().text() or ""
+    clipboard = QtGui.QGuiApplication.clipboard()
+    return (clipboard.text() if clipboard is not None else "") or ""
 
 
 def target():
@@ -48,6 +50,14 @@ class PasteCommand:
             sketch.paste(App.ActiveDocument, clipboard_text(), editing, body)
         except ValueError as err:
             QtWidgets.QMessageBox.warning(Gui.getMainWindow(), "Paste from splinewire", str(err))
+        except Exception as err:
+            # Anything else (OpenCASCADE refusing a spline, a document closed meanwhile) is a bug: said in
+            # a box, not only in the Report view, which is often hidden. sketch.paste has undone its part.
+            App.Console.PrintError("Paste from splinewire failed:\n" + traceback.format_exc())
+            QtWidgets.QMessageBox.critical(
+                Gui.getMainWindow(), "Paste from splinewire",
+                f"Paste from splinewire failed ({type(err).__name__}: {err}). Nothing was added. "
+                "The Report view (View > Panels) has the details.")
 
 
 class Manipulator:
