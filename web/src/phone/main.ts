@@ -18,7 +18,7 @@ import { EditHistory, editsAfterTap } from "../editor/edits";
 import type { Pt } from "../editor/viewport";
 import { greyCopy, previews } from "../photo/preview";
 import { PhotoEditor } from "../photo/view";
-import { pageRelaySetting, relayAddress } from "../relay/config";
+import { pageRelaySetting, relayAddress, relayOverride, warnOtherRelay } from "../relay/config";
 import { deriveKeys } from "../relay/crypto";
 import { deviceName } from "../relay/device";
 import { pack } from "../relay/files";
@@ -73,8 +73,9 @@ const NO_EDITS: Edits = { add: [], remove: [] };
 const history_ = window.history;
 
 const store = new LocalStore("splinewire-phone:");
-/** The chain the computer's pairing code carried, read before pairing strips it from the address (restoreChain). */
-const arrivedChain = secretFromHash(location.hash) ? chainFromHash(location.hash) : null;
+/** The chain the computer's pairing code carried, read before pairing strips it from the address (restoreChain);
+ * dropped if the person turns the pairing down (startPairing). */
+let arrivedChain = secretFromHash(location.hash) ? chainFromHash(location.hash) : null;
 let settings: Settings = loadSettings(store);
 // `?debug` turns debug mode on (and `?debug=0` off) and the phone remembers it (settings.ts).
 const debugAsked = debugFromQuery(location.search);
@@ -289,7 +290,7 @@ function onUpdate(r: PhotoRecord, u: Update): void {
 async function addFiles(files: File[], via: PhotoRecord["via"], still: Still | null = null): Promise<void> {
   for (const [i, file] of files.entries()) {
     const id = newPhotoId(Date.now() + i);
-    const [made, exif] = await Promise.all([previews(file, { thumb: true }), exifOfFile(file)]);
+    const [made, exif] = await Promise.all([previews(file), exifOfFile(file)]);
     const focal = learnFrom(exif, made?.pixels ?? null, still);
     const r: PhotoRecord = {
       id, name: file.name || "photo.jpg", type: file.type, size: file.size, added: Date.now() + i, via,
@@ -300,7 +301,7 @@ async function addFiles(files: File[], via: PhotoRecord["via"], still: Still | n
       camera: still ? { label: still.camera, still: still.kind, frameChain: still.frameChain, frameSize: still.frameSize, fov: null, ms: Math.round(still.ms),
         ...(still.steps ? { steps: still.steps } : {}), ...(still.why ? { why: still.why } : {}) } : null,
     };
-    const blobs: Partial<Record<BlobKind, Blob>> = { original: file, preview: made?.preview, thumb: made?.thumb };
+    const blobs: Partial<Record<BlobKind, Blob>> = { original: file, preview: made?.preview };
     let kept = false;
     if (photos) {
       try {
@@ -328,10 +329,9 @@ async function takePreviews(id: string, p: EnginePreviews): Promise<void> {
   if (!r || r.pixels || r.photoDeleted) return;       // the browser drew it, or the photo is gone
   r.pixels = p.pixels;
   r.preview = p.previewSize;
-  for (const [kind, blob] of [["preview", p.preview], ["thumb", p.thumb]] as const) {
-    if (photos && !memBlobs.has(`${id}:original`)) await photos.putBlob(id, kind, blob).catch(() => memBlobs.set(`${id}:${kind}`, blob));
-    else memBlobs.set(`${id}:${kind}`, blob);
-  }
+  // Its thumbnail is not kept: nothing on the page shows one.
+  if (photos && !memBlobs.has(`${id}:original`)) await photos.putBlob(id, "preview", p.preview).catch(() => memBlobs.set(`${id}:preview`, p.preview));
+  else memBlobs.set(`${id}:preview`, p.preview);
   // The lens's focal length is remembered with the photo's size (D17), known only now.
   if (r.exif) learnFrom(r.exif, p.pixels, null);
   persist(r);
@@ -571,6 +571,9 @@ $("clear-all").onclick = async () => {
     drop(id);
     void core.call("close", { photo: id }).catch(() => {});
   }
+  // Curves still waiting to go go too: they were measured from these photos.
+  for (const p of computers) p.outbox.clear();
+  for (const e of pairings) if (!computers.some((p) => p.secret === e.secret)) store.remove(e.outbox);
   toast(n === 1 ? "Deleted 1 photo." : `Deleted ${n} photos.`);
 };
 
@@ -1419,6 +1422,7 @@ interface Pairing {
 let pairings: PairingEntry[] = loadPairings(store);
 let computers: Pairing[] = [];
 const relayUrl = relayAddress(pageRelaySetting());
+if (relayOverride(pageRelaySetting())?.warn) warnOtherRelay(relayUrl!);
 /** Curves deleted on this phone or on a computer (relay/sync.ts). */
 const deletedIds = new DeletedIds(store, "deleted");
 /** The photos are read from storage: until then a full state would say nothing. */
@@ -1446,12 +1450,33 @@ function applyPairings(change: Change): void {
 
 /** Pair from `hash` (#pair=<secret>): the page's address, or a code the camera saw (which is not in the
  * address); then start the link of each pairing that has none. A new code joins the pairings (one
- * website and one Fusion palette, pairings.ts). */
-async function startPairing(hash = location.hash): Promise<void> {
+ * website and one Fusion palette, pairings.ts). A code that came in the address is asked about first: a
+ * link anyone sent would otherwise pair this phone with their computer, which would then receive every
+ * curve measured here. The code's chain (`chain`) is taken only with the pairing. */
+async function startPairing(hash = location.hash, chain: string | null = null): Promise<void> {
   const scanned = secretFromHash(hash);
   if (scanned) {
-    if (hash === location.hash) history_.replaceState(null, "", location.pathname + location.search + hashWithout(hashWithout(hash, "pair"), "chain"));
-    applyPairings(addPairing(pairings, scanned));
+    const fromAddress = hash === location.hash;
+    if (fromAddress) history_.replaceState(null, "", location.pathname + location.search + hashWithout(hashWithout(hash, "pair"), "chain"));
+    const known = pairings.some((e) => e.secret === scanned);
+    if (!known && fromAddress && !confirm(pairQuestion())) {
+      arrivedChain = null;
+      toast("Not paired.");
+    } else {
+      applyPairings(addPairing(pairings, scanned));
+      if (chain) void restoreChain(chain);
+      if (!known) {
+        toast("Paired with the computer. It receives the curves measured here.", 10000, {
+          label: "Undo",
+          run: () => {
+            applyPairings(forgetPairingEntry(pairings, scanned));
+            renderPairing();
+            renderResult();
+            toast("Unpaired from that computer.");
+          },
+        });
+      }
+    }
   }
   renderPairing();
   if (!relayUrl) return;
@@ -1812,34 +1837,38 @@ $("unpair").onclick = () => {
 // the page again, it only changes location.hash. Pair here instead.
 addEventListener("hashchange", () => {
   const hash = location.hash;
-  const chain = secretFromHash(hash) ? chainFromHash(hash) : null;
-  if (chain) void restoreChain(chain);
-  if (secretFromHash(hash)) pairAgain(hash);
+  if (secretFromHash(hash)) pairAgain(hash, chainFromHash(hash));       // its chain comes with the pairing
   if (hasLink(hash)) void readCard(hash);
 });
 
 /** Pair with the computer whose code this is: in place of the current pairing, or (debug mode) beside it. */
-function pairAgain(hash: string): void {
+function pairAgain(hash: string, chain: string | null = null): void {
   const scanned = secretFromHash(hash);
   if (scanned && computers.some((p) => p.secret === scanned)) {
     toast("Already paired with this computer.");
     if (hash === location.hash) history_.replaceState(history_.state, "", location.pathname + location.search + hashWithout(hashWithout(hash, "pair"), "chain"));
+    if (chain) void restoreChain(chain);
     return;
   }
-  const before = pairings.map((e) => e.secret);
-  void startPairing(hash)
-    .then(() => { if (scanned && !before.includes(scanned) && pairings.some((e) => e.secret === scanned)) toast("Paired with the computer."); })
-    .catch((e: Error) => toast(`Pairing: ${e.message}`));
+  void startPairing(hash, chain).catch((e: Error) => toast(`Pairing: ${e.message}`));
+}
+
+/** What a pairing code in the address asks the person (startPairing). */
+function pairQuestion(): string {
+  const names = pairings.map((e) => e.name || "a computer");
+  return paired()
+    ? `Pair this phone with another computer too?\n\nIt is paired with ${names.join(" and ")}. The computer whose code you `
+      + "opened will receive the curves you measure here as well (or in place of one of the same kind). Pair only with a code "
+      + "from your own computer's screen."
+    : "Pair this phone with the computer whose code you scanned?\n\nThat computer will receive the curves you measure here. "
+      + "Pair only with a code from your own computer's screen.";
 }
 
 /** A QR code the computers camera saw: the desktop page's pairing code pairs here,
  * without leaving the camera (the address is not changed: that would close it). */
 function cameraCode(text: string): void {
   const m = codeMeaning(text, location.href);
-  if (m.kind === "pair") {
-    if (m.chain) void restoreChain(m.chain);
-    pairAgain(`#pair=${m.secret}`);
-  }
+  if (m.kind === "pair") pairAgain(`#pair=${m.secret}`, m.chain);
   else if (m.kind === "card") void readCard(m.hash);
   else if (m.kind === "elsewhere") toast(`That pairing code is for another copy of the site (${m.where}). Open the site at ${location.host} on the computer.`, 6000);
 }

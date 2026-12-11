@@ -75,6 +75,13 @@ export class Outbox {
     if (this.list.length !== before) this.save();
   }
 
+  /** Everything queued goes (the person cleared the phone's history). */
+  clear(): void {
+    if (!this.list.length) return;
+    this.list = [];
+    this.save();
+  }
+
   /** The desktop holds revision `rev` of curve `id`: an older or equal one here is done. */
   settle(id: string, rev: number): void {
     const item = this.list.find((i) => i.curve.id === id);

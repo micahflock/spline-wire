@@ -53,7 +53,7 @@ describe("PhotoStore", () => {
     expect((await b.get("one"))!.photoDeleted).toBe(5);
     expect(await b.blob("one", "original")).toBeUndefined();
     expect(await b.blob("one", "preview")).toBeUndefined();
-    expect(await (await b.blob("one", "thumb"))!.text()).toBe("t");
+    expect(await b.blob("one", "thumb")).toBeUndefined();          // an older build's thumbnail goes with the photo
     expect(await (await b.blob("one", "outputs"))!.text()).toBe("{}");
     await b.delete("one");
     expect(await b.blob("one", "outputs")).toBeUndefined();
@@ -130,6 +130,15 @@ describe("PhotoStore, stalled", () => {
   it("fails an open that never answers", async () => {
     const never = { open: () => ({}) } as unknown as IDBFactory;
     await expect(PhotoStore.open(never, { stallMs: 20 })).rejects.toBeInstanceOf(StoreStalled);
+  });
+
+  it("closes a store that opens after the page gave up on it", async () => {
+    let closed = false;
+    const req = { result: { close: () => { closed = true; } } } as unknown as IDBOpenDBRequest;
+    const late = { open: () => req } as unknown as IDBFactory;
+    await expect(PhotoStore.open(late, { stallMs: 10 })).rejects.toBeInstanceOf(StoreStalled);
+    (req.onsuccess as () => void)();
+    expect(closed).toBe(true);
   });
 
   it("is not called stalled by an ordinary store", async () => {
