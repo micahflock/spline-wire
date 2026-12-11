@@ -51,8 +51,9 @@ describe("settings", () => {
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, chain: "oring", focalOverride35: 25, liveSize: "full", liveView: "chain" }, chains))
       .toEqual(["focal override 25 mm", "full-resolution live stream", "chain-only live view"]);   // the chain is in Settings for everyone
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, liveView: "color" }, chains)).toEqual([]);  // colour is a setting for everyone
-    expect(debugLeftovers({ ...DEFAULT_SETTINGS, channel: "b" }, chains)).toEqual(["blue channel"]);
-    expect(debugLeftovers({ ...DEFAULT_SETTINGS, focalOverride35: 25, channel: "r" }, chains)).toEqual(["focal override 25 mm", "red channel"]);
+    // The colour channel is an ordinary setting since 2026-12-11 (D34): not a leftover.
+    expect(debugLeftovers({ ...DEFAULT_SETTINGS, channel: "b" }, chains)).toEqual([]);
+    expect(debugLeftovers({ ...DEFAULT_SETTINGS, focalOverride35: 25, channel: "r" }, chains)).toEqual(["focal override 25 mm"]);
   });
 
   it("keep the live view's work size, used only in debug mode (standard unless chosen there)", () => {

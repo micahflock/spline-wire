@@ -109,22 +109,20 @@ test("the small pages' footers link to each other", async ({ page }) => {
   await expect(page).toHaveURL(/\/start\/$/);
 });
 
-test("the desktop page's footer links: only with ?debug, never in ?fusion", async ({ page }) => {
+test("the desktop page's footer links: on the page, never in ?fusion", async ({ page }) => {
   const FOOT = ["#foot-start", "#foot-print", "#foot-buy", "#foot-privacy"];
-  await page.goto("./");
-  await expect(page.locator("#chain-mark svg")).toBeVisible();
-  for (const id of FOOT) await expect(page.locator(id)).toBeHidden();
-  await page.goto("./?debug&fusion");
+  await page.goto("./?fusion");
   await expect(page.locator("body")).toHaveClass(/fusion/);
   for (const id of FOOT) await expect(page.locator(id)).toBeHidden();
-  await page.goto("./?debug");
+  await page.goto("./");
+  await expect(page.locator("#chain-mark svg")).toBeVisible();
   for (const id of FOOT) await expect(page.locator(id)).toBeVisible();
   await page.locator("#foot-buy").click();
   await expect(page).toHaveURL(/\/buy\/$/);
-  await page.goto("./?debug");
+  await page.goto("./");
   await page.locator("#foot-start").click();
   await expect(page).toHaveURL(/\/start\/$/);
-  await page.goto("./?debug");
+  await page.goto("./");
   await page.locator("#foot-privacy").click();
   await expect(page).toHaveURL(/\/privacy\/$/);
 });

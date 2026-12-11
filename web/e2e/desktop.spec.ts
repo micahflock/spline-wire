@@ -416,9 +416,9 @@ test("dropped files: one that is not a photo, and a photo with too few pins, sho
       `then a cropped photo ${crop.sinceDrop} ms (engine loaded)`);
 });
 
-test("Channel (with ?debug): orange rims on off-white links are found through blue, not in gray", async () => {
+test("Channel: orange rims on off-white links are found through blue, not in gray", async () => {
   const channel = page.locator(".here [data-out=channel]");
-  await page.goto("./?debug");
+  await page.goto("./");
   await page.setInputFiles("#pick", orangeRims);
   await expect(page.locator(".here .problem .raw")).toContainText("need the whole chain in view", { timeout: 120_000 });
   await expect(channel).toBeVisible();
@@ -430,7 +430,7 @@ test("Channel (with ?debug): orange rims on off-white links are found through bl
   await expect(page.locator(".here .nums")).toContainText("13 of 13");
   await expect(page.locator(".here [data-here=add]")).toBeEnabled();
   await page.screenshot({ path: path.join(SHOTS, "measure-here-blue-channel.png") });
-  // Back to gray and light for what follows; without ?debug the choice is not shown while gray.
+  // Back to gray and light for what follows; the choice stays shown (D34: an ordinary setting).
   await page.locator(".here [data-field=channel]").selectOption("luma");
   await expect(page.locator(".here .problem .raw")).toContainText("pins in a row", { timeout: 120_000 });
   await page.locator(".here [data-field=shade]").selectOption("light");
@@ -438,7 +438,7 @@ test("Channel (with ?debug): orange rims on off-white links are found through bl
   await page.goto("./");
   await page.setInputFiles("#pick", pipe.photo);
   await expect(pins()).toHaveCount(13, { timeout: 120_000 });
-  await expect(channel).toBeHidden();
+  await expect(channel).toBeVisible();
   await page.getByRole("button", { name: "Discard" }).click();
 });
 

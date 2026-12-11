@@ -193,7 +193,7 @@ export interface CameraStats {
   light: string;
   /** The torch: "none" (the camera has none), "off", "on", or why it could not be set. */
   torch: string;
-  /** The light meter's verdict: low light (debug mode shows it, and the torch key). */
+  /** The light meter's verdict: low light (the Low light note shows it, with the torch key). */
   dim: boolean;
 }
 
@@ -932,15 +932,13 @@ export class CameraView {
     }
   }
 
-  /** The torch key (when the camera has a torch) and the low-light note: debug mode only for now
-   * (CLAUDE.md, new features), with the light off. */
+  /** The torch key (when the camera has a torch) and the low-light note, with the light off. */
   private lightShown(): void {
-    const debug = this.deps.settings().debug;
     const key = this.el["cam-torch"]!, note = this.el["cam-dim"]!;
-    key.hidden = !(debug && this.torchCan);
+    key.hidden = !this.torchCan;
     key.setAttribute("aria-pressed", String(this.torchOn));
     key.textContent = this.torchOn ? "Light on" : "Light";
-    note.hidden = !(debug && this.meter.dim && !(this.torchCan && this.torchOn));
+    note.hidden = !(this.meter.dim && !(this.torchCan && this.torchOn));
     note.textContent = this.torchCan ? "Low light" : "Low light: add light";
     this.el["cam-live"]!.dataset.dim = String(this.meter.dim);
   }

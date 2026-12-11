@@ -168,7 +168,6 @@ export function debugLeftovers(s: Settings, chains: Record<string, ChainSpec>): 
   if (s.focalOverride35 !== null) out.push(`focal override ${s.focalOverride35} mm`);
   if (s.liveSize === "full") out.push("full-resolution live stream");
   if (s.liveView === "chain" && !s.hell) out.push("chain-only live view");   // HELL MODE's own view
-  if (s.channel !== "luma") out.push(`${CHANNEL_TEXT[s.channel].toLowerCase()} channel`);
   return out;
 }
 

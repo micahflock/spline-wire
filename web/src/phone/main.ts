@@ -894,7 +894,6 @@ function renderResult(): void {
   shadeSelect.value = r.shade ?? "light";
   shadeSelect.disabled = gone;
   const channelSelect = $<HTMLSelectElement>("r-channel");
-  $("r-channel-row").hidden = !settings.debug && (r.channel ?? "luma") === "luma";
   channelSelect.value = r.channel ?? "luma";
   channelSelect.disabled = gone;
 
@@ -1346,13 +1345,13 @@ function applyPairings(change: Change): void {
 }
 
 /** Pair from `hash` (#pair=<secret>): the page's address, or a code the camera saw (which is not in the
- * address); then start the link of each pairing that has none. In debug mode a new code joins the
- * pairings (one website and one Fusion palette); otherwise it replaces the pairing, as it always has. */
+ * address); then start the link of each pairing that has none. A new code joins the pairings (one
+ * website and one Fusion palette, pairings.ts). */
 async function startPairing(hash = location.hash): Promise<void> {
   const scanned = secretFromHash(hash);
   if (scanned) {
     if (hash === location.hash) history_.replaceState(null, "", location.pathname + location.search + hashWithout(hashWithout(hash, "pair"), "chain"));
-    applyPairings(addPairing(pairings, scanned, settings.debug));
+    applyPairings(addPairing(pairings, scanned));
   }
   renderPairing();
   if (!relayUrl) return;
@@ -1545,7 +1544,7 @@ $("send").onclick = $("x-send").onclick = async () => {
  * Waits for the stored photos, so a returning visit doesn't flash it. */
 function renderSetup(): void {
   const box = $("setup");
-  box.hidden = !recordsLoaded || !Object.keys(chains).length || !showSetup(settings.debug, order.length);
+  box.hidden = !recordsLoaded || !Object.keys(chains).length || !showSetup(order.length);
   if (box.hidden) return;
   const cal = activeChain(settings, chains) ?? null;
   const rows = setupRows({
@@ -1778,8 +1777,6 @@ function renderSettings(): void {
   $("s-cal-forget").hidden = !cal;
   $("s-cal-forget").parentElement!.hidden = !cal;        // its row too: no gap above Colors
   $<HTMLSelectElement>("s-shade").value = settings.shade;
-  // The colour channel is for testing coloured rims (debug mode), next to Colors; one left on is named below.
-  $("s-channel-row").hidden = !settings.debug;
   $<HTMLSelectElement>("s-channel").value = settings.channel;
   $<HTMLSelectElement>("s-live").value = settings.liveSize;
   $<HTMLSelectElement>("s-work").value = settings.liveWork;

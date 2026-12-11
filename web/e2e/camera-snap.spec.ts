@@ -170,16 +170,15 @@ test("span 0.22: every rim found and tracked, and the coach asks to come closer"
   await page.screenshot({ path: path.resolve(ROOT, "web/test-results/camera-scene-snap-0.22/too-far.png") });
 });
 
-test("low light (debug mode): a long exposure warns, the torch key turns the light on, keeping the stream's size, and the warning goes", async () => {
-  // Outside debug mode neither the key nor the warning shows (CLAUDE.md: new features behind debug mode).
+test("low light: a long exposure warns, the torch key turns the light on, keeping the stream's size, and the warning goes", async () => {
+  // Outside debug mode (D34: on the ordinary pages): at 1/25 s (camera/light.ts: 30 ms and longer) "Low light", and the key.
   let page = await phoneAt(0.22, "", false, undefined, false, undefined, false, { torch: true });
   await page.locator("#take-camera").click();
   await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
-  await expect.poll(async () => (await stats(page)).dim, { timeout: 10_000 }).toBe(true);
-  await expect(page.locator("#cam-torch")).toBeHidden();
-  await expect(page.locator("#cam-dim")).toBeHidden();
+  await expect(page.locator("#cam-torch")).toBeVisible();
+  await expect(page.locator("#cam-dim")).toBeVisible({ timeout: 10_000 });
   await browser?.close();
-  // Debug mode: at 1/25 s (camera/light.ts: 30 ms and longer) "Low light", and the key.
+  // Debug mode as well, for the light meter's line in the diagnostics.
   page = await phoneAt(0.22, "?debug", false, undefined, false, undefined, false, { torch: true });
   await page.locator("#take-camera").click();
   await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
