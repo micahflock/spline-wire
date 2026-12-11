@@ -238,7 +238,13 @@ export function shape(points: readonly Point[], pins: readonly Point[], halfWidt
     next = z.to + 1;
   }
   for (; next < points.length; next++) out.push(copy(points[next]!));
-  return { points: dedupe(out, corners), corners, marked, zones, replaced };
+  const kept = dedupe(out, corners);
+  // A corner merged into an end, or into the corner before it, is no corner:
+  // it would make a piece of one point. Its zone goes with it (zones[j] is corners[j]'s).
+  const keep = corners.map((c, j) => c > 0 && c < kept.length - 1 && (j === 0 || c > corners[j - 1]!));
+  return {
+    points: kept, corners: corners.filter((_, j) => keep[j]), marked, zones: zones.filter((_, j) => keep[j]), replaced,
+  };
 }
 
 /** Consecutive points closer than 0.01 mm merged (a pin touching its wall at
@@ -287,16 +293,18 @@ const copy = (p: Point): Point => [p[0], p[1]];
 const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
 const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1];
 const cross = (a: Point, b: Point) => a[0] * b[1] - a[1] * b[0];
+/** v of length 1; [0, 0] for no length (coincident pins), not NaN. */
 function unit(v: Point): Point {
   const l = Math.hypot(v[0], v[1]);
-  return [v[0] / l, v[1] / l];
+  return l > 0 ? [v[0] / l, v[1] / l] : [0, 0];
 }
 
 /** The marks after a click on the curve's own point i: a mark on it, or a
  * corner whose zone holds it, goes; otherwise i is marked. The ends cannot be. */
 export function toggleMark(points: readonly Point[], s: Pick<Shaped, "marked" | "zones">, marks: readonly Point[], i: number): Point[] {
   const zone = s.zones.find((z) => z.source === i || (z.from <= i && i <= z.to));
-  if (zone) return marks.filter((_, j) => s.marked[j] !== zone.source);
+  // Every mark the corner took up: on its own point, or on a point it replaced.
+  if (zone) return marks.filter((_, j) => s.marked[j] !== zone.source && !(zone.from <= s.marked[j]! && s.marked[j]! <= zone.to));
   if (s.marked.includes(i)) return marks.filter((_, j) => s.marked[j] !== i);
   if (i <= 0 || i >= points.length - 1) return marks.slice();
   return [...marks, copy(points[i]!)];

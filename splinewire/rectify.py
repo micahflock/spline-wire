@@ -84,6 +84,13 @@ def rectify_chain(
             points_px[links_arr[:, 1]] - points_px[links_arr[:, 0]], axis=1))
         d0 = f0 * pitch_mm / px_pitch   # distance if the photo were straight-on
 
+        def _one_side(p: np.ndarray, f0: float, d0: float) -> bool:
+            """Every pin on one side of the camera: a plane only fits as
+            well with m and -m, never with pins both in front and behind."""
+            f, k1 = unpack(p, f0)
+            s = _rays(points_px, f, image_size, k1) @ (p[:3] / d0)
+            return bool(np.all(np.isfinite(s)) and (np.all(s > 0) or np.all(s < 0)))
+
         def residuals(p: np.ndarray, f0=f0, d0=d0) -> np.ndarray:
             m = p[:3] / d0
             f, k1 = unpack(p, f0)
@@ -96,6 +103,8 @@ def rectify_chain(
                 sol = least_squares(residuals, p0, method="lm", max_nfev=400)
             except ValueError:
                 continue
+            if not _one_side(sol.x, f0, d0):
+                continue        # a plane through the camera: some pins in front of it, some behind
             if best is None or sol.cost < best[0].cost:
                 best = (sol, f0, d0)
 
@@ -110,6 +119,8 @@ def rectify_chain(
 
     n = m / np.linalg.norm(m)                  # plane normal, pointing away from camera
     e1 = np.array([1.0, 0.0, 0.0]) - n[0] * n  # image +x, projected into the plane
+    if np.linalg.norm(e1) < 1e-9:              # the plane's normal along x: image +y instead
+        e1 = np.array([0.0, 1.0, 0.0]) - n[1] * n
     e1 /= np.linalg.norm(e1)
     e2 = np.cross(-n, e1)                      # image "up", projected into the plane
     pins = np.c_[X @ e1, X @ e2]

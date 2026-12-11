@@ -102,21 +102,23 @@ export interface Found {
   doc: MeasurementDocument;
 }
 
-/** Whether a measurement found the whole chain. */
-export function whole(doc: MeasurementDocument): boolean {
-  return doc.ok && !!doc.result && doc.result.missing_pins === 0;
+/** Whether a measurement found the whole chain of `nPins` pins: every one, none missing between
+ * them. A gap-free run of 6 (half the chain, or clutter read as rims) is not the whole chain. */
+export function whole(doc: MeasurementDocument, nPins: number): boolean {
+  return doc.ok && !!doc.result && doc.result.missing_pins === 0 && doc.result.pins >= nPins;
 }
 
-/** Measure with each reading but `current` in turn and return the first that finds the whole chain,
- * else the one that found most pins, else null. `measure` measures the photo with those colours. */
+/** Measure with each reading but `current` in turn and return the first that finds the whole chain
+ * of `nPins` pins, else the one that found most pins, else null. `measure` measures the photo with
+ * those colours. */
 export async function findColours(measure: (c: Colours) => Promise<MeasurementDocument>, current: Colours,
-  progress?: (done: number, of: number) => void): Promise<Found | null> {
+  nPins: number, progress?: (done: number, of: number) => void): Promise<Found | null> {
   const trials = TRIALS.filter((t) => t.shade !== current.shade || t.channel !== current.channel);
   let best: Found | null = null;
   for (const [i, colours] of trials.entries()) {
     progress?.(i, trials.length);
     const doc = await measure(colours);
-    if (whole(doc)) return { colours, doc };
+    if (whole(doc, nPins)) return { colours, doc };
     if (doc.ok && doc.result && (!best || doc.result.pins > best.doc.result!.pins)) best = { colours, doc };
   }
   return best;

@@ -72,8 +72,7 @@ describe("swap.ts", () => {
       const s = new PhotoSession(c.photo, photoGray(c.photo, channel), null, c.document.info, channel);
       const mine = s.measure(c.options);
       const theirs = s.measure({ ...c.options, side: other });
-      // The golden cases of bad options (no pitch, side "up", a 600 mm focal length): refused on either side.
-      if (!mine.ok) continue;
+      expect(mine.ok, `${c.photo}: ${mine.error}`).toBe(true);
       expect(theirs.ok, `${c.photo}: ${theirs.error}`).toBe(true);
       const got = swapped(curveOf(mine, c.options.chain));
       expect(got, `${c.photo}`).not.toBeNull();
@@ -83,6 +82,14 @@ describe("swap.ts", () => {
     }
     expect(compared).toBeGreaterThanOrEqual(19);
   }, 120000);
+
+  it("finds every gap where half the steps are gaps, as order.py's local rule does (the audit's item 7)", () => {
+    // Pins on a line, 13 mm apart, with every other pin of some stretches missing:
+    // steps 1,2,2,1,2,2,1,2,2 links. A median over the whole curve is 2 links: no gap at all.
+    const at = [0, 1, 3, 5, 6, 8, 10, 11, 13, 15];
+    const pins = at.map((x): Point => [13 * x, 0]);
+    expect(gapsOf(pins)).toEqual([1, 2, 4, 5, 7, 8]);
+  });
 
   it("swaps back to the curve's own points", () => {
     const c = cases.find((k) => k.document.result!.missing_pins > 0)!;
@@ -99,8 +106,10 @@ describe("swap.ts", () => {
     expect(swapped({ ...curve, pins_mm: curve.pins_mm.slice(0, 1) })).toBeNull();
   });
 
-  it("finds gaps longer than 1.5 links, a link being the median step", () => {
-    expect(gapsOf([[0, 0], [10, 0], [30, 0], [40, 0], [56, 0]])).toEqual([1, 3]);
+  it("finds gaps longer than 1.5 links, a link being the local median step", () => {
+    expect(gapsOf([[0, 0], [10, 0], [30, 0], [40, 0], [60, 0]])).toEqual([1, 3]);
+    // 1.6 links beside steps of 1 and 2: the local link is 1.3, so not a gap (order.py's rule).
+    expect(gapsOf([[0, 0], [10, 0], [30, 0], [40, 0], [56, 0]])).toEqual([1]);
     expect(gapsOf([[0, 0], [10, 0], [24.9, 0]])).toEqual([]);
     expect(gapsOf([[0, 0], [3, 0], [9, 0], [12, 0]])).toEqual([1]);
     expect(gapsOf([[0, 0]])).toEqual([]);

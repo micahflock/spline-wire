@@ -29,7 +29,7 @@ def dxf_text(curve_points_mm) -> str:
     tags: list[tuple[int, str]] = []
     add = tags.append
     handle = T.FIRST_HANDLE
-    if len(pts) >= 2:
+    if len(distinct_points(pts)) >= 2:
         knots, control = cad_spline(pts)
         for code, value in ((0, "SPLINE"), (5, f"{handle:X}"), (330, T.MODEL_RECORD), (100, "AcDbEntity"),
                             (8, "CURVE"), (100, "AcDbSpline"), (210, "0.0"), (220, "0.0"), (230, "1.0"),
@@ -56,11 +56,28 @@ def _num(x: float, digits: int) -> str:
     return s[1:] if s.startswith("-") and not s.strip("-0.") else s       # no "-0.000000"
 
 
+SAME_POINT_MM = 1e-9
+
+
+def distinct_points(points_mm) -> np.ndarray:
+    """The points without any that repeats the one before it (within 1 pm): a
+    repeated point gives two equal parameters, and the spline's system no
+    solution (a LinAlgError in numpy, NaN in TypeScript)."""
+    pts = np.asarray(points_mm, dtype=float).reshape(-1, 2)
+    if len(pts) < 2:
+        return pts
+    keep = np.r_[True, np.linalg.norm(np.diff(pts, axis=0), axis=1) > SAME_POINT_MM]
+    return pts[keep]
+
+
 def cad_spline(points_mm) -> tuple[np.ndarray, np.ndarray]:
     """Knots and control points of the cubic B-spline through the points:
     chord-length parameters, the interior ones as knots, the second
-    derivative zero at both ends."""
-    pts = np.asarray(points_mm, dtype=float).reshape(-1, 2)
+    derivative zero at both ends. A point that repeats the one before it is
+    left out; fewer than two distinct points have no spline (ValueError)."""
+    pts = distinct_points(points_mm)
+    if len(pts) < 2:
+        raise ValueError("a spline needs at least 2 distinct points")
     n = len(pts) - 1
     p = 3
     d = np.linalg.norm(np.diff(pts, axis=0), axis=1)

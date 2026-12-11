@@ -106,3 +106,13 @@ describe("edits from the page's JSON", () => {
     expect(() => editsFromJson({ add: new Array(301).fill([1, 1]) })).toThrow("at most 300 points");
   });
 });
+
+describe("editsFromJson: points as Python reads them (the audit's item 7)", () => {
+  it("refuses an empty or blank string, which Number() would make 0 and float() refuses", () => {
+    for (const bad of ["", " ", "x1"]) {
+      expect(() => editsFromJson({ add: [[bad, 5]] }), JSON.stringify(bad)).toThrow(/each point is \[x, y\]/);
+    }
+    expect(editsFromJson({ add: [[" 12.5 ", "1e1"]] }).add_px).toEqual([[12.5, 10]]);
+  });
+});
+

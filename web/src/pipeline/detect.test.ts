@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { detectFiducials } from "./detect";
+import { Claims, detectFiducials } from "./detect";
 import { PipelineError } from "./errors";
 import { readGrayPng } from "./golden/png";
 import { measureDetections } from "./measure";
@@ -117,3 +117,17 @@ describe.skipIf(!full)("from pixels to curve, all scenes (SPLINEWIRE_FULL_GOLDEN
     expect(differ).toEqual([]);
   }, 3600000);
 });
+
+describe("Claims (detect._Claims): a reach that is not finite or covers the photo many times over", () => {
+  it("is checked against every point, at once, instead of filling the grid (the audit's H11)", () => {
+    const c = new Claims<string>();
+    c.add(5, 5, Infinity, "inf");
+    c.add(100, 100, 1e7, "huge");          // ~ 4e11 cells if spread
+    c.add(Number.NaN, 0, 3, "nan");
+    c.add(64, 64, 4, "small");
+    expect(c.near(5000, -3, []).sort()).toEqual(["huge", "inf", "nan"]);
+    expect(c.near(64, 64, []).sort()).toEqual(["huge", "inf", "nan", "small"]);
+    expect(c.near(Number.NaN, 1, ["a", "b"])).toEqual(["a", "b"]);
+  });
+});
+

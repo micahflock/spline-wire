@@ -115,6 +115,22 @@ describe("PhotoSession against Python", () => {
     same(s.measure(c.options), c.document, "document");
     expect(() => s.useImage({ width: 1, height: 1, data: new Uint8Array(1) }, "g")).toThrow(/not \d+×\d+/);
   });
+  it("leaves no curve from an earlier measure when a re-measure fails (the audit's H9)", () => {
+    const bad = cases.filter((k) => k.photo === "photo-edits.png" && !k.document.ok);
+    expect(bad.length).toBeGreaterThanOrEqual(4);
+    for (const c of bad) {
+      expect(c.document.curve, c.document.error!).toBeNull();
+      expect(c.document.result, c.document.error!).toBeNull();
+    }
+    const good = cases.find((k) => k.photo === "photo-edits.png" && k.document.ok)!;
+    const s = new PhotoSession(good.photo, photoGray(good.photo, "luma"), null, good.document.info);
+    expect(s.measure(good.options).ok).toBe(true);
+    for (const c of bad) {
+      const doc = s.measure(c.options);
+      expect(doc.ok).toBe(false);
+      expect(doc.curve).toBeNull();
+    }
+  });
   it("reports", () => console.log(`[session] ${cases.length} documents; ${rounding} numbers differ in their last digits (no more than allowed)`));
 });
 
@@ -155,6 +171,14 @@ describe("search_px: the chain looked for in a box first (the live view knows wh
     const bad = fresh().measure({ ...c.options, search_px: [1, 2, "x"] as unknown as [number, number, number, number] });
     expect(bad.ok).toBe(false);
     expect(bad.error).toMatch(/search_px/);
+  });
+
+  it("refuses a side at infinity, an empty truth and a chain number that is not finite (the audit's item 7)", () => {
+    const s = fresh();
+    expect(s.measure({ ...c.options, side: [Infinity, 0] }).error).toMatch(/side must be/);
+    expect(s.measure({ ...c.options, truth: { name: "t", pin_points: [] } }).error).toMatch(/pin_points must be \[x, y\] pairs/);
+    expect(s.measure({ ...c.options, chain: { ...c.options.chain, pitch_mm: Infinity } }).error).toBe("pitch_mm must be a finite number, got inf");
+    expect(s.measure({ ...c.options, chain: { ...c.options.chain, n_pins: Infinity } }).error).toBe("n_pins must be a whole number");
   });
 
   it("grows a box to aligned corners and 512 px, inside the photo, as detect.search_box does", () => {

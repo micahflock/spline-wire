@@ -26,6 +26,8 @@ def main() -> None:
         np.cumsum(rng.normal(0, 5, (30, 2)), axis=0),
         np.array([[-1e-12, 0.0], [10.0, -1e-9], [20.0, 0.0]]),          # no "-0.000000"
         np.array([[5.0, 5.0]]),                                         # one point: no spline
+        np.array([[0.0, 0.0], [10.0, 2.0], [10.0, 2.0], [20.0, 0.0], [20.0, 0.0]]),   # repeated points: left out of the spline
+        np.array([[3.0, 4.0], [3.0, 4.0]]),                             # one point twice: no spline
     ]
     golden = [{"points": c.tolist(), "dxf": dxf_text(c)} for c in curves]
     with gzip.GzipFile(GOLDEN, "wb", mtime=0) as f:

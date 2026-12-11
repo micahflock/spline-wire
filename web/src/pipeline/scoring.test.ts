@@ -67,4 +67,8 @@ describe("fitCircle", () => {
     expect(radius).toBeCloseTo(50, 9);
     expect(center[0]).toBeCloseTo(3, 9);
   });
+  it("refuses points on a line instead of giving NaN (the audit's item 4)", () => {
+    expect(() => fitCircle([[0, 0], [1, 1], [2, 2], [3, 3]])).toThrow(/on a line/);
+    expect(() => fitCircle([[0, 0], [5, 0]])).toThrow(/on a line/);
+  });
 });

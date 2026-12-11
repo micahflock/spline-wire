@@ -8,6 +8,7 @@
 // global cubic interpolation, chord-length knots, zero second derivative at both
 // ends, as CAD programs build one from fit points.
 
+import { PipelineError } from "./errors";
 import { fixed, type Vec2 } from "./numeric";
 import { FIRST_HANDLE, HEAD_1, HEAD_2, MODEL_RECORD, TAIL } from "./dxf-template";
 
@@ -23,7 +24,7 @@ export function dxfText(points: readonly Vec2[], corners: readonly number[] = []
     pieces.push(points.slice(start, c + 1));
     start = c;
   }
-  const splines = points.length >= 2 ? pieces.filter((p) => p.length >= 2) : [];
+  const splines = points.length >= 2 ? pieces.filter((p) => distinctPoints(p).length >= 2) : [];
   const tags: Tag[] = [];
   const add = (code: number, value: string) => tags.push([code, value]);
   const many = (list: Tag[]) => list.forEach(([c, v]) => add(c, v));
@@ -57,8 +58,21 @@ function num(x: number, digits: number): string {
   return s.startsWith("-") && /^-[0.]*$/.test(s) ? s.slice(1) : s;
 }
 
-/** Knots and control points of the cubic B-spline through the points (dxf.cad_spline). */
-export function cadSpline(points: readonly Vec2[]): { knots: number[]; control: Vec2[] } {
+export const SAME_POINT_MM = 1e-9;
+
+/** The points without any that repeats the one before it (within 1 pm;
+ * dxf.distinct_points): a repeated point gives two equal parameters, and the
+ * spline's system no solution (NaN in the file). */
+export function distinctPoints(points: readonly Vec2[]): Vec2[] {
+  return points.filter((q, i) => i === 0 || Math.hypot(q[0] - points[i - 1]![0], q[1] - points[i - 1]![1]) > SAME_POINT_MM);
+}
+
+/** Knots and control points of the cubic B-spline through the points
+ * (dxf.cad_spline), a repeated point left out; fewer than two distinct points
+ * have no spline. */
+export function cadSpline(all: readonly Vec2[]): { knots: number[]; control: Vec2[] } {
+  const points = distinctPoints(all);
+  if (points.length < 2) throw new PipelineError("a spline needs at least 2 distinct points");
   const n = points.length - 1;
   const p = 3;
   // Chord-length parameters.

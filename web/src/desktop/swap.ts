@@ -17,6 +17,7 @@
 // diagnostics are the measurement's, whichever side the object is on.
 
 import { contactPoints } from "../pipeline/contact";
+import { median } from "../pipeline/numeric";
 import { csvText, fusionCsvText, svgOf } from "../pipeline/output";
 import { dxfText } from "../pipeline/dxf";
 import type { Curve, Point } from "../relay/messages";
@@ -26,12 +27,19 @@ import type { FileKind } from "../relay/files";
 export const SAME_MM = 0.002;
 
 /** Where the chain bridges an undetected pin: k for each step pins[k] → pins[k+1] longer than 1.5 links,
- * a link being the median step (order.py's rule compares with the spacing found, not the chain's pitch:
- * a curve measured with the wrong pitch has its steps at the photo's spacing). */
+ * a link being order.py's local one: the median of the steps up to 3 either side, but no more than
+ * 1.3 times the median nearest-neighbour spacing of the pins. Like order.py it compares with the
+ * spacing found, not the chain's pitch (a curve measured with the wrong pitch has its steps at the
+ * photo's spacing), and like it finds gaps however many there are (a median over the whole curve
+ * is a gap's length once half its steps are gaps). */
 export function gapsOf(pins: readonly Point[]): number[] {
   const steps = pins.slice(1).map((q, k) => Math.hypot(q[0] - pins[k]![0], q[1] - pins[k]![1]));
-  const link = [...steps].sort((a, b) => a - b)[Math.floor((steps.length - 1) / 2)] ?? 0;
-  return steps.flatMap((s, k) => (s > 1.5 * link ? [k] : []));
+  const nearest = pins.map((p, i) => Math.min(...pins.map((q, j) => (i === j ? Infinity : Math.hypot(q[0] - p[0], q[1] - p[1])))));
+  const nn = median(nearest);
+  return steps.flatMap((s, k) => {
+    const local = Math.min(median(steps.slice(Math.max(0, k - 3), k + 4)), nn * 1.3);
+    return s > 1.5 * local ? [k] : [];
+  });
 }
 
 /** How a curve's points were made from its pins; null when no way reproduces them. */

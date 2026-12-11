@@ -168,6 +168,31 @@ describe("shape", () => {
     expect(marks).toEqual([]);
   });
 
+  it("makes no corner at an end, nor two at one point, when points merge (the audit's item 3)", () => {
+    const atEnd: P[] = [[0, 0], [0.001, 0], [13, 0], [26, 0], [39, 0]];
+    const s = shape(atEnd, atEnd, 0, [[0.001, 0]]);
+    expect(s.corners).toEqual([]);
+    expect(s.zones).toEqual([]);
+    expect(pieces(s)).toHaveLength(1);
+    const twice: P[] = [[0, 0], [13, 0], [13.001, 0], [26, 0], [39, 0]];
+    const t = shape(twice, twice, 0, [[13, 0], [13.001, 0]]);
+    expect(t.corners).toEqual([1]);
+    expect(t.zones).toHaveLength(1);
+    expect(pieces(t).every((p) => p.length >= 2)).toBe(true);
+  });
+
+  it("drops every mark a corner took up with one click (the audit's item 3)", () => {
+    const { pins, points } = chainOn(corner(90), 6);
+    const k = points.reduce((b, p, i) => (dist(p, [0, 0]) < dist(points[b]!, [0, 0]) ? i : b), 0);
+    const { from, to } = shape(points, pins, R, [points[k]!]).zones[0]!;
+    const other = to > k ? to : from;
+    expect(other).not.toBe(k);
+    const marks = [points[k]!, points[other]!];       // a second mark on a point the corner replaced
+    const s = shape(points, pins, R, marks);
+    expect(s.zones).toHaveLength(1);
+    expect(toggleMark(points, s, marks, k)).toEqual([]);
+  });
+
   it("finds a mark's point within reach only", () => {
     const points = line(3);
     expect(nearestPoint(points, [13.5, 2])).toBe(1);

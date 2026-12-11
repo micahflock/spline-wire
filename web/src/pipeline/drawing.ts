@@ -5,7 +5,7 @@
 // chain leaves that undetermined across the chain, and then each point is
 // placed by its nearest link's scale and direction instead.
 
-import { leastSquaresLM } from "./lm";
+import { leastSquaresLM, NotFinite } from "./lm";
 import { clip, norm2, type Vec2 } from "./numeric";
 
 export function toPhotoPx(points: readonly Vec2[], pinsMm: readonly Vec2[], pinsPx: readonly Vec2[]): Vec2[] {
@@ -91,6 +91,7 @@ export function fitHomography(src: readonly Vec2[], dst: readonly Vec2[]): numbe
   const H = mul3(mul3(TdInv, Hn), Ts).flat();
   if (Math.abs(H[8]!) < 1e-12) return null;
   const H0 = H.map((v) => v / H[8]!);
+  if (!H0.every(Number.isFinite)) return null;
   // Refine the 8 free entries on the reprojection error.
   const residuals = (x: readonly number[]) => {
     const Hx = [...x, 1];
@@ -99,8 +100,16 @@ export function fitHomography(src: readonly Vec2[], dst: readonly Vec2[]): numbe
       return [q[0] - dst[i]![0], q[1] - dst[i]![1]];
     });
   };
-  const fit = leastSquaresLM(residuals, H0.slice(0, 8), { maxNfev: 200 });
-  return [...fit.x, 1];
+  let fit;
+  try {
+    fit = leastSquaresLM(residuals, H0.slice(0, 8), { maxNfev: 200 });
+  } catch (err) {
+    // A point mapped to infinity (on the homography's horizon): no homography,
+    // as cv2.findHomography gives None; the caller projects link by link.
+    if (err instanceof NotFinite) return null;
+    throw err;
+  }
+  return fit.x.every(Number.isFinite) ? [...fit.x, 1] : null;
 }
 
 function mul3(a: number[][], b: number[][]): number[][] {

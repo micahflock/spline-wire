@@ -62,6 +62,54 @@ describe("EXIF in the page", () => {
     expect(readExif(jpegWith(PIXEL_TAKEPHOTO))).toEqual({ make: "Google", model: "Pixel 7 Pro", lens: null, focalMm: 6.81, focal35: null, orientation: null });
   });
 
+  it("takes a 0 in the Exif IFD as missing and reads IFD0's, as camera.py's `or` does (the audit's H19)", () => {
+    const t = tiff([[0x010f, 2, "Google"], [0xa405, 3, 26], [0x920a, 5, 5.5]], [[0x920a, 5, 0], [0xa405, 3, 0]]);
+    expect(readExif(jpegWith(t))).toMatchObject({ focal35: 26, focalMm: 5.5 });
+  });
+
+  it("steps over fill bytes and standalone markers before the EXIF segment", () => {
+    const j = jpegWith(PIXEL_LIBRARY);
+    // SOI, then fill bytes, a TEM and an RST marker, then the rest from APP0 on.
+    const odd = Uint8Array.from([0xff, 0xd8, 0xff, 0xff, 0xff, 0x01, 0xff, 0xd3, 0xff, 0xff, ...j.subarray(2)]);
+    expect(readExif(odd).focal35).toBe(24);
+  });
+
+  it("reads raw TIFF, PNG eXIf and WebP EXIF", () => {
+    expect(readExif(PIXEL_LIBRARY).focal35).toBe(24);
+    const chunk = (type: string, data: Uint8Array) => {
+      const n = data.length;
+      return [n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255, ...[...type].map((c) => c.charCodeAt(0)), ...data, 0, 0, 0, 0];
+    };
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...chunk("IHDR", new Uint8Array(13)),
+      ...chunk("eXIf", PIXEL_LIBRARY), ...chunk("IEND", new Uint8Array(0))]);
+    expect(readExif(png).focal35).toBe(24);
+    const riff = (type: string, data: number[]) => {
+      const n = data.length;
+      return [...[...type].map((c) => c.charCodeAt(0)), n & 255, (n >> 8) & 255, (n >> 16) & 255, n >>> 24, ...data, ...(n & 1 ? [0] : [])];
+    };
+    const body = [...[..."WEBP"].map((c) => c.charCodeAt(0)), ...riff("VP8 ", Array(11).fill(1)),
+      ...riff("EXIF", [...[..."Exif"].map((c) => c.charCodeAt(0)), 0, 0, ...PIXEL_LIBRARY])];
+    const webp = Uint8Array.from(riff("RIFF", body).slice(0, 8 + body.length));
+    expect(readExif(webp).focal35).toBe(24);
+  });
+
+  it("reads a HEIF file's Exif item through its boxes, without reading the image data before it", async () => {
+    const file = heifWith(PIXEL_LIBRARY, 3_000_000);
+    expect(readExif(file).lens).toBe("Pixel 7 Pro back camera 6.81mm f/1.85");
+    let read = 0;
+    const blob = new Blob([file as Uint8Array<ArrayBuffer>]);
+    const counting = {
+      size: blob.size,
+      slice: (a?: number, b?: number) => {
+        const part = blob.slice(a, b);
+        return { arrayBuffer: async () => { read += part.size; return part.arrayBuffer(); } };
+      },
+      arrayBuffer: async () => { read += blob.size; return blob.arrayBuffer(); },
+    } as unknown as Blob;
+    expect(await exifOfFile(counting)).toMatchObject({ focal35: 24, lens: "Pixel 7 Pro back camera 6.81mm f/1.85" });
+    expect(read).toBeLessThan(300 * 1024);
+  });
+
   it("finds EXIF inside a HEIF file, and says nothing for a file without", async () => {
     const heif = Uint8Array.from([0, 0, 0, 24, ...[..."ftypheic"].map((c) => c.charCodeAt(0)), ...Array(40).fill(7),
       0, 0, 0, 6, ...[..."Exif"].map((c) => c.charCodeAt(0)), 0, 0, ...PIXEL_LIBRARY]);
@@ -72,3 +120,32 @@ describe("EXIF in the page", () => {
     expect(await exifOfFile(new Blob([jpegWith(PIXEL_LIBRARY) as Uint8Array<ArrayBuffer>]))).toMatchObject({ focal35: 24, focalMm: 6.81 });
   });
 });
+
+/** A HEIF file as cameras lay it out: ftyp, a meta box whose iinf names an
+ * "Exif" item (id 2) beside the image (id 1) and whose iloc places it, then
+ * an mdat of `imageBytes` of image data with the Exif item after it. */
+function heifWith(t: Uint8Array, imageBytes: number): Uint8Array {
+  const s4 = (x: string) => [...x].map((c) => c.charCodeAt(0));
+  const u16 = (v: number) => [v >> 8, v & 255], u32 = (v: number) => [v >>> 24, (v >> 16) & 255, (v >> 8) & 255, v & 255];
+  const box = (type: string, body: number[]) => [...u32(8 + body.length), ...s4(type), ...body];
+  const full = (type: string, version: number, body: number[]) => box(type, [version, 0, 0, 0, ...body]);
+  const ftyp = box("ftyp", [...s4("heic"), 0, 0, 0, 0, ...s4("mif1"), ...s4("heic")]);
+  const infe = (id: number, type: string) => full("infe", 2, [...u16(id), 0, 0, ...s4(type), 0]);
+  const iinf = full("iinf", 0, [...u16(2), ...infe(1, "hvc1"), ...infe(2, "Exif")]);
+  const item = [...u32(6), ...s4("Exif"), 0, 0, ...t];
+  // iloc version 0: offset 4 bytes, length 4 bytes, no base offset; offsets filled in below.
+  const ilocOf = (imageAt: number, exifAt: number) => full("iloc", 0, [0x44, 0x00, ...u16(2),
+    ...u16(1), ...u16(0), ...u16(1), ...u32(imageAt), ...u32(imageBytes),
+    ...u16(2), ...u16(0), ...u16(1), ...u32(exifAt), ...u32(item.length)]);
+  const hdlr = full("hdlr", 0, [0, 0, 0, 0, ...s4("pict"), ...Array(12).fill(0), 0]);
+  const metaOf = (imageAt: number, exifAt: number) => full("meta", 0, [...hdlr, ...iinf, ...ilocOf(imageAt, exifAt)]);
+  const metaLen = metaOf(0, 0).length;
+  const mdatAt = ftyp.length + metaLen, imageAt = mdatAt + 8, exifAt = imageAt + imageBytes;
+  const head = [...ftyp, ...metaOf(imageAt, exifAt), ...u32(8 + imageBytes + item.length), ...s4("mdat")];
+  const out = new Uint8Array(head.length + imageBytes + item.length);
+  out.set(head);
+  out.fill(0x45, head.length, head.length + imageBytes);      // "E", over and over: nothing to find by searching
+  out.set(item, head.length + imageBytes);
+  return out;
+}
+

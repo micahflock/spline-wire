@@ -647,6 +647,41 @@ export function fitEllipse(pts: ArrayLike<number>): Ellipse {
   return { cx: f(f(rp[0] / scale) + cx), cy: f(f(rp[1] / scale) + cy), width, height, angle };
 }
 
+/** The degenerate ellipse of points with no conic through them (collinear or
+ * coincident): width 0, its height their span along their principal axis,
+ * centred on their mean, the angle in OpenCV's convention (the height axis at
+ * angle − 90°). cv2.fitEllipse gives about this on 5 collinear points. */
+export function flatEllipse(pts: ArrayLike<number>): Ellipse {
+  const n = pts.length >> 1;
+  let cx = 0, cy = 0;
+  for (let i = 0; i < n; i++) {
+    cx += pts[2 * i]!;
+    cy += pts[2 * i + 1]!;
+  }
+  cx /= n;
+  cy /= n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = pts[2 * i]! - cx, dy = pts[2 * i + 1]! - cy;
+    sxx += dx * dx;
+    syy += dy * dy;
+    sxy += dx * dy;
+  }
+  if (sxx + syy === 0) return { cx, cy, width: 0, height: 0, angle: 0 };
+  const dir = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const ux = Math.cos(dir), uy = Math.sin(dir);
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const t = (pts[2 * i]! - cx) * ux + (pts[2 * i + 1]! - cy) * uy;
+    lo = Math.min(lo, t);
+    hi = Math.max(hi, t);
+  }
+  let deg = (dir * 180) / Math.PI;
+  if (deg < 0) deg += 180;
+  const f = Math.fround;
+  return { cx: f(cx), cy: f(cy), width: 0, height: f(hi - lo), angle: f(deg + 90) };
+}
+
 const FLT_EPSILON = 1.1920928955078125e-7;
 
 /** cv2.fitEllipseDirect (Fitzgibbon's direct least-squares ellipse, through
@@ -687,7 +722,10 @@ export function fitEllipseDirect(pts: ArrayLike<number>): Ellipse {
   ];
   const Ts = -(D(3,5)*D(4,4)*D(5,3)) + D(3,4)*D(4,5)*D(5,3) + D(3,5)*D(4,3)*D(5,4)
     - D(3,3)*D(4,5)*D(5,4) - D(3,4)*D(4,3)*D(5,5) + D(3,3)*D(4,4)*D(5,5);
-  if (Math.abs(Ts) < 2.220446049250313e-16) return fitEllipse(pts);   // OpenCV jitters the points; rare
+  // OpenCV jitters the points and tries again; rare. fitEllipse hands 5 points back here, so for
+  // 5 the fallback is the flat ellipse along them, as OpenCV ends with on collinear points.
+  const fallback = () => (n === 5 ? flatEllipse(pts) : fitEllipse(pts));
+  if (Math.abs(Ts) < 2.220446049250313e-16) return fallback();
   const T = (a: number, c: number) => TM[a]![c]!;
   const M = [
     [0, 1, 2].map((c) => (D(2, c) + (D(2,3)*T(0,c) + D(2,4)*T(1,c) + D(2,5)*T(2,c)) / Ts) / 2),
@@ -703,7 +741,7 @@ export function fitEllipseDirect(pts: ArrayLike<number>): Ellipse {
       best = v;
     }
   }
-  if (best === null || !(bestCond > 1e-6 * (best[0]! ** 2 + best[1]! ** 2 + best[2]! ** 2))) return fitEllipse(pts);
+  if (best === null || !(bestCond > 1e-6 * (best[0]! ** 2 + best[1]! ** 2 + best[2]! ** 2))) return fallback();
   let norm = Math.sqrt(best[0]! ** 2 + best[1]! ** 2 + best[2]! ** 2);
   const sg = (v: number) => (v < 0 ? -1 : 1);
   if (sg(best[0]!) * sg(best[1]!) * sg(best[2]!) <= 0) norm = -norm;
