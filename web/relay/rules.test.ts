@@ -101,7 +101,7 @@ it("tells pages how many are in the room", () => {
 });
 
 describe("the deployed origins (wrangler.toml, D35)", () => {
-  const toml = readFileSync(new URL("./wrangler.toml", import.meta.url), "utf8");
+  const toml = new TextDecoder().decode(readFileSync(new URL("./wrangler.toml", import.meta.url)));
   const value = /^ALLOWED_ORIGINS = "([^"]*)"/m.exec(toml)?.[1];
   const origins = parseOrigins(value);
 
