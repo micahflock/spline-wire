@@ -46,12 +46,19 @@ class SketchPoint:
         return True
 
 
+# Sketch planes as (the sketch's x axis, its y axis) in model space. Fusion's XZ plane sketch has
+# its y along -Z: seen from the Front (Z up), it is seen from behind and its y runs down the screen.
+XY_PLANE = ((1, 0, 0), (0, 1, 0))
+XZ_PLANE = ((1, 0, 0), (0, 0, -1))
+
+
 class FakeSketch:
     """A sketch as Fusion's API makes one: a spline from Point3Ds, with a sketch point made for
     each (its fit points); a line from two sketch points or Point3Ds. self.points: every sketch
-    point; self.splines: each spline's fit points; self.lines: each line's two points."""
-    def __init__(self, name="Sketch1"):
-        self.points, self.splines, self.lines, self.name = [], [], [], name
+    point; self.splines: each spline's fit points; self.lines: each line's two points. `axes`:
+    its plane (XY_PLANE...), through the origin, for modelToSketchSpace."""
+    def __init__(self, name="Sketch1", axes=XY_PLANE):
+        self.points, self.splines, self.lines, self.name, self.axes = [], [], [], name, axes
         sketch = self
         self.sketchPoints = types.SimpleNamespace(add=self._add_point)
 
@@ -76,6 +83,17 @@ class FakeSketch:
         p = SketchPoint(xyz, self)
         self.points.append(p)
         return p
+
+    def modelToSketchSpace(self, p):
+        (xx, xy, xz), (yx, yy, yz) = self.axes
+        return Point3D(p.x * xx + p.y * xy + p.z * xz, p.x * yx + p.y * yy + p.z * yz, 0.0)
+
+
+def look(app, ahead, up):
+    """The viewport's camera looking along `ahead` with `up` up, at the origin."""
+    app.activeViewport = types.SimpleNamespace(camera=types.SimpleNamespace(
+        eye=Point3D(-10 * ahead[0], -10 * ahead[1], -10 * ahead[2]), target=Point3D(0, 0, 0),
+        upVector=Point3D(*up)))
 
 
 class FakeDesign:
@@ -309,6 +327,57 @@ def test_the_splines_fit_points_are_the_only_points(addin):
     assert sketch.points == sketch.splines[0]
 
 
+def _xy(sketch):
+    return [(p.geometry.x, p.geometry.y) for p in sketch.points]
+
+
+def test_a_sketch_seen_from_behind_gets_the_curve_as_the_photo_shows_it(addin):
+    """The XZ plane looked at from the Front (Z up): its y runs down the screen, so the photo's y
+    goes to the sketch's -y, and the curve looks on screen as in the photo (the owner, 2026-12-12)."""
+    module, app, _ = addin
+    look(app, ahead=(0, 1, 0), up=(0, 0, 1))
+    sketch = app.activeEditObject = FakeSketch(axes=XZ_PLANE)
+    module.paste_points(app, TABLE)
+    assert _xy(sketch) == [(0, 0), (1.0, -0.5), (2.0, -0.3)]
+
+
+def test_a_sketch_seen_from_the_front_keeps_its_axes(addin):
+    module, app, _ = addin
+    look(app, ahead=(0, 0, -1), up=(0, 1, 0))                    # Top of a Y-up design: XY face on
+    sketch = app.activeEditObject = FakeSketch()
+    module.paste_points(app, TABLE)
+    assert _xy(sketch) == [(0, 0), (1.0, 0.5), (2.0, 0.3)]
+
+
+def test_a_turned_view_turns_the_curve_by_a_quarter(addin):
+    """The view's up along the sketch's -x: the photo's up goes there, its right along +y."""
+    module, app, _ = addin
+    look(app, ahead=(0, 0, -1), up=(-1, 0.2, 0))
+    sketch = app.activeEditObject = FakeSketch()
+    module.paste_points(app, TABLE)
+    assert _xy(sketch) == [(0, 0), (-0.5, 1.0), (-0.3, 2.0)]
+
+
+@pytest.mark.parametrize("ahead, up", [((1, 0, 0), (0, 0, 1)),          # XY seen edge-on
+                                       ((0, 0, 0), (0, 0, 1))])         # no view direction
+def test_an_edge_on_or_unreadable_view_keeps_the_sketchs_axes(addin, ahead, up):
+    module, app, _ = addin
+    look(app, ahead, up)
+    sketch = app.activeEditObject = FakeSketch()
+    module.paste_points(app, TABLE)
+    assert _xy(sketch) == [(0, 0), (1.0, 0.5), (2.0, 0.3)]
+
+
+def test_photo_axes_picks_the_axis_aligned_frame_nearest_the_view(addin):
+    module, _, _ = addin
+    sk = module.sketch
+    assert sk.photo_axes((1, 0), (0, 1)) == ((1, 0), (0, 1))
+    assert sk.photo_axes((1, 0), (0, -1)) == ((1, 0), (0, -1))          # from behind: mirrored
+    assert sk.photo_axes((0.8, 0.6), (-0.6, 0.8)) == ((1, 0), (0, 1))   # 37° off: nearest is square
+    assert sk.photo_axes((0.6, 0.8), (-0.8, 0.6)) == ((0, 1), (-1, 0))  # 53° off: the quarter turn
+    assert sk.photo_axes((1, 0), (0, 0.2)) == sk.SKETCH_AXES            # nearly edge-on
+
+
 def test_bad_clipboard_or_no_design_is_a_friendly_error(addin):
     module, app, _ = addin
     with pytest.raises(ValueError, match="Copy points"):
@@ -514,6 +583,15 @@ def test_a_curve_goes_into_the_sketch_being_edited_as_one_command(phone):
     assert [(p.geometry.x, p.geometry.y) for p in sketch.points] == [(0, 0), (1.0, 0.5), (2.0, 0.3)]   # mm -> cm
     assert len(sketch.splines) == 1 and app.activeProduct.created == []
     assert _pushed(app) == [("inserted", {"v": 1, "id": "0mi4x2-ab12", "ok": True, "sketch": "Sketch3", "points": 3})]
+
+
+def test_the_palette_matches_the_curve_to_the_view_too(phone):
+    _, app, _ = phone
+    look(app, ahead=(0, 1, 0), up=(0, 0, 1))
+    sketch = app.activeEditObject = FakeSketch(name="Sketch1", axes=XZ_PLANE)
+    _request(app, "insert", CURVE % "auto")
+    _deliver(app)
+    assert _xy(sketch) == [(0, 0), (1.0, -0.5), (2.0, -0.3)]
 
 
 def test_a_curve_with_a_sharp_corner_goes_in_as_two_splines(phone):

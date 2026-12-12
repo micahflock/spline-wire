@@ -36,7 +36,7 @@ import adsk.fusion
 
 from . import curvedata, sketch, toolbar
 
-VERSION = "0.5.3"          # the manifest's; the page shows it
+VERSION = "0.5.4"          # the manifest's; the page shows it
 PAGE_URL = "https://splinewire.com/?fusion"
 PAGE_ORIGIN = ("https", "splinewire.com")     # where the palette may go; anything else opens in the browser
 PALETTE_ID, PALETTE_NAME = "SplineWirePhone", "splinewire"
@@ -337,7 +337,7 @@ def _insert(args, req, target):
     try:
         sketch.design_of(app)
         made = target()
-        sketch.add_curve(made, req["points"], req.get("corners", []))
+        sketch.add_curve(made, req["points"], req.get("corners", []), sketch.view_axes(app, made))
         into = made.name
     except Exception as err:
         if isinstance(err, ValueError):

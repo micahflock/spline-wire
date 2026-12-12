@@ -44,7 +44,7 @@ A palette page loaded from a **local file** sends Origin `null`, which the relay
 - **Add from phone** in Sketch → Create (and Insert) toggles the palette (since 0.4.0, 2026-12-02: the splinewire logo, in a splinewire panel of its own on the Solid and Sketch tabs, `toolbar.py`): the QR until a phone pairs, then folded away as on the desktop page.
 - A curve arrives **while a sketch is being edited**: auto-insert (on by default, a toggle), with a note "13 points into Sketch3 — Ctrl+Z to undo". **No sketch active**: the curve waits in the list with **Insert**, a command with a plane/planar-face selection (XY by default) that creates the sketch.
 - Insertion runs as a command (`fireCustomEvent` → `cmdDef.execute()` → the refactored `paste_points`, `fusion/splinewire/splinewire.py:91-118`): one undo step, and no deadlock from API calls inside HTML event handlers.
-- Curves stay in the list and can be inserted again. Units: mm on the wire, /10 for the API. Origin and orientation as today (first pin, photo axes); an "align to a point and a line" option (`sketch.move`) can come later (future-work.md).
+- Curves stay in the list and can be inserted again. Units: mm on the wire, /10 for the API. Origin at the first pin; since add-in 0.5.4 the curve is turned and, for a sketch seen from behind, mirrored onto the sketch's axes so it looks on screen as in the photo (`sketch.view_axes`; the owner, 2026-12-12); an "align to a point and a line" option (`sketch.move`) can come later (future-work.md).
 
 ## Security
 

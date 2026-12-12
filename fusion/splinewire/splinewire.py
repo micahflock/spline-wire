@@ -108,4 +108,4 @@ def paste_points(app, clipboard_text):
     points_mm, corners = curvedata.parse_table(clipboard_text)
     sketch.design_of(app)
     target = sketch.active_sketch(app) or sketch.new_sketch(app)
-    return sketch.add_curve(target, points_mm, corners)
+    return sketch.add_curve(target, points_mm, corners, sketch.view_axes(app, target))

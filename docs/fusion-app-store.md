@@ -59,6 +59,7 @@ splinewire.bundle/
 | 0.5.1 | ProductCode `{3A648C90-4E78-525D-A7DA-C9078BF1B3D7}` |
 | 0.5.2 | ProductCode `{E1A9699D-93B6-58F4-9BCC-C0C34271513E}` |
 | 0.5.3 | ProductCode `{F74F33B8-64E8-57F0-93AF-1676E3979445}` |
+| 0.5.4 | ProductCode `{3CD2A5CC-4238-5547-B01B-2CB9DFF54075}` |
 
 ## Open questions (not answered by Autodesk's pages)
 
