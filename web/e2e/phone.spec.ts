@@ -899,8 +899,10 @@ test.describe("paired with a computer", () => {
     await expect(page).toHaveURL(/\/phone\/\?relay=[^#]*$/);
     await expect(page.locator("#link-text")).toHaveText(/^Linked/);
     await expect(page.locator("#s-chain option:checked")).toHaveText("Calibrated snap-fit chain · pitch 13.2 mm");
-    // The computer hears the phone's chain, and its Measure a photo would use it.
-    await expect.poll(() => desktop.evaluate(() => JSON.parse(localStorage.getItem("splinewire-desktop:phone-settings") ?? "{}").chains?.[0]))
+    // The computer hears the phone's chain, and its Measure a photo would use it. The page was not loaded again
+    // (only its hash changed), so its link still counts the earlier tests' frames against the send pacing
+    // (relay/link.ts PACE, 45 frames per 11 s): the chain can wait most of a window (6.4 s seen), hence 15 s.
+    await expect.poll(() => desktop.evaluate(() => JSON.parse(localStorage.getItem("splinewire-desktop:phone-settings") ?? "{}").chains?.[0]), { timeout: 15000 })
       .toMatchObject({ base: "snap", pitch_mm: 13.2, via: "phone" });
 
     const before = await page.locator("#photos .tile").count();
