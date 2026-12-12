@@ -76,8 +76,9 @@ def test_package_contents_lists_what_the_store_needs(built, app_store):
 def test_the_product_code_is_fixed_for_a_version_and_new_for_the_next(app_store):
     assert app_store.product_code("0.5.1") == app_store.product_code("0.5.1")
     assert app_store.product_code("0.5.1") != app_store.product_code("0.5.2")
-    # Shipped versions keep their codes: this one is published in docs/fusion-app-store.md's table.
-    assert app_store.product_code("0.5.1") == "3A648C90-4E78-525D-A7DA-C9078BF1B3D7"
+    # Versions keep their codes: this one is in docs/fusion-app-store.md's table. (The seed changed
+    # once, with the rename to splinelink, before any bundle was published: D35.)
+    assert app_store.product_code("0.6.0") == "1C1623C1-FCAF-510C-A79E-F3DC7585A32B"
 
 
 def test_the_zip_is_the_bundle_and_the_same_bytes_every_time(built, app_store, tmp_path):
