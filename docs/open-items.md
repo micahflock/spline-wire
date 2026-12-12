@@ -12,7 +12,7 @@ What should be done, in risk order. What might be done later is in [future-work.
 
 ## Pre-release code audit (2026-12-11)
 
-An outside, read-only audit of the code at `a10f2aa` (`main`, 2026-12-11) found 5 blockers, 26 high, 27 medium and 21 low findings. It judged the pipeline, the Python/TypeScript parity, the end-to-end encryption and the relay's no-storage design sound. **Fixed the same day** in four batches, merged on `claude/ecstatic-keller-sljrhv` (not yet on `main`; the details and numbers are in web-build.md's Log, 2026-12-11). What is left:
+An outside, read-only audit of the code at `a10f2aa` (`main`, 2026-12-11) found 5 blockers, 26 high, 27 medium and 21 low findings. It judged the pipeline, the Python/TypeScript parity, the end-to-end encryption and the relay's no-storage design sound. **Fixed the same day** in four batches and **deployed 2026-12-12** (Deploy run 85, build `85-c5028f3`; the details and numbers are in web-build.md's Log, 2026-12-11). What is left:
 
 - **For the owner (content and decisions):**
   - The Draft and To come copy on `/print/` and `/buy/`, linked from the desktop page's footer.
@@ -20,6 +20,7 @@ An outside, read-only audit of the code at `a10f2aa` (`main`, 2026-12-11) found 
   - The Onshape download: kept on the desktop page, but the feature has never been compiled. Its parser now survives Firefox's one-line paste. Try it in Onshape in Chrome, Safari and Firefox, or take it down until then (item 6, *The other programs*).
   - The spikes stay deployed (the owner tests the accuracy and decode-check pages and the palette spike on the live site): the decode-check's 2 MB of test images, the accuracy page's unescaped `innerHTML`, and the palette spike opening two relay sockets on load are what that costs.
   - A Cloudflare WAF rate rule on the relay's upgrades (dashboard only).
+  - Turn off Cloudflare Web Analytics' automatic setup for splinewire.com (dashboard): Cloudflare injects its beacon into every page, the CSP blocks it (as `/privacy/` promises no analytics), and each page logs a CSP error.
   - `frame-ancestors` in the site's CSP, once checked inside Fusion's palette.
   - The FreeCAD maintainer email; `SPDX:GPL-3.0-or-later` in the Blender manifest if it is listed on extensions.blender.org; whether a curve that ends where it starts closes in Onshape.
   - The private-tab photo cache (`memBlobs`, up to 30 originals in memory): cap it or not.
