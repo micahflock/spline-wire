@@ -59,7 +59,7 @@ const { chromium } = createRequire(import.meta.url)("playwright") as {
 
 // web/'s own vite, with web/vite.config.ts: the page is served as the site serves it.
 const vite = (await import(pathToFileURL(join(WEB, "node_modules/vite/dist/node/index.js")).href)) as {
-  createServer(o: object): Promise<{ listen(): Promise<unknown>; close(): Promise<void> }>;
+  createServer(o: object): Promise<{ listen(): Promise<unknown>; close(): Promise<void>; ssrLoadModule(url: string): Promise<Record<string, unknown>> }>;
 };
 
 const fixture = JSON.parse(await readFile(join(WEB, "src/test-data/measurement.json"), "utf8")) as {
@@ -175,13 +175,27 @@ try {
 
   // ---- downloads -----------------------------------------------------------
   await until(desktop, `document.querySelectorAll("#exp a[data-kind]").length === 6`);
+  // The DXF and SVG are made here from the curve's points (fillDownloads: nothing the phone sent is served as a
+  // drawing), so they are the site's own writers' files of the points as received, which carry 4 decimals:
+  // compared with what swap.ts's swappedFiles makes of the stored curve, and the SVG with Python's to 0.0001 mm.
+  const stored = (await desktop.evaluate(() => JSON.parse(localStorage.getItem("splinewire-desktop:inbox") ?? "[]"))) as
+    { points_mm: number[][]; pins_mm: number[][] }[];
+  const { swappedFiles } = (await server.ssrLoadModule("/src/desktop/swap.ts")) as
+    { swappedFiles(c: { points_mm: number[][]; pins_mm: number[][] }): Record<string, string> };
+  const madeHere = swappedFiles(stored[stored.length - 1]!);
+  const numbers = (t: string) => (t.match(/-?\d+\.\d+/g) ?? []).map(Number);
   for (const kind of Object.keys(NAMES)) {
     const [download] = await Promise.all([desktop.waitForEvent("download"), desktop.click(`#exp a[data-kind="${kind}"]`)]);
     if (download.suggestedFilename() !== NAMES[kind]) throw new Error(`${kind} downloads as ${download.suggestedFilename()}, expected ${NAMES[kind]}`);
     const bytes = await readFile(await download.path());
-    if (!bytes.equals(Buffer.from(fixture.outputs[kind]!, "utf8"))) throw new Error(`the ${kind} download differs from Python's file`);
+    const want = kind === "dxf" || kind === "svg" ? madeHere[kind]! : fixture.outputs[kind]!;
+    if (!bytes.equals(Buffer.from(want, "utf8"))) throw new Error(`the ${kind} download differs from ${kind === "dxf" || kind === "svg" ? "the site's writer's" : "Python's"} file`);
+    if (kind === "svg") {
+      const a = numbers(bytes.toString("utf8")), b = numbers(fixture.outputs.svg!);
+      if (a.length !== b.length || a.some((x, i) => Math.abs(x - b[i]!) > 1.5e-4)) throw new Error("the svg download's numbers differ from Python's by more than 0.0001 mm");
+    }
   }
-  step(`all 6 downloads have Python's names and bytes (${Object.values(NAMES).join(", ")})`);
+  step(`all 6 downloads have their names; the CSV, JSON, Fusion CSV and TSV Python's bytes, the DXF and SVG made here from the points (the SVG within 0.0001 mm of Python's) (${Object.values(NAMES).join(", ")})`);
 
   // ---- which curve is shown ------------------------------------------------
   await phone.evaluate(`sendCurve(...${JSON.stringify([fixture.document, fixture.outputs, "IMG_0002.jpg", ctx])})`);
