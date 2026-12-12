@@ -47,7 +47,7 @@ object nearby to photograph; the photos themselves are not sent anywhere.
   stored and decoded pixel size, the JPEG segments (shows re-encoding: e.g. JFIF and no Exif), and the
   EXIF tags Make, Model, LensMake, LensModel, FocalLength, FocalLengthIn35mmFilm, Orientation,
   PixelX/YDimension, DateTimeOriginal, ExposureTime, FNumber, ISO, Software; GPS presence only.
-- focal_px the way `splinewire.camera.focal_px_from_exif` computes it: FocalLengthIn35mmFilm (Exif IFD,
+- focal_px the way `splinelink.camera.focal_px_from_exif` computes it: FocalLengthIn35mmFilm (Exif IFD,
   else IFD0) × the stored image diagonal in px / 43.27 mm. FocalLength alone is not used by the
   pipeline (it needs the sensor size).
 - Stream: devices and labels, track capabilities/settings, each ladder step's delivered size and

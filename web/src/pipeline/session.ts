@@ -1,6 +1,6 @@
-// splinewire/session.py in TypeScript: one decoded photo, measured in
+// splinelink/session.py in TypeScript: one decoded photo, measured in
 // memory, described as the documents the pages already read
-// (core/types.ts, schema "spline-wire/measurement@1"). The session keeps
+// (core/types.ts, schema "splinelink/measurement@1"). The session keeps
 // what is slow to get (the photo, its detections), so measuring again after
 // an edit, a pin count or an object side only orders and solves.
 //
@@ -25,7 +25,7 @@ import { decide, stage } from "./trace";
 import { compareToTruth, type TruthComparison } from "./truth";
 import type { ChainSpec, Fiducial, GrayChannel, Side } from "./types";
 
-export const SCHEMA = "spline-wire/measurement@1";
+export const SCHEMA = "splinelink/measurement@1";
 // Pins this far off the truth file after fitting position, angle and scale
 // mean a different shape: not the test part (session.NOT_THE_TEST_PART_PITCHES).
 const NOT_THE_TEST_PART_PITCHES = 0.5;

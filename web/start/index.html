@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Get started · splinewire</title>
-<meta name="description" content="From a chain to a curve in CAD: open splinewire on the computer, pair the phone, take a photo, and paste the curve into your sketch.">
+<title>Get started · splinelink</title>
+<meta name="description" content="From a chain to a curve in CAD: open splinelink on the computer, pair the phone, take a photo, and paste the curve into your sketch.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="splinewire">
-<meta property="og:title" content="Get started · splinewire">
-<meta property="og:description" content="From a chain to a curve in CAD: open splinewire on the computer, pair the phone, take a photo, and paste the curve into your sketch.">
-<meta property="og:url" content="https://splinewire.com/start/">
+<meta property="og:site_name" content="splinelink">
+<meta property="og:title" content="Get started · splinelink">
+<meta property="og:description" content="From a chain to a curve in CAD: open splinelink on the computer, pair the phone, take a photo, and paste the curve into your sketch.">
+<meta property="og:url" content="https://splinelink.com/start/">
 <!-- Get started (/start/): a new person's path from getting a chain to a curve in CAD, naming the tool's
      own buttons (src/phone/, phone/index.html, src/desktop/main.ts: welcomeHtml, addinHelp). Change it
      when those change. Loads none of the tool's code. Linked from the desktop page's footer (src/desktop/main.ts, renderSiteLinks), not inside Fusion. -->
@@ -19,7 +19,7 @@
 </head>
 <body>
 <header class="top">
-  <a class="mark" href="../" aria-label="splinewire, the tool">spline<span>·</span>wire</a>
+  <a class="mark" href="../" aria-label="splinelink, the tool">spline<span>·</span>link</a>
   <nav><a href="../">The tool</a><a href="../print/">Print your own</a><a href="../buy/">Buy a calibrated chain</a></nav>
 </header>
 
@@ -37,7 +37,7 @@
 
   <h2 id="pair">2. Pair your phone with your computer</h2>
   <ol class="steps">
-    <li>On the computer, open <a href="../">splinewire.com</a>. It shows a QR code under <b>Pair your phone</b>.</li>
+    <li>On the computer, open <a href="../">splinelink.com</a>. It shows a QR code under <b>Pair your phone</b>.</li>
     <li>Scan the code with the phone's Camera app and open the page. The phone page opens, paired with that computer.</li>
   </ol>
   <p>You do this once per phone: both remember the pairing. The phone and the computer can be on different networks.</p>
@@ -65,13 +65,13 @@
   <h2 id="cad">5. Into CAD</h2>
   <ul class="plain">
     <li><strong>Autodesk Fusion, two clicks:</strong> on the computer's page, click <b>Copy points</b>; in Fusion, with a sketch
-      open, <b>Insert</b> → <b>Paste from splinewire</b>. A spline through the points goes into the sketch, in mm, its fit points
+      open, <b>Insert</b> → <b>Paste from splinelink</b>. A spline through the points goes into the sketch, in mm, its fit points
       the points.
       Needs the add-in (below).</li>
-    <li><strong>Fusion, no clicks:</strong> with the add-in installed, select the splinewire icon on the <b>Solid</b> or <b>Sketch</b> toolbar and scan
+    <li><strong>Fusion, no clicks:</strong> with the add-in installed, select the splinelink icon on the <b>Solid</b> or <b>Sketch</b> toolbar and scan
       its code with the phone. Each curve you measure then goes straight into the open sketch, in under 5 seconds. The phone
       can be paired with Fusion and the website at once: each curve goes to both.</li>
-    <li><strong>Other programs:</strong> Onshape, FreeCAD and Blender have splinewire add-ons; Inkscape and OpenSCAD take
+    <li><strong>Other programs:</strong> Onshape, FreeCAD and Blender have splinelink add-ons; Inkscape and OpenSCAD take
       the curve from <b>Copy as SVG</b> and <b>Copy as OpenSCAD</b>; everything else reads the <b>DXF</b>. Steps for each
       <a href="#other">below</a>.</li>
     <li><strong>Anything else:</strong> the computer's page has the curve as <b>DXF</b>, <b>SVG</b> (1:1), <b>CSV</b>, <b>JSON</b>,
@@ -85,32 +85,32 @@
   <p>The computer's page has the add-in and its steps in <b>Fusion Add-in</b>, once a curve is there: in the <b>Into CAD</b> box
     above <b>Copy points</b> at first, and under <b>Copy points</b> once that box is done. In short:</p>
   <ol class="steps">
-    <li><a href="../splinewire-fusion-addin.zip" download>Download the add-in</a>.</li>
+    <li><a href="../splinelink-fusion-addin.zip" download>Download the add-in</a>.</li>
     <li>Open Fusion's add-ins folder. On Windows, press <kbd>Win</kbd>+<kbd>R</kbd> and paste
       <code>%APPDATA%\Autodesk\Autodesk Fusion 360\API\AddIns</code>. On a Mac, in Finder, <b>Go</b> → <b>Go to Folder…</b> and paste
       <code>~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns</code>.</li>
-    <li>Drag the <b>splinewire</b> folder from the zip into it (Safari unzips it into Downloads for you).</li>
-    <li>Restart Fusion. The splinewire icon is on the <b>Solid</b> and <b>Sketch</b> toolbars.</li>
+    <li>Drag the <b>splinelink</b> folder from the zip into it (Safari unzips it into Downloads for you).</li>
+    <li>Restart Fusion. The splinelink icon is on the <b>Solid</b> and <b>Sketch</b> toolbars.</li>
   </ol>
   <p class="small">Folder not found? Newer installs may say <code>Autodesk Fusion</code> without the 360; Fusion shows its folder in
     <b>Preferences</b> → <b>General</b> → <b>API</b>. No icon after the restart? <b>Utilities</b> → <b>Add-Ins</b>: select
-    <b>splinewire</b>, tick <b>Run on Startup</b>, click <b>Run</b>.</p>
+    <b>splinelink</b>, tick <b>Run on Startup</b>, click <b>Run</b>.</p>
 
   <h3 id="other">Other programs</h3>
   <p>The computer's page has these in <b>Other programs</b>, beside the Fusion add-in's steps. They are new: tell us how they go.</p>
   <ul class="plain">
-    <li><strong>Onshape:</strong> <a href="../splinewire-onshape.fs" download>download the splinewire curve feature</a>. In an
+    <li><strong>Onshape:</strong> <a href="../splinelink-onshape.fs" download>download the splinelink curve feature</a>. In an
       Onshape document, make a Feature Studio (the <b>+</b> at the bottom left), replace its text with the file's and commit.
-      Then in a Part Studio: <b>Custom features</b> → <b>splinewire curve</b>, pick a plane, <b>Copy points</b> on the computer's
+      Then in a Part Studio: <b>Custom features</b> → <b>splinelink curve</b>, pick a plane, <b>Copy points</b> on the computer's
       page and paste into <b>Points</b>. The points stay in the feature: edit it and paste again to replace the curve.</li>
-    <li><strong>FreeCAD:</strong> <a href="../splinewire-freecad-addon.zip" download>download the add-on</a>, put its
-      <b>splinewire</b> folder in FreeCAD's <b>Mod</b> folder and restart FreeCAD. The Mod folder is in the folder that
+    <li><strong>FreeCAD:</strong> <a href="../splinelink-freecad-addon.zip" download>download the add-on</a>, put its
+      <b>splinelink</b> folder in FreeCAD's <b>Mod</b> folder and restart FreeCAD. The Mod folder is in the folder that
       <code>App.getUserAppDataDir()</code> shows in FreeCAD's Python console (for FreeCAD 26.3 on Windows,
-      <code>%APPDATA%\FreeCAD\v26-3\Mod</code>; make the Mod folder if it is not there). Then <b>Copy points</b>, and in FreeCAD <b>Edit</b> → <b>Paste from splinewire</b>, or its button at the end of the
+      <code>%APPDATA%\FreeCAD\v26-3\Mod</code>; make the Mod folder if it is not there). Then <b>Copy points</b>, and in FreeCAD <b>Edit</b> → <b>Paste from splinelink</b>, or its button at the end of the
       Sketcher toolbar: the curve goes into the sketch you are editing, or a new one on the XY plane.</li>
-    <li><strong>Blender</strong> (4.2 or later): <a href="../splinewire-blender-extension.zip" download>download the extension</a>
+    <li><strong>Blender</strong> (4.2 or later): <a href="../splinelink-blender-extension.zip" download>download the extension</a>
       and drag the zip onto Blender's window. Then <b>Copy points</b>, and in Blender <b>Add</b> → <b>Curve</b> →
-      <b>splinewire curve</b>: a Bézier curve at the 3D cursor, true size in a scene set to mm.</li>
+      <b>splinelink curve</b>: a Bézier curve at the 3D cursor, true size in a scene set to mm.</li>
     <li><strong>Inkscape</strong> and other drawing programs: <b>Copy as SVG</b>, then <b>Edit</b> → <b>Paste</b>: the curve as one
       path, 1:1 in mm. If it pastes nothing, <b>Save as</b> SVG 1:1 and import the file.</li>
     <li><strong>OpenSCAD:</strong> <b>Copy as OpenSCAD</b> and paste it into your file: the points and the curve as lists, and a thin
@@ -142,7 +142,7 @@
 </main>
 
 <footer class="foot"><span id="build"></span><span class="spacer"></span>
-  <nav class="site" aria-label="splinewire pages"><a href="./" aria-current="page">Get started</a><a href="../print/">Print your own</a><a
+  <nav class="site" aria-label="splinelink pages"><a href="./" aria-current="page">Get started</a><a href="../print/">Print your own</a><a
     href="../buy/">Buy a calibrated chain</a><a href="../privacy/">Privacy</a></nav></footer>
 </body>
 </html>

@@ -1,7 +1,7 @@
 {
  "gauges": [
   {
-   "schema": "spline-wire/gauge@1",
+   "schema": "splinelink/gauge@1",
    "name": "convex-r25",
    "label": "Convex R25 (full circle)",
    "units": "mm",
@@ -23,7 +23,7 @@
    "concave": false
   },
   {
-   "schema": "spline-wire/gauge@1",
+   "schema": "splinelink/gauge@1",
    "name": "convex-r40",
    "label": "Convex R40 (full circle)",
    "units": "mm",
@@ -45,7 +45,7 @@
    "concave": false
   },
   {
-   "schema": "spline-wire/gauge@1",
+   "schema": "splinelink/gauge@1",
    "name": "convex-r60",
    "label": "Convex R60 (180\u00b0 arc)",
    "units": "mm",
@@ -67,7 +67,7 @@
    "concave": false
   },
   {
-   "schema": "spline-wire/gauge@1",
+   "schema": "splinelink/gauge@1",
    "name": "convex-r100",
    "label": "Convex R100 (110\u00b0 arc)",
    "units": "mm",
@@ -89,7 +89,7 @@
    "concave": false
   },
   {
-   "schema": "spline-wire/gauge@1",
+   "schema": "splinelink/gauge@1",
    "name": "concave-r40",
    "label": "Concave R40 (full circle)",
    "units": "mm",
@@ -111,7 +111,7 @@
    "concave": true
   },
   {
-   "schema": "spline-wire/gauge@1",
+   "schema": "splinelink/gauge@1",
    "name": "concave-r60",
    "label": "Concave R60 (180\u00b0 arc)",
    "units": "mm",
@@ -133,7 +133,7 @@
    "concave": true
   },
   {
-   "schema": "spline-wire/gauge@1",
+   "schema": "splinelink/gauge@1",
    "name": "concave-r100",
    "label": "Concave R100 (110\u00b0 arc)",
    "units": "mm",
@@ -155,7 +155,7 @@
    "concave": true
   },
   {
-   "schema": "spline-wire/gauge@1",
+   "schema": "splinelink/gauge@1",
    "name": "s-r60",
    "label": "S, R60 each way (90\u00b0 + 90\u00b0)",
    "units": "mm",
@@ -186,7 +186,7 @@
    ]
   },
   {
-   "schema": "spline-wire/gauge@1",
+   "schema": "splinelink/gauge@1",
    "name": "straight",
    "label": "Straight edge, 200 mm",
    "units": "mm",

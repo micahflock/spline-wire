@@ -27,11 +27,11 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from splinewire.camera import EXIF_IFD, TAG_FOCAL_LENGTH_35MM, focal_px_from_35mm, look_at_plane  # noqa: E402
-from splinewire.chain import chain_presets, load_chain_spec  # noqa: E402
-from splinewire.scoring import score, score_photo  # noqa: E402
-from splinewire.synthetic import render_snap_photo  # noqa: E402
-from splinewire.targets import GAUGES, chain_on_gauge  # noqa: E402
+from splinelink.camera import EXIF_IFD, TAG_FOCAL_LENGTH_35MM, focal_px_from_35mm, look_at_plane  # noqa: E402
+from splinelink.chain import chain_presets, load_chain_spec  # noqa: E402
+from splinelink.scoring import score, score_photo  # noqa: E402
+from splinelink.synthetic import render_snap_photo  # noqa: E402
+from splinelink.targets import GAUGES, chain_on_gauge  # noqa: E402
 
 SIZE = (4032, 3024)
 FOCAL_35MM = 24.0

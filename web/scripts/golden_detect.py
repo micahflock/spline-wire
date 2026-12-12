@@ -21,10 +21,10 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
-from splinewire.chain import chain_presets, load_chain_spec  # noqa: E402
-from splinewire.detect import detect_fiducials  # noqa: E402
-from splinewire.synthetic import render_snap_photo, s_curve_pins  # noqa: E402
+from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
+from splinelink.chain import chain_presets, load_chain_spec  # noqa: E402
+from splinelink.detect import detect_fiducials  # noqa: E402
+from splinelink.synthetic import render_snap_photo, s_curve_pins  # noqa: E402
 
 DIR = REPO / "web" / "src" / "pipeline" / "golden"
 PHOTOS = [  # (source, crop margin around the chain in px)

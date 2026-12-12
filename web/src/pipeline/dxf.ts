@@ -1,4 +1,4 @@
-// splinewire/dxf.py: the curve as a DXF, byte for byte as Python writes it
+// splinelink/dxf.py: the curve as a DXF, byte for byte as Python writes it
 // (dxf.test.ts, session.test.ts): one cubic spline through the curve points on
 // layer CURVE, the points on CURVE_POINTS, in mm. DXF R2000: everything but the
 // entities is ezdxf's R2000 document, made once with fixed metadata

@@ -1,6 +1,6 @@
 // HEIC/HEIF photos (the iPhone's own format) to gray, for the browsers that
 // cannot decode them (all but Safari). libheif in WebAssembly (the npm
-// libheif-js build, libheif 1.23), as splinewire.pipeline.load_photo gets
+// libheif-js build, libheif 1.23), as splinelink.pipeline.load_photo gets
 // them through pillow-heif (libheif 1.23.4): the primary image, decoded to
 // RGB with the container's own rotation, mirroring and crop applied
 // (irot/imir/clap), then gray by Pillow's formula (or one channel alone). pillow-heif sets the

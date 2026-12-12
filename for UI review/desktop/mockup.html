@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>splinewire · desktop landing mockup (maximalist draft)</title>
-<!-- A mockup, not code to copy (as for UI review/phone/mockup.html). The desktop page at splinewire.com's root in two
-     states: not paired (the landing: what splinewire is, the tutorial, the add-in, downloads, a chain to buy or print)
+<title>splinelink · desktop landing mockup (maximalist draft)</title>
+<!-- A mockup, not code to copy (as for UI review/phone/mockup.html). The desktop page at splinelink.com's root in two
+     states: not paired (the landing: what splinelink is, the tutorial, the add-in, downloads, a chain to buy or print)
      and paired (the tool as it is today, with the landing's sections docked in the left column). The strip at the top
      is the bench: it switches the state, sends a curve, the theme and the speed of the transition.
      Every number on it is from the repo's docs; the curve's readout is sample data. -->
@@ -376,7 +376,7 @@ table.dl { width: 100%; border-collapse: collapse; background: var(--card); bord
 </div>
 
 <header class="top" id="top">
-  <h1 class="mark" id="mark" title="About splinewire">spline<span>·</span>wire</h1>
+  <h1 class="mark" id="mark" title="About splinelink">spline<span>·</span>link</h1>
   <svg id="strip" aria-hidden="true"></svg>
   <nav class="nav" aria-label="On this page">
     <a href="#how" data-go="how">How it works</a><a href="#tutorial" data-go="tutorial">Tutorial</a><a href="#chain" data-go="chain">Get a chain</a><a
@@ -438,7 +438,7 @@ table.dl { width: 100%; border-collapse: collapse; background: var(--card); bord
   <div class="specstrip" id="acc-strip">
     <div><span class="lg">Radius</span><div class="v">±0.33<small>mm</small></div><div class="d">on every photo of a 60.4 mm cylinder</div></div>
     <div><span class="lg">Every point</span><div class="v">≤0.6<small>mm</small></div><div class="d">from the true circle</div></div>
-    <div><span class="lg">Into Fusion</span><div class="v">2<small>clicks</small></div><div class="d">Copy points, Paste from splinewire. Or none, with the palette</div></div>
+    <div><span class="lg">Into Fusion</span><div class="v">2<small>clicks</small></div><div class="d">Copy points, Paste from splinelink. Or none, with the palette</div></div>
     <div><span class="lg">Reference objects</span><div class="v">0</div><div class="d">the chain is its own scale; tilt is taken out</div></div>
     <div><span class="lg">To install</span><div class="v">0</div><div class="d">it runs in the browser. The add-in is optional</div></div>
     <div><span class="lg">Your photos</span><div class="v">stay<small>on the phone</small></div><div class="d">only the curve travels, sealed</div></div>
@@ -473,7 +473,7 @@ table.dl { width: 100%; border-collapse: collapse; background: var(--card); bord
         <li><span class="ts">0:34</span><b>Wrap and press</b><span class="ck"></span><span class="x">Every link touching. The joints hold.</span></li>
         <li><span class="ts">0:58</span><b>Lift off, lay flat</b><span class="ck"></span><span class="x">On plain paper, white rims up.</span></li>
         <li><span class="ts">1:12</span><b>Scan</b><span class="ck"></span><span class="x">Hold still; it takes the photo itself.</span></li>
-        <li><span class="ts">1:36</span><b>Copy, paste into Fusion</b><span class="ck"></span><span class="x">Insert → Paste from splinewire.</span></li>
+        <li><span class="ts">1:36</span><b>Copy, paste into Fusion</b><span class="ck"></span><span class="x">Insert → Paste from splinelink.</span></li>
       </ol>
       <div class="ft"><a class="btn small" href="#">Read the step-by-step guide →</a><a class="btn small" href="#">Tips for a good photo</a></div>
     </div>
@@ -528,18 +528,18 @@ table.dl { width: 100%; border-collapse: collapse; background: var(--card); bord
     <span class="aside">Autodesk Fusion first. Everything else through DXF, SVG or CSV.</span></div>
   <div class="cad">
     <div class="panel">
-      <div class="ph"><span class="lg">splinewire for Autodesk Fusion · Windows and macOS</span><span class="chip ghosty">App Store · coming</span></div>
+      <div class="ph"><span class="lg">splinelink for Autodesk Fusion · Windows and macOS</span><span class="chip ghosty">App Store · coming</span></div>
       <div class="ways">
         <div><h4>Paste</h4><span class="clicks">Two clicks</span>
-          <p>Measure on the phone. Here, <b>Copy points</b>. In Fusion, with a sketch open: <b>Insert → Paste from splinewire</b>. Points and a spline, in mm.</p>
+          <p>Measure on the phone. Here, <b>Copy points</b>. In Fusion, with a sketch open: <b>Insert → Paste from splinelink</b>. Points and a spline, in mm.</p>
           <div class="mini"><svg id="mini-paste" viewBox="0 0 300 96"></svg></div></div>
         <div><h4>Palette</h4><span class="clicks">No clicks</span>
-          <p>Click the splinewire logo on Fusion's <b>Solid</b> or <b>Sketch</b> toolbar and scan its code. Every curve you measure goes straight into the open sketch.</p>
+          <p>Click the splinelink logo on Fusion's <b>Solid</b> or <b>Sketch</b> toolbar and scan its code. Every curve you measure goes straight into the open sketch.</p>
           <div class="mini"><svg id="mini-palette" viewBox="0 0 300 96"></svg></div></div>
       </div>
       <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-os="win">Windows</button><button role="tab" aria-selected="false" data-os="mac">macOS</button></div>
       <ol class="install" id="install"></ol>
-      <div style="padding:0 18px 18px;display:flex;gap:8px;align-items:center"><a class="btn ink big" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Download the add-in</a><span class="mono" style="font-size:12px;color:var(--muted)">splinewire-fusion-addin.zip · 63 KB · v0.7.0</span></div>
+      <div style="padding:0 18px 18px;display:flex;gap:8px;align-items:center"><a class="btn ink big" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Download the add-in</a><span class="mono" style="font-size:12px;color:var(--muted)">splinelink-fusion-addin.zip · 63 KB · v0.7.0</span></div>
     </div>
     <div class="panel">
       <div class="ph"><span class="lg">Not on Fusion? Save as …</span></div>
@@ -560,12 +560,12 @@ table.dl { width: 100%; border-collapse: collapse; background: var(--card); bord
     <div class="face" data-dock="downloads"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg></span><span><span class="t">Downloads</span></span></div>
     <span class="aside">Everything this site offers, in one list.</span></div>
   <table class="dl"><thead><tr><th>File</th><th>What it is</th><th>Format</th><th>Size</th><th></th></tr></thead><tbody>
-    <tr><td class="f">splinewire-fusion-addin.zip</td><td>The Fusion add-in: Paste from splinewire and the palette<small>Drag its folder into Fusion's AddIns folder</small></td><td class="fm">ZIP</td><td class="sz">63 KB</td><td class="go"><a class="btn small" href="#">Download</a></td></tr>
+    <tr><td class="f">splinelink-fusion-addin.zip</td><td>The Fusion add-in: Paste from splinelink and the palette<small>Drag its folder into Fusion's AddIns folder</small></td><td class="fm">ZIP</td><td class="sz">63 KB</td><td class="go"><a class="btn small" href="#">Download</a></td></tr>
     <tr><td class="f">3DP_Link_Ver_MF_deskew.step</td><td>The file to print: the link, the start link and the end pin<small>Sleeve tilted 1° to correct the print</small></td><td class="fm">STEP</td><td class="sz">104 KB</td><td class="go"><a class="btn small" href="#">Download</a></td></tr>
     <tr><td class="f">3DP_Link_Ver_MF.step</td><td>The reference link, untilted<small>For CAD and remixes</small></td><td class="fm">STEP</td><td class="sz">58 KB</td><td class="go"><a class="btn small" href="#">Download</a></td></tr>
     <tr><td class="f">chain-card.pdf</td><td>Your chain's card, from the calculator<small>85 × 55 mm, with its QR code</small></td><td class="fm">PDF</td><td class="sz">—</td><td class="go"><a class="btn small" href="#">Make one</a></td></tr>
     <tr><td class="f">sample-pipe.jpg</td><td>A sample photo to try the tool without a chain<small>The 60.4 mm pipe</small></td><td class="fm">JPEG</td><td class="sz">3.1 MB</td><td class="go"><a class="btn small" href="#">Download</a></td></tr>
-    <tr><td class="f">splinewire.bundle</td><td>The add-in from the Autodesk App Store<small>Once it is listed</small></td><td class="fm">—</td><td class="sz">—</td><td class="go"><span class="chip ghosty">Coming</span></td></tr>
+    <tr><td class="f">splinelink.bundle</td><td>The add-in from the Autodesk App Store<small>Once it is listed</small></td><td class="fm">—</td><td class="sz">—</td><td class="go"><span class="chip ghosty">Coming</span></td></tr>
   </tbody></table>
   <p class="licence">The link's model files: CC BY-NC-SA 4.0 with an additional permission (LICENSE.txt). The software: MIT.</p>
  </div></section>
@@ -607,7 +607,7 @@ table.dl { width: 100%; border-collapse: collapse; background: var(--card); bord
  </div></section>
 
  <div class="wrap"><footer class="lfoot">
-  <div><div class="big">spline<span>·</span>wire</div><p style="color:var(--muted);max-width:30em">Capture real-world curves with a chain and a phone, and drop them into CAD.</p><p class="build" style="margin-top:14px">splinewire 0.7.0 · build 79</p></div>
+  <div><div class="big">spline<span>·</span>link</div><p style="color:var(--muted);max-width:30em">Capture real-world curves with a chain and a phone, and drop them into CAD.</p><p class="build" style="margin-top:14px">splinelink 0.7.0 · build 79</p></div>
   <div><h4 class="lg">Use it</h4><a href="#tutorial" data-go="tutorial">Tutorial</a><a href="#">Getting started guide</a><a href="#">Phone page</a><a href="#addin" data-go="addin">Fusion add-in</a></div>
   <div><h4 class="lg">Chain</h4><a href="#">Buy a calibrated chain</a><a href="#">Print your own</a><a href="#">Calibration calculator</a><a href="#downloads" data-go="downloads">Model files</a></div>
   <div><h4 class="lg">About</h4><a href="#">Privacy</a><a href="#">Licences</a><a href="#faq" data-go="faq">Questions</a><a href="#">Contact</a></div>
@@ -620,10 +620,10 @@ table.dl { width: 100%; border-collapse: collapse; background: var(--card); bord
     <div class="sec"><span class="lg">Curves</span><span class="mono" id="count" style="font-size:11px"></span></div>
     <ul class="list" id="list"><li class="none" style="aspect-ratio:auto;border:0">No curves yet. Measure the chain on the phone.</li></ul>
     <div class="dock" id="dock">
-      <div class="dh"><span class="lg">Guides &amp; downloads</span><span class="lg" style="letter-spacing:.04em">splinewire.com</span></div>
+      <div class="dh"><span class="lg">Guides &amp; downloads</span><span class="lg" style="letter-spacing:.04em">splinelink.com</span></div>
       <a class="row" data-dock="pair" data-go="top" href="#"><span class="ic qr" id="qr-small"></span><span><span class="t">Pair another phone</span><span class="s">Pixel 8 · paired today</span></span><span class="r">▸</span></a>
       <a class="row" data-dock="tutorial" data-go="tutorial" href="#"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg></span><span><span class="t">Tutorial</span><span class="s">2:04 · 6 chapters</span></span><span class="r"><span class="bar"></span>2/6</span></a>
-      <a class="row" data-dock="addin" data-go="addin" href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3v4M15 3v4M6 7h12v5a6 6 0 0 1-12 0zM12 18v3"/></svg></span><span><span class="t">Fusion add-in</span><span class="s">Paste from splinewire · palette</span></span><span class="r">63 KB ▸</span></a>
+      <a class="row" data-dock="addin" data-go="addin" href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3v4M15 3v4M6 7h12v5a6 6 0 0 1-12 0zM12 18v3"/></svg></span><span><span class="t">Fusion add-in</span><span class="s">Paste from splinelink · palette</span></span><span class="r">63 KB ▸</span></a>
       <a class="row" data-dock="chain" data-go="chain" href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="3"/><circle cx="12" cy="12" r="3"/><circle cx="19" cy="12" r="3"/><path d="M8 12h1M15 12h1"/></svg></span><span><span class="t">Get a chain</span><span class="s">Buy calibrated · print your own</span></span><span class="r">▸</span></a>
       <a class="row" data-dock="downloads" data-go="downloads" href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg></span><span><span class="t">Downloads</span><span class="s">Add-in · STEP files · sample photo</span></span><span class="r">6 ▸</span></a>
       <a class="row" data-dock="faq" data-go="faq" href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></span><span><span class="t">Questions</span><span class="s">Wi-Fi, privacy, bends, corners</span></span><span class="r">▸</span></a>
@@ -634,13 +634,13 @@ table.dl { width: 100%; border-collapse: collapse; background: var(--card); bord
       <div class="wbox" data-dock="demo"><svg id="wait-art" viewBox="0 0 700 500"></svg></div>
       <h2>Waiting for a curve</h2>
       <p>Measure the chain on the paired phone. Each curve appears here and stays until you delete it.</p>
-      <div class="hint"><kbd>⌘ C</kbd><span>copies the curve on show, for <b>Insert → Paste from splinewire</b></span></div>
+      <div class="hint"><kbd>⌘ C</kbd><span>copies the curve on show, for <b>Insert → Paste from splinelink</b></span></div>
     </div>
   </main>
 </div>
 </div>
 
-<footer class="foot" id="foot"><span>splinewire 0.7.0 · build 79</span><span>add-in 0.7.0</span><span class="sp"></span><span>relay relay.splinewire.com</span><a href="#">Privacy</a></footer>
+<footer class="foot" id="foot"><span>splinelink 0.7.0 · build 79</span><span>add-in 0.7.0</span><span class="sp"></span><span>relay relay.splinelink.com</span><a href="#">Privacy</a></footer>
 <div id="flight"></div>
 
 <script>
@@ -766,7 +766,7 @@ function drawDemo(t, svg = $("anim"), labels = true) {
     out += `<g opacity="${a * op}">
       <rect x="${60}" y="${30}" width="580" height="440" fill="none" stroke="var(--ink)" stroke-width="2"/>
       <rect x="60" y="30" width="580" height="30" fill="var(--ink)"/>
-      <text x="74" y="50" font-family="var(--f-data)" font-size="12" fill="var(--page)" letter-spacing="1">SKETCH1 · INSERT → PASTE FROM SPLINEWIRE</text>
+      <text x="74" y="50" font-family="var(--f-data)" font-size="12" fill="var(--page)" letter-spacing="1">SKETCH1 · INSERT → PASTE FROM SPLINELINK</text>
       <circle cx="616" cy="45" r="6" fill="var(--link)"/>
       <path d="M90 440H170M90 440V360" stroke="var(--bad)" stroke-width="2"/><path d="M90 440H130" stroke="var(--bad)"/>
       <text x="96" y="430" font-family="var(--f-data)" font-size="10" fill="var(--muted)">13 points · spline · mm</text></g>`;
@@ -858,13 +858,13 @@ $("try-thumb").innerHTML = `<svg viewBox="0 0 120 80" width="120" height="80" st
 /* install steps by OS */
 const INSTALL = {
   win: [`<b>Download the add-in</b> (below) and open the zip.`, `Press <kbd>Win</kbd> + <kbd>R</kbd> and paste <code>%APPDATA%\\Autodesk\\Autodesk Fusion 360\\API\\AddIns</code>`,
-    `Drag the <b>splinewire</b> folder from the zip into it.`, `Restart Fusion. The splinewire logo is on the <b>Solid</b> and <b>Sketch</b> toolbars.`],
+    `Drag the <b>splinelink</b> folder from the zip into it.`, `Restart Fusion. The splinelink logo is on the <b>Solid</b> and <b>Sketch</b> toolbars.`],
   mac: [`<b>Download the add-in</b> (below). Safari unzips it into Downloads.`, `In Finder, <b>Go → Go to Folder…</b> and paste <code>~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns</code>`,
-    `Drag the <b>splinewire</b> folder into it.`, `Restart Fusion. The splinewire logo is on the <b>Solid</b> and <b>Sketch</b> toolbars.`],
+    `Drag the <b>splinelink</b> folder into it.`, `Restart Fusion. The splinelink logo is on the <b>Solid</b> and <b>Sketch</b> toolbars.`],
 };
 function showOs(os) {
   $("install").innerHTML = INSTALL[os].map((x) => `<li>${x}</li>`).join("") +
-    `<li class="fine">No logo after the restart? <b>Utilities → Add-Ins</b>: select splinewire, tick <b>Run on Startup</b>, click <b>Run</b>.</li>`;
+    `<li class="fine">No logo after the restart? <b>Utilities → Add-Ins</b>: select splinelink, tick <b>Run on Startup</b>, click <b>Run</b>.</li>`;
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.os === os)));
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => showOs(b.dataset.os)));
@@ -900,7 +900,7 @@ function showCurve() {
         <tr><th>Chain</th><td>Snap-fit, 13 pins</td></tr><tr><th>Link length</th><td>12.987 mm<small>from the chain's card</small></td></tr>
         <tr><th>Photo</th><td>IMG_2041.HEIC</td></tr><tr><th>Measured</th><td>today ${hm}<small>on Pixel 8</small></td></tr></tbody></table>
         <p style="font:11px/1.4 var(--f-data);color:var(--muted);margin:10px 0">Sample data</p></div>
-      <div class="out"><button class="copy"><span>Copy points</span><kbd>⌘ C</kbd></button><div class="then">then in Fusion: <b>Insert</b> → <b>Paste from splinewire</b></div>
+      <div class="out"><button class="copy"><span>Copy points</span><kbd>⌘ C</kbd></button><div class="then">then in Fusion: <b>Insert</b> → <b>Paste from splinelink</b></div>
         <div class="exp"><span class="lg">Save as …</span><a class="btn small">DXF</a><a class="btn small">SVG</a><a class="btn small">CSV</a><a class="btn small">JSON</a></div></div></aside>`;
   const pl = $("plot"), r = pl.getBoundingClientRect();
   pl.insertAdjacentHTML("afterbegin", plotSvg(Math.round(r.width), Math.round(r.height)));
@@ -1055,7 +1055,7 @@ $("b-send").addEventListener("click", async () => { if (!paired) { await setPair
 function resetApp() {
   $("list").innerHTML = `<li class="none" style="aspect-ratio:auto;border:0">No curves yet. Measure the chain on the phone.</li>`; $("count").textContent = "";
   $("main").className = "empty";
-  $("main").innerHTML = `<div class="waiting" id="waiting"><div class="wbox" data-dock="demo"><svg id="wait-art" viewBox="0 0 700 500"></svg></div><h2>Waiting for a curve</h2><p>Measure the chain on the paired phone. Each curve appears here and stays until you delete it.</p><div class="hint"><kbd>⌘ C</kbd><span>copies the curve on show, for <b>Insert → Paste from splinewire</b></span></div></div>`;
+  $("main").innerHTML = `<div class="waiting" id="waiting"><div class="wbox" data-dock="demo"><svg id="wait-art" viewBox="0 0 700 500"></svg></div><h2>Waiting for a curve</h2><p>Measure the chain on the paired phone. Each curve appears here and stays until you delete it.</p><div class="hint"><kbd>⌘ C</kbd><span>copies the curve on show, for <b>Insert → Paste from splinelink</b></span></div></div>`;
   drawDemo(9000, $("wait-art"), false);
 }
 // paired: a dock row opens the landing at its section, with "Back to curves" in the header

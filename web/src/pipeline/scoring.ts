@@ -1,4 +1,4 @@
-// splinewire/scoring.py in TypeScript: a measurement scored against a test
+// splinelink/scoring.py in TypeScript: a measurement scored against a test
 // target (docs/real-world-tests.md). A plaque by its pins; a gauge by its
 // contact points, placed on the edge by the best rigid fit (a search along
 // the edge, then iterative closest points), with a fitted circle on a round

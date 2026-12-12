@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+  <name>splinelink</name>
+  <description>Paste a curve measured with splinelink (a chain photographed with a phone) into a sketch, as a spline through its points.</description>
+  <version>0.2.0</version>
+  <date>2026-12-11</date>
+  <maintainer email="">splinelink</maintainer>
+  <license file="LICENSE">MIT</license>
+  <url type="website">https://splinelink.com</url>
+  <url type="repository" branch="main">https://github.com/micahflock/spline-wire</url>
+  <icon>splinelinkfc/icons/paste-from-splinelink.svg</icon>
+  <freecadmin>1.0.0</freecadmin>
+  <content>
+    <other>
+      <name>splinelink</name>
+      <description>Paste from splinelink, in the Edit menu and on the Sketcher toolbar.</description>
+      <subdirectory>./</subdirectory>
+      <tag>sketcher</tag>
+      <tag>import</tag>
+    </other>
+  </content>
+</package>

@@ -36,7 +36,7 @@ function setup() {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const options = { chain: { pitch_mm: 10, half_width_mm: 4, fiducial_mm: 5, n_pins: 13 } } as MeasureOptions;
-const doc = { schema: "spline-wire/measurement@1", ok: true } as MeasurementDocument;
+const doc = { schema: "splinelink/measurement@1", ok: true } as MeasurementDocument;
 
 describe("CoreClient", () => {
   it("matches responses to calls by id, whatever their order", async () => {

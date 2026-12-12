@@ -13,9 +13,9 @@ How the detector holds up in realistic phone photos of a 3D-printed chain, what 
 
 ![Simulated photos](img/environments.jpg)
 
-## 1. The simulator — `splinewire/scene.py`
+## 1. The simulator — `splinelink/scene.py`
 
-`render_scene(pins, spec, env, design)` renders a phone photo of a printed plaque or chain, returning the image and where each pin centre really is in it. `PRESETS` holds 29 named environments (one hard factor at a time, then combinations); `random_environment` draws every factor at once. `uv run splinewire synth --env glare` writes one as a JPEG with EXIF.
+`render_scene(pins, spec, env, design)` renders a phone photo of a printed plaque or chain, returning the image and where each pin centre really is in it. `PRESETS` holds 29 named environments (one hard factor at a time, then combinations); `random_environment` draws every factor at once. `uv run splinelink synth --env glare` writes one as a JPEG with EXIF.
 
 | factor | model | range (random) |
 |---|---|---|
@@ -123,7 +123,7 @@ Not measured in the browser. At the 2–2.5× slowdown S1 found, the worst 12 MP
 
 ## 5. Fiducial options for a 0.4 mm nozzle — `experiments/fiducial_study.py`
 
-All designs are windows cut into the black top layer over white, centred on the pin, inside the 8 mm link (`splinewire/fiducials.py`). A 0.4 mm nozzle lays ~0.42 mm lines: two lines (0.8 mm) is the narrowest band that prints dependably, convex black corners round off by ~0.2 mm, and white gaps under ~0.2 mm fill in.
+All designs are windows cut into the black top layer over white, centred on the pin, inside the 8 mm link (`splinelink/fiducials.py`). A 0.4 mm nozzle lays ~0.42 mm lines: two lines (0.8 mm) is the narrowest band that prints dependably, convex black corners round off by ~0.2 mm, and white gaps under ~0.2 mm fill in.
 
 ![Designs as drawn, as a typical print and as a bad print](img/fiducials-printed.png)
 
@@ -163,7 +163,7 @@ What it shows:
 
 ### 5.1 The dot, looked at more closely
 
-A first-pass dot detector recovered only 71/92 photos. The dot's accuracy was never the problem: on photos both designs recovered, the worst pin was 0.0235 mm for the dot against 0.0238 mm for the ring. What failed was telling dots from everything else. A ring has to be a bright band with exactly one dark hole, which almost nothing on a table is; a dot only has to be a bright ellipse, which terrazzo chips, wood-grain highlights, specks, sheen and the counters of printed letters all are (up to 1,800 false detections in one photo). The fixes, first made in the study and now the production detector (`detect_dots` in `splinewire/detect.py`):
+A first-pass dot detector recovered only 71/92 photos. The dot's accuracy was never the problem: on photos both designs recovered, the worst pin was 0.0235 mm for the dot against 0.0238 mm for the ring. What failed was telling dots from everything else. A ring has to be a bright band with exactly one dark hole, which almost nothing on a table is; a dot only has to be a bright ellipse, which terrazzo chips, wood-grain highlights, specks, sheen and the counters of printed letters all are (up to 1,800 false detections in one photo). The fixes, first made in the study and now the production detector (`detect_dots` in `splinelink/detect.py`):
 
 - **The dark link around it.** Along each of up to 180 rays, the margin just outside the dot (1.15–1.45 radii, inside the link's edge) must be darker than the dot's inside by a steady fraction: the median ratio under 0.92, and 60% of rays within ±0.15 of it. The ratio rather than the difference, because a shadow edge darkens dot and margin alike. Terrazzo went from ~300 false detections per photo to ~100, and the chain was recovered in every terrazzo and bare-chain photo.
 - **Outline only.** A dot wider than the threshold window comes out hollow at full resolution; candidates use the outer outline and ignore holes.
@@ -213,5 +213,5 @@ uv run python experiments/fiducial_study.py                     # ~40 min: envir
 uv run python experiments/fiducial_study.py --figure docs/img/fiducials-printed.png
 uv run python experiments/contact_sheet.py docs/img/environments.jpg
 uv run python experiments/lens_distortion.py
-uv run splinewire synth --env glare --shape pipe                 # look at one
+uv run splinelink synth --env glare --shape pipe                 # look at one
 ```

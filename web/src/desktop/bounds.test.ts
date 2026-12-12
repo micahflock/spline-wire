@@ -18,7 +18,7 @@ describe("a curve metres across", () => {
 
   it("copies as OpenSCAD with a bounded number of samples", () => {
     const scad = curveScad(far);
-    const samples = scad.split("\n").find((l) => l.startsWith("splinewire_curve = "))!.split("], [").length;
+    const samples = scad.split("\n").find((l) => l.startsWith("splinelink_curve = "))!.split("], [").length;
     expect(samples).toBeLessThanOrEqual(MAX_SCAD_SAMPLES + 10);
   });
 });
@@ -27,7 +27,7 @@ describe("fewer than two points", () => {
   it("copy as SVG and OpenSCAD without failing", () => {
     for (const pts of [[], [[3, 4]]] as Point[][]) {
       expect(curveSvg(pts)).toMatch(/^<svg /);
-      expect(curveScad(pts)).toContain("splinewire_points = [");
+      expect(curveScad(pts)).toContain("splinelink_points = [");
     }
   });
 });

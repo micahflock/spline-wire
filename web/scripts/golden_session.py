@@ -25,11 +25,11 @@ from PIL import Image
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
-from splinewire.chain import GRAY_CHANNELS, chain_presets, load_chain_spec  # noqa: E402
-from splinewire.pipeline import gray_from_image  # noqa: E402
-from splinewire.session import PhotoSession  # noqa: E402
-from splinewire.synthetic import render_snap_photo, s_curve_pins  # noqa: E402
+from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
+from splinelink.chain import GRAY_CHANNELS, chain_presets, load_chain_spec  # noqa: E402
+from splinelink.pipeline import gray_from_image  # noqa: E402
+from splinelink.session import PhotoSession  # noqa: E402
+from splinelink.synthetic import render_snap_photo, s_curve_pins  # noqa: E402
 
 DIR = REPO / "web" / "src" / "pipeline" / "golden"
 

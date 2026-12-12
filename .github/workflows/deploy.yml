@@ -1,8 +1,8 @@
 name: Deploy
 
 # Puts the site (web/dist, web/wrangler.toml) and the relay (web/relay/) on
-# Cloudflare Workers: the site at https://splinewire.com, the relay at
-# wss://relay.splinewire.com (D32 in docs/web-build.md). Run by hand only
+# Cloudflare Workers: the site at https://splinelink.com, the relay at
+# wss://relay.splinelink.com (D32, D35 in docs/web-build.md). Run by hand only
 # (Actions, Deploy, Run workflow), once the owner has set up what web/README.md,
 # "Deploying", lists. The Web workflow tests the same commit; run this after it
 # is green.
@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 20
     environment:
       name: production
-      url: https://splinewire.com
+      url: https://splinelink.com
     defaults:
       run:
         working-directory: web
@@ -67,6 +67,7 @@ jobs:
           fi
           # Without it the pages would say they have no relay, and phones could not send curves.
           case "$RELAY_URL" in
+            wss://relay.splinewire.com*) echo "::error::RELAY_URL still names the old address; set it to wss://relay.splinelink.com (D35)."; missing=1 ;;
             wss://*) ;;
             "") echo "::error::The repository variable RELAY_URL is not set (wss://…): a site built without it cannot pair."; missing=1 ;;
             *) echo "::error::RELAY_URL must start with wss://, not '$RELAY_URL'."; missing=1 ;;
@@ -90,7 +91,7 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      # Also checks that web/package.json's version is splinewire's.
+      # Also checks that web/package.json's version is splinelink's.
       - name: Site assets
         run: npm run assets
 
@@ -98,7 +99,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      # web/wrangler.toml: dist/ as static assets on splinewire.com. Wrangler is
+      # web/wrangler.toml: dist/ as static assets on splinelink.com. Wrangler is
       # not one of the site's dependencies (it is the relay's); pinned here to
       # the relay's version.
       - name: Deploy the site
@@ -141,8 +142,9 @@ jobs:
           npm run typecheck
           npm test
 
-      # relay/wrangler.toml: the custom domain relay.splinewire.com, and
-      # ALLOWED_ORIGINS, which goes with it.
+      # relay/wrangler.toml: the custom domains relay.splinelink.com (and
+      # relay.splinewire.com until 2027-01-31, D35), and ALLOWED_ORIGINS, which
+      # goes with them.
       - name: Deploy the Worker
         run: npx wrangler deploy
         env:

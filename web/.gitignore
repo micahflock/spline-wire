@@ -7,8 +7,8 @@ public/chains.json
 public/core-manifest.json
 test-results/
 playwright-report/
-public/splinewire-fusion-addin.zip
-public/splinewire-freecad-addon.zip
-public/splinewire-blender-extension.zip
-public/splinewire-onshape.fs
+public/splinelink-fusion-addin.zip
+public/splinelink-freecad-addon.zip
+public/splinelink-blender-extension.zip
+public/splinelink-onshape.fs
 public/models/

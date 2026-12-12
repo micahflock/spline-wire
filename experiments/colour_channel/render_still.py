@@ -50,10 +50,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.session import PhotoSession
-from splinewire.synthetic import render_snap_photo, s_curve_pins
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.session import PhotoSession
+from splinelink.synthetic import render_snap_photo, s_curve_pins
 
 ORANGE = (240, 122, 35)
 OFF_WHITE = (235, 230, 214)

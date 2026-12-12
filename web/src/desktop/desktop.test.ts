@@ -55,14 +55,14 @@ describe("which curve is shown", () => {
 
 describe("the tab title", () => {
   it("counts curves that arrive while the tab is hidden, until it is seen", () => {
-    const t = new UnseenTitle("splinewire");
+    const t = new UnseenTitle("splinelink");
     t.arrived(false);
-    expect(t.title).toBe("splinewire");
+    expect(t.title).toBe("splinelink");
     t.arrived(true);
     t.arrived(true);
-    expect(t.title).toBe("(2) splinewire");
+    expect(t.title).toBe("(2) splinelink");
     t.seen();
-    expect(t.title).toBe("splinewire");
+    expect(t.title).toBe("splinelink");
   });
 });
 
@@ -214,13 +214,13 @@ describe("the curve drawing", () => {
 
 describe("the pairing QR code", () => {
   it("is a square code with a quiet zone that changes with the link", () => {
-    const a = qrSvg("https://example.org/spline-wire/phone/#pair=AAAAAAAAAAAAAAAAAAAAAA", "code");
-    const b = qrSvg("https://example.org/spline-wire/phone/#pair=BBBBBBBBBBBBBBBBBBBBBB", "code");
+    const a = qrSvg("https://example.org/splinelink/phone/#pair=AAAAAAAAAAAAAAAAAAAAAA", "code");
+    const b = qrSvg("https://example.org/splinelink/phone/#pair=BBBBBBBBBBBBBBBBBBBBBB", "code");
     const size = Number(a.match(/viewBox="0 0 (\d+) \1"/)![1]);
     // A 66-character link needs version 5 (37 modules) at level M; plus 4 modules each side.
     expect(size).toBe(37 + 8);
     expect(a).not.toBe(b);
-    expect(a).toBe(qrSvg("https://example.org/spline-wire/phone/#pair=AAAAAAAAAAAAAAAAAAAAAA", "code"));
+    expect(a).toBe(qrSvg("https://example.org/splinelink/phone/#pair=AAAAAAAAAAAAAAAAAAAAAA", "code"));
   });
 });
 

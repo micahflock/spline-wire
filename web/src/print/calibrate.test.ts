@@ -52,14 +52,14 @@ describe("calibrate: the owner's chain (open-items.md item 2, 2026-11-30)", () =
   it("makes the owner's card link", () => {
     const r = calibrate(typed({ outside: "125.16", inside: "107.74", widths: "8.889" }), SNAP);
     if (!r.ok) throw new Error(r.error);
-    expect(cardLink(r, SNAP, PRESETS)).toEqual({ url: "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l" });
+    expect(cardLink(r, SNAP, PRESETS)).toEqual({ url: "https://splinelink.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l" });
     const link = parseLink("1;base=snap;p=12.94;h=4.44;k=l", PRESETS);
     expect([link.pitch_mm, link.half_width_mm]).toEqual([12.94, 4.44]);
   });
   it("leaves the half width out of the link when no widths were given", () => {
     const r = calibrate(typed({ outside: "125.25" }), SNAP);
     if (!r.ok) throw new Error(r.error);
-    expect(cardLink(r, SNAP, PRESETS)).toEqual({ url: "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;k=m" });
+    expect(cardLink(r, SNAP, PRESETS)).toEqual({ url: "https://splinelink.com/phone/#cal=1;base=snap;p=12.94;k=m" });
     expect(cardLink(r, SNAP, PRESETS, "../phone/")).toEqual({ url: "../phone/#cal=1;base=snap;p=12.94;k=m" });
     // The chain's colours, when not the design's light rims read in gray, go in the link too.
     const orange = cardLink(r, SNAP, PRESETS, undefined, { shade: "dark", channel: "b" });

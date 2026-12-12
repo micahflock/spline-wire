@@ -4,9 +4,9 @@ from dataclasses import asdict
 
 import numpy as np
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.live import analyse, analyse_json
-from splinewire.synthetic import s_curve_pins
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.live import analyse, analyse_json
+from splinelink.synthetic import s_curve_pins
 
 
 def frame(spec, tilt=25.0, size=(1920, 1080)):

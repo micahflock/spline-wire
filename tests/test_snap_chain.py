@@ -5,11 +5,11 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.chain import ChainSpec, chain_presets, load_chain_spec, pins_from_turns
-from splinewire.detect import detect_fiducials, snap_fiducial
-from splinewire.pipeline import compare_to_truth, measure
-from splinewire.synthetic import circle_wrap_pins, render_snap_photo
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.chain import ChainSpec, chain_presets, load_chain_spec, pins_from_turns
+from splinelink.detect import detect_fiducials, snap_fiducial
+from splinelink.pipeline import compare_to_truth, measure
+from splinelink.synthetic import circle_wrap_pins, render_snap_photo
 from tests.conftest import fit_circle
 
 SIZE = (2000, 1500)
@@ -87,7 +87,7 @@ def test_a_click_snaps_to_a_rim(snap):
 
 
 def test_wide_rings_keep_their_own_detector(snap, monkeypatch):
-    import splinewire.detect as detect
+    import splinelink.detect as detect
     called = []
     monkeypatch.setattr(detect, "detect_rings", lambda image, ratio: called.append(ratio) or [])
     detect.detect_fiducials(np.zeros((50, 50), np.uint8), replace(snap, fiducial_mm=5.0, ring_inner_mm=2.0))

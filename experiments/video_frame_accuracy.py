@@ -78,7 +78,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "experiments"))
 
 import cv_benchmark as cvb  # noqa: E402
-from splinewire.camera import focal_35mm_from_px, focal_px_from_35mm  # noqa: E402
+from splinelink.camera import focal_35mm_from_px, focal_px_from_35mm  # noqa: E402
 
 OUT = REPO / "out" / "video-frame-accuracy"
 STILL = (4032, 3024)
@@ -131,7 +131,7 @@ def _cond_dir(cond: str) -> Path:
 
 
 def render_all(scenes, conds, workers: int) -> None:
-    from splinewire.fiducials import chain_design
+    from splinelink.fiducials import chain_design
     design = chain_design(SPEC)
     todo = []
     for cond, kind, size, blur in conds:
@@ -158,7 +158,7 @@ def render_all(scenes, conds, workers: int) -> None:
 # Evaluation
 
 def _score(m, truth_px, truth_mm, tol) -> dict:
-    from splinewire.pipeline import compare_to_truth
+    from splinelink.pipeline import compare_to_truth
     idx = cvb._match(truth_px, m.pins_px, tol)
     r = {"chain_ok": False, "err_mm": None, "rms_mm": None, "pins_in_chain": len(m.pins_px)}
     if np.all(idx >= 0) and len(idx) >= 3:
@@ -177,8 +177,8 @@ def evaluate_one(args) -> dict:
     # MemoryError, instead of taking the machine down.
     import resource
     resource.setrlimit(resource.RLIMIT_AS, (MEM_CAP_GB << 30, MEM_CAP_GB << 30))
-    from splinewire.detect import detect_fiducials
-    from splinewire.pipeline import measure
+    from splinelink.detect import detect_fiducials
+    from splinelink.pipeline import measure
     spec = replace(SPEC, max_bend_deg=max_bend)
     d = _cond_dir(cond)
     meta = json.loads((d / f"{sid}.json").read_text(encoding="utf-8"))

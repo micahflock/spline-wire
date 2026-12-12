@@ -1,6 +1,6 @@
 """The ordering as it was before it used a neighbour search: every distance
 from an all-pairs table, a walk started from every detection. Kept only to
-check that splinewire.order gives the same order to the last bit wherever
+check that splinelink.order gives the same order to the last bit wherever
 this one runs (its tables need n x n memory, 2 GB per array at 11,000
 detections). Not collected by pytest: the tests import it.
 """

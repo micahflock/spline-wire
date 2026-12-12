@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pairingUrl } from "../relay/pairing";
 import { codeMeaning } from "./qr";
 
-const HERE = "https://example.github.io/spline-wire/phone/";
+const HERE = "https://example.github.io/splinelink/phone/";
 const SECRET = "UkypDe-UM7GtIrxg48MQHw";
 
 describe("codeMeaning", () => {
@@ -19,14 +19,17 @@ describe("codeMeaning", () => {
   });
 
   it("does not use a code made by another copy of the site", () => {
-    expect(codeMeaning(pairingUrl("https://evil.example/spline-wire/phone/", SECRET), HERE))
-      .toEqual({ kind: "elsewhere", where: "evil.example/spline-wire/phone/" });
+    expect(codeMeaning(pairingUrl("https://evil.example/splinelink/phone/", SECRET), HERE))
+      .toEqual({ kind: "elsewhere", where: "evil.example/splinelink/phone/" });
     expect(codeMeaning(pairingUrl("https://example.github.io/other/phone/", SECRET), HERE).kind).toBe("elsewhere");
   });
 
   it("knows a chain card's code, wherever the card was made for (it carries only numbers)", () => {
-    const card = "https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k";
+    const card = "https://splinelink.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k";
     expect(codeMeaning(card, HERE)).toEqual({ kind: "card", hash: "#cal=1;base=snap;p=12.987;h=4.39;k=k" });
+    // A card printed before the rename (D35) carries splinewire.com: read the same.
+    expect(codeMeaning(card.replace("splinelink.com", "splinewire.com"), "https://splinelink.com/phone/"))
+      .toEqual({ kind: "card", hash: "#cal=1;base=snap;p=12.987;h=4.39;k=k" });
     expect(codeMeaning(`${HERE}#cal=1;base=snap;p=13;k=0`, HERE).kind).toBe("card");      // read, and refused, by the page
   });
 

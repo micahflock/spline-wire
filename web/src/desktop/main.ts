@@ -3,7 +3,7 @@
 // the page (or picked with its button) is measured here instead (D9), by
 // here.ts, which is loaded only then: it brings the measuring engine.
 //
-// With ?fusion in its address it is the page inside the splinewire add-in's
+// With ?fusion in its address it is the page inside the splinelink add-in's
 // palette in Fusion (fusion.ts; docs/fusion-palette.md): one narrow column, its
 // own pairing, no clipboard, downloads or measuring here, and each curve that
 // arrives goes into the sketch being edited (or waits for Insert).
@@ -53,14 +53,14 @@ import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, esc, plural, readNote, readWarning } f
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-const APP = `splinewire ${import.meta.env.APP_VERSION}`;
+const APP = `splinelink ${import.meta.env.APP_VERSION}`;
 const BUILD = import.meta.env.BUILD_ID;
 // This page is the site's root (index.html); the phone page is phone/ under it.
 /** Under the drawing: how to mark a corner (corners.ts). */
 const CORNER_HINT = "Step or ledge rounded off? Click the point at its corner to make it sharp.";
 const SITE_ROOT = new URL("./", location.href).href;
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
-/** Fusion's own add-ins folder, where it finds the splinewire add-in when it starts (decision O5,
+/** Fusion's own add-ins folder, where it finds the splinelink add-in when it starts (decision O5,
  * revised 2026-12-02: copied there, not pointed at with +). Installs from before Fusion dropped
  * "360" from its name keep the old folder name; newer ones may use "Autodesk Fusion". */
 const ADDIN_FOLDER = {
@@ -70,26 +70,26 @@ const ADDIN_FOLDER = {
 /** Which system's steps the add-in's section shows: this computer's, until switched. */
 let addinMac = IS_MAC;
 
-/** The splinewire add-in: how to install it, under Copy points. The zip is fusion/splinewire,
- * put on the site by `npm run assets`, with a splinewire/ folder inside. */
+/** The splinelink add-in: how to install it, under Copy points. The zip is fusion/splinelink,
+ * put on the site by `npm run assets`, with a splinelink/ folder inside. */
 function addinHelp(): string {
   const mac = addinMac;
   const [path, other] = ADDIN_FOLDER[mac ? "mac" : "win"];
   const folder = `<span class="path"><code>${esc(path)}</code><button type="button" class="btn small" data-act="copy-path" data-path="${esc(path)}">Copy</button></span>`;
   const steps = mac ? [
-    `<a href="splinewire-fusion-addin.zip" download>Download the add-in</a>. Safari unzips it into a <b>splinewire</b> folder in Downloads (with another browser, double-click the zip).`,
+    `<a href="splinelink-fusion-addin.zip" download>Download the add-in</a>. Safari unzips it into a <b>splinelink</b> folder in Downloads (with another browser, double-click the zip).`,
     `In Finder: <b>Go</b> → <b>Go to Folder…</b> (<kbd>⇧⌘G</kbd>), paste ${folder} and press <b>Return</b> to open Fusion's add-ins folder.`,
-    `Drag the <b>splinewire</b> folder into that folder.`,
+    `Drag the <b>splinelink</b> folder into that folder.`,
   ] : [
-    `<a href="splinewire-fusion-addin.zip" download>Download the add-in</a>.`,
+    `<a href="splinelink-fusion-addin.zip" download>Download the add-in</a>.`,
     `Press <kbd>Win</kbd>+<kbd>R</kbd>, paste ${folder} and press <b>Enter</b> to open Fusion's add-ins folder.`,
-    `Double-click the downloaded zip to open it, and drag the <b>splinewire</b> folder inside it into the add-ins folder.`,
+    `Double-click the downloaded zip to open it, and drag the <b>splinelink</b> folder inside it into the add-ins folder.`,
   ];
-  steps.push(`Restart Fusion. The splinewire icon is on the <b>Solid</b> and <b>Sketch</b> toolbars: select it to pair directly with your phone. Or use <b>Insert</b> → <b>Paste from splinewire</b> to put in the points copied from this page.`);
+  steps.push(`Restart Fusion. The splinelink icon is on the <b>Solid</b> and <b>Sketch</b> toolbars: select it to pair directly with your phone. Or use <b>Insert</b> → <b>Paste from splinelink</b> to put in the points copied from this page.`);
   return `<details class="addin"${addinOpen ? " open" : ""}><summary>Fusion Add-in</summary>
   <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>
   <p>Folder not found? Your Fusion may name it <code>${esc(other)}</code>. Fusion shows its folder in <b>Preferences</b> → <b>General</b> → <b>API</b>.</p>
-  <p>No logo after the restart? <b>Utilities</b> → <b>Add-Ins</b>: select <b>splinewire</b>, tick <b>Run on Startup</b>, click <b>Run</b>.</p>
+  <p>No logo after the restart? <b>Utilities</b> → <b>Add-Ins</b>: select <b>splinelink</b>, tick <b>Run on Startup</b>, click <b>Run</b>.</p>
   <button type="button" class="btn small plain" data-act="addin-os">Steps for ${mac ? "Windows" : "Mac"}</button>
 </details>`;
 }
@@ -98,14 +98,14 @@ function addinHelp(): string {
 function otherProgramsHelp(): string {
   return `<details class="others"${othersOpen ? " open" : ""}><summary>Other programs</summary>
   <ul>
-    <li><b>Onshape:</b> <a href="splinewire-onshape.fs" download>download the splinewire curve feature</a>. In a document,
+    <li><b>Onshape:</b> <a href="splinelink-onshape.fs" download>download the splinelink curve feature</a>. In a document,
       make a Feature Studio, replace its text with the file's and commit. Then in a Part Studio: <b>Custom features</b> →
-      <b>splinewire curve</b>, a plane, <b>Copy points</b> here and paste into <b>Points</b>.</li>
-    <li><b>FreeCAD:</b> <a href="splinewire-freecad-addon.zip" download>download the add-on</a> and put its <b>splinewire</b>
+      <b>splinelink curve</b>, a plane, <b>Copy points</b> here and paste into <b>Points</b>.</li>
+    <li><b>FreeCAD:</b> <a href="splinelink-freecad-addon.zip" download>download the add-on</a> and put its <b>splinelink</b>
       folder in FreeCAD's <b>Mod</b> folder (in FreeCAD's Python console, <code>App.getUserAppDataDir()</code> shows where), then
-      restart FreeCAD. <b>Copy points</b> here, then <b>Edit</b> → <b>Paste from splinewire</b>.</li>
-    <li><b>Blender</b> 4.2 or later: <a href="splinewire-blender-extension.zip" download>download the extension</a> and drag the
-      zip onto Blender's window. <b>Copy points</b> here, then <b>Add</b> → <b>Curve</b> → <b>splinewire curve</b>.</li>
+      restart FreeCAD. <b>Copy points</b> here, then <b>Edit</b> → <b>Paste from splinelink</b>.</li>
+    <li><b>Blender</b> 4.2 or later: <a href="splinelink-blender-extension.zip" download>download the extension</a> and drag the
+      zip onto Blender's window. <b>Copy points</b> here, then <b>Add</b> → <b>Curve</b> → <b>splinelink curve</b>.</li>
     <li><b>Inkscape</b> and other drawing programs: <b>Copy as SVG</b>, then <b>Edit</b> → <b>Paste</b>. Or <b>Save as</b> SVG 1:1.</li>
     <li><b>OpenSCAD:</b> <b>Copy as OpenSCAD</b> and paste it into your file.</li>
     <li><b>SOLIDWORKS:</b> <b>Save as</b> DXF. Select a plane, <b>Insert</b> → <b>DXF/DWG</b>, import as a 2D sketch in millimeters.</li>
@@ -145,13 +145,13 @@ const UNDO = IS_MAC ? "⌘Z" : "Ctrl+Z";
 // Its own prefix: a phone page open in the same browser (testing on one
 // computer) keeps its own pairing apart from this one, and so does the Fusion
 // mode (its palette is a pairing of its own).
-const PREFIX = FUSION ? "splinewire-fusion:" : "splinewire-desktop:";
+const PREFIX = FUSION ? "splinelink-fusion:" : "splinelink-desktop:";
 const persistent = storageWorks();
 const store: KeyValueStore = persistent ? new LocalStore(PREFIX) : new MemoryStore();
 const relaySetting = pageRelaySetting();
 const relayUrl = relayAddress(relaySetting);
 const selection = new Selection();
-const unseen = new UnseenTitle("splinewire");
+const unseen = new UnseenTitle("splinelink");
 
 let secret = desktopSecret(store);
 let link: RelayLink | null = null;
@@ -553,7 +553,7 @@ function toggleStar(): void {
 async function startFusion(): Promise<void> {
   const send = await waitForSend(window as { adsk?: { fusionSendData?: unknown } }, 5000);
   if (!send) {
-    fusionProblem = "This page belongs in Fusion's splinewire palette. Open it there: the splinewire logo on the Solid or Sketch toolbar.";
+    fusionProblem = "This page belongs in Fusion's splinelink palette. Open it there: the splinelink logo on the Solid or Sketch toolbar.";
     renderFusion();
     return;
   }
@@ -591,7 +591,7 @@ async function insertCurve(c: Curve, how: How): Promise<void> {
     const named = inbox.nameOf(c.id);
     const s = shapedOf(c);
     if (s.corners.length && fusionStatus && !addinHasCorners(fusionStatus.addin)) {
-      toast("This add-in ignores sharp corners and puts in one smooth spline. Download the current add-in from splinewire.com.", 7000);
+      toast("This add-in ignores sharp corners and puts in one smooth spline. Download the current add-in from splinelink.com.", 7000);
     }
     const shaped = { ...c, points_mm: s.points, corners: s.corners };
     if (await bridge.insert(named ? { ...shaped, photo: `${named}.` } : shaped, how) === "no-sketch") {
@@ -662,7 +662,7 @@ function canPaste(): boolean {
   return !!bridge && !!fusionStatus && addinAtLeast(fusionStatus.addin, PASTE_ADDIN);
 }
 
-/** Paste points, in the palette: the add-in's Paste from splinewire on the clipboard. */
+/** Paste points, in the palette: the add-in's Paste from splinelink on the clipboard. */
 async function pastePoints(): Promise<void> {
   try {
     await bridge!.paste();
@@ -908,7 +908,7 @@ function welcomeHtml(): string {
       <ol><li>Scan this code with the phone's Camera app and open the page.</li>
         <li>Open a sketch here, and photograph the chain on the phone.</li>
         <li>The curve goes into the sketch as one undo step.</li></ol>
-      <p class="then">Done once per phone. The phone stays paired with the splinewire website too, if it is: each curve goes to both.</p>
+      <p class="then">Done once per phone. The phone stays paired with the splinelink website too, if it is: each curve goes to both.</p>
       <div class="url" data-pair-link>${esc(link)}</div>
     </div>
   </section>`;
@@ -918,7 +918,7 @@ function welcomeHtml(): string {
     <div><h2 id="welcome-title">Pair your phone</h2>
       <ol><li>Scan this code with the phone's Camera app and open the page.</li>
         <li>Photograph the chain with the phone. It measures the curve and sends it here.</li>
-        <li><b>Copy points</b>, then in Fusion: <b>Insert</b> → <b>Paste from splinewire</b>.</li></ol>
+        <li><b>Copy points</b>, then in Fusion: <b>Insert</b> → <b>Paste from splinelink</b>.</li></ol>
       <p class="then">Done once per phone. The phone and this computer need not be on the same network.</p>
       <div class="url" data-pair-link>${esc(link)}</div>
       <button type="button" class="btn small" data-act="copy-link">Copy link</button>
@@ -959,9 +959,9 @@ function coachHtml(): string {
 function intoCadHtml(): string {
   return `<div class="into-cad" role="region" aria-labelledby="into-cad-title">
     <div class="head"><b id="into-cad-title">Into CAD</b><button type="button" class="btn small plain" data-act="into-cad-done">Done</button></div>
-    <p>For Fusion, install the splinewire add-in once. Then <b>Copy points</b> here and <b>Insert</b> → <b>Paste from splinewire</b> there,
+    <p>For Fusion, install the splinelink add-in once. Then <b>Copy points</b> here and <b>Insert</b> → <b>Paste from splinelink</b> there,
       or pair its palette with the phone and each curve goes straight into the open sketch.</p>
-    <a class="btn small" href="splinewire-fusion-addin.zip" download>Download the add-in</a>
+    <a class="btn small" href="splinelink-fusion-addin.zip" download>Download the add-in</a>
     ${addinHelp()}
     ${otherProgramsHelp()}
   </div>`;
@@ -1094,7 +1094,7 @@ function curveHtml(c: Curve): string {
     ${FUSION ? fusionOutHtml(c) : `<div class="out">
       ${COACH && !store.get(INTO_CAD_KEY) ? intoCadHtml() : ""}
       <button type="button" class="copy" data-act="copy"><span>Copy points</span><kbd>${IS_MAC ? "⌘ C" : "Ctrl C"}</kbd></button>
-      <div class="then">then in Fusion: <b>Insert</b> → <b>Paste from splinewire</b></div>
+      <div class="then">then in Fusion: <b>Insert</b> → <b>Paste from splinelink</b></div>
       <div class="copy-as"><span>Copy as</span>
         <button type="button" class="btn small" data-act="copy-svg" title="The curve as an SVG path, 1:1 in mm: paste into Inkscape or another drawing program">SVG</button>
         <button type="button" class="btn small" data-act="copy-scad" title="The points and the curve as OpenSCAD lists, with a module that draws the curve">OpenSCAD</button></div>
@@ -1165,7 +1165,7 @@ async function copyPoints(): Promise<void> {
   const s = shapedOf(c);
   const ok = await putOnClipboard(pointsTsv(s.points, s.corners));
   const sharp = s.corners.length ? ` and ${plural(s.corners.length, "sharp corner")}` : "";
-  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion: Insert → Paste from splinewire.`
+  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion: Insert → Paste from splinelink.`
     : "Couldn't copy. Use Save as TSV instead.");
   if (ok) intoCadDone();
 }
@@ -1384,7 +1384,7 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 function storageWorks(): boolean {
   try {
-    const k = "splinewire-desktop:probe";
+    const k = "splinelink-desktop:probe";
     localStorage.setItem(k, "1");
     localStorage.removeItem(k);
     return true;
@@ -1469,7 +1469,7 @@ document.addEventListener("drop", (ev) => {
   ev.preventDefault();
   dragDepth = 0;
   $("drop-hint").hidden = true;
-  if (FUSION) toast("Measure photos on the phone, or on the splinewire website on a computer.");
+  if (FUSION) toast("Measure photos on the phone, or on the splinelink website on a computer.");
   else void measureHere([...ev.dataTransfer!.files]);
 });
 window.addEventListener("resize", () => draft?.refit());

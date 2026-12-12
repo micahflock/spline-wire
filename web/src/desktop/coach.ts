@@ -32,7 +32,7 @@ export function coachSteps(i: CoachInput): CoachStep[] {
   const name = i.phone.device || "the phone";
   const phone: CoachStep = i.phone.here
     ? { key: "phone", label: "Phone", state: "done", text: `Paired with ${name}, its page open.` }
-    : { key: "phone", label: "Phone", state: "todo", text: `Paired with ${name}. Open its splinewire page: the one the code opened.` };
+    : { key: "phone", label: "Phone", state: "todo", text: `Paired with ${name}. Open its splinelink page: the one the code opened.` };
   const chain: CoachStep = i.chain
     ? { key: "chain", label: "Chain", state: "done", text: `Calibrated · pitch ${fmtMm(i.chain.pitch_mm)} mm.` }
     : i.chain === null

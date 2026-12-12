@@ -156,7 +156,7 @@ function main(): void {
   });
 
   const doc = {
-    schema: "spline-wire/trace@1",
+    schema: "splinelink/trace@1",
     bands: args.all ? null : BANDS,
     sessions, detections, scenes, photos,
   };

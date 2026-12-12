@@ -31,11 +31,11 @@ sys.path.insert(0, str(REPO))
 
 from pillow_heif import register_heif_opener  # noqa: E402
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
-from splinewire.chain import chain_presets, load_chain_spec  # noqa: E402
-from splinewire.pipeline import load_photo_bytes  # noqa: E402
-from splinewire.session import PhotoSession, photo_info  # noqa: E402
-from splinewire.synthetic import circle_wrap_pins, render_snap_photo  # noqa: E402
+from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
+from splinelink.chain import chain_presets, load_chain_spec  # noqa: E402
+from splinelink.pipeline import load_photo_bytes  # noqa: E402
+from splinelink.session import PhotoSession, photo_info  # noqa: E402
+from splinelink.synthetic import circle_wrap_pins, render_snap_photo  # noqa: E402
 
 register_heif_opener()
 

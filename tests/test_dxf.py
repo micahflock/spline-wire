@@ -1,4 +1,4 @@
-"""The DXF of our own (splinewire/dxf.py): a file CAD programs read without
+"""The DXF of our own (splinelink/dxf.py): a file CAD programs read without
 complaint, in mm, with one spline through every curve point."""
 import io
 
@@ -8,7 +8,7 @@ import pytest
 from ezdxf import recover
 from ezdxf.math import BSpline, fit_points_to_cad_cv
 
-from splinewire.dxf import cad_spline, dxf_text
+from splinelink.dxf import cad_spline, dxf_text
 
 CURVES = {
     "two": np.array([[0.0, 0.0], [10.0, 0.0]]),

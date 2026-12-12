@@ -1,5 +1,6 @@
 // The relay's rules, alone. The shells around them (worker.ts, dev-relay.ts)
 // are checked with real sockets in test/relay.itest.ts.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   CLOSE,
@@ -97,4 +98,22 @@ describe("origins", () => {
 
 it("tells pages how many are in the room", () => {
   expect(peersFrame(2)).toBe('!{"peers":2}');
+});
+
+describe("the deployed origins (wrangler.toml, D35)", () => {
+  const toml = readFileSync(new URL("./wrangler.toml", import.meta.url), "utf8");
+  const value = /^ALLOWED_ORIGINS = "([^"]*)"/m.exec(toml)?.[1];
+  const origins = parseOrigins(value);
+
+  it("allows the site, and its old address while the relay answers there too", () => {
+    expect(origins).toEqual(["https://splinelink.com", "https://splinewire.com"]);
+    expect(originAllowed("https://splinelink.com", origins)).toBe(true);
+    expect(originAllowed("https://splinewire.com", origins)).toBe(true);
+    for (const o of ["https://evil.example", "http://splinelink.com", "https://splinelink.com.evil.example", null]) {
+      expect(originAllowed(o, origins), String(o)).toBe(false);
+    }
+    // The old origin goes with the old route (until 2027-01-31): one without the other is a mistake.
+    expect(toml.includes('pattern = "relay.splinewire.com"')).toBe(origins.includes("https://splinewire.com"));
+    expect(toml).toContain('pattern = "relay.splinelink.com"');
+  });
 });

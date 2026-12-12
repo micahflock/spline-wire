@@ -1,7 +1,7 @@
 import re
 
-from splinewire.synthetic import s_curve_pins
-from splinewire import testpart
+from splinelink.synthetic import s_curve_pins
+from splinelink import testpart
 
 
 def _circles(svg: str) -> list[tuple[float, str]]:

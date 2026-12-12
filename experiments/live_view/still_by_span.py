@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.pipeline import compare_to_truth, measure
-from splinewire.synthetic import render_snap_photo, s_curve_pins
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.pipeline import compare_to_truth, measure
+from splinelink.synthetic import render_snap_photo, s_curve_pins
 
 SPANS = [0.40, 0.30, 0.26, 0.22, 0.18]
 POSES = [(12.0, 30.0, 70.0), (12.0, 120.0, 10.0), (20.0, 200.0, 40.0), (5.0, 300.0, 100.0)]  # tilt, direction, roll

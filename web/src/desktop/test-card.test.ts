@@ -7,9 +7,9 @@ const VECTORS = new URL("../pipeline/chainlink-vectors.json", import.meta.url);
 const P = (JSON.parse(new TextDecoder().decode(readFileSync(VECTORS))) as { presets: PresetNumbers }).presets;
 
 describe("the test chain card (debug mode)", () => {
-  it("starts at the owner's chain, the link splinewire chain-link makes", () => {
+  it("starts at the owner's chain, the link splinelink chain-link makes", () => {
     const r = testCardLink(TEST_CARD.base, TEST_CARD.pitch, TEST_CARD.halfWidth, P);
-    expect(r).toEqual({ url: "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l" });
+    expect(r).toEqual({ url: "https://splinelink.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l" });
     const html = testCardHtml(TEST_CARD.pitch, TEST_CARD.halfWidth, P);
     expect(html).toContain('<svg class="qr"');
     expect(html).toContain("k=l");

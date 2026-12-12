@@ -13,7 +13,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from splinewire.chain import load_chain_spec, oring_chain_path
+from splinelink.chain import load_chain_spec, oring_chain_path
 
 # cv_benchmark.py keeps one cache per fiducial: out/cv-benchmark/dot, .../ring.
 CACHE = Path(__file__).resolve().parent.parent / "out" / "cv-benchmark"

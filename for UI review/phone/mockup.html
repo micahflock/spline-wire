@@ -1,4 +1,4 @@
-<title>splinewire Phone</title>
+<title>splinelink Phone</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -256,7 +256,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 <div class="bench">
   <header class="mast">
-    <h1>splinewire · phone</h1>
+    <h1>splinelink · phone</h1>
     <p>Mockup v1 from the sketch. McMaster page, Teenage Engineering keys. Everything on the left phone works: try the pins keys, the star, Swap side, the expand corner, the tiles, the dots and the connection pill. Scroll the phone for Settings.</p>
   </header>
   <div class="strip" role="group" aria-label="Mockup controls">
@@ -443,7 +443,7 @@ function page() {
   <div class="sbar"><span>9:41</span><span>5G ▮▮▮</span></div>
   <div class="in">
     <div class="hd">
-      <h1 class="word">spline<span>·</span>wire</h1><span class="sp"></span>
+      <h1 class="word">spline<span>·</span>link</h1><span class="sp"></span>
       <div class="pins" role="group" aria-label="Pins in the chain"><span class="lg">PINS</span><output id="pn">${S.pins}</output>
         <button class="k" data-pins="1" aria-label="One pin more">+</button><button class="k" data-pins="-1" aria-label="One pin fewer">−</button></div>
     </div>
@@ -508,12 +508,12 @@ function page() {
       <div class="grp"><h3>For a good photo</h3>
         <ul class="tips"><li>Lay the chain flat on a plain surface, rims up.</li><li>Fill most of the frame with the whole chain.</li><li>Shoot at 1×, straight down.</li><li>Avoid glare and hard shadows.</li></ul>
       </div>
-      <p class="foot">splinewire 0.7.0 · build 214</p>
+      <p class="foot">splinelink 0.7.0 · build 214</p>
     </section>
   </div>`;
 }
 function pairBox() {
-  if (S.pc === "none") return `<div class="pair"><p>Open the splinewire site on the computer, then point Scan (or the phone's Camera app) at the code it shows. Pairing is done once per phone.</p></div>`;
+  if (S.pc === "none") return `<div class="pair"><p>Open the splinelink site on the computer, then point Scan (or the phone's Camera app) at the code it shows. Pairing is done once per phone.</p></div>`;
   const q = S.pc === "q";
   return `<div class="pair"><p>${q ? "WORKSHOP-PC is offline. Curves wait here and go as soon as it's back." : "Curves go to WORKSHOP-PC as soon as they're measured."}</p>
     <ul class="outbox"><li><span>Curve 18:42</span><span class="${q ? "q" : "ok"}">${q ? "Queued" : "Sent 18:42"}</span></li><li><span>Banister return</span><span class="${q ? "q" : "ok"}">${q ? "Queued" : "Sent 18:31"}</span></li><li><span>Curve 17:58</span><span class="ok">Sent 17:59</span></li></ul>

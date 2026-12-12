@@ -204,7 +204,7 @@ describe("pairing", () => {
     const desk = new MemoryStore(), phone = new MemoryStore();
     const secret = desktopSecret(desk);
     expect(desktopSecret(desk)).toBe(secret);                                // made once
-    const url = pairingUrl("https://example.org/spline-wire/phone/", secret);
+    const url = pairingUrl("https://example.org/splinelink/phone/", secret);
     expect(new URL(url).search).toBe("");                                    // never sent to a server
     let cleared = false;
     expect(phoneSecret(phone, new URL(url).hash, () => (cleared = true))).toBe(secret);

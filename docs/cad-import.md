@@ -1,4 +1,4 @@
-# Import notes: CAD with no splinewire add-in
+# Import notes: CAD with no splinelink add-in
 
 [← Back to the README](../README.md) · [cad-targets.md](cad-targets.md) · [fusion-import.md](fusion-import.md)
 
@@ -10,7 +10,7 @@ Which programs get add-ins and why: [cad-targets.md](cad-targets.md).
 
 | File | What it is | Units | Best for |
 |---|---|---|---|
-| **DXF** (`-curve.dxf`) | DXF R2000 (AC1015). One SPLINE through the curve points on layer `CURVE` (a cubic B-spline by global interpolation, knots at the chord-length parameters, so it passes through every point), and the points as POINT entities on layer `CURVE_POINTS`. With sharp corners: one spline per stretch between them (`splinewire/dxf.py`, `web/src/pipeline/dxf.ts`). | mm, and says so: `$INSUNITS = 4`, `$MEASUREMENT = 1` | Every program here: all four read DXF R2000 with its units. |
+| **DXF** (`-curve.dxf`) | DXF R2000 (AC1015). One SPLINE through the curve points on layer `CURVE` (a cubic B-spline by global interpolation, knots at the chord-length parameters, so it passes through every point), and the points as POINT entities on layer `CURVE_POINTS`. With sharp corners: one spline per stretch between them (`splinelink/dxf.py`, `web/src/pipeline/dxf.ts`). | mm, and says so: `$INSUNITS = 4`, `$MEASUREMENT = 1` | Every program here: all four read DXF R2000 with its units. |
 | **SVG 1:1** (`-curve.svg`) | The curve as one path (straight segments, densely sampled), the pins and the points in their own groups. | mm (`width="…mm"`, viewBox in mm) | Drawing programs; CAD only as a fallback. |
 | **CSV** (`-curve.csv`) | `x_mm,y_mm` and one point per row (with sharp corners a third column, `corner`, 1 at a corner). | mm | Spreadsheets, scripts. Not directly a CAD "points from file" format: those want x y z without a header (below). |
 
@@ -78,4 +78,4 @@ AutoCAD reads DXF natively, so the file opens as it is: no wizard, no unit quest
 | **Creo** | Sketch → Get Data → File System | Place and scale 1 | Instructions | Scaling by units, ribbon names |
 | **AutoCAD** | Open the DXF, or INSERT it as a block | Native | Instructions | Spline editability; a *Copy for AutoCAD* paste |
 
-Possible additions, none built: a **Points (XYZ)** download (x y 0 per row, no header) for SOLIDWORKS's Curve Through XYZ Points and NX's points-from-file spline; a **Copy for AutoCAD** text. Build either only once someone uses these programs with splinewire.
+Possible additions, none built: a **Points (XYZ)** download (x y 0 per row, no header) for SOLIDWORKS's Curve Through XYZ Points and NX's points-from-file spline; a **Copy for AutoCAD** text. Build either only once someone uses these programs with splinelink.

@@ -1,6 +1,6 @@
 // The overlay's frame detector: light dots on dark links, found fast.
 //
-// This is not the measuring detector (splinewire/detect.py), which fits
+// This is not the measuring detector (splinelink/detect.py), which fits
 // ellipses to sub-pixel edges at full resolution and takes about a second. It
 // follows the same idea at one coarse scale, cheaply enough for every video
 // frame, and only has to be good enough to coach the shot:
@@ -20,7 +20,7 @@
 //      and paper do not have it.
 //   5. Centre: the brightness-weighted centroid. Sharpness: how wide the edge is.
 //
-// Look-alikes that pass are left to the ordering (splinewire/live.py), which
+// Look-alikes that pass are left to the ordering (splinelink/live.py), which
 // knows the pitch.
 
 import { CHANNEL_OFFSET } from "../pipeline/decode";

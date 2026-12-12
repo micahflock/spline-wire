@@ -24,7 +24,7 @@
     S.render();
   };
   S.summary = function () {
-    var lines = ["splinewire palette spike, " + new Date().toISOString()];
+    var lines = ["splinelink palette spike, " + new Date().toISOString()];
     for (var i = 0; i < S.facts.length; i++) lines.push(S.facts[i].key + ": " + S.facts[i].text);
     return lines.join("\n");
   };
@@ -66,7 +66,7 @@
     ? chrome[1] + (qt ? " (QtWebEngine " + qt[1] + ")" : "") + (major >= 89 ? "" : ": older than 89, the site's pages will not run")
     : "not Chromium");
   S.set("browser", "user agent", ua);
-  S.set("browser", "page", location.origin + " (the relay accepts only https://splinewire.com)");
+  S.set("browser", "page", location.origin + " (the relay accepts only https://splinelink.com)");
   S.set("browser", "secure context", window.isSecureContext ? "yes" : "NO: WebCrypto is missing outside a secure context");
 
   var firstLook = performance.now(), atStart = !!window.adsk, ticks = 0;
@@ -141,7 +141,7 @@
 <body>
 <main>
   <h1>Fusion palette spike</h1>
-  <p class="muted">What the splinewire add-in's palette can do in this copy of Fusion. Nothing leaves this computer but a test
+  <p class="muted">What the splinelink add-in's palette can do in this copy of Fusion. Nothing leaves this computer but a test
     message through the relay, which cannot read it.</p>
   <section>
     <h2>1. This browser</h2>

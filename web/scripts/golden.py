@@ -39,13 +39,13 @@ sys.path.insert(0, str(REPO))
 
 import cv_benchmark as bench  # noqa: E402
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
-from splinewire.chain import chain_presets, load_chain_spec, pins_from_turns  # noqa: E402
-from splinewire.detect import detect_fiducials  # noqa: E402
-from splinewire.order import order_chain  # noqa: E402
-from splinewire.live import analyse  # noqa: E402
-from splinewire.pipeline import measure  # noqa: E402
-from splinewire.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins  # noqa: E402
+from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
+from splinelink.chain import chain_presets, load_chain_spec, pins_from_turns  # noqa: E402
+from splinelink.detect import detect_fiducials  # noqa: E402
+from splinelink.order import order_chain  # noqa: E402
+from splinelink.live import analyse  # noqa: E402
+from splinelink.pipeline import measure  # noqa: E402
+from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins  # noqa: E402
 
 OUT = REPO / "web" / "src" / "pipeline" / "golden" / "scenes.json.gz"
 SNAP_DIR = REPO / "out" / "golden-snap"
@@ -157,7 +157,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args()
-    from splinewire.fiducials import chain_design
+    from splinelink.fiducials import chain_design
     scenes = bench.scene_list(80, 3)
     if args.quick:
         scenes = scenes[::6][:30]

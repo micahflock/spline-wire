@@ -25,9 +25,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "live_view"))
 from make_texture_frames import table_gray  # noqa: E402  (W, H there: 1440x1920)
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.synthetic import render_snap_photo, s_curve_pins
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.synthetic import render_snap_photo, s_curve_pins
 
 W, H = 1440, 1920
 SPANS = (0.40, 0.25)

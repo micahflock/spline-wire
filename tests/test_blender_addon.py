@@ -1,5 +1,5 @@
-"""The Blender add-on (blender/splinewire): its copy of the Fusion add-in's parser, the Bézier handles
-against SciPy's spline (the one splinewire/contact.py draws), and, where Blender's Python module is
+"""The Blender add-on (blender/splinelink): its copy of the Fusion add-in's parser, the Bézier handles
+against SciPy's spline (the one splinelink/contact.py draws), and, where Blender's Python module is
 installed, the operator run in Blender.
 
 The Blender runs need a Python with bpy (`uv venv -p 3.11 bpy && uv pip install -p bpy bpy`, then
@@ -20,11 +20,11 @@ import pytest
 from scipy.interpolate import CubicSpline
 
 ROOT = Path(__file__).parent.parent
-ADDON = ROOT / "blender" / "splinewire"
+ADDON = ROOT / "blender" / "splinelink"
 
 
 def _geometry():
-    spec = importlib.util.spec_from_file_location("splinewire_blender_geometry", ADDON / "geometry.py")
+    spec = importlib.util.spec_from_file_location("splinelink_blender_geometry", ADDON / "geometry.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -36,13 +36,13 @@ def _bezier(p0, p1, p2, p3, u):
 
 
 def test_curvedata_is_the_fusion_addins():
-    assert (ADDON / "curvedata.py").read_bytes() == (ROOT / "fusion" / "splinewire" / "curvedata.py").read_bytes(), \
-        "copy fusion/splinewire/curvedata.py to blender/splinewire/"
+    assert (ADDON / "curvedata.py").read_bytes() == (ROOT / "fusion" / "splinelink" / "curvedata.py").read_bytes(), \
+        "copy fusion/splinelink/curvedata.py to blender/splinelink/"
 
 
 def test_manifest():
     m = tomllib.loads((ADDON / "blender_manifest.toml").read_text())
-    assert m["id"] == "splinewire" and m["type"] == "add-on" and m["license"] == ["SPDX:MIT"]
+    assert m["id"] == "splinelink" and m["type"] == "add-on" and m["license"] == ["SPDX:MIT"]
     assert "clipboard" in m["permissions"]
 
 
@@ -84,8 +84,8 @@ def _run_in_blender(tmp_path, body):
         import json, sys
         import bpy
         sys.path.insert(0, {str(ADDON.parent)!r})
-        import splinewire
-        splinewire.register()
+        import splinelink
+        splinelink.register()
         result = {{}}
     """) + textwrap.dedent(body) + f"\nopen({str(out)!r}, 'w').write(json.dumps(result))\n")
     cmd = [python, str(script)] if python else [blender, "--background", "--factory-startup", "--python", str(script)]
@@ -98,7 +98,7 @@ def test_paste_in_blender(tmp_path):
     r = _run_in_blender(tmp_path, """
         text = "x_mm\\ty_mm\\tcorner\\n0\\t0\\t0\\n10\\t5\\t0\\n20\\t3\\t1\\n30\\t3\\t1\\n40\\t10\\t0\\n50\\t0\\t0\\n60\\t4\\t0\\n"
         bpy.context.scene.cursor.location = (1, 2, 3)
-        result["op"] = list(bpy.ops.curve.splinewire_paste(text=text))
+        result["op"] = list(bpy.ops.curve.splinelink_paste(text=text))
         obj = bpy.context.active_object
         result["location"] = list(obj.location)
         sp = obj.data.splines[0]
@@ -108,12 +108,12 @@ def test_paste_in_blender(tmp_path):
         result["right"] = [[p.handle_right.x, p.handle_right.y] for p in sp.bezier_points]
         result["kinds"] = [p.handle_left_type for p in sp.bezier_points]
         bpy.context.scene.unit_settings.scale_length = 0.001
-        bpy.ops.curve.splinewire_paste(text=text, spline_type="POLY")
+        bpy.ops.curve.splinelink_paste(text=text, spline_type="POLY")
         poly = bpy.context.active_object.data.splines[0]
         result["poly"] = [poly.type, [list(p.co)[:2] for p in poly.points]]
-        result["objects"] = len([o for o in bpy.data.objects if o.name.startswith("splinewire")])
+        result["objects"] = len([o for o in bpy.data.objects if o.name.startswith("splinelink")])
         try:
-            bpy.ops.curve.splinewire_paste(text="no points")
+            bpy.ops.curve.splinelink_paste(text="no points")
         except RuntimeError as err:
             result["error"] = str(err)
     """)
@@ -163,12 +163,12 @@ def test_an_excluded_collection_and_a_failure_leave_nothing_behind(tmp_path):
         layer.exclude = True
         bpy.context.view_layer.active_layer_collection = layer
         curves = len(bpy.data.curves)
-        result["op"] = list(bpy.ops.curve.splinewire_paste(text=text))
+        result["op"] = list(bpy.ops.curve.splinelink_paste(text=text))
         obj = bpy.context.active_object
         result["in_scene"] = obj.name in bpy.context.scene.collection.objects
         result["selected"] = obj.select_get()
         result["new_curves"] = len(bpy.data.curves) - curves
-        import splinewire as S
+        import splinelink as S
         before = (len(bpy.data.curves), len(bpy.data.objects))
         try:
             S.add_curve(bpy.context, [(0, 0), (1, 1)], [], 0.001, spline_type="NOT A TYPE")

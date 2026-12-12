@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
 
-from splinewire.camera import look_at_plane
-from splinewire.chain import pins_from_turns
-from splinewire.pipeline import rigid_fit_errors
-from splinewire.rectify import rectify_chain
+from splinelink.camera import look_at_plane
+from splinelink.chain import pins_from_turns
+from splinelink.pipeline import rigid_fit_errors
+from splinelink.rectify import rectify_chain
 
 SIZE = (2000, 1500)
 FOCAL = 1500.0
@@ -93,7 +93,7 @@ def test_a_plane_through_the_camera_never_wins_however_low_its_cost(monkeypatch)
     """The audit's H12: the multi-start kept the lowest cost without checking
     that every pin lies on one side of the camera. A solve whose plane has
     pins in front and behind is now no candidate, whatever its cost."""
-    import splinewire.rectify as rectify
+    import splinelink.rectify as rectify
     pins, px = _photo(SHAPES["pipe"])
     want = rectify_chain(px, _links(len(pins)), 10.0, SIZE, FOCAL)
     real = rectify.least_squares
@@ -115,7 +115,7 @@ def test_a_plane_through_the_camera_never_wins_however_low_its_cost(monkeypatch)
 
 def test_a_plane_edge_on_to_the_image_rows_has_a_basis(monkeypatch):
     """A normal along the image's x axis left e1 zero, so the pins were NaN."""
-    import splinewire.rectify as rectify
+    import splinelink.rectify as rectify
     px = np.array([[1500.0 + 10 * k, 700.0 + 25 * k] for k in range(12)])       # right of centre
     real = rectify.least_squares
     monkeypatch.setattr(rectify, "least_squares", lambda fun, x0, **kw: _fixed(real(fun, x0, **kw)))

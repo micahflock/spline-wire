@@ -8,7 +8,7 @@ import { phoneSecret } from "../../src/relay/pairing";
 import { LocalStore } from "../../src/relay/store";
 import { $, describe, relayUrl } from "./common";
 
-const store = new LocalStore("splinewire-demo-phone:");
+const store = new LocalStore("splinelink-demo-phone:");
 const secret = phoneSecret(store, location.hash, () => history.replaceState(null, "", location.pathname + location.search));
 if (!secret) {
   $("pairing").textContent = "Not paired: open the link the desktop page shows.";

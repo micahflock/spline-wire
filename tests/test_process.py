@@ -2,8 +2,8 @@ import json
 
 from PIL import Image
 
-from splinewire.process import process_photo
-from splinewire.synthetic import s_curve_pins, write_synthetic_photo, write_truth
+from splinelink.process import process_photo
+from splinelink.synthetic import s_curve_pins, write_synthetic_photo, write_truth
 
 
 def test_process_photo_writes_outputs_and_compares_truth(spec, tmp_path):
@@ -21,7 +21,7 @@ def test_process_photo_writes_outputs_and_compares_truth(spec, tmp_path):
 def test_a_file_that_is_not_a_photo_or_is_cut_short_is_said_to_be(spec, tmp_path):
     import pytest
 
-    from splinewire.pipeline import load_photo
+    from splinelink.pipeline import load_photo
 
     photo = tmp_path / "p.jpg"
     write_synthetic_photo(photo, s_curve_pins(spec), spec, (800, 600))
@@ -103,7 +103,7 @@ def test_focal_source_and_photo_info(spec, tmp_path):
 
 def test_truth_file_only_scores_photos_of_the_test_part(spec, tmp_path):
     """A leftover truth file must not give photos of something else an error."""
-    from splinewire.synthetic import circle_wrap_pins
+    from splinelink.synthetic import circle_wrap_pins
 
     pins = s_curve_pins(spec)
     photo, plaque, other = tmp_path / "p.jpg", tmp_path / "s-curve.json", tmp_path / "pipe.json"

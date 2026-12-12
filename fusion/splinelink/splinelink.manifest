@@ -1,0 +1,13 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "addin",
+  "id": "289dec98-32c8-4a36-8bde-fca909fd50eb",
+  "author": "splinelink",
+  "description": {
+    "": "Puts curves measured with a splinelink chain into your sketch. The splinelink logo on the Solid and Sketch toolbars pairs with your phone; Insert > Paste from splinelink pastes points copied on splinelink.com."
+  },
+  "version": "0.6.0",
+  "runOnStartup": true,
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}

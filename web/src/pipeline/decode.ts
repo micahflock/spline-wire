@@ -1,5 +1,5 @@
 // A photo's bytes to the gray image the pipeline measures, in a page or a
-// worker, as splinewire.pipeline.load_photo gets it from Pillow: upright by
+// worker, as splinelink.pipeline.load_photo gets it from Pillow: upright by
 // its EXIF orientation, then gray by Pillow's integer formula
 // L = (19595 R + 38470 G + 7471 B + 0x8000) >> 16 (checked equal to
 // Image.convert("L")), or one channel alone (ChainSpec gray_channel, as

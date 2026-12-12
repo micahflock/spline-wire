@@ -10,7 +10,7 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 // every other URL (a page in phone/ links ../favicon.svg).
 function icons(): Plugin {
   return {
-    name: "splinewire-icons",
+    name: "splinelink-icons",
     transformIndexHtml(_html, ctx) {
       const dir = ctx.path.slice(0, ctx.path.lastIndexOf("/") + 1);
       const up = "../".repeat(dir.split("/").filter(Boolean).length) || "./";
@@ -59,7 +59,7 @@ export function securityHeaders(relayUrl: string | undefined): string {
 
 function headers(): Plugin {
   return {
-    name: "splinewire-headers",
+    name: "splinelink-headers",
     apply: "build",
     generateBundle() {
       this.emitFile({ type: "asset", fileName: "_headers", source: securityHeaders(env.VITE_RELAY_URL) });

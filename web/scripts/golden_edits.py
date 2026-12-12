@@ -23,12 +23,12 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
-from splinewire.chain import chain_presets, load_chain_spec  # noqa: E402
-from splinewire.detect import detect_fiducials  # noqa: E402
-from splinewire.edits import Edits  # noqa: E402
-from splinewire.pipeline import measure  # noqa: E402
-from splinewire.synthetic import LINK_GRAY, circle_wrap_pins, render_photo, render_snap_photo, s_curve_pins  # noqa: E402
+from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
+from splinelink.chain import chain_presets, load_chain_spec  # noqa: E402
+from splinelink.detect import detect_fiducials  # noqa: E402
+from splinelink.edits import Edits  # noqa: E402
+from splinelink.pipeline import measure  # noqa: E402
+from splinelink.synthetic import LINK_GRAY, circle_wrap_pins, render_photo, render_snap_photo, s_curve_pins  # noqa: E402
 
 DIR = REPO / "web" / "src" / "pipeline" / "golden"
 SIZE = (2000, 1500)

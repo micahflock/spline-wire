@@ -1,4 +1,4 @@
-// splinewire/edits.py: a person's corrections to the detections. A point on
+// splinelink/edits.py: a person's corrections to the detections. A point on
 // a detection removes it; a point on a pin adds it, snapped to the fiducial
 // under the click (snapFiducial), or the click itself where there is none to
 // see. Added pins then join the chain like any other, and a clicked one is

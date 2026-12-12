@@ -1,6 +1,6 @@
 """Can the live view tell which way the phone should move to look straight down?
 
-The live analysis (splinewire/live.py, web/src/pipeline/live.ts) fits the
+The live analysis (splinelink/live.py, web/src/pipeline/live.ts) fits the
 chain's plane to its pins every few hundred ms and reports the tilt angle;
 `tilt_dir` is the way across the frame to the plane's far side, where the
 camera should move (still aimed at the chain) to look straight down on it.
@@ -34,10 +34,10 @@ import sys
 
 import numpy as np
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.live import analyse
-from splinewire.synthetic import circle_wrap_pins, s_curve_pins
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.live import analyse
+from splinelink.synthetic import circle_wrap_pins, s_curve_pins
 
 W, H = 3024, 4032
 SPAN = 0.30

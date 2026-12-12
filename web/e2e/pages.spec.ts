@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { devices, expect, test } from "@playwright/test";
 
 const SHOTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../test-results/pages");
-const OWNER = "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
+const OWNER = "https://splinelink.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
 
 test("/print/: the files, the license, and the owner's spans make the owner's card", async ({ page, request }) => {
   await page.setViewportSize({ width: 1100, height: 1400 });
@@ -83,7 +83,7 @@ test("/buy/: with no checkout in the build, no run is open", async ({ page }) =>
   await page.goto("./buy/");
   await expect(page.locator("#run-closed")).toBeVisible();
   await expect(page.locator("#run-open")).toBeHidden();
-  await expect(page.locator('#run-closed a[href^="mailto:contact@splinewire.com"]')).toBeVisible();
+  await expect(page.locator('#run-closed a[href^="mailto:contact@splinelink.com"]')).toBeVisible();
   await page.screenshot({ path: path.join(SHOTS, "buy.png"), fullPage: true });
 });
 
@@ -95,13 +95,13 @@ test("/start/ and /privacy/: served, nothing loaded from elsewhere, the add-in's
   for (const [where, title] of [["start", "Get started"], ["privacy", "Privacy"]] as const) {
     await page.goto(`./${where}/`, { waitUntil: "networkidle" });
     await expect(page.locator("h1")).toHaveText(title);
-    await expect(page.locator("#build")).toContainText("splinewire");
+    await expect(page.locator("#build")).toContainText("splinelink");
     await page.screenshot({ path: path.join(SHOTS, `${where}.png`), fullPage: true });
   }
-  await expect(page.locator('a[href="mailto:contact@splinewire.com"]')).toHaveCount(1);
+  await expect(page.locator('a[href="mailto:contact@splinelink.com"]')).toHaveCount(1);
   expect(elsewhere).toEqual([]);
   await page.goto("./start/");
-  const href = await page.locator('a[href$="splinewire-fusion-addin.zip"]').getAttribute("href");
+  const href = await page.locator('a[href$="splinelink-fusion-addin.zip"]').getAttribute("href");
   expect((await request.get(new URL(href!, page.url()).href)).status()).toBe(200);
 });
 

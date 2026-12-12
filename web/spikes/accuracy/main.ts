@@ -23,8 +23,8 @@ $("version").textContent = `Version ${version}.`;
 
 // ---- settings: this page's own, and the phone page's lenses (read only) ----
 
-const store = new LocalStore("splinewire-bench:");
-const phoneSettings = () => loadSettings(new LocalStore("splinewire-phone:"));
+const store = new LocalStore("splinelink-bench:");
+const phoneSettings = () => loadSettings(new LocalStore("splinelink-phone:"));
 const fields = ["phone", "shade", "links", "focal", "override", "pitch", "target", "tilt", "frame", "surface", "light"] as const;
 type Field = (typeof fields)[number];
 const input = (f: Field) => $<HTMLInputElement | HTMLSelectElement>(f);
@@ -331,9 +331,9 @@ $("copy").onclick = async () => {
 $("download").onclick = async () => {
   const r = await current();
   const phone = (input("phone").value.trim() || "phone").replace(/\W+/g, "-");
-  download(new Blob([JSON.stringify(r, null, 1)], { type: "application/json" }), `spline-wire-tests-${phone}.json`);
+  download(new Blob([JSON.stringify(r, null, 1)], { type: "application/json" }), `splinelink-tests-${phone}.json`);
   $("sent").textContent = `Downloaded the report of ${r.tests.length} test(s). Keep it with the photos: `
-    + "splinewire score --report scores them again.";
+    + "splinelink score --report scores them again.";
 };
 $("save-all").onclick = async () => {
   const tests = await allTests();

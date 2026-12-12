@@ -1,6 +1,6 @@
 """How well does detection hold up across real-world photo conditions?
 
-Renders realistic photos (splinewire/scene.py) of several chain shapes under
+Renders realistic photos (splinelink/scene.py) of several chain shapes under
 every preset environment plus randomly drawn ones, then runs detection and
 the whole pipeline on each and reports, per environment:
 
@@ -14,7 +14,7 @@ the whole pipeline on each and reports, per environment:
 The fiducial is the chain's (data/chain.yaml), or --fiducial dot|ring.
 Renders are cached in out/cv-benchmark/<fiducial>/ so detector changes
 re-run in a couple of minutes. --baseline <git rev> also evaluates the
-whole splinewire package as it was at that revision (with that revision's
+whole splinelink package as it was at that revision (with that revision's
 own chain.yaml), for comparison: rings only before the dot existed.
 
     uv run python experiments/cv_benchmark.py                 # render (once) + evaluate
@@ -38,12 +38,12 @@ import cv2
 import numpy as np
 
 REPO = Path(__file__).resolve().parent.parent
-# SPLINEWIRE_ROOT: evaluate another copy of the package (see --baseline).
-ROOT = Path(os.environ.get("SPLINEWIRE_ROOT", str(REPO)))
+# SPLINELINK_ROOT: evaluate another copy of the package (see --baseline).
+ROOT = Path(os.environ.get("SPLINELINK_ROOT", str(REPO)))
 sys.path.insert(0, str(ROOT))
 
-from splinewire.chain import load_chain_spec, pins_from_turns  # noqa: E402
-from splinewire.synthetic import circle_wrap_pins, s_curve_pins  # noqa: E402
+from splinelink.chain import load_chain_spec, pins_from_turns  # noqa: E402
+from splinelink.synthetic import circle_wrap_pins, s_curve_pins  # noqa: E402
 
 OUT = REPO / "out" / "cv-benchmark"
 _FIDUCIALS = {"dot": dict(fiducial="dot", fiducial_mm=5.0, ring_inner_mm=0.0),
@@ -52,7 +52,7 @@ _FIDUCIALS = {"dot": dict(fiducial="dot", fiducial_mm=5.0, ring_inner_mm=0.0),
 
 def _load_spec():
     spec = load_chain_spec(ROOT / "data" / "chain.yaml")
-    kind = os.environ.get("SPLINEWIRE_FIDUCIAL")
+    kind = os.environ.get("SPLINELINK_FIDUCIAL")
     if kind and hasattr(spec, "fiducial"):              # older packages only knew rings
         spec = replace(spec, **_FIDUCIALS[kind])
     return spec
@@ -77,7 +77,7 @@ def shapes(spec=SPEC) -> dict[str, np.ndarray]:
 
 def scene_list(n_random: int, seeds: int = 3) -> list[tuple]:
     """(scene id, environment, shape, seed). Each seed varies shape and view direction."""
-    from splinewire.scene import PRESETS, random_environment
+    from splinelink.scene import PRESETS, random_environment
     names = list(shapes())
     out = []
     for name, env in PRESETS.items():
@@ -92,7 +92,7 @@ def scene_list(n_random: int, seeds: int = 3) -> list[tuple]:
 
 
 def render_one(args) -> str:
-    from splinewire.scene import render_scene
+    from splinelink.scene import render_scene
     sid, env, shape, seed, design, out_dir = args
     img_path = out_dir / f"{sid}.png"
     meta_path = out_dir / f"{sid}.json"
@@ -132,8 +132,8 @@ def render_suite(scenes, design, out_dir: Path, workers: int) -> None:
 
 def evaluate_one(args) -> dict:
     sid, out_dir = args
-    import splinewire.pipeline as pipeline
-    from splinewire.pipeline import compare_to_truth
+    import splinelink.pipeline as pipeline
+    from splinelink.pipeline import compare_to_truth
     meta = json.loads((out_dir / f"{sid}.json").read_text(encoding="utf-8"))
     img = cv2.imread(str(out_dir / f"{sid}.png"), cv2.IMREAD_GRAYSCALE)
     truth_px = np.array(meta["pins_px"])
@@ -199,13 +199,13 @@ def evaluate(ids: list[str], out_dir: Path, workers: int, rev: str | None = None
         with ProcessPoolExecutor(workers) as ex:
             return list(ex.map(evaluate_one, [(sid, out_dir) for sid in ids]))
     with tempfile.TemporaryDirectory() as tmp:
-        archive = subprocess.run(["git", "archive", rev, "splinewire", "data"], cwd=REPO,
+        archive = subprocess.run(["git", "archive", rev, "splinelink", "data"], cwd=REPO,
                                  check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", tmp], input=archive, check=True)
         records = Path(tmp) / "records.json"
         subprocess.run([sys.executable, __file__, "--evaluate", str(records), "--out", str(out_dir),
                         "--workers", str(workers), "--ids", *ids],
-                       check=True, env={**os.environ, "SPLINEWIRE_ROOT": tmp})
+                       check=True, env={**os.environ, "SPLINELINK_ROOT": tmp})
         return json.loads(records.read_text(encoding="utf-8"))
 
 
@@ -263,7 +263,7 @@ def main() -> None:
     args = ap.parse_args()
     global SPEC
     if args.fiducial:
-        os.environ["SPLINEWIRE_FIDUCIAL"] = args.fiducial   # for workers and --baseline
+        os.environ["SPLINELINK_FIDUCIAL"] = args.fiducial   # for workers and --baseline
         SPEC = _load_spec()
     if args.out is None:
         args.out = OUT / SPEC.fiducial
@@ -273,7 +273,7 @@ def main() -> None:
         args.evaluate.write_text(json.dumps(recs), encoding="utf-8")
         return
 
-    from splinewire.fiducials import chain_design
+    from splinelink.fiducials import chain_design
     scenes = scene_list(args.random, args.seeds)
     if args.only:
         scenes = [s for s in scenes if s[1].name in args.only]

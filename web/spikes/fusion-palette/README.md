@@ -27,7 +27,7 @@ Tests without Fusion: `e2e/fusion-palette.spec.ts` (Playwright, a dev relay and 
 
 ## For the owner
 
-The page must be live first: it is at `https://splinewire.com/spikes/fusion-palette/`
+The page must be live first: it is at `https://splinelink.com/spikes/fusion-palette/`
 once this branch is merged and the Deploy workflow has run. Do the following once in Fusion on Windows
 and once on a Mac. About 10 minutes each.
 
@@ -35,8 +35,8 @@ and once on a Mac. About 10 minutes each.
    `fusion/SplineWirePaletteSpike` somewhere permanent (it is used where it is, not copied).
 2. **Add it.** In Fusion: Utilities tab → Add-Ins (or Shift+S) → the Add-Ins tab → the **+** next to
    My Add-Ins → pick the `SplineWirePaletteSpike` folder. Select **SplineWirePaletteSpike** and press
-   **Run**. A palette, **splinewire spike**, opens. (If you close it: Utilities → Add-Ins panel →
-   **splinewire spike**.)
+   **Run**. A palette, **splinelink spike**, opens. (If you close it: Utilities → Add-Ins panel →
+   **splinelink spike**.)
 3. **Wait 10 seconds** and look at sections 1 and 2. If the palette stays blank, write down what it
    shows instead.
 4. **Insert into a sketch.** Create a sketch on the XY plane and, while it is open, press
@@ -44,7 +44,7 @@ and once on a Mac. About 10 minutes each.
    that sketch, and section 3 should say so. Press Ctrl+Z (Cmd+Z) **once** and pick what happened in
    the list under the button.
 5. **Insert with no sketch open.** Finish the sketch, press **Insert a test spline** again: a new sketch,
-   "splinewire spike", should appear with the spline. Press Ctrl+Z (Cmd+Z) once and note in your
+   "splinelink spike", should appear with the spline. Press Ctrl+Z (Cmd+Z) once and note in your
    message whether it removed the spline only, or the sketch too.
 6. **Switch workspaces.** Switch to another workspace (e.g. Design → Render) and back to Design. Is the
    palette there again on its own? Press **Ask Fusion again**: the "palette" line counts the switches and

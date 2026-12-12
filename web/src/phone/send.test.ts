@@ -10,7 +10,7 @@ import {
 
 function doc(points: Point[], side: "inside" | "outside" = "inside", ok = true): MeasurementDocument {
   return {
-    schema: "spline-wire/measurement@1", name: "a.jpg", ok, error: ok ? null : "nope", view: null,
+    schema: "splinelink/measurement@1", name: "a.jpg", ok, error: ok ? null : "nope", view: null,
     info: { format: "JPEG", width: 1, height: 1, make: null, model: null, focal_mm: null, focal_35mm: null },
     curve: ok ? { points, pins: points, spline: points } : null,
     result: ok ? { object_side: side } as MeasurementDocument["result"] : null,

@@ -1,4 +1,4 @@
-// splinewire/pipeline.py measure(), from the detections on: apply a
+// splinelink/pipeline.py measure(), from the detections on: apply a
 // person's edits, order the pins (each polarity on its own), drop pins that
 // turn out not to belong and solve again, deskew, warn, and offset to the
 // contact points.

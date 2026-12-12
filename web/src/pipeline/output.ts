@@ -1,4 +1,4 @@
-// splinewire/output.py: the measurement's files as text, byte for byte as
+// splinelink/output.py: the measurement's files as text, byte for byte as
 // Python writes them (golden tests in session.test.ts). The DXF is in dxf.ts.
 
 import { splineSamples } from "../desktop/spline";
@@ -6,7 +6,7 @@ import type { Measurement } from "./measure";
 import { fixed, type Vec2 } from "./numeric";
 import { pyDumps, pyFloat } from "./pyjson";
 
-export const POINTS_SCHEMA = "spline-wire/points@1";
+export const POINTS_SCHEMA = "splinelink/points@1";
 
 /** Python's round(x, digits) as a float. */
 export function pyRound(x: number, digits: number): number {
@@ -52,7 +52,7 @@ export function fusionCsvText(points: readonly Vec2[]): string {
   return points.map(([x, y]) => `${fixed(x / 10, 5)},${fixed(y / 10, 5)},0`).join("\n") + "\n";
 }
 
-/** output.points_tsv: the clipboard table the Fusion add-in's Paste from splinewire reads. */
+/** output.points_tsv: the clipboard table the Fusion add-in's Paste from splinelink reads. */
 export function pointsTsv(points: readonly Vec2[]): string {
   return ["x_mm\ty_mm", ...points.map(([x, y]) => `${fixed(x, 4)}\t${fixed(y, 4)}`)].join("\n") + "\n";
 }

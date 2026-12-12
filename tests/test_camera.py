@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from splinewire.camera import focal_px_from_35mm, focal_px_from_exif, look_at_plane
+from splinelink.camera import focal_px_from_35mm, focal_px_from_exif, look_at_plane
 
 
 def test_straight_on_camera_keeps_plane_orientation():

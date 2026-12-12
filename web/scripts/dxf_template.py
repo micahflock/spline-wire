@@ -2,11 +2,11 @@
 
 Fusion's Insert DXF refused our own minimal R2000 file (the Fusion run, 2026-12-03:
 experiments/dxf_fusion.py, files 1 and 2) and took ezdxf's full R2000 document (files 3 and 4).
-So the writers (splinewire/dxf.py, web/src/pipeline/dxf.ts) put their entities into ezdxf's
+So the writers (splinelink/dxf.py, web/src/pipeline/dxf.ts) put their entities into ezdxf's
 document, made here with its fixed metadata for testing (no dates, zero GUIDs), so the same
 curve still gives the same file, in Python and the browser, byte for byte (D19).
 
-Writes splinewire/dxf_template.py and web/src/pipeline/dxf-template.ts. Run after an ezdxf
+Writes splinelink/dxf_template.py and web/src/pipeline/dxf-template.ts. Run after an ezdxf
 upgrade or a change here, then the DXF golden files (web/scripts/golden_dxf.py):
 
     uv run python web/scripts/dxf_template.py
@@ -21,7 +21,7 @@ from pathlib import Path
 import ezdxf
 
 ROOT = Path(__file__).resolve().parents[2]
-PY = ROOT / "splinewire" / "dxf_template.py"
+PY = ROOT / "splinelink" / "dxf_template.py"
 TS = ROOT / "web" / "src" / "pipeline" / "dxf-template.ts"
 ENTITIES = "  0\nSECTION\n  2\nENTITIES\n"
 END = "  0\nENDSEC\n"

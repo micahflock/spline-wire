@@ -2,9 +2,9 @@ import json, sys
 from pathlib import Path
 import numpy as np, cv2
 from dataclasses import asdict
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.synthetic import render_snap_photo, s_curve_pins
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.synthetic import render_snap_photo, s_curve_pins
 out = Path(sys.argv[1])
 spec = load_chain_spec(default_chain_path())
 pins = s_curve_pins(spec)

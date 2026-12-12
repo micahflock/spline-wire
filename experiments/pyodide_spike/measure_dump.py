@@ -1,4 +1,4 @@
-"""Measure one photo the way `splinewire measure` does and dump full-precision results.
+"""Measure one photo the way `splinelink measure` does and dump full-precision results.
 
 Runs unchanged natively (the CLI's reference) and inside the Pyodide worker,
 so the two can be compared pin by pin:
@@ -17,7 +17,7 @@ def versions() -> dict:
     import importlib.metadata as md
     out = {"python": sys.version.split()[0], "platform": sys.platform}
     for dist in ["numpy", "scipy", "opencv-python", "opencv-python-headless", "pillow",
-                 "pyyaml", "ezdxf", "spline-wire"]:
+                 "pyyaml", "ezdxf", "splinelink"]:
         try:
             out[dist] = md.version(dist)
         except md.PackageNotFoundError:
@@ -30,10 +30,10 @@ def versions() -> dict:
 def run(photo: str, chain: str, out_dir: str, truth: str | None = None,
         repeats: int = 1) -> dict:
     t0 = time.perf_counter()
-    from splinewire.chain import load_chain_spec
-    from splinewire.detect import detect_fiducials
-    from splinewire.pipeline import load_photo
-    from splinewire.process import process_photo
+    from splinelink.chain import load_chain_spec
+    from splinelink.detect import detect_fiducials
+    from splinelink.pipeline import load_photo
+    from splinelink.process import process_photo
     t_import = time.perf_counter() - t0
 
     spec = load_chain_spec(Path(chain))

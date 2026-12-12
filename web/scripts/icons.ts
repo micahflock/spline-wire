@@ -13,7 +13,7 @@
 //   fusion/app_store.py puts it in the bundle) and the iOS app icon (1024 px, opaque);
 // - brand/generated/manifest.json: the masters' hashes and every file made from them, which
 //   tests/test_brand.py checks, so a master changed without running this fails the tests.
-// It also renders the add-in's Paste from splinewire icon, which is not the logo: a clipboard with a
+// It also renders the add-in's Paste from splinelink icon, which is not the logo: a clipboard with a
 // curve on it, drawn below in code; the FreeCAD add-on carries a copy of its SVG.
 //
 // The masters are read and changed as XML, in the browser's own DOMParser and XMLSerializer (the page
@@ -36,9 +36,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PATHS = {
   logo: "brand/logo.svg",
   logoDark: "brand/logo-dark.svg",
-  addinLogo: "fusion/splinewire/resources/splinewire",
-  addinPaste: "fusion/splinewire/resources/paste-from-splinewire",
-  freecadPaste: "freecad/splinewire/splinewirefc/icons/paste-from-splinewire.svg",
+  addinLogo: "fusion/splinelink/resources/splinelink",
+  addinPaste: "fusion/splinelink/resources/paste-from-splinelink",
+  freecadPaste: "freecad/splinelink/splinelinkfc/icons/paste-from-splinelink.svg",
   web: "web/public",
   generated: "brand/generated",
 };
@@ -166,7 +166,7 @@ function ico(images: { px: number; png: Buffer }[]): Buffer {
   return Buffer.concat([head, ...images.map((im) => im.png)]);
 }
 
-// The Paste from splinewire button: a clipboard with a curve on it, its points marked as the chain's
+// The Paste from splinelink button: a clipboard with a curve on it, its points marked as the chain's
 // pins are (what Copy points put there), in the site's colours (desktop/style.css).
 const PASTE_THEMES = {
   light: { link: "#1e1e1e", mark: "#ffffff", ink: "#3b3b3b", paper: "#ffffff", curve: "#2456f0" },

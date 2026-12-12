@@ -1,4 +1,4 @@
-// splinewire/rectify.py: place the pins on the chain plane from the pitch
+// splinelink/rectify.py: place the pins on the chain plane from the pitch
 // alone. Each pin's viewing ray meets the plane {X : m . X = 1} at
 // X = ray / (m . ray); m (tilt and distance) is chosen so linked pins are one
 // pitch apart, by least squares (lm.ts, as SciPy's least_squares "lm").

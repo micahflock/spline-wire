@@ -3,10 +3,10 @@ import json
 import numpy as np
 import pytest
 
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.chainlink import check_character
-from splinewire.cli import main
-from splinewire.synthetic import s_curve_pins, write_synthetic_photo
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.chainlink import check_character
+from splinelink.cli import main
+from splinelink.synthetic import s_curve_pins, write_synthetic_photo
 from tests.conftest import REPO
 
 CHAIN = str(REPO / "data" / "chain.yaml")
@@ -21,7 +21,7 @@ def test_synth_then_measure_round_trip(tmp_path, capsys):
                  "--truth", str(truth)]) == 0
 
     doc = json.loads((tmp_path / "res" / "pipe.json").read_text())
-    assert doc["schema"] == "spline-wire/points@1"
+    assert doc["schema"] == "splinelink/points@1"
     assert doc["diagnostics"]["focal_estimated"] is False     # read from the JPEG's EXIF
     assert doc["truth_comparison"]["max_error_mm"] < 0.05
     assert len(doc["curve_points"]) == 12
@@ -34,7 +34,7 @@ def test_synth_then_measure_round_trip(tmp_path, capsys):
 def test_synth_realistic_environment_round_trip(tmp_path, monkeypatch):
     from dataclasses import replace
 
-    from splinewire import scene
+    from splinelink import scene
     small = {k: replace(v, image_size=(1600, 1200), px_per_mm=6.0) for k, v in scene.PRESETS.items()}
     monkeypatch.setattr(scene, "PRESETS", small)
     assert main(["synth", "--chain", CHAIN, "--out", str(tmp_path / "syn"), "--env", "shadow"]) == 0
@@ -93,7 +93,7 @@ def test_what_goes_wrong_is_said_in_a_line(tmp_path, capsys):
 def test_defaults_snap_for_measuring_oring_for_hardware(tmp_path, capsys):
     """measure and synth start with the snap-fit chain; synth's realistic
     scenes and the hardware commands with the O-ring dot chain they draw."""
-    from splinewire.cli import DEFAULT_CHAIN, ORING_CHAIN
+    from splinelink.cli import DEFAULT_CHAIN, ORING_CHAIN
     assert DEFAULT_CHAIN.name == "chain-snap.yaml" and ORING_CHAIN.name == "chain.yaml"
     assert main(["test-part", "--out", str(tmp_path / "part")]) == 0
     truth = json.loads((tmp_path / "part" / "s-curve-truth.json").read_text())
@@ -117,7 +117,7 @@ def test_chain_link_command_makes_the_link_and_card(tmp_path, capsys):
     card = tmp_path / "card.svg"
     assert main(["chain-link", "--pitch", "12.987", "--half-width", "4.39", "--qr", str(card)]) == 0
     out = capsys.readouterr().out
-    assert out.splitlines()[0] == "https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k"
+    assert out.splitlines()[0] == "https://splinelink.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k"
     assert card.read_text().startswith("<?xml") and "pitch 12.987 mm" in card.read_text()
     assert main(["chain-link", "--pitch", "13", "--shade", "dark", "--channel", "b", "--pins", "20",
                  "--page", "https://example.org/phone/"]) == 0
@@ -147,7 +147,7 @@ def test_a_chain_off_its_pitch_measured_with_its_card(tmp_path, capsys):
     by_pitch = measured("--pitch", "13.2")
     assert by_pitch["truth_comparison"]["max_error_mm"] < 0.05
     capsys.readouterr()
-    card = "https://splinewire.com/phone/#cal=1;base=snap;p=13.2;k=" + check_character("1;base=snap;p=13.2")
+    card = "https://splinelink.com/phone/#cal=1;base=snap;p=13.2;k=" + check_character("1;base=snap;p=13.2")
     by_card = measured("--chain-link", card)
     assert by_card["truth_comparison"] == by_pitch["truth_comparison"]
     assert "pitch 13.2 mm, half width 4.39 mm (calibrated, from the chain card)" in capsys.readouterr().out

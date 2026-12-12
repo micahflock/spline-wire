@@ -16,10 +16,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from splinewire.camera import look_at_plane
-from splinewire.chain import pins_from_turns
-from splinewire.pipeline import rigid_fit_errors
-from splinewire.rectify import rectify_chain
+from splinelink.camera import look_at_plane
+from splinelink.chain import pins_from_turns
+from splinelink.pipeline import rigid_fit_errors
+from splinelink.rectify import rectify_chain
 
 PITCH = 10.0
 SIZE = (2000, 1500)

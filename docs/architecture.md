@@ -76,12 +76,12 @@ The curve is a cubic spline through the contact points (chord-length parameter, 
 
 ## 6. Output and CAD — `output.py`
 
-`splinewire measure PHOTO` writes:
+`splinelink measure PHOTO` writes:
 
-- `PHOTO.json` — schema `spline-wire/points@1`:
+- `PHOTO.json` — schema `splinelink/points@1`:
   ```json
   {
-    "schema": "spline-wire/points@1",
+    "schema": "splinelink/points@1",
     "units": "mm",
     "curve_points": [[x, y], ...],
     "pin_points": [[x, y], ...],
@@ -98,22 +98,22 @@ The curve is a cubic spline through the contact points (chord-length parameter, 
 - `PHOTO-curve.svg` — 1:1 drawing in mm (fitted curve, pins, curve points) for SVG import.
 - `PHOTO-preview.jpg` — the photo with detections and chain order drawn on, for checking.
 
-- `PHOTO-curve.dxf` — the curve as a spline plus its points, in mm (`$INSUNITS`), for Insert > Insert DXF: R2000, our entities in ezdxf's document frozen as a template (`splinewire/dxf.py`, `web/scripts/dxf_template.py`; Fusion refused our own minimal file), the same every time for the same curve.
+- `PHOTO-curve.dxf` — the curve as a spline plus its points, in mm (`$INSUNITS`), for Insert > Insert DXF: R2000, our entities in ezdxf's document frozen as a template (`splinelink/dxf.py`, `web/scripts/dxf_template.py`; Fusion refused our own minimal file), the same every time for the same curve.
 - `PHOTO-fusion-cm.csv` — headerless `x,y,z` in cm for Fusion's built-in ImportSplineCSV script.
 
-Into Fusion, the main path is the `fusion/splinewire` add-in: Copy points on the desktop page, then Insert → Paste from splinewire in a sketch, or the splinewire palette paired with the phone. See `docs/fusion-import.md` for the options compared and the test protocol.
+Into Fusion, the main path is the `fusion/splinelink` add-in: Copy points on the desktop page, then Insert → Paste from splinelink in a sketch, or the splinelink palette paired with the phone. See `docs/fusion-import.md` for the options compared and the test protocol.
 
 ## Website — `web/`
 
-The app is a static website (https://splinewire.com/) and a small relay. The phone page takes the photo with the camera inside the page (or from the photo library), measures it in the browser with the TypeScript port of the pipeline (`web/src/pipeline/`, checked against Python with golden files), and offers pin editing and Swap side. The curve and its output files, never the photo, go to the paired desktop page through the relay, end-to-end encrypted with a secret from the pairing QR code. The phone can be paired with the desktop page and the Fusion add-in's palette at once. The desktop page has Copy points, Copy as SVG and OpenSCAD, the downloads, the Fusion add-in zip and the other programs' add-ons (FreeCAD, Blender, Onshape). Focal length comes from the still's EXIF, else the value remembered for that phone's lens, else a saved setting, else the estimate from the chain. Design, decisions and status: `docs/web-build.md`; code map: `web/README.md`.
+The app is a static website (https://splinelink.com/) and a small relay. The phone page takes the photo with the camera inside the page (or from the photo library), measures it in the browser with the TypeScript port of the pipeline (`web/src/pipeline/`, checked against Python with golden files), and offers pin editing and Swap side. The curve and its output files, never the photo, go to the paired desktop page through the relay, end-to-end encrypted with a secret from the pairing QR code. The phone can be paired with the desktop page and the Fusion add-in's palette at once. The desktop page has Copy points, Copy as SVG and OpenSCAD, the downloads, the Fusion add-in zip and the other programs' add-ons (FreeCAD, Blender, Onshape). Focal length comes from the still's EXIF, else the value remembered for that phone's lens, else a saved setting, else the estimate from the chain. Design, decisions and status: `docs/web-build.md`; code map: `web/README.md`.
 
 The earlier Windows app (`SplineWire.exe`, a local web server with a LAN phone upload page) was retired on 2026-11-18; it is in git history before that date.
 
 ## Testing without hardware
 
-- `splinewire synth` renders a photo of a posed chain through a simulated tilted phone camera (with EXIF), plus a truth file. `--env PRESET` renders a realistic photo instead (`scene.py`): a printed plaque with FDM defects for a 0.4 mm nozzle, on one of several tables, under lamp light with glare and shadows, through a phone camera with defocus, shake, residual lens distortion, noise, sharpening and JPEG. `experiments/cv_benchmark.py` runs the pipeline over all presets and random environments; `experiments/fiducial_study.py` compares fiducial designs the same way (`docs/cv-robustness.md`).
-- `splinewire test-part` writes a paper-printable SVG of a chain with exactly known pins, plus a truth file.
-- `splinewire test-plaque` writes a 3D-printable version (STLs plus printing notes and truth): a 1.6 mm white base trimmed to the chain's outline plus a 1.5 mm rim (the caliper bar hangs off it on a short bridge), one manual filament swap, then a 0.4 mm black chain layer with a window over each pin (a dot, or a ring, as `chain.yaml` says) and a 50 mm caliper bar. About 3 cm³ of plastic; the earlier full rectangular plate took 14–25 cm³. The table shows around the part, so detection is tested on dark, grey and white tables. White goes underneath because white PLA is translucent; black is opaque in two layers, which keeps the window walls shallow.
+- `splinelink synth` renders a photo of a posed chain through a simulated tilted phone camera (with EXIF), plus a truth file. `--env PRESET` renders a realistic photo instead (`scene.py`): a printed plaque with FDM defects for a 0.4 mm nozzle, on one of several tables, under lamp light with glare and shadows, through a phone camera with defocus, shake, residual lens distortion, noise, sharpening and JPEG. `experiments/cv_benchmark.py` runs the pipeline over all presets and random environments; `experiments/fiducial_study.py` compares fiducial designs the same way (`docs/cv-robustness.md`).
+- `splinelink test-part` writes a paper-printable SVG of a chain with exactly known pins, plus a truth file.
+- `splinelink test-plaque` writes a 3D-printable version (STLs plus printing notes and truth): a 1.6 mm white base trimmed to the chain's outline plus a 1.5 mm rim (the caliper bar hangs off it on a short bridge), one manual filament swap, then a 0.4 mm black chain layer with a window over each pin (a dot, or a ring, as `chain.yaml` says) and a 50 mm caliper bar. About 3 cm³ of plastic; the earlier full rectangular plate took 14–25 cm³. The table shows around the part, so detection is tested on dark, grey and white tables. White goes underneath because white PLA is translucent; black is opaque in two layers, which keeps the window walls shallow.
 - The print-in-place and O-ring chain generators were retired on 2026-11-18 (`docs/printed-chain.md` keeps their design).
 - Truth comparisons report the error after a rigid fit and after a scale fit. The scale fit removes the test part's own print or paper scale error, and the fitted scale shows how far off-size the part (or the pitch setting) is.
 

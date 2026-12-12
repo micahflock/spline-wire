@@ -1,4 +1,4 @@
-// live.ts against splinewire/live.py on every golden scene's blobs, scaled
+// live.ts against splinelink/live.py on every golden scene's blobs, scaled
 // to the overlay's 640 px work frame, with the focal length known and estimated.
 
 import { readFileSync } from "node:fs";

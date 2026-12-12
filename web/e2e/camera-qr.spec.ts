@@ -83,7 +83,7 @@ test("the live camera pairs with the computer whose code it sees, and stays open
   await expect(page.locator("#pair-text")).toContainText("Not paired");
   await page.locator("#take-camera").click();
   await expect(page.locator("#toast")).toContainText("Paired with the computer.", { timeout: 20_000 });
-  expect(await page.evaluate(() => localStorage.getItem("splinewire-phone:pairing"))).toBe(SECRET);
+  expect(await page.evaluate(() => localStorage.getItem("splinelink-phone:pairing"))).toBe(SECRET);
   await expect(page.locator("#cam")).toBeVisible();                 // still measuring: the camera stays open
   expect(page.url()).toBe(`${BASE}phone/`);                          // and the address is left alone
   const st = await page.evaluate(() => (window as unknown as { phone: { camera: CameraStats } }).phone.camera);
@@ -102,8 +102,15 @@ test("a small code, a seventh of the frame wide: pairs", async () => {
 });
 
 test("a small chain card, a seventh of the frame wide: sets up the chain", async () => {
-  const card = "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
+  const card = "https://splinelink.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
   const page = await phoneSeeing("small-card", card, 1 / 7);
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#toast")).toContainText("pitch 12.94 mm", { timeout: 20_000 });
+});
+
+test("a chain card printed before the rename (splinewire.com, D35): sets up the chain the same", async () => {
+  const card = "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
+  const page = await phoneSeeing("old-card", card, 1 / 4);
   await page.locator("#take-camera").click();
   await expect(page.locator("#toast")).toContainText("pitch 12.94 mm", { timeout: 20_000 });
 });

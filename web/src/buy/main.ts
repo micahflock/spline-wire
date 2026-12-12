@@ -7,4 +7,4 @@ const open = document.getElementById("run-open")!, closed = document.getElementB
 if (state.open) document.querySelector<HTMLAnchorElement>("#buy-button")!.href = state.href;
 open.hidden = !state.open;
 closed.hidden = state.open;
-document.getElementById("build")!.textContent = `splinewire ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;
+document.getElementById("build")!.textContent = `splinelink ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;

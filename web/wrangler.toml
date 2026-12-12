@@ -1,15 +1,20 @@
 # The site: dist/ (npm run assets && npm run build) served as a Worker with
-# static assets at https://splinewire.com (D32 in docs/web-build.md). No script:
+# static assets at https://splinelink.com (D35 in docs/web-build.md). No script:
 # Cloudflare serves the files itself. The relay is a separate Worker
 # (relay/wrangler.toml). Deployed by .github/workflows/deploy.yml; README.md,
 # "Deploying", has the account steps.
+# The name is from before the rename (D35): never shown to anyone, and a new
+# name would make a new Worker and leave this one holding its domain. wrangler
+# deploy replaces the Worker's custom domains with the routes below, so the
+# deploy after the rename detached splinewire.com; that zone now only redirects
+# to splinelink.com (a Redirect Rule in the dashboard, web/README.md, Deploying).
 name = "splinewire-site"
 compatibility_date = "2026-11-01"
-# The zone splinewire.com must be on the same Cloudflare account; Cloudflare
-# makes the DNS record and the certificate. www.splinewire.com is a Redirect
+# The zone splinelink.com must be on the same Cloudflare account; Cloudflare
+# makes the DNS record and the certificate. www.splinelink.com is a Redirect
 # Rule in the dashboard, not here. No workers.dev address.
 workers_dev = false
-routes = [{ pattern = "splinewire.com", custom_domain = true }]
+routes = [{ pattern = "splinelink.com", custom_domain = true }]
 
 [assets]
 directory = "./dist"

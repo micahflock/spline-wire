@@ -9,11 +9,11 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from splinewire.chain import GRAY_CHANNELS, chain_presets, load_chain_spec, spec_from_dict
-from splinewire.cli import main as cli
-from splinewire.pipeline import gray_from_image, load_photo
-from splinewire.session import PhotoSession
-from splinewire.synthetic import s_curve_pins, write_synthetic_photo
+from splinelink.chain import GRAY_CHANNELS, chain_presets, load_chain_spec, spec_from_dict
+from splinelink.cli import main as cli
+from splinelink.pipeline import gray_from_image, load_photo
+from splinelink.session import PhotoSession
+from splinelink.synthetic import s_curve_pins, write_synthetic_photo
 
 SNAP = load_chain_spec(chain_presets()["snap"])
 ORANGE, OFF_WHITE, DARK_TABLE = (240, 122, 35), (235, 230, 214), (60, 60, 60)

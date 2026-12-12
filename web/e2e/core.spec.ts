@@ -64,7 +64,7 @@ test.describe.configure({ mode: "serial" });
 
 test.describe("the engine", () => {
   test.beforeAll(async ({ browser }) => {
-    const out = fs.mkdtempSync(path.join(os.tmpdir(), "spline-wire-e2e-"));
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), "splinelink-e2e-"));
     execFileSync("uv", ["run", "python", "web/e2e/native.py", out], { cwd: ROOT, stdio: "inherit" });
     native = JSON.parse(fs.readFileSync(path.join(out, "native.json"), "utf8")) as Native;
     const context = await browser.newContext();
@@ -102,7 +102,7 @@ test.describe("the engine", () => {
     const again = await page.evaluate(() => window.core.preload());
     expect(again.ms).toBe(result.ms);            // idempotent: the same load
     expect(progress.map((p) => p.stage)).toEqual(["ready"]);
-    expect(result.versions).toMatchObject({ engine: "typescript", splinewire: expect.any(String) });
+    expect(result.versions).toMatchObject({ engine: "typescript", splinelink: expect.any(String) });
     expect(requests.filter((u) => /\.wasm|pyodide|wheels|core-manifest/.test(u))).toEqual([]);
     log(`load ${result.ms} ms, versions ${JSON.stringify(result.versions)}`);
   });

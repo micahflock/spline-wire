@@ -4,13 +4,15 @@
 
 A chain measured on its own gets a card whose QR code opens the phone page set up for that chain: its pitch and half width as measured with calipers, and its colours. The card holds a link; this page is its grammar. The decision behind it is D30 in [web-build.md](web-build.md) (work queue item 14, *The link*).
 
-The link is built and read by `splinewire/chainlink.py` and its TypeScript port `web/src/pipeline/chainlink.ts`. Both are checked against one file of test vectors, `web/src/pipeline/chainlink-vectors.json` (good links, refused links with their messages, built links), so the two give the same answer and the same words. `splinewire chain-link` makes a chain's link and card.
+The link is built and read by `splinelink/chainlink.py` and its TypeScript port `web/src/pipeline/chainlink.ts`. Both are checked against one file of test vectors, `web/src/pipeline/chainlink-vectors.json` (good links, refused links with their messages, built links), so the two give the same answer and the same words. `splinelink chain-link` makes a chain's link and card.
 
 ## The link
 
 ```
-https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
+https://splinelink.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
 ```
+
+**The address.** New cards carry `https://splinelink.com/phone/` (`PHONE_PAGE` in both languages; D35 in [web-build.md](web-build.md)). Cards printed before 2026-12-12 carry `https://splinewire.com/phone/`, and they keep working exactly like new ones: the link is read from its fragment whatever its host, by the Scan key too (`web/src/camera/qr.ts`), and opened with the Camera app the old address redirects (301) to the same path on splinelink.com, the browser keeping the `#cal=…` part across it (`web/e2e/redirect.spec.ts`). The vectors file has every address-bearing case for both addresses. A card is therefore never reprinted for a new address; a link with any other host is read the same way (a card carries only numbers).
 
 One fragment parameter, `cal`, beside any others in the fragment (`#pair=…&cal=…` and `#cal=…&pair=…` both work; each reader strips only its own key). Being in the fragment, it never reaches a server. Its value is `;`-separated fields, the version first and the check character last:
 
@@ -87,13 +89,13 @@ The same algorithm over the alphabet `abcdef` gives `e` for `abcdef`, the exampl
 ## Making a card
 
 ```bash
-uv run splinewire chain-link --pitch 12.987 --half-width 4.39 --qr out/card.svg
-# https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
+uv run splinelink chain-link --pitch 12.987 --half-width 4.39 --qr out/card.svg
+# https://splinelink.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
 ```
 
 `--shade dark`, `--channel b`, `--pins 20` and `--base` add the other fields; `--page` sets the phone page (the default is the live site's; until 2026-11-30 it carried `?debug`, and those cards still work). The card is 85.6 × 54 mm (a bank card): the QR code (error correction M, with its 4-module quiet zone), the numbers in words and the link in small type for a person to type. Print it at 100% scale.
 
-To measure with the numbers on a computer: `splinewire measure PHOTO --chain-link URL`, or `--pitch` and `--half-width` over the chain file's. `splinewire synth --pitch P` renders a chain off its nominal pitch, to test both.
+To measure with the numbers on a computer: `splinelink measure PHOTO --chain-link URL`, or `--pitch` and `--half-width` over the chain file's. `splinelink synth --pitch P` renders a chain off its nominal pitch, to test both.
 
 ## On the pages
 

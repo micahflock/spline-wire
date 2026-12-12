@@ -23,11 +23,11 @@ sys.path.insert(0, str(HERE.parent.parent / "e2e"))
 
 from decode_scene import exif, jpeg, tinted  # noqa: E402
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
-from splinewire.chain import default_chain_path, load_chain_spec  # noqa: E402
-from splinewire.detect import detect_fiducials  # noqa: E402
-from splinewire.pipeline import load_photo_bytes, measure  # noqa: E402
-from splinewire.synthetic import render_snap_photo, s_curve_pins  # noqa: E402
+from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
+from splinelink.chain import default_chain_path, load_chain_spec  # noqa: E402
+from splinelink.detect import detect_fiducials  # noqa: E402
+from splinelink.pipeline import load_photo_bytes, measure  # noqa: E402
+from splinelink.synthetic import render_snap_photo, s_curve_pins  # noqa: E402
 
 
 def main() -> None:

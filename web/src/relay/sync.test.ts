@@ -20,7 +20,7 @@ let keys: Keys;
 
 function doc(points: Point[], side: "inside" | "outside"): MeasurementDocument {
   return {
-    schema: "spline-wire/measurement@1", name: "IMG_0001.jpg", ok: true, error: null, view: null,
+    schema: "splinelink/measurement@1", name: "IMG_0001.jpg", ok: true, error: null, view: null,
     info: { format: "JPEG", width: 1, height: 1, make: null, model: null, focal_mm: null, focal_35mm: null },
     curve: { points, pins: points, spline: points },
     result: { object_side: side } as MeasurementDocument["result"],

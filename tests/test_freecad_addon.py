@@ -1,5 +1,5 @@
-"""The FreeCAD add-on (freecad/splinewire): its copies of the Fusion add-in's files, and, where FreeCAD
-is installed, Paste from splinewire run in FreeCAD itself.
+"""The FreeCAD add-on (freecad/splinelink): its copies of the Fusion add-in's files, and, where FreeCAD
+is installed, Paste from splinelink run in FreeCAD itself.
 
 The FreeCAD runs need freecadcmd: on PATH, or named by the FREECADCMD environment variable (FreeCAD
 from conda-forge works: `micromamba create -p fc -c conda-forge freecad`, then FREECADCMD=fc/bin/freecadcmd).
@@ -17,24 +17,24 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent.parent
-ADDON = ROOT / "freecad" / "splinewire"
-FUSION = ROOT / "fusion" / "splinewire"
+ADDON = ROOT / "freecad" / "splinelink"
+FUSION = ROOT / "fusion" / "splinelink"
 
 
 def test_curvedata_is_the_fusion_addins():
-    assert (ADDON / "splinewirefc" / "curvedata.py").read_bytes() == (FUSION / "curvedata.py").read_bytes(), \
-        "copy fusion/splinewire/curvedata.py to freecad/splinewire/splinewirefc/"
+    assert (ADDON / "splinelinkfc" / "curvedata.py").read_bytes() == (FUSION / "curvedata.py").read_bytes(), \
+        "copy fusion/splinelink/curvedata.py to freecad/splinelink/splinelinkfc/"
 
 
 def test_icon_is_the_fusion_addins():
-    ours = ADDON / "splinewirefc" / "icons" / "paste-from-splinewire.svg"
-    assert ours.read_bytes() == (FUSION / "resources" / "paste-from-splinewire" / "icon.svg").read_bytes()
+    ours = ADDON / "splinelinkfc" / "icons" / "paste-from-splinelink.svg"
+    assert ours.read_bytes() == (FUSION / "resources" / "paste-from-splinelink" / "icon.svg").read_bytes()
 
 
 def test_package_version_matches():
     ns = {"p": "https://wiki.freecad.org/Package_Metadata"}
     version = ET.parse(ADDON / "package.xml").getroot().find("p:version", ns).text
-    init = (ADDON / "splinewirefc" / "__init__.py").read_text()
+    init = (ADDON / "splinelinkfc" / "__init__.py").read_text()
     assert f'__version__ = "{version}"' in init
 
 
@@ -52,7 +52,7 @@ def _run_in_freecad(tmp_path, body):
         import json, sys
         sys.path.insert(0, {str(ADDON)!r})
         import FreeCAD as App, Part
-        from splinewirefc import sketch as S
+        from splinelinkfc import sketch as S
         result = {{}}
     """) + textwrap.dedent(body) + f"\nopen({str(out)!r}, 'w').write(json.dumps(result))\n")
     run = subprocess.run([cmd, str(script)], capture_output=True, text=True, timeout=300)
@@ -96,7 +96,7 @@ def test_paste_in_freecad(tmp_path):
     assert r["off_curve"] < 1e-9
     assert r["marked"], "every measured point is a point in the sketch"
     assert r["solve"] == 0
-    assert r["undo"] == ["Paste from splinewire"]
+    assert r["undo"] == ["Paste from splinelink"]
     assert r["after_undo"] == []
     assert r["error"].startswith("The clipboard has no points")
     assert r["undo_after_error"] == 0

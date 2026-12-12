@@ -8,10 +8,10 @@ pytest.importorskip("trimesh")
 
 from shapely.geometry import Point  # noqa: E402
 
-from splinewire.chain import chain_presets, load_chain_spec  # noqa: E402
-from splinewire.cli import main  # noqa: E402
-from splinewire.gauges import FOOT_INSET_MM, HEIGHT_MM, chain_side, gauge_mesh, gauge_polygon  # noqa: E402
-from splinewire.targets import GAUGES, chain_on_gauge  # noqa: E402
+from splinelink.chain import chain_presets, load_chain_spec  # noqa: E402
+from splinelink.cli import main  # noqa: E402
+from splinelink.gauges import FOOT_INSET_MM, HEIGHT_MM, chain_side, gauge_mesh, gauge_polygon  # noqa: E402
+from splinelink.targets import GAUGES, chain_on_gauge  # noqa: E402
 
 
 @pytest.mark.parametrize("name", list(GAUGES))

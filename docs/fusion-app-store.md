@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md) · [fusion-import.md](fusion-import.md) · [fusion-palette.md](fusion-palette.md)
 
-Researched 2026-12-06, from Autodesk's public pages (sources at the end). Today the add-in is installed by hand: the desktop page offers `splinewire-fusion-addin.zip` and the steps to drag its folder into Fusion's AddIns folder (`npm run assets`, [fusion-import.md](fusion-import.md)). The plan is to also list it on the Autodesk App Store (apps.autodesk.com, now called the Design and Make Marketplace), whose own Windows and Mac installers put it in place. That route needs a `.bundle`, which `fusion/app_store.py` builds. The desktop page's zip is unchanged.
+Researched 2026-12-06, from Autodesk's public pages (sources at the end). Today the add-in is installed by hand: the desktop page offers `splinelink-fusion-addin.zip` and the steps to drag its folder into Fusion's AddIns folder (`npm run assets`, [fusion-import.md](fusion-import.md)). The plan is to also list it on the Autodesk App Store (apps.autodesk.com, now called the Design and Make Marketplace), whose own Windows and Mac installers put it in place. That route needs a `.bundle`, which `fusion/app_store.py` builds. The desktop page's zip is unchanged.
 
 ## What the store needs
 
@@ -30,23 +30,23 @@ Researched 2026-12-06, from Autodesk's public pages (sources at the end). Today 
 ## What the script makes
 
 ```bash
-uv run python fusion/app_store.py      # -> out/app-store/splinewire.bundle/ and splinewire.bundle.zip
+uv run python fusion/app_store.py      # -> out/app-store/splinelink.bundle/ and splinelink.bundle.zip
 ```
 
 ```
-splinewire.bundle/
+splinelink.bundle/
   PackageContents.xml
   Contents/
-    LICENSE.txt                the add-in's own LICENSE (MIT; fusion/splinewire/LICENSE)
+    LICENSE.txt                the add-in's own LICENSE (MIT; fusion/splinelink/LICENSE)
     Resources/app-store-icon-120.png   the store's icon (brand/generated/)
-    splinewire/                fusion/splinewire as it is: the same folder the desktop page's zip holds
-      splinewire.manifest, splinewire.py, palette.py, toolbar.py, sketch.py, curvedata.py
-      resources/splinewire/, resources/paste-from-splinewire/   (the icons)
+    splinelink/                fusion/splinelink as it is: the same folder the desktop page's zip holds
+      splinelink.manifest, splinelink.py, palette.py, toolbar.py, sketch.py, curvedata.py
+      resources/splinelink/, resources/paste-from-splinelink/   (the icons)
 ```
 
-- Nothing is copied into the repo: the bundle is made from `fusion/splinewire` each time, into `out/` (ignored by git).
-- The version is the manifest's (`fusion/splinewire/splinewire.manifest`), checked against `palette.py`'s `VERSION`, as the tests check them.
-- The description is the manifest's (what Fusion's Add-Ins dialog shows), the icon the store's 120 × 120 px one (`brand/generated/app-store-icon-120.png`: the master logo on white, framed in gray, made by `npm run icons`, `brand/README.md`), the documentation link https://splinewire.com/, the support email support@splinewire.com.
+- Nothing is copied into the repo: the bundle is made from `fusion/splinelink` each time, into `out/` (ignored by git).
+- The version is the manifest's (`fusion/splinelink/splinelink.manifest`), checked against `palette.py`'s `VERSION`, as the tests check them.
+- The description is the manifest's (what Fusion's Add-Ins dialog shows), the icon the store's 120 × 120 px one (`brand/generated/app-store-icon-120.png`: the master logo on white, framed in gray, made by `npm run icons`, `brand/README.md`), the documentation link https://splinelink.com/, the support email support@splinelink.com.
 - The zip has fixed timestamps and order: the same add-in gives the same bytes.
 - `tests/test_fusion_app_store.py` builds it and checks that the add-in's files are copied unchanged, that `PackageContents.xml` has every field above, that `ModuleName` and `Icon` name files in the bundle, that the codes are well-formed and the UpgradeCode is the committed one, and that the zip is the bundle and reproducible.
 
@@ -55,31 +55,30 @@ splinewire.bundle/
 | | |
 |---|---|
 | UpgradeCode, every version | `{8578D15B-607C-443B-BFF4-EB397AEED377}`, generated once on 2026-12-06, in `fusion/app_store.py`. **Never change it**: a new one makes a different product, installed beside the old. |
-| ProductCode | Derived from the UpgradeCode and the version (`uuid5`), so each version has its own, fixed, without storing it. Never change how it is derived. |
-| 0.5.1 | ProductCode `{3A648C90-4E78-525D-A7DA-C9078BF1B3D7}` |
-| 0.5.2 | ProductCode `{E1A9699D-93B6-58F4-9BCC-C0C34271513E}` |
-| 0.5.3 | ProductCode `{F74F33B8-64E8-57F0-93AF-1676E3979445}` |
-| 0.5.4 | ProductCode `{3CD2A5CC-4238-5547-B01B-2CB9DFF54075}` |
+| ProductCode | Derived from the UpgradeCode and the version (`uuid5` of `splinelink <version>`), so each version has its own, fixed, without storing it. Never change how it is derived once a version is published. |
+| 0.6.0 | ProductCode `{1C1623C1-FCAF-510C-A79E-F3DC7585A32B}` |
+
+**The seed changed once, with the rename (2026-12-12, D35 in web-build.md).** Until then the seed was `SplineWire <version>` (0.5.1 to 0.5.4 had codes from it, listed in this file's history). No bundle had been published, so no shipped ProductCode changed, and the new seed keeps the old name out of the code. The UpgradeCode did not change: it is the product's identity in the store, and stays `{8578D15B-…}` whatever the add-in is called.
 
 ## Open questions (not answered by Autodesk's pages)
 
-- **Our own toolbar panels.** The guidelines say not to make new toolbar panels. The add-in makes a **splinewire** panel on the Solid and Sketch tabs (the owner's choice, 2026-12-02, web-build.md Log). A reviewer may refuse it. If so, the change is in `toolbar.py` alone: the logo on an existing panel (Solid → Create and Sketch → Create, as the fallback already does, or Utilities → Add-Ins), Paste from splinewire staying in Insert. The owner decides; nothing is changed yet.
-- **Where the add-in sits in `Contents/`.** Autodesk's examples put the `.py` and `.manifest` straight into `Contents/` (`ModuleName="./Contents/X.manifest"`); ours keeps them in `Contents/splinewire/`, so the add-in's folder has the same name as in the tested AddIns install (its modules import each other relatively, as a package named after the folder). If Fusion or the reviewer wants them flat, it is `MODULE`, `ICON` and the copy's destination in `fusion/app_store.py`. Only a real install tells.
+- **Our own toolbar panels.** The guidelines say not to make new toolbar panels. The add-in makes a **splinelink** panel on the Solid and Sketch tabs (the owner's choice, 2026-12-02, web-build.md Log). A reviewer may refuse it. If so, the change is in `toolbar.py` alone: the logo on an existing panel (Solid → Create and Sketch → Create, as the fallback already does, or Utilities → Add-Ins), Paste from splinelink staying in Insert. The owner decides; nothing is changed yet.
+- **Where the add-in sits in `Contents/`.** Autodesk's examples put the `.py` and `.manifest` straight into `Contents/` (`ModuleName="./Contents/X.manifest"`); ours keeps them in `Contents/splinelink/`, so the add-in's folder has the same name as in the tested AddIns install (its modules import each other relatively, as a package named after the folder). If Fusion or the reviewer wants them flat, it is `MODULE`, `ICON` and the copy's destination in `fusion/app_store.py`. Only a real install tells.
 - **Load time.** `run()` makes the commands, the palette's events and the toolbar buttons (no palette until the logo is pressed) and imports nothing heavy; not measured. In Fusion: set `APPLOG_FOR_PERFORMANCE=yes`, start Fusion, and search the newest `AppLogFile*.log` (`%localappdata%\Autodesk\Autodesk Fusion 360\<ID>\logs\`) for "ran script".
 - **Admin rights.** The guidelines say Fusion apps install per user "and require elevated (admin) user privileges", which sits oddly with a per-user folder. The installer is Autodesk's either way; note whether it asks when trying it.
-- **Field values.** `AutodeskProduct`/`Platform` "Fusion360" and `OS` "Win64|MacOS" are what Autodesk's own Fusion bundles use (written in a few spellings: `win64|macOS`, `win64|mac`), although the product is now called Fusion. `AppNameSpace` (`com.splinewire.fusion`) is a free-form label in every example seen. Autodesk's reviewer may correct any of these; the script has them as constants.
+- **Field values.** `AutodeskProduct`/`Platform` "Fusion360" and `OS` "Win64|MacOS" are what Autodesk's own Fusion bundles use (written in a few spellings: `win64|macOS`, `win64|mac`), although the product is now called Fusion. `AppNameSpace` (`com.splinelink.fusion`) is a free-form label in every example seen. Autodesk's reviewer may correct any of these; the script has them as constants.
 - **Two copies.** Someone who installed the zip into AddIns and then the store's version has the add-in twice, and both would start: the second finds the first's commands already made and adds its handlers to them, so (from the code; not tried) one press of the logo would show and hide the palette at once, and a paste could go in twice. The store listing's install text should say to delete the AddIns copy first (Utilities → Add-Ins, or delete the folder), and so should the desktop page's steps once the store version is out.
 - **A Mac `Info.plist`.** Autodesk's Parameter I/O bundle has one in `Contents/`; the others do not, and the guidelines do not mention it. Left out.
-- **Privacy.** The palette loads https://splinewire.com and talks to the relay; the listing's privacy policy field gets https://splinewire.com/privacy/ (live since 2026-12-06; its *The add-ins* section covers the palette): what that sends, the curve, end-to-end encrypted (D5 and fusion-palette.md's Security).
+- **Privacy.** The palette loads https://splinelink.com and talks to the relay; the listing's privacy policy field gets https://splinelink.com/privacy/ (live since 2026-12-06; its *The add-ins* section covers the palette): what that sends, the curve, end-to-end encrypted (D5 and fusion-palette.md's Security).
 
 ## What only the owner can do
 
 1. Make the publisher account at apps.autodesk.com (Publish → Become a Marketplace partner) and accept the Publisher Agreement; fill in the support contact.
 2. Decide the toolbar question above (keep the panels and ask the reviewer, or move the logo).
-3. Check the store icon (`brand/generated/app-store-icon-120.png`, 120 × 120 px, framed; upload it as the App Icon) and make the screenshots (the logo on the toolbar, the palette paired with the phone, a curve in a sketch, Paste from Spline Wire), with captions.
-4. Write the listing's texts: short description, description, usage instructions, support information, known issues (the Mac palette not yet tried, open-items.md item 6). The privacy policy is https://splinewire.com/privacy/.
+3. Check the store icon (`brand/generated/app-store-icon-120.png`, 120 × 120 px, framed; upload it as the App Icon) and make the screenshots (the logo on the toolbar, the palette paired with the phone, a curve in a sketch, Paste from splinelink), with captions.
+4. Write the listing's texts: short description, description, usage instructions, support information, known issues (the Mac palette not yet tried, open-items.md item 6). The privacy policy is https://splinelink.com/privacy/.
 5. Build the zip (`uv run python fusion/app_store.py`) from the commit being released, and submit it twice: Win64, then "Add new OS/language version" for Mac OS with the same zip.
-6. When Autodesk sends the installers: install on Windows and on a Mac, with any AddIns copy removed first. Check that the logo and Paste from splinewire appear after a restart, the palette pairs and a curve goes into a sketch with one Ctrl+Z (Cmd+Z) to undo, Paste from splinewire works, the add-in is listed in Utilities → Add-Ins, and uninstalling removes it. Note the folder the installer used.
+6. When Autodesk sends the installers: install on Windows and on a Mac, with any AddIns copy removed first. Check that the logo and Paste from splinelink appear after a restart, the palette pairs and a curve goes into a sketch with one Ctrl+Z (Cmd+Z) to undo, Paste from splinelink works, the add-in is listed in Utilities → Add-Ins, and uninstalling removes it. Note the folder the installer used.
 7. For each later release: bump the version in the manifest and `palette.py` together (the store refuses a submission without a higher version), rebuild, resubmit.
 
 ## Checklist
@@ -90,7 +89,7 @@ splinewire.bundle/
 - [x] Store icon 120 × 120, framed (`brand/generated/app-store-icon-120.png`, from the stand-in logo, 2026-12-06)
 - [ ] Screenshots with captions; optional video
 - [ ] Short description, description, usage instructions, support information, known issues
-- [x] Privacy policy page on splinewire.com (`/privacy/`, 2026-12-06)
+- [x] Privacy policy page on splinelink.com (`/privacy/`, 2026-12-06)
 - [ ] `uv run python fusion/app_store.py` from the release commit; `uv run pytest tests/test_fusion_app_store.py` passes
 - [ ] Submitted for Win64; cloned for Mac OS
 - [ ] Autodesk's Windows installer tried (owner)

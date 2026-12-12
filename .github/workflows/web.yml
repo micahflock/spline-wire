@@ -14,7 +14,7 @@ on:
     branches: ["**"]
     paths:
       - "web/**"
-      - "splinewire/**"
+      - "splinelink/**"
       - "data/**"
       # Packaged by npm run assets for the desktop page's downloads.
       - "fusion/**"
@@ -28,7 +28,7 @@ on:
   pull_request:
     paths:
       - "web/**"
-      - "splinewire/**"
+      - "splinelink/**"
       - "data/**"
       # Packaged by npm run assets for the desktop page's downloads.
       - "fusion/**"
@@ -90,7 +90,7 @@ jobs:
       - name: Relay tests (the Worker under wrangler dev)
         run: npm run test:worker --prefix relay
 
-      # Also checks that web/package.json's version is splinewire's.
+      # Also checks that web/package.json's version is splinelink's.
       - name: Site assets
         run: npm run assets
 

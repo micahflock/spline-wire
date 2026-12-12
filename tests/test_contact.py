@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from splinewire.chain import ChainSpec
-from splinewire.contact import contact_points, object_sign, spline_samples
-from splinewire.synthetic import circle_wrap_pins, s_curve_pins
+from splinelink.chain import ChainSpec
+from splinelink.contact import contact_points, object_sign, spline_samples
+from splinelink.synthetic import circle_wrap_pins, s_curve_pins
 
 
 def _spec(**kw):

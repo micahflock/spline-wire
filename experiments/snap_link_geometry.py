@@ -10,7 +10,7 @@ by turning a second link about the pin until the two solids overlap.
     uv run --with cadquery-ocp python experiments/snap_link_geometry.py [file.step]
     uv run --with cadquery-ocp python experiments/snap_link_geometry.py [file.step] --mesh models/snap-link.stl.gz
 
---mesh writes the link as a gzipped STL for splinewire.fixed_chain (the
+--mesh writes the link as a gzipped STL for splinelink.fixed_chain (the
 fixed-chain test plaque), placed with its pin axis on the origin, its sleeve
 axis on the -x axis and its foot on z = 0, so nothing else needs OpenCascade.
 

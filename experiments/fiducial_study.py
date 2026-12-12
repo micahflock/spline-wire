@@ -1,12 +1,12 @@
 """Which fiducial design holds up best when printed with a 0.4 mm nozzle?
 
-Every design (splinewire/fiducials.py) is rendered through the same print
+Every design (splinelink/fiducials.py) is rendered through the same print
 model (corner rounding, gap closing, over-extrusion, seams, wobble, relief,
-extrusion-line sheen) and the same environments (splinewire/scene.py), then
+extrusion-line sheen) and the same environments (splinelink/scene.py), then
 measured with a detector suited to it:
 
-  ring, ring-6   the production detector (splinewire/detect.py)
-  dot            the production dot detector (splinewire/detect.py)
+  ring, ring-6   the production detector (splinelink/detect.py)
+  dot            the production dot detector (splinelink/detect.py)
   bullseye       the production candidate stage, then all four edges fitted
   ring-x         ring for detection, then the checker corner's saddle point
                  (cv2.cornerSubPix) for the centre, which is exact under
@@ -42,13 +42,13 @@ import numpy as np
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from splinewire import detect as D  # noqa: E402
-from splinewire.chain import load_chain_spec  # noqa: E402
-from splinewire.fiducials import ARUCO, ARUCO_SMALL, BULLSEYE, DOT, RING, RING6, RING_X, Design  # noqa: E402
-from splinewire.order import ChainOrder, order_chain  # noqa: E402
-from splinewire.pipeline import _misfits, compare_to_truth  # noqa: E402
-from splinewire.rectify import rectify_chain  # noqa: E402
-from splinewire.scene import BASE, PRESETS, random_environment, render_scene  # noqa: E402
+from splinelink import detect as D  # noqa: E402
+from splinelink.chain import load_chain_spec  # noqa: E402
+from splinelink.fiducials import ARUCO, ARUCO_SMALL, BULLSEYE, DOT, RING, RING6, RING_X, Design  # noqa: E402
+from splinelink.order import ChainOrder, order_chain  # noqa: E402
+from splinelink.pipeline import _misfits, compare_to_truth  # noqa: E402
+from splinelink.rectify import rectify_chain  # noqa: E402
+from splinelink.scene import BASE, PRESETS, random_environment, render_scene  # noqa: E402
 
 SPEC = load_chain_spec(REPO / "data" / "chain.yaml")
 OUT = REPO / "out" / "fiducial-study"
@@ -293,7 +293,7 @@ def _diagonal_intersection(c):
 # ---------------------------------------------------------------------------
 
 def measure_design(design: str, img, focal_px, image_size):
-    """Detect, order and deskew, like splinewire.pipeline.measure does for the ring."""
+    """Detect, order and deskew, like splinelink.pipeline.measure does for the ring."""
     centres, sizes, ids, pols = detect(design, img)
     out = {"centres": centres}
     if len(centres) < 3:
@@ -454,7 +454,7 @@ def summarize(records, title):
 def printability_figure(path: Path, tile_px: int = 180) -> None:
     """Each design as drawn, as a typical 0.4 mm-nozzle print, and as a bad
     print, straight down (black = black filament)."""
-    from splinewire.scene import BAD_PRINT, PERFECT_PRINT, PrintQuality, printed_fiducial
+    from splinelink.scene import BAD_PRINT, PERFECT_PRINT, PrintQuality, printed_fiducial
 
     rows = [("design", PERFECT_PRINT), ("typical print", replace(PrintQuality(), relief_mm=0.0)),
             ("bad print", replace(BAD_PRINT, relief_mm=0.0))]

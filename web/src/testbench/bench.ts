@@ -3,7 +3,7 @@
 // it, and the report sent back. Kept apart from the browser, so it is tested
 // in Node (bench.test.ts); the page wires it to the camera, storage and DOM.
 //
-// The report is what `splinewire score --report` reads (scoring.REPORT_SCHEMA):
+// The report is what `splinelink score --report` reads (scoring.REPORT_SCHEMA):
 // each test's photo file, chain, pin count and target, so the saved photos
 // can be scored again by Python, the reference, with any code version.
 
@@ -16,7 +16,7 @@ import { focalPxFrom35mm } from "../pipeline/session";
 import { gaugeByName, isPlaque, PLAQUES } from "../pipeline/targets";
 import type { ChainSpec, Side } from "../pipeline/types";
 
-export const REPORT_SCHEMA = "spline-wire/test-report@1";
+export const REPORT_SCHEMA = "splinelink/test-report@1";
 
 /** The proposed pass marks (docs/real-world-tests.md): a plaque's worst pin,
  * a gauge's worst contact point without the ends and its radius. */
@@ -247,7 +247,7 @@ export function report(tests: readonly TestRecord[], version: string, userAgent:
 
 /** The report as text to paste into a message: a line per test, then the JSON. */
 export function reportText(r: Report): string {
-  const lines = [`splinewire test page ${r.version}, ${r.tests.length} test(s), ${r.created}`, r.user_agent, ""];
+  const lines = [`splinelink test page ${r.version}, ${r.tests.length} test(s), ${r.created}`, r.user_agent, ""];
   for (const t of r.tests) {
     const res = t.results;
     if (!res) {

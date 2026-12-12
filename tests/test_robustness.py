@@ -1,6 +1,6 @@
 """End to end on realistic photos that broke the original detector.
 
-Each scene comes from splinewire/scene.py at a reduced size (3 MP) to keep
+Each scene comes from splinelink/scene.py at a reduced size (3 MP) to keep
 the suite fast; experiments/cv_benchmark.py runs the full-size sweep.
 """
 from dataclasses import replace
@@ -8,9 +8,9 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from splinewire.pipeline import compare_to_truth, measure
-from splinewire.scene import BAD_PRINT, PRESETS, render_scene
-from splinewire.synthetic import circle_wrap_pins, s_curve_pins
+from splinelink.pipeline import compare_to_truth, measure
+from splinelink.scene import BAD_PRINT, PRESETS, render_scene
+from splinelink.synthetic import circle_wrap_pins, s_curve_pins
 
 SIZE = dict(image_size=(2000, 1500))
 
@@ -88,7 +88,7 @@ def test_woven_fabric_close_up_is_measured_in_seconds(dot_spec):
     now, and ordering starts from the most end-like detections."""
     import time
 
-    from splinewire.detect import _MAX_CANDIDATES, detect_dots
+    from splinelink.detect import _MAX_CANDIDATES, detect_dots
     env = replace(PRESETS["fabric"], **SIZE, px_per_mm=18.0)
     pins = circle_wrap_pins(dot_spec, 30.0)
     scene = render_scene(pins, dot_spec, env, seed=1)

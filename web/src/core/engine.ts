@@ -139,7 +139,7 @@ type Handlers = { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
 const handlers: Handlers = {
   async load() {
     self.postMessage({ event: "progress", progress: { stage: "ready", fraction: 1 } } satisfies Response);
-    return { versions: { splinewire: import.meta.env.APP_VERSION ?? "dev", engine: "typescript" }, ms: 0 };
+    return { versions: { splinelink: import.meta.env.APP_VERSION ?? "dev", engine: "typescript" }, ms: 0 };
   },
 
   async open({ photo, name, data, previews: wanted, channel: asked }) {

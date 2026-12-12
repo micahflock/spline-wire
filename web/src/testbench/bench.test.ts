@@ -1,6 +1,6 @@
 // The test page's logic: a photo measured and scored as Python scores it,
 // the focal length chosen as the phone page chooses it, the verdicts, the
-// names and the report `splinewire score --report` reads.
+// names and the report `splinelink score --report` reads.
 
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -102,7 +102,7 @@ describe("the rest", () => {
     expect(verdict({ source: "estimated", focal_35mm: null, error: "found 4 pins" }, 4, 13).ok).toBe(false);
   });
 
-  it("writes the report splinewire score reads", () => {
+  it("writes the report splinelink score reads", () => {
     const t: TestRecord = {
       id: "iphone-001", photo: "iphone-001-plaque-s.jpg", created: "2026-11-18T12:00:00Z", phone: "iPhone", chain: "snap",
       shade: "dark", pins: 13, pitch_mm: 13, target: "plaque-s", route: "camera",

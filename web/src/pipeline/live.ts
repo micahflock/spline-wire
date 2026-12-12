@@ -1,4 +1,4 @@
-// splinewire/live.py: order and rectify the blobs a video frame detector
+// splinelink/live.py: order and rectify the blobs a video frame detector
 // found, for the live camera overlay. Nothing here is a measurement: the
 // numbers coach the person, and the still goes through the full pipeline.
 // Returns what the worker's "analyse" command returns (core/protocol.ts

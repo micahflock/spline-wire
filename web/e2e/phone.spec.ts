@@ -111,7 +111,7 @@ test.describe.configure({ mode: "serial" });
 test.use({ actionTimeout: 30_000 });
 
 test.beforeAll(async ({ browser }) => {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), "spline-wire-phone-"));
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "splinelink-phone-"));
   execFileSync("uv", ["run", "python", "web/e2e/native.py", out], { cwd: ROOT, stdio: "inherit" });
   ({ pipe, heic } = (JSON.parse(fs.readFileSync(path.join(out, "native.json"), "utf8")) as { photos: { pipe: NativePhoto; heic: NativePhoto } }).photos);
   // The left part of the pipe photo: three dots, two of them in a row; saved
@@ -125,17 +125,17 @@ test.beforeAll(async ({ browser }) => {
   // Two small photos as a phone's camera app writes them (D17): one from the
   // back camera, to teach the focal length, and a selfie, which must not.
   // The snap-fit chain printed the other way round: dark rims on light links.
-  execFileSync("uv", ["run", "splinewire", "synth", "--shape", "pipe", "--dark-fiducials", "--size", "2000x1500",
+  execFileSync("uv", ["run", "splinelink", "synth", "--shape", "pipe", "--dark-fiducials", "--size", "2000x1500",
     "--out", path.join(out, "dark")], { cwd: ROOT, stdio: "inherit" });
   darkRims = path.join(out, "dark", "pipe.jpg");
   // Coloured rims that read poorly in gray (work queue item 13, experiments/colour_channel/).
-  execFileSync("uv", ["run", "splinewire", "synth", "--shape", "pipe", "--size", "2000x1500", "--rim-rgb", "240,122,35",
+  execFileSync("uv", ["run", "splinelink", "synth", "--shape", "pipe", "--size", "2000x1500", "--rim-rgb", "240,122,35",
     "--link-rgb", "235,230,214", "--table-rgb", "60,60,60", "--out", path.join(out, "orange")], { cwd: ROOT, stdio: "inherit" });
   orangeRims = path.join(out, "orange", "pipe.jpg");
-  execFileSync("uv", ["run", "splinewire", "synth", "--shape", "pipe", "--size", "2000x1500", "--pitch", "13.2",
+  execFileSync("uv", ["run", "splinelink", "synth", "--shape", "pipe", "--size", "2000x1500", "--pitch", "13.2",
     "--out", path.join(out, "offpitch")], { cwd: ROOT, stdio: "inherit" });
   fs.renameSync(path.join(out, "offpitch", "pipe.jpg"), path.join(out, "offpitch", "pipe-13.2.jpg"));
-  const card = execFileSync("uv", ["run", "splinewire", "chain-link", "--pitch", "13.2", "--page", "x"], { cwd: ROOT }).toString().trim();
+  const card = execFileSync("uv", ["run", "splinelink", "chain-link", "--pitch", "13.2", "--page", "x"], { cwd: ROOT }).toString().trim();
   offPitch = {
     photo: path.join(out, "offpitch", "pipe-13.2.jpg"),
     truth: (JSON.parse(fs.readFileSync(path.join(out, "offpitch", "pipe-truth.json"), "utf8")) as { pin_points: Point[] }).pin_points,
@@ -663,7 +663,7 @@ test.describe("paired with a computer", () => {
     return p;
   };
   const received = (p: Page = desktop) => p.evaluate(() =>
-    JSON.parse(localStorage.getItem("splinewire-desktop:inbox") ?? "[]") as Curve[]);
+    JSON.parse(localStorage.getItem("splinelink-desktop:inbox") ?? "[]") as Curve[]);
   const items = (p: Page = desktop) => p.locator("#list button.tile[data-id]");
   const phoneItem = (id: string) => tile(id);
   /** A photo added on the phone (from the library), measured; its id. */
@@ -902,7 +902,7 @@ test.describe("paired with a computer", () => {
     // The computer hears the phone's chain, and its Measure a photo would use it. The page was not loaded again
     // (only its hash changed), so its link still counts the earlier tests' frames against the send pacing
     // (relay/link.ts PACE, 45 frames per 11 s): the chain can wait most of a window (6.4 s seen), hence 15 s.
-    await expect.poll(() => desktop.evaluate(() => JSON.parse(localStorage.getItem("splinewire-desktop:phone-settings") ?? "{}").chains?.[0]), { timeout: 15000 })
+    await expect.poll(() => desktop.evaluate(() => JSON.parse(localStorage.getItem("splinelink-desktop:phone-settings") ?? "{}").chains?.[0]), { timeout: 15000 })
       .toMatchObject({ base: "snap", pitch_mm: 13.2, via: "phone" });
 
     const before = await page.locator("#photos .tile").count();
@@ -967,13 +967,13 @@ test.describe("paired with a computer", () => {
       await wiped.close();
     }
     // This phone has chains of its own: the same code changes none of them.
-    const other = execFileSync("uv", ["run", "splinewire", "chain-link", "--pitch", "12.9", "--page", "x"], { cwd: ROOT }).toString().trim();
-    const chainsBefore = await page.evaluate(() => localStorage.getItem("splinewire-phone:phone-settings"));
+    const other = execFileSync("uv", ["run", "splinelink", "chain-link", "--pitch", "12.9", "--page", "x"], { cwd: ROOT }).toString().trim();
+    const chainsBefore = await page.evaluate(() => localStorage.getItem("splinelink-phone:phone-settings"));
     await page.goto(`phone/?relay=${encodeURIComponent(demo.relay.url)}${hash.replace(/chain=.*$/, `chain=${other.split("cal=")[1]}`)}`);
     await expect(page).toHaveURL(/\/phone\/\?relay=[^#]*$/);
     await expect(page.locator("#link-text")).toHaveText(/^Linked/);
     await expect(page.locator("#toast")).not.toContainText("back from the computer");
-    expect(JSON.parse(await page.evaluate(() => localStorage.getItem("splinewire-phone:phone-settings")) ?? "{}").chains)
+    expect(JSON.parse(await page.evaluate(() => localStorage.getItem("splinelink-phone:phone-settings")) ?? "{}").chains)
       .toEqual(JSON.parse(chainsBefore ?? "{}").chains);
     // Back to the preset, as the tests after this one expect.
     await page.locator("#s-chain").selectOption("snap");
@@ -1025,23 +1025,23 @@ test.describe("paired with a computer", () => {
       // A photo: its curve on both computers, with one id.
       await p.setInputFiles("#choose", pipe.photo);
       const inbox = (d: Page, prefix: string) => d.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "[]") as Curve[], `${prefix}:inbox`);
-      await expect.poll(async () => (await inbox(site, "splinewire-desktop")).length, { timeout: 120_000 }).toBe(1);
-      await expect.poll(async () => (await inbox(palette, "splinewire-fusion")).length, { timeout: 30_000 }).toBe(1);
-      const id = (await inbox(site, "splinewire-desktop"))[0]!.id;
-      expect((await inbox(palette, "splinewire-fusion"))[0]!.id).toBe(id);
+      await expect.poll(async () => (await inbox(site, "splinelink-desktop")).length, { timeout: 120_000 }).toBe(1);
+      await expect.poll(async () => (await inbox(palette, "splinelink-fusion")).length, { timeout: 30_000 }).toBe(1);
+      const id = (await inbox(site, "splinelink-desktop"))[0]!.id;
+      expect((await inbox(palette, "splinelink-fusion"))[0]!.id).toBe(id);
       // Deleted on the website: gone from the phone, and so from the palette.
       await site.locator(`#list [data-id="${id}"]`).click();
       await site.locator("[data-act=delete]").click();
       await site.locator("#confirm-yes").click();
       await expect(p.locator("#photos .tile")).toHaveCount(0, { timeout: 30_000 });
-      await expect.poll(async () => (await inbox(palette, "splinewire-fusion")).length, { timeout: 30_000 }).toBe(0);
+      await expect.poll(async () => (await inbox(palette, "splinelink-fusion")).length, { timeout: 30_000 }).toBe(0);
       // Forget the palette: one computer again, the website's, as before.
       p.once("dialog", (d) => void d.accept());
       await p.locator("#pair-more").getByRole("button", { name: "Forget Fusion" }).tap();
       await expect(p.locator("#pair-more .pair-one")).toHaveCount(0);
       await expect(p.locator("#link-who")).not.toContainText("Fusion");
       await expect(p.locator("#link-text")).toHaveText(/^Linked/);
-      const stored = await p.evaluate(() => JSON.parse(localStorage.getItem("splinewire-phone:pairings") ?? "[]") as { secret: string }[]);
+      const stored = await p.evaluate(() => JSON.parse(localStorage.getItem("splinelink-phone:pairings") ?? "[]") as { secret: string }[]);
       expect(stored.map((e) => `#pair=${e.secret}`)).toEqual([siteCode]);
     } finally {
       await siteCtx.close();
@@ -1094,7 +1094,7 @@ test.describe("paired with a computer", () => {
       await expect(d.locator("#main .coach")).toHaveCount(0);
       const panel = d.locator(".into-cad");
       await expect(panel).toBeVisible();
-      await expect(panel.getByRole("link", { name: "Download the add-in" })).toHaveAttribute("href", "splinewire-fusion-addin.zip");
+      await expect(panel.getByRole("link", { name: "Download the add-in" })).toHaveAttribute("href", "splinelink-fusion-addin.zip");
       await expect(panel.locator("details.addin")).toHaveCount(1);       // the install steps, folded
       await expect(d.locator(".read table.spec")).toBeInViewport();      // the measurement stays in view
       await expect(d.locator(".out > details.addin")).toHaveCount(0);   // the add-in once, in the panel
@@ -1122,7 +1122,7 @@ test("past Photos kept and with Delete photos, keep curves, photos go and their 
     await b.tap();
   };
   const blobKinds = (id: string) => p.evaluate((id) => new Promise<string[]>((resolve, reject) => {
-    const req = indexedDB.open("splinewire-phone");
+    const req = indexedDB.open("splinelink-phone");
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       const keys = req.result.transaction("blobs").objectStore("blobs").getAllKeys();
@@ -1206,7 +1206,7 @@ test("a HEIC photo, which Chromium cannot decode, gets its picture from the engi
   await expect(p.locator("#result")).not.toHaveClass(/\bgone\b/);
   const id = (await item.getAttribute("data-id"))!;
   const kept = () => p.evaluate((id) => new Promise<string[]>((resolve, reject) => {
-    const req = indexedDB.open("splinewire-phone");
+    const req = indexedDB.open("splinelink-phone");
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       const keys = req.result.transaction("blobs").objectStore("blobs").getAllKeys();
@@ -1291,7 +1291,7 @@ test("in a private tab photos are kept for the visit, and the page says so", asy
   await expect(p.locator("#photos .tile").first()).toHaveAttribute("data-status", "done", { timeout: 180_000 });
   await expect(p.locator("#visit-note")).toHaveText(/^Private tab: these are forgotten when it closes/);
   // Nothing went to IndexedDB, and the toast is said once a tab.
-  expect(await p.evaluate(() => indexedDB.databases().then((d) => d.map((x) => x.name)))).not.toContain("splinewire-phone");
+  expect(await p.evaluate(() => indexedDB.databases().then((d) => d.map((x) => x.name)))).not.toContain("splinelink-phone");
   await p.reload();
   await expect(p.locator("#kept")).toHaveText("This visit only");
   await expect(p.locator("#photos .tile")).toHaveCount(0);
@@ -1344,24 +1344,11 @@ test("the engine downloads nothing and is ready at once", async ({ browser }) =>
   expect(fetched).toEqual([]);
 });
 
-test("the page removes the retired service worker's caches (D29), and registers no service worker", async ({ browser }) => {
+test("the page registers no service worker (D29)", async ({ browser }) => {
   const ctx = await browser.newContext({ ...PHONE });
   const p = await ctx.newPage();
   await p.goto("phone/");
-  const state = () => p.evaluate(async () => ({
-    caches: (await caches.keys()).sort(), workers: (await navigator.serviceWorker.getRegistrations()).length,
-  }));
-  expect((await state()).workers).toBe(0);              // the page registers none
-  // What an earlier visit left: the Python engine's cache, under the old service worker's name.
-  // Another site on the same origin (as on GitHub Pages) keeps its cache.
-  await p.evaluate(async () => {
-    await (await caches.open("splinewire-core-1-pyodide-314.0.8")).put("pyodide/pyodide.mjs", new Response("x"));
-    await (await caches.open("splinewire-meta-1")).put("core-manifest.json", new Response("{}"));
-    await (await caches.open("another-site")).put("x", new Response("x"));
-  });
-  // The page removes the caches on its next load.
-  await p.reload();
-  await expect.poll(async () => (await state()).caches).toEqual(["another-site"]);
+  expect(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
   await ctx.close();
 });
 
@@ -1381,7 +1368,7 @@ test("a pairing code in the address is asked about first; turned down, nothing i
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatch(/^Pair this phone with the computer whose code you scanned\?/);
     await expect(p).toHaveURL(/\/phone\/$/);                              // the code is taken off the address all the same
-    expect(await p.evaluate(() => [localStorage.getItem("splinewire-phone:pairings"), localStorage.getItem("splinewire-phone:pairing")]))
+    expect(await p.evaluate(() => [localStorage.getItem("splinelink-phone:pairings"), localStorage.getItem("splinelink-phone:pairing")]))
       .toEqual([null, null]);
     await expect(p.locator("#pair-text")).toContainText("Not paired");
   } finally {

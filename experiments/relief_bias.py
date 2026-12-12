@@ -19,11 +19,11 @@ import cv2
 import numpy as np
 import shapely
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.chain import load_chain_spec, oring_chain_path
-from splinewire.pipeline import compare_to_truth, measure
-from splinewire.plaque import plaque_geometry
-from splinewire.synthetic import s_curve_pins
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.chain import load_chain_spec, oring_chain_path
+from splinelink.pipeline import compare_to_truth, measure
+from splinelink.plaque import plaque_geometry
+from splinelink.synthetic import s_curve_pins
 
 SIZE = (2000, 1500)
 FOCAL = focal_px_from_35mm(26, SIZE)

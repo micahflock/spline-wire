@@ -7,7 +7,7 @@ import { desktopSecret, forgetPairing, pairingUrl } from "../../src/relay/pairin
 import { LocalStore } from "../../src/relay/store";
 import { $, describe, relayUrl } from "./common";
 
-const store = new LocalStore("splinewire-demo-desktop:");
+const store = new LocalStore("splinelink-demo-desktop:");
 const secret = desktopSecret(store);
 const keys = await deriveKeys(secret);
 

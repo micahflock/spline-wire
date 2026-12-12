@@ -95,7 +95,7 @@ test.describe.configure({ mode: "serial" });
 test.use({ actionTimeout: 30_000 });
 
 test.beforeAll(async ({ browser }) => {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), "spline-wire-desktop-"));
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "splinelink-desktop-"));
   execFileSync("uv", ["run", "python", "web/e2e/native.py", out], { cwd: ROOT, stdio: "inherit" });
   ({ pipe, heic } = (JSON.parse(fs.readFileSync(path.join(out, "native.json"), "utf8")) as { photos: { pipe: NativePhoto; heic: NativePhoto } }).photos);
   broken = path.join(out, "crop.jpg");
@@ -104,7 +104,7 @@ test.beforeAll(async ({ browser }) => {
     "im = Image.open(sys.argv[1]); w, h = im.size",
     "im.crop((0, 0, 1850, h)).save(sys.argv[2], 'JPEG', quality=90)",
   ].join("\n"), pipe.photo, broken], { cwd: ROOT, stdio: "inherit" });
-  execFileSync("uv", ["run", "splinewire", "synth", "--shape", "pipe", "--size", "2000x1500", "--rim-rgb", "240,122,35",
+  execFileSync("uv", ["run", "splinelink", "synth", "--shape", "pipe", "--size", "2000x1500", "--rim-rgb", "240,122,35",
     "--link-rgb", "235,230,214", "--table-rgb", "60,60,60", "--out", path.join(out, "orange")], { cwd: ROOT, stdio: "inherit" });
   orangeRims = path.join(out, "orange", "pipe.jpg");
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -348,18 +348,18 @@ test("the Fusion add-in can be downloaded from beside Copy points", async () => 
   const download = page.waitForEvent("download");
   await page.locator('.addin a[download]').click();
   const zip = await download;
-  expect(zip.suggestedFilename()).toBe("splinewire-fusion-addin.zip");
-  // The add-in folder as Fusion wants it: splinewire/ holding splinewire.py and its manifest.
+  expect(zip.suggestedFilename()).toBe("splinelink-fusion-addin.zip");
+  // The add-in folder as Fusion wants it: splinelink/ holding splinelink.py and its manifest.
   const listing = execFileSync("python3", ["-c",
     "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", (await zip.path())!]).toString();
   const files = listing.split("\n").filter(Boolean);
   expect(files.filter((f) => !f.includes("/resources/")).sort()).toEqual(
-    ["splinewire/LICENSE", "splinewire/curvedata.py", "splinewire/palette.py", "splinewire/sketch.py", "splinewire/splinewire.manifest",
-      "splinewire/splinewire.py", "splinewire/toolbar.py"]);
+    ["splinelink/LICENSE", "splinelink/curvedata.py", "splinelink/palette.py", "splinelink/sketch.py", "splinelink/splinelink.manifest",
+      "splinelink/splinelink.py", "splinelink/toolbar.py"]);
   // The toolbar icons, light and dark (web/scripts/icons.ts).
-  for (const icon of ["splinewire", "paste-from-splinewire"])
+  for (const icon of ["splinelink", "paste-from-splinelink"])
     for (const f of ["16x16.png", "32x32.png", "32x32@2x.png", "64x64.png", "16x16-dark.png"])
-      expect(files).toContain(`splinewire/resources/${icon}/${f}`);
+      expect(files).toContain(`splinelink/resources/${icon}/${f}`);
 });
 
 test("the add-in's steps copy Fusion's add-ins folder, for this system or the other", async () => {
@@ -382,7 +382,7 @@ test("Copy as SVG and Copy as OpenSCAD: the curve for Inkscape and OpenSCAD", as
   await expect(page.locator("#toast")).toContainText("as SVG");
   const svg = await page.evaluate(() => navigator.clipboard.readText());
   expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="[\d.]+mm" height="[\d.]+mm" viewBox="0 0 [\d. ]+">/);
-  expect(svg).toMatch(/<path id="splinewire-curve" d="M [\d.]+ [\d.]+ C /);
+  expect(svg).toMatch(/<path id="splinelink-curve" d="M [\d.]+ [\d.]+ C /);
   // Chromium offers image/svg+xml on the async clipboard: Inkscape reads that type.
   const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => [...i.types]));
   log(`Copy as SVG: clipboard types ${types.join(", ")}`);
@@ -390,9 +390,9 @@ test("Copy as SVG and Copy as OpenSCAD: the curve for Inkscape and OpenSCAD", as
   await page.locator('[data-act="copy-scad"]').click();
   await expect(page.locator("#toast")).toContainText("OpenSCAD");
   const scad = await page.evaluate(() => navigator.clipboard.readText());
-  expect(scad).toMatch(/^splinewire_points = \[\[/m);
-  expect(scad).toMatch(/^splinewire_curve = \[\[/m);
-  expect(scad).toMatch(/^splinewire_line\(\);$/m);
+  expect(scad).toMatch(/^splinelink_points = \[\[/m);
+  expect(scad).toMatch(/^splinelink_curve = \[\[/m);
+  expect(scad).toMatch(/^splinelink_line\(\);$/m);
 });
 
 test("Other programs: the Onshape feature, and the FreeCAD and Blender add-ons as their programs want them", async () => {
@@ -405,13 +405,13 @@ test("Other programs: the Onshape feature, and the FreeCAD and Blender add-ons a
     return execFileSync("python3", ["-c",
       "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", (await file.path())!]).toString().split("\n").filter(Boolean);
   };
-  // FreeCAD: a splinewire folder for its Mod folder. Blender: the manifest at the zip's top, as an extension has it.
-  expect(await zipFiles("splinewire-freecad-addon.zip")).toEqual(expect.arrayContaining(["splinewire/InitGui.py", "splinewire/package.xml",
-    "splinewire/splinewirefc/sketch.py", "splinewire/splinewirefc/curvedata.py"]));
-  expect(await zipFiles("splinewire-blender-extension.zip")).toEqual(expect.arrayContaining(["blender_manifest.toml", "__init__.py",
+  // FreeCAD: a splinelink folder for its Mod folder. Blender: the manifest at the zip's top, as an extension has it.
+  expect(await zipFiles("splinelink-freecad-addon.zip")).toEqual(expect.arrayContaining(["splinelink/InitGui.py", "splinelink/package.xml",
+    "splinelink/splinelinkfc/sketch.py", "splinelink/splinelinkfc/curvedata.py"]));
+  expect(await zipFiles("splinelink-blender-extension.zip")).toEqual(expect.arrayContaining(["blender_manifest.toml", "__init__.py",
     "curvedata.py", "geometry.py"]));
   const download = page.waitForEvent("download");
-  await page.locator('.others a[href="splinewire-onshape.fs"]').click();
+  await page.locator('.others a[href="splinelink-onshape.fs"]').click();
   const feature = await download;
   expect(fs.readFileSync((await feature.path())!, "utf8")).toMatch(/^FeatureScript \d+;/);
   await page.locator(".others summary").click();         // closed again for the tests after

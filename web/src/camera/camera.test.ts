@@ -41,9 +41,9 @@ describe("choosing the camera", () => {
 });
 
 describe("focal lengths for frames", () => {
-  it("convert as splinewire.camera does", () => {
+  it("convert as splinelink.camera does", () => {
     // 24 mm on a 4032×3024 still: 24 × 5040 / 43.267 px
-    expect(focalPxFrom35(24, { width: 4032, height: 3024 })).toBeCloseTo(2795.689, 3);          // splinewire.camera.focal_px_from_35mm(24, (4032, 3024))
+    expect(focalPxFrom35(24, { width: 4032, height: 3024 })).toBeCloseTo(2795.689, 3);          // splinelink.camera.focal_px_from_35mm(24, (4032, 3024))
     expect(focal35FromPx(2795.689, { width: 4032, height: 3024 })).toBeCloseTo(24, 3);
   });
 

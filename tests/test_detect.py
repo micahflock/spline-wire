@@ -4,9 +4,9 @@ import cv2
 import numpy as np
 import pytest
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.detect import detect_dots, detect_fiducials, detect_rings
-from splinewire.synthetic import s_curve_pins, render_photo
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.detect import detect_dots, detect_fiducials, detect_rings
+from splinelink.synthetic import s_curve_pins, render_photo
 
 SIZE = (2000, 1500)
 
@@ -104,9 +104,9 @@ def test_dot_crossed_by_a_shadow_edge_is_found():
 def test_a_region_finds_what_the_whole_photo_does_inside_it(tmp_path):
     """detect_fiducials(region=...): the same pyramid, as deep as the whole
     photo's, on pixels aligned with it: the same fiducials, to float rounding."""
-    from splinewire.chain import default_chain_path, load_chain_spec
-    from splinewire.detect import detect_fiducials, search_box
-    from splinewire.synthetic import s_curve_pins, write_synthetic_photo
+    from splinelink.chain import default_chain_path, load_chain_spec
+    from splinelink.detect import detect_fiducials, search_box
+    from splinelink.synthetic import s_curve_pins, write_synthetic_photo
 
     spec = load_chain_spec(default_chain_path())
     path = tmp_path / "snap.jpg"
@@ -131,7 +131,7 @@ def test_a_fitted_ellipse_far_larger_than_its_blob_is_no_candidate():
     across passed _ellipse_like (its tolerance grows with the fit) and filled
     the claims grid with hundreds of thousands of cells. Never longer than
     twice the blob's box; a real outline's is at most its diagonal."""
-    from splinewire.detect import _Claims, _fits_its_box
+    from splinelink.detect import _Claims, _fits_its_box
     assert _fits_its_box(((10, 10), (20.0, 22.0), 0.0), 22)
     assert _fits_its_box(((10, 10), (20.0, 31.0), 45.0), 22)            # a rotated, elongated dot
     assert not _fits_its_box(((10, 10), (4400.0, 4900.0), 0.0), 600)

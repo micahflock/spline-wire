@@ -1,5 +1,5 @@
 [project]
-name = "spline-wire"
+name = "splinelink"
 dynamic = ["version"]
 description = "Measure real-world curves with a fiducial chain and a phone photo"
 authors = [
@@ -23,17 +23,17 @@ dependencies = [
 Repository = "https://github.com/micahflock/spline-wire"
 
 [project.scripts]
-splinewire = "splinewire.cli:main"
+splinelink = "splinelink.cli:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
-path = "splinewire/__init__.py"
+path = "splinelink/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["splinewire"]
+packages = ["splinelink"]
 
 [dependency-groups]
 dev = [

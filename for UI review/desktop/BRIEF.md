@@ -1,4 +1,4 @@
-# splinewire desktop page: the landing (maximalist draft)
+# splinelink desktop page: the landing (maximalist draft)
 
 **Status: draft for m to cut down (2026-12-07).** Not approved, not built. Open `mockup.html` in a browser from this
 folder (it loads the fonts from `web/src/fonts/`). The dark strip at the top is the bench: Not paired / Paired, Phone
@@ -7,7 +7,7 @@ Screenshots: `shot-unpaired.png`, `shot-flight.png` (mid-transition at ⅓×), `
 
 ## The idea
 
-splinewire.com's root is what gets linked, so the **unpaired** desktop page becomes the landing: what splinewire is,
+splinelink.com's root is what gets linked, so the **unpaired** desktop page becomes the landing: what splinelink is,
 the tutorial, the add-in, downloads, a chain to buy or print. Once a phone pairs, the page **becomes the tool**
 (today's layout), and the landing's sections don't vanish: each section's head **flies into a row of a new dock** in
 the left column, under the curves. Click a row later and the flight runs backwards, opening the landing at that section,
@@ -56,7 +56,7 @@ Get a chain, Downloads, Questions. Rows are 44 px. "Waiting for a curve" keeps t
 ## Open questions for m
 
 - Should a returning, already paired visitor ever see the landing first? The draft: no, straight to the tool.
-- A phone opening splinewire.com gets this desktop page today. Send it to /phone/, or show a phone-sized landing?
+- A phone opening splinelink.com gets this desktop page today. Send it to /phone/, or show a phone-sized landing?
 - What /start/, /print/ and /buy/ become: the landing repeats much of /start/; keep both or fold /start/ in?
 - The video, the sample photo and the price don't exist yet: cut them, or keep placeholders?
 - The dock's tutorial progress needs a little storage (chapters seen); worth it?

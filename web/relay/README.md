@@ -99,21 +99,25 @@ runtime), which does not reproduce billing, the free plan's limits, or multi-loc
 
 ## Deploying (owner)
 
-The relay is served at `wss://relay.splinewire.com`, a custom domain on the zone `splinewire.com`
-(`routes` in `wrangler.toml`; D32 in `docs/web-build.md`). It has no `workers.dev` address.
+The relay is served at `wss://relay.splinelink.com`, a custom domain on the zone `splinelink.com`
+(`routes` in `wrangler.toml`; D32 and D35 in `docs/web-build.md`). Until 2027-01-31 it also answers at
+the old address, `wss://relay.splinewire.com`, for pages loaded from `splinewire.com` before the move
+(`web/README.md`, "The old address"). It has no `workers.dev` address. The Worker is still named
+`spline-wire-relay`: a new name would make a new Worker and leave this one holding its domains.
 
 1. **Account.** Sign up at <https://dash.cloudflare.com/sign-up> (free, email only, no card for the
-   Workers Free plan), and add the zone `splinewire.com` to it (`web/README.md`, "Deploying").
+   Workers Free plan), and add the zone `splinelink.com` to it (`web/README.md`, "Deploying").
 2. **Log in from this folder.** `cd web/relay && npm install && npx wrangler login` (opens a browser
    to authorise Wrangler). Nothing is written to the repo.
 3. **Allowed origins.** `ALLOWED_ORIGINS` in `wrangler.toml` lists the origins of the pages,
-   comma-separated, scheme and host only, no path: `https://splinewire.com`. Leaving it empty allows
+   comma-separated, scheme and host only, no path: `https://splinelink.com` (and
+   `https://splinewire.com` until 2027-01-31). Leaving it empty allows
    any origin (development only). It is not a secret; keep it in `wrangler.toml` (a value set in the
    dashboard is replaced by the file's on the next deploy).
 4. **Deploy.** `npx wrangler deploy`. Cloudflare makes the DNS record and certificate for
-   `relay.splinewire.com`; opening `https://relay.splinewire.com` in a browser then shows the one-line
+   `relay.splinelink.com`; opening `https://relay.splinelink.com` in a browser then shows the one-line
    text page. Redeploy the same way after any change; the `[[migrations]]` entry is applied once.
-5. **Tell the pages.** The pages read the relay's address, `wss://relay.splinewire.com` (no trailing
+5. **Tell the pages.** The pages read the relay's address, `wss://relay.splinelink.com` (no trailing
    slash; `LinkOptions.relayUrl`), at build time as the Vite variable `VITE_RELAY_URL`
    (`src/relay/config.ts`), set by the deploy workflow from the repository *variable* `RELAY_URL` (not a
    secret: it is public in every page anyway); in development they default to `ws://<host>:8787`.

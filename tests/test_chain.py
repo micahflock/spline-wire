@@ -1,12 +1,12 @@
 import numpy as np
 import pytest
 
-from splinewire.chain import ChainSpec, link_lengths, load_chain_spec, pins_from_turns, spec_from_dict
+from splinelink.chain import ChainSpec, link_lengths, load_chain_spec, pins_from_turns, spec_from_dict
 
 
 def test_spec_file_loads():
     from tests.conftest import REPO
-    from splinewire.chain import load_chain_spec
+    from splinelink.chain import load_chain_spec
     spec = load_chain_spec(REPO / "data" / "chain.yaml")
     assert spec.pitch_mm == 10.0 and spec.n_pins == 13
     assert (spec.fiducial, spec.fiducial_mm) == ("dot", 5.0)
@@ -52,7 +52,7 @@ def test_pins_from_turns_keeps_pitch_and_turns():
 def test_the_snap_fit_chain_is_the_default_preset():
     """The snap-fit chain is what everything starts with (the owner's choice,
     2026-11-18); data/chain.yaml stays the O-ring dot chain, under "oring"."""
-    from splinewire.chain import DEFAULT_PRESET, chain_presets, default_chain_path, oring_chain_path
+    from splinelink.chain import DEFAULT_PRESET, chain_presets, default_chain_path, oring_chain_path
     presets = chain_presets()
     assert DEFAULT_PRESET == "snap" and next(iter(presets)) == "snap"
     assert default_chain_path() == presets["snap"] and default_chain_path().name == "chain-snap.yaml"

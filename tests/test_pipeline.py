@@ -4,11 +4,11 @@ import cv2
 import numpy as np
 import pytest
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.chain import pins_from_turns
-from splinewire.contact import contact_points, object_sign
-from splinewire.pipeline import compare_to_truth, measure
-from splinewire.synthetic import LINK_GRAY, circle_wrap_pins, render_photo, s_curve_pins
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.chain import pins_from_turns
+from splinelink.contact import contact_points, object_sign
+from splinelink.pipeline import compare_to_truth, measure
+from splinelink.synthetic import LINK_GRAY, circle_wrap_pins, render_photo, s_curve_pins
 from tests.conftest import fit_circle
 
 SIZE = (2000, 1500)
@@ -196,7 +196,7 @@ def test_a_chain_too_short_to_deskew_says_how_long_it_must_be(spec):
 def test_pins_named_as_misfits_are_never_in_the_result(spec, monkeypatch):
     """Pins that turn out not to belong are dropped and the chain solved
     again, a few rounds at most. The last round's are dropped too."""
-    import splinewire.pipeline as pipeline
+    import splinelink.pipeline as pipeline
 
     pins = s_curve_pins(spec)
     img, _ = _photo(spec, pins)
@@ -216,7 +216,7 @@ def test_pins_named_as_misfits_are_never_in_the_result(spec, monkeypatch):
 def test_a_busy_background_without_the_chain_says_so(spec):
     """Hundreds of dot-like spots and no chain among them: the message says
     what to change, not only that the chain was not found."""
-    from splinewire.detect import Fiducial
+    from splinelink.detect import Fiducial
     rng = np.random.default_rng(5)
     spots = [Fiducial(center_px=(float(x), float(y)), outer_axes_px=(float(d), float(d)), inner_axes_px=(0.0, 0.0),
                       angle_deg=0.0, contrast=float(c), polarity=1)

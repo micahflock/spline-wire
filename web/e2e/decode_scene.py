@@ -20,11 +20,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from splinewire.camera import EXIF_IFD, TAG_FOCAL_LENGTH_35MM, focal_px_from_35mm, look_at_plane
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.detect import detect_fiducials
-from splinewire.pipeline import load_photo_bytes, measure
-from splinewire.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins
+from splinelink.camera import EXIF_IFD, TAG_FOCAL_LENGTH_35MM, focal_px_from_35mm, look_at_plane
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.detect import detect_fiducials
+from splinelink.pipeline import load_photo_bytes, measure
+from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins
 
 ORIENTATION = 0x0112
 

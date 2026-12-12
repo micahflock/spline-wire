@@ -1,4 +1,4 @@
-"""Python's DXF (splinewire/dxf.py) for a few curves, for the TypeScript
+"""Python's DXF (splinelink/dxf.py) for a few curves, for the TypeScript
 writer's test (web/src/pipeline/dxf.test.ts): the same text, byte for byte.
 
     uv run python web/scripts/golden_dxf.py
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from splinewire.dxf import dxf_text
+from splinelink.dxf import dxf_text
 
 GOLDEN = Path(__file__).resolve().parents[2] / "web" / "src" / "pipeline" / "golden" / "dxf.json.gz"
 

@@ -1,4 +1,4 @@
-# splinewire: the first-time flow, across the site
+# splinelink: the first-time flow, across the site
 
 **Status: agreed with m (2026-12-11), not built.** Maps every way a person first arrives, from the first visit to a
 curve in CAD, against what the pages do today and what the desktop landing draft (`desktop/BRIEF.md`) adds. High
@@ -13,7 +13,7 @@ level: no wording yet. The principles, the answers to the brief's questions and 
 2. **The empty "Waiting for a curve" state is a coach.** Right after pairing, the drawing panel says what to
    do next on the phone. It takes the demo loop's place in the draft.
 3. **The chain card is a front door.** Scanning it opens the phone page with the chain set
-   (already true: `/phone/#cal=…`), which then says "open splinewire.com on your computer to pair".
+   (already true: `/phone/#cal=…`), which then says "open splinelink.com on your computer to pair".
 4. **Phones at the root go to `/phone/`,** with a short preamble, not a phone-sized landing.
 
 ## What a first-time person has to end up with
@@ -77,17 +77,17 @@ Today a first visit shows the empty working curve card and a grey "Not paired ·
 the history is empty, the working curve card is a **setup card** with two rows and the capture keys under it:
 
 - **Chain:** "Set from your card · 12.94 mm ✓" / "Using the design's 13 mm. Scan your chain's card, or type a pitch".
-- **Computer:** "Linked · Chrome on Mac ✓" / "Optional: open splinewire.com on a computer and point **Scan** at
+- **Computer:** "Linked · Chrome on Mac ✓" / "Optional: open splinelink.com on a computer and point **Scan** at
   the code".
 
 It goes away with the first curve. If the phone arrived at the root (principle 4), a one-line preamble sits above it:
-what splinewire is, **Get a chain**, and a "full site" link.
+what splinelink is, **Get a chain**, and a "full site" link.
 
 ## The paths
 
 ### P1. Curious, on a computer, no chain
 
-Arrives from a post, a video or search, at `splinewire.com`.
+Arrives from a post, a video or search, at `splinelink.com`.
 
 1. **Landing.** Hero, the drawn demo, the spec strip.
 2. Either **Get a chain**, which goes to `/buy/` or `/print/` (leaves; comes back later as P2), or **Try a sample
@@ -108,18 +108,18 @@ Bought (with a card) or printed (with or without a card from the calculator).
 3. **Phone: setup card.** Chain row unset, so it prompts for the card or a typed pitch. Computer row ticked.
 4. Scans the card, then **Scan**. Wrap, lift, lay flat, and the camera takes the photo.
 5. The curve appears on the desktop: **tool** state, with the "Now into CAD" nudge.
-6. **Into CAD.** Copy points, then in Fusion **Insert → Paste from splinewire** (needs the add-in), or Save DXF.
+6. **Into CAD.** Copy points, then in Fusion **Insert → Paste from splinelink** (needs the add-in), or Save DXF.
 
 **Gaps.** Step 3 doesn't exist (today the chain is set only if they happen to scan the card). Step 5's nudge
 doesn't exist; today the add-in help sits under Copy points from the start.
 
 ### P3. Bought a chain: opens the box, phone first
 
-The card says, roughly: scan this with your phone, then open splinewire.com on your computer.
+The card says, roughly: scan this with your phone, then open splinelink.com on your computer.
 
 1. Scans the card. The phone opens `/phone/#cal=…`, and a toast reports the chain set (exists).
 2. **Setup card**: chain ticked; computer row optional.
-3. Opens `splinewire.com` on the computer, which shows the **landing**. They want the pairing card, not the pitch,
+3. Opens `splinelink.com` on the computer, which shows the **landing**. They want the pairing card, not the pitch,
    so it must be visible without scrolling (in the draft it's under the hero: it should stay above the fold at
    1366×768).
 4. Points **Scan** at the code (pairs without leaving the camera), or uses the Camera app. Then on as P2, step 4.
@@ -129,7 +129,7 @@ row stays a quiet suggestion, not a warning.
 
 ### P4. On a phone first, no chain
 
-Taps a link in a post, or types `splinewire.com`.
+Taps a link in a post, or types `splinelink.com`.
 
 1. Root on a phone: redirect to `/phone/` (principle 4). Not for `?fusion`, and never for a pairing or card link
    (those already point at `/phone/`).
@@ -147,7 +147,7 @@ Installed from the desktop page's zip or, later, the Autodesk App Store.
    open sketch.
 
 **Gaps.**
-- No "No chain yet?" link in the palette (it should open splinewire.com in the system browser).
+- No "No chain yet?" link in the palette (it should open splinelink.com in the system browser).
 - **A phone pairs with one place at a time** today: pairing with the palette unpairs it from the website. Someone
   who went P2 then installed the add-in silently moves their phone. Decided: a phone pairs with both (below).
 
@@ -164,7 +164,7 @@ Installed from the desktop page's zip or, later, the Autodesk App Store.
 
 1. **Should a returning, already-paired visitor ever see the landing first?** No. Landing only when no phone has
    ever connected and there are no curves (P6). The wordmark and the dock reach it.
-2. **What does a phone opening splinewire.com get?** `/phone/` with a preamble (P4).
+2. **What does a phone opening splinelink.com get?** `/phone/` with a preamble (P4).
 3. **What do `/start/`, `/print/` and `/buy/` become?** Keep all three. `/print/` and `/buy/` are task pages the
    landing links into. `/start/` stays as the plain-text, linkable, printable version of the steps: the address
    printed on the card, and what search finds. The landing's tutorial and the coach replace it for people who are

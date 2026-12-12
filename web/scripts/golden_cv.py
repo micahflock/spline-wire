@@ -25,7 +25,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from splinewire.detect import _masks  # noqa: E402
+from splinelink.detect import _masks  # noqa: E402
 
 OUT = REPO / "web" / "src" / "pipeline" / "golden" / "cv.json.gz"
 RENDER = REPO / "out" / "cv-benchmark" / "dot" / "terrazzo-0.png"

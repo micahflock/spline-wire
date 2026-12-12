@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from splinewire.chain import pins_from_turns
-from splinewire.order import order_chain
+from splinelink.chain import pins_from_turns
+from splinelink.order import order_chain
 
 
 def _shuffled(pins, seed=0):
@@ -232,7 +232,7 @@ def test_direction_is_the_earlier_end_on_a_near_tie(seed, monkeypatch):
     difference under 1e-9 rad is no reason to prefer a walk: the one from
     the end detected first wins, so every platform agrees. Here later starts
     are made to turn 1e-12 rad less, as another platform's rounding might."""
-    import splinewire.order as order_mod
+    import splinelink.order as order_mod
     walk = order_mod._walk
 
     def rounded_otherwise(start, *args, **kwargs):

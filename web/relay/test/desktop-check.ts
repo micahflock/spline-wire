@@ -145,7 +145,7 @@ try {
   if (pairUrl.searchParams.get("relay") !== relay.url) throw new Error(`the pairing link does not carry the relay override: ${pairing}`);
   if (!(await desktop.innerHTML("#main")).includes('class="qr"')) throw new Error("no QR code on a first visit");
   const footer = (await desktop.textContent("#build"))!;
-  if (!/^splinewire \S+ · build \S+$/.test(footer)) throw new Error(`footer: ${footer}`);
+  if (!/^splinelink \S+ · build \S+$/.test(footer)) throw new Error(`footer: ${footer}`);
   step(`first visit: QR code and link to ${pairUrl.pathname} with the relay passed on; status "connected, no phone"; footer "${footer}"`);
   if (SHOTS) {
     await desktop.screenshot({ path: join(SHOTS, "desktop-welcome-light.png") });
@@ -178,7 +178,7 @@ try {
   // The DXF and SVG are made here from the curve's points (fillDownloads: nothing the phone sent is served as a
   // drawing), so they are the site's own writers' files of the points as received, which carry 4 decimals:
   // compared with what swap.ts's swappedFiles makes of the stored curve, and the SVG with Python's to 0.0001 mm.
-  const stored = (await desktop.evaluate(() => JSON.parse(localStorage.getItem("splinewire-desktop:inbox") ?? "[]"))) as
+  const stored = (await desktop.evaluate(() => JSON.parse(localStorage.getItem("splinelink-desktop:inbox") ?? "[]"))) as
     { points_mm: number[][]; pins_mm: number[][] }[];
   const { swappedFiles } = (await server.ssrLoadModule("/src/desktop/swap.ts")) as
     { swappedFiles(c: { points_mm: number[][]; pins_mm: number[][] }): Record<string, string> };

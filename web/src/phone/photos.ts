@@ -170,7 +170,7 @@ export class PhotoStore {
   }
 
   static open(factory: IDBFactory, opts: StoreOptions = {}): Promise<PhotoStore> {
-    const name = opts.name ?? "splinewire-phone";
+    const name = opts.name ?? "splinelink-phone";
     return new Promise((resolve, reject) => {
       let gaveUp = false;
       const timer = setTimeout(() => {

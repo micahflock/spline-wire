@@ -42,12 +42,12 @@ const S = window.__spike;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ms = (t: number) => `${Math.round(t)} ms`;
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const STORE = "splinewire-fusion-spike";
+const STORE = "splinelink-fusion-spike";
 
 await Promise.resolve();                         // top-level await: Chromium 89 or later
 S.module = true;
 S.set("browser", "page script", "ran (an es2022 module with top-level await, as the site's pages are)");
-const version = `splinewire ${import.meta.env.APP_VERSION} (build ${import.meta.env.BUILD_ID})`;
+const version = `splinelink ${import.meta.env.APP_VERSION} (build ${import.meta.env.BUILD_ID})`;
 $("version").textContent = version;
 S.set("browser", "site", version);
 

@@ -84,7 +84,7 @@ export function warnOtherRelay(url: string, doc: Document = document): void {
   p.setAttribute("role", "alert");
   p.dataset.relayWarning = "";
   p.textContent = `Testing: this page uses the relay at ${url}, as its address asks (?relay=). Pairings and curves `
-    + `go through that server, not splinewire's. Take ?relay= out of the address to use splinewire's own.`;
+    + `go through that server, not splinelink's. Take ?relay= out of the address to use splinelink's own.`;
   // Styled here (CSSOM, which the site's content security policy allows): the pages have no style in common.
   Object.assign(p.style, {
     margin: "0", padding: "8px 16px", background: "#b3261e", color: "#fff", font: "13px/1.4 system-ui, sans-serif",

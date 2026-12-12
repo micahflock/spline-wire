@@ -1,4 +1,4 @@
-// Web worker: loads Pyodide, its packages and the splinewire wheel from this
+// Web worker: loads Pyodide, its packages and the splinelink wheel from this
 // origin, then measures photos with measure_dump.run (the CLI's code path).
 //
 // Messages in:  {id, cmd: "load", opts} | {id, cmd: "measure", photo: ArrayBuffer|url, name, truthUrl?, repeats?}
@@ -55,19 +55,19 @@ async function load(opts = {}) {
   t.ezdxf_ms = performance.now() - a;
 
   a = performance.now();
-  const swUrl = WHEELS + manifest.splinewire_wheel;
+  const swUrl = WHEELS + manifest.splinelink_wheel;
   if (opts.tryDeps) {
     // What a plain install does: the wheel lists pillow-heif and segno.
     try {
       await micropip.install.callKwargs(swUrl, { keep_going: true });
-      notes.push("splinewire installed with its dependencies");
+      notes.push("splinelink installed with its dependencies");
     } catch (e) {
       const lines = String(e.message || e).split("\n").filter((l) => l.startsWith("ValueError"));
-      notes.push("splinewire with dependencies failed: " + lines.join(" | "));
+      notes.push("splinelink with dependencies failed: " + lines.join(" | "));
     }
   }
   await micropip.install.callKwargs(swUrl, { deps: false });
-  t.splinewire_wheel_ms = performance.now() - a;
+  t.splinelink_wheel_ms = performance.now() - a;
 
   py.FS.mkdirTree("/spike/data");
   py.FS.mkdirTree("/spike/out");
@@ -81,7 +81,7 @@ sys.path.insert(0, "/spike")
 _import_ms = {}
 # In dependency order, so each figure is that module's own cost.
 for _name in ["numpy", "PIL.Image", "yaml", "cv2", "scipy.interpolate", "scipy.optimize",
-              "ezdxf", "splinewire.process", "splinewire.output", "measure_dump"]:
+              "ezdxf", "splinelink.process", "splinelink.output", "measure_dump"]:
     _a = time.perf_counter()
     importlib.import_module(_name)
     _import_ms[_name] = round((time.perf_counter() - _a) * 1000)

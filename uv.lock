@@ -661,7 +661,7 @@ wheels = [
 ]
 
 [[package]]
-name = "spline-wire"
+name = "splinelink"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },

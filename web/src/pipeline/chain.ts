@@ -1,4 +1,4 @@
-// splinewire/chain.py: the chain's physical description, checked as Python
+// splinelink/chain.py: the chain's physical description, checked as Python
 // checks it (a ValueError there is a PipelineError here).
 
 import { PipelineError } from "./errors";

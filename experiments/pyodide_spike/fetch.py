@@ -2,11 +2,11 @@
 
 - Pyodide core (pyodide.js/.mjs, pyodide.asm.mjs, pyodide.asm.wasm,
   python_stdlib.zip, pyodide-lock.json) from the `pyodide` npm package.
-- The Pyodide packages splinewire needs (and ezdxf's dependencies), with
+- The Pyodide packages splinelink needs (and ezdxf's dependencies), with
   their dependencies, from cdn.jsdelivr.net/pyodide, checked against the
   lock file's sha256.
 - ezdxf's pure-Python wheel from PyPI (micropip would fetch the same file).
-- splinewire itself, built as a wheel with `uv build`.
+- splinelink itself, built as a wheel with `uv build`.
 
 Also records each file's size as served by jsdelivr with brotli
 (Accept-Encoding: br, gzip), which is what a CDN would send, in
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "out" / "pyodide_spike"
 CORE = ["pyodide.js", "pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm",
         "python_stdlib.zip", "pyodide-lock.json"]
-# What splinewire imports at run time, plus micropip and ezdxf's dependencies.
+# What splinelink imports at run time, plus micropip and ezdxf's dependencies.
 WANT = ["numpy", "scipy", "opencv-python", "pillow", "pyyaml", "micropip",
         "pyparsing", "typing-extensions", "fonttools"]
 
@@ -100,18 +100,18 @@ def main() -> None:
     (wheels / any_whl["filename"]).write_bytes(get(any_whl["url"]))
     print(f"ezdxf {info['info']['version']}: {any_whl['filename']}")
 
-    # splinewire as a wheel.
-    for old in wheels.glob("spline_wire-*.whl"):
+    # splinelink as a wheel.
+    for old in wheels.glob("splinelink-*.whl"):
         old.unlink()
     subprocess.run(["uv", "build", "--wheel", "--out-dir", str(wheels)], cwd=ROOT, check=True)
-    sw = sorted(wheels.glob("spline_wire-*.whl"))[-1]
+    sw = sorted(wheels.glob("splinelink-*.whl"))[-1]
 
     manifest = {
         "pyodide_version": v,
         "python": lock["info"]["python"],
         "packages": {n: {"version": pkgs[n]["version"], "file": files[n]} for n in sorted(need)},
         "ezdxf_wheel": any_whl["filename"],
-        "splinewire_wheel": sw.name,
+        "splinelink_wheel": sw.name,
     }
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
@@ -119,7 +119,7 @@ def main() -> None:
     rows = [("core", f, pyo / f, cdn + f) for f in CORE if f not in ("pyodide.mjs",)]
     rows += [(n, files[n], pyo / files[n], cdn + files[n]) for n in sorted(need)]
     rows += [("ezdxf", any_whl["filename"], wheels / any_whl["filename"], any_whl["url"]),
-             ("splinewire", sw.name, sw, None)]
+             ("splinelink", sw.name, sw, None)]
     for group, name, path, url in rows:
         raw = path.stat().st_size
         cdn_b = cdn_transfer_bytes(url) if url and not args.no_cdn_sizes else None

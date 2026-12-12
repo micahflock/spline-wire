@@ -34,7 +34,7 @@ export interface Commands {
   /** The latest measurement's files, as text, with their download names. */
   outputs: { args: { photo: string }; result: { files: Record<OutputKind, string>; names: Record<string, string> } };
   close: { args: { photo: string }; result: null };
-  /** For the live overlay: order and rectify points a frame detector found (pipeline/live.ts, as splinewire/live.py). */
+  /** For the live overlay: order and rectify points a frame detector found (pipeline/live.ts, as splinelink/live.py). */
   analyse: { args: FramePoints; result: FrameAnalysis };
   /** What the worker holds: a wasm heap's size (null: the TypeScript engine has none) and
    * the open photos, least recently used first. For deciding when to restart(). */

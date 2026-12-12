@@ -1,4 +1,4 @@
-# splinewire phone page: sketch v1 redesign (McMaster + Teenage Engineering)
+# splinelink phone page: sketch v1 redesign (McMaster + Teenage Engineering)
 
 **Status: approved by m on 2026-11-24 (mockup v2).** Implement this. Ask m before changing anything the mockup or this brief doesn't cover.
 
@@ -13,7 +13,7 @@ The mockup is a **reference for look, layout and behaviour, not code to copy**. 
 - Update `web/e2e/phone.spec.ts` selectors as needed. Don't drop any test coverage.
 
 ## Page order (top to bottom)
-1. **Header:** the wordmark `spline·wire` (mono, lowercase), then `PINS [13] [+] [−]`. This is the **chain's** pin count (today's Settings → Pins in the chain), so it applies to new photos. Keep the sketch's order, + before −.
+1. **Header:** the wordmark `spline·link` (mono, lowercase), then `PINS [13] [+] [−]`. This is the **chain's** pin count (today's Settings → Pins in the chain), so it applies to new photos. Keep the sketch's order, + before −.
 2. **Chain strip:** a drawing of the chain with one pin per pin count. Links alternate a thick and a thin capsule, like the logo. When the row is full it **wraps serpentine**, so the next row runs back right to left. The new link pops in on +.
 3. **Engine progress:** a 2 px line under the header with a tiny mono label ("Measuring engine · first visit, 40 MB once · 62%"). It's hidden once the engine is ready. Engine errors show in the working curve card, with Try again.
 4. **Two capture keys:** **Scan** (live video, the orange key) and **Upload** (grey key, the library picker). The Live/Upload mode switch is gone. The system-camera file input moves to Settings → Live camera ("Use the system camera instead") so it stays reachable.

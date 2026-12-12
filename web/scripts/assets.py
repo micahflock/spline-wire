@@ -3,18 +3,18 @@
     npm run assets          # from web/: runs uv run python scripts/assets.py
 
 - data/chain*.yaml as one JSON file -> public/chains.json
-- fusion/splinewire as a zip -> public/splinewire-fusion-addin.zip
-- the other programs' add-ons (docs/cad-targets.md): freecad/splinewire as a zip
-  -> public/splinewire-freecad-addon.zip, blender/splinewire as an extension zip
-  -> public/splinewire-blender-extension.zip, onshape/splinewire.fs
-  -> public/splinewire-onshape.fs
+- fusion/splinelink as a zip -> public/splinelink-fusion-addin.zip
+- the other programs' add-ons (docs/cad-targets.md): freecad/splinelink as a zip
+  -> public/splinelink-freecad-addon.zip, blender/splinelink as an extension zip
+  -> public/splinelink-blender-extension.zip, onshape/splinelink.fs
+  -> public/splinelink-onshape.fs
 - the chain's model files and their license (models/) -> public/models/, with
   public/models/files.json listing them for the /print/ page
 
 First it checks that web/package.json's version (what the pages show) is
-splinewire's __version__: one product, one number.
+splinelink's __version__: one product, one number.
 
-Until 2026-11-25 it also put Pyodide, its packages and the splinewire wheel
+Until 2026-11-25 it also put Pyodide, its packages and the package's wheel
 under public/ for the Python engine (D29 in docs/web-build.md removed it);
 it deletes what an earlier run left of those.
 """
@@ -30,22 +30,25 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parents[1]
 ROOT = WEB.parent
 PUBLIC = WEB / "public"
-# What the Python engine used to need (D29), and the add-in zip under its name before 2026-12-06:
-# removed from public/ if an earlier run left it.
-RETIRED = ["pyodide", "wheels", "core-manifest.json", "SplineWire-fusion-addin.zip"]
+# What the Python engine used to need (D29), the add-in zip under its name before 2026-12-06, and
+# the downloads under the product's name before 2026-12-12 (D35): removed from public/ if an
+# earlier run left them.
+RETIRED = ["pyodide", "wheels", "core-manifest.json", "SplineWire-fusion-addin.zip",
+           "splinewire-fusion-addin.zip", "splinewire-freecad-addon.zip",
+           "splinewire-blender-extension.zip", "splinewire-onshape.fs"]
 
 
 # Files a computer leaves in folders that no zip should carry (macOS, Windows); hidden files go too.
 JUNK = {".DS_Store", "Thumbs.db", "desktop.ini"}
 
-ADDIN_ZIP = "splinewire-fusion-addin.zip"
-FREECAD_ZIP = "splinewire-freecad-addon.zip"
-BLENDER_ZIP = "splinewire-blender-extension.zip"
-ONSHAPE_FS = "splinewire-onshape.fs"
+ADDIN_ZIP = "splinelink-fusion-addin.zip"
+FREECAD_ZIP = "splinelink-freecad-addon.zip"
+BLENDER_ZIP = "splinelink-blender-extension.zip"
+ONSHAPE_FS = "splinelink-onshape.fs"
 
 
-def addin_zip(dest: Path, src: Path = ROOT / "fusion" / "splinewire", folder: str = "splinewire/") -> None:
-    """An add-in's folder as a zip, its files under `folder` ("splinewire/": a splinewire folder
+def addin_zip(dest: Path, src: Path = ROOT / "fusion" / "splinelink", folder: str = "splinelink/") -> None:
+    """An add-in's folder as a zip, its files under `folder` ("splinelink/": a splinelink folder
     inside, to drag into Fusion's AddIns or FreeCAD's Mod; "": at the top, as a Blender extension
     has its manifest), for the desktop page's downloads (decision O5). Fixed timestamps and order,
     so the same add-in gives the same bytes and a cached copy stays valid."""
@@ -88,19 +91,19 @@ def models(dest: Path) -> list[dict]:
 
 def chains() -> dict:
     sys.path.insert(0, str(ROOT))
-    from splinewire.chain import chain_presets, load_chain_spec
+    from splinelink.chain import chain_presets, load_chain_spec
     return {name: asdict(load_chain_spec(path)) for name, path in chain_presets().items()}
 
 
 def check_version() -> None:
     """The pages and the Python package must say the same version: bump both together."""
     site = json.loads((WEB / "package.json").read_text(encoding="utf-8"))["version"]
-    init = (ROOT / "splinewire" / "__init__.py").read_text(encoding="utf-8")
+    init = (ROOT / "splinelink" / "__init__.py").read_text(encoding="utf-8")
     core = re.search(r'^__version__ = "([^"]+)"$', init, re.M)
     if not core or core.group(1) != site:
-        raise SystemExit(f"web/package.json has version {site}, splinewire/__init__.py "
+        raise SystemExit(f"web/package.json has version {site}, splinelink/__init__.py "
                          f"{core.group(1) if core else '(none found)'}: make them the same")
-    print(f"version {site}, the same in web/package.json and splinewire")
+    print(f"version {site}, the same in web/package.json and splinelink")
 
 
 def main() -> None:
@@ -114,9 +117,9 @@ def main() -> None:
             path.unlink()
     (PUBLIC / "chains.json").write_text(json.dumps(chains(), indent=2) + "\n", encoding="utf-8")
     addin_zip(PUBLIC / ADDIN_ZIP)
-    addin_zip(PUBLIC / FREECAD_ZIP, ROOT / "freecad" / "splinewire")
-    addin_zip(PUBLIC / BLENDER_ZIP, ROOT / "blender" / "splinewire", "")
-    shutil.copyfile(ROOT / "onshape" / "splinewire.fs", PUBLIC / ONSHAPE_FS)
+    addin_zip(PUBLIC / FREECAD_ZIP, ROOT / "freecad" / "splinelink")
+    addin_zip(PUBLIC / BLENDER_ZIP, ROOT / "blender" / "splinelink", "")
+    shutil.copyfile(ROOT / "onshape" / "splinelink.fs", PUBLIC / ONSHAPE_FS)
     models(PUBLIC / "models")
     total = sum(p.stat().st_size for p in PUBLIC.rglob("*") if p.is_file())
     print(f"public/: {total / 2**10:.0f} KiB (chains.json, {ADDIN_ZIP}, {FREECAD_ZIP}, {BLENDER_ZIP}, {ONSHAPE_FS}, models/)")

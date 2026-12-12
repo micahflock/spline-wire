@@ -1,4 +1,4 @@
-// splinewire/detect.py: find the fiducials, light dots (detect_dots) or the
+// splinelink/detect.py: find the fiducials, light dots (detect_dots) or the
 // snap-fit chain's thin rims (detect_rims), with sub-pixel accuracy. Thick
 // rings (detect_rings) are not ported yet: no chain preset uses them.
 //

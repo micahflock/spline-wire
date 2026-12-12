@@ -3,7 +3,7 @@
 // The core takes a focal length either in pixels of the image it measures
 // (live.analyse, for video frames) or as a 35 mm equivalent (a photo's
 // measurement), and converts one to the other by the image's diagonal, as
-// splinewire/camera.py does: focal_px = f35 × diagonal_px / 43.27 mm.
+// splinelink/camera.py does: focal_px = f35 × diagonal_px / 43.27 mm.
 //
 // That conversion assumes the image shows the whole field of view the 35 mm
 // figure was given for. A phone's still is the full 4:3 sensor; a video frame

@@ -84,7 +84,7 @@ describe("Copy as OpenSCAD", () => {
     .map((m) => [m[1]!, JSON.parse(m[2]!) as Point[]]));
 
   it("lists the points and the curve sampled every 0.5 mm or less, through every point", () => {
-    const { splinewire_points: points, splinewire_curve: curve } = lists(curveScad(pts));
+    const { splinelink_points: points, splinelink_curve: curve } = lists(curveScad(pts));
     expect(points).toEqual(pts);
     const gaps = curve!.slice(1).map((p, i) => Math.hypot(p[0] - curve![i]![0], p[1] - curve![i]![1]));
     expect(Math.max(...gaps)).toBeLessThanOrEqual(SCAD_STEP_MM + 1e-3);
@@ -94,7 +94,7 @@ describe("Copy as OpenSCAD", () => {
   it("keeps sharp corners sharp: the corner is a sample, the stretch of two straight", () => {
     const scad = curveScad(pts, [1, 2]);
     expect(scad).toContain("sharp corners at points 1, 2");
-    const curve = lists(scad).splinewire_curve!;
+    const curve = lists(scad).splinelink_curve!;
     const i = curve.findIndex((p) => p[0] === 13 && p[1] === 0.4);
     const j = curve.findIndex((p) => p[0] === 25.8 && p[1] === 3.1);
     expect(j).toBeGreaterThan(i + 1);
@@ -104,6 +104,6 @@ describe("Copy as OpenSCAD", () => {
   });
 
   it("draws the curve when pasted", () => {
-    expect(curveScad(pts)).toMatch(/^splinewire_line\(\);$/m);
+    expect(curveScad(pts)).toMatch(/^splinelink_line\(\);$/m);
   });
 });

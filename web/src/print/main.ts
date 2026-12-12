@@ -18,7 +18,7 @@ for (const [sel, chosen] of [[rimSel, "white"], [linkSel, "black"]] as const) {
   sel.replaceChildren(...Object.entries(FILAMENTS).map(([k, f]) => new Option(f.label, k, false, k === chosen)));
 }
 
-$("build").textContent = `splinewire ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;
+$("build").textContent = `splinelink ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;
 
 interface FileList { files: { file: string; bytes: number; what: string }[]; license: string }
 

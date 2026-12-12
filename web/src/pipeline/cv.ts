@@ -1,4 +1,4 @@
-// The OpenCV operations splinewire/detect.py uses, rebuilt so they give what
+// The OpenCV operations splinelink/detect.py uses, rebuilt so they give what
 // OpenCV 5.0 (the version uv.lock pins) gives: bit for bit where the
 // arithmetic is integer or float32 (blur, area resize, thresholds, box
 // filters, remap, labels, contours), to rounding where OpenCV solves a linear

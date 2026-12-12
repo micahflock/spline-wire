@@ -28,10 +28,10 @@ from pathlib import Path
 
 import numpy as np
 
-from splinewire import scene
-from splinewire.camera import apply_homography, focal_px_from_35mm, look_at_plane
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.synthetic import render_snap_photo, s_curve_pins
+from splinelink import scene
+from splinelink.camera import apply_homography, focal_px_from_35mm, look_at_plane
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.synthetic import render_snap_photo, s_curve_pins
 
 STILL = "--still" in sys.argv
 W, H = (3024, 4032) if STILL else (1440, 1920)

@@ -1,4 +1,4 @@
-"""A chain card's link (splinewire/chainlink.py, docs/chain-link.md) against the
+"""A chain card's link (splinelink/chainlink.py, docs/chain-link.md) against the
 shared test vectors that web/src/pipeline/chainlink.test.ts reads too."""
 import json
 from dataclasses import replace
@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.chainlink import (
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.chainlink import (
     ALPHABET,
     ChainLink,
     ChainLinkError,
@@ -93,7 +93,10 @@ def test_numbers_are_written_as_the_port_writes_them():
 
 def test_url_and_apply():
     url = link_url(ChainLink("snap", 12.987, 4.39), PRESETS)
-    assert url == "https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k"
+    assert url == "https://splinelink.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k"
+    # A card printed before the rename (D35) carries the old address and reads the same.
+    old = "https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k"
+    assert parse_link(old, PRESETS) == parse_link(url, PRESETS) == ChainLink("snap", 12.987, 4.39)
     assert link_url(ChainLink("snap", 13.0), PRESETS, "https://example.org/phone/#pair=x") == \
         "https://example.org/phone/#cal=1;base=snap;p=13;k=1"
     snap = load_chain_spec(default_chain_path())

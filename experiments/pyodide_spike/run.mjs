@@ -5,7 +5,7 @@
 // Starts server.py, then in desktop Chromium (fresh profile):
 //   1. cold load (empty HTTP cache), measure each photo (2 runs each)
 //   2. warm load in a new tab of the same profile (HTTP cache warm), measure again
-//   3. a separate tab checks a plain `micropip.install` of the splinewire wheel
+//   3. a separate tab checks a plain `micropip.install` of the splinelink wheel
 //      (with its dependencies) and `micropip.install("ezdxf")` from PyPI
 // and records timings, bytes served, wasm heap, measureUserAgentSpecificMemory
 // and the peak RSS of Chromium's processes. Paths are relative to the repo root.

@@ -1,7 +1,7 @@
 // Desktop Chromium check of the phone-capabilities spike page.
 // Run from the repo root:  node web/spikes/phone-capabilities/check.mjs [--shots DIR]
 //
-// Generates test photos at run time (the repo's `splinewire synth` plus Pillow-made files),
+// Generates test photos at run time (the repo's `splinelink synth` plus Pillow-made files),
 // asks the Python code what it reads from each, and compares with what the page reports.
 // The camera parts use Chromium's fake camera.
 import { createServer } from "node:http";
@@ -32,8 +32,8 @@ const FIXTURE_PY = String.raw`
 import json, struct, sys
 from pathlib import Path
 from PIL import Image
-from splinewire.camera import focal_px_from_exif, EXIF_IFD
-from splinewire.process import photo_info
+from splinelink.camera import focal_px_from_exif, EXIF_IFD
+from splinelink.process import photo_info
 
 out = Path(sys.argv[1])
 
@@ -119,7 +119,7 @@ print(json.dumps({n: expected(out / n) for n in names}, default=str))
 `;
 
 async function makeFixtures(dir) {
-  execFileSync("uv", ["run", "--quiet", "splinewire", "synth", "--shape", "pipe", "--size", "1600x1200", "--out", dir],
+  execFileSync("uv", ["run", "--quiet", "splinelink", "synth", "--shape", "pipe", "--size", "1600x1200", "--out", dir],
     { cwd: REPO, stdio: ["ignore", "ignore", "inherit"] });
   execFileSync("mv", [join(dir, "pipe.jpg"), join(dir, "synth.jpg")]);
   await writeFile(join(dir, "fixtures.py"), FIXTURE_PY);

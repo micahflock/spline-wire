@@ -2,7 +2,7 @@
 
 Fusion refused the site's DXF ("DXF file failed to insert", 2026-12-03, the Fusion run),
 though ezdxf reads and audits it clean. The file is our own small R2000 writer
-(splinewire/dxf.py, D19); it was never tried in Fusion before. These files bisect the cause:
+(splinelink/dxf.py, D19); it was never tried in Fusion before. These files bisect the cause:
 
   1-ours.dxf                  the site's file: our R2000, the spline and the points (the old writer:
                               round 1 ran at 010d54f; since then 1 and 2 come from the new one)
@@ -41,7 +41,7 @@ import numpy as np
 from ezdxf.math import BSpline
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from splinewire.dxf import cad_spline, dxf_text  # noqa: E402
+from splinelink.dxf import cad_spline, dxf_text  # noqa: E402
 
 
 def curve() -> np.ndarray:

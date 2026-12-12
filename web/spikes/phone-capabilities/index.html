@@ -183,7 +183,7 @@
 <script>
 "use strict";
 const PAGE_VERSION = "phone-capabilities 1 (2026-11-17)";
-const FULL_FRAME_DIAGONAL_MM = Math.hypot(36, 24);   // splinewire/camera.py
+const FULL_FRAME_DIAGONAL_MM = Math.hypot(36, 24);   // splinelink/camera.py
 
 const $ = (id) => document.getElementById(id);
 const R = {
@@ -390,7 +390,7 @@ function display(x) {
   return x;
 }
 
-// The tags the report lists, looked up as splinewire does: the Exif IFD first, then IFD0.
+// The tags the report lists, looked up as splinelink does: the Exif IFD first, then IFD0.
 function namedTags(tiff) {
   const out = {};
   const byName = {};
@@ -403,7 +403,7 @@ function namedTags(tiff) {
   return out;
 }
 
-// Same rule as splinewire.camera.focal_px_from_exif: FocalLengthIn35mmFilm (Exif IFD, else IFD0);
+// Same rule as splinelink.camera.focal_px_from_exif: FocalLengthIn35mmFilm (Exif IFD, else IFD0);
 // missing or 0 means no focal length. focal_px = f35 * image diagonal (px) / 43.27 mm.
 function pipelineFocal(tiff, width, height) {
   const raw = tiff ? ((tiff.exif && scalar(tiff.exif[0xA405])) || scalar(tiff.ifd0[0xA405])) : null;
@@ -866,7 +866,7 @@ function reportText() {
   R.notes = $("notes").value;
   R.updated = new Date().toISOString();
   const lines = [];
-  lines.push("splinewire phone camera check: " + PAGE_VERSION);
+  lines.push("splinelink phone camera check: " + PAGE_VERSION);
   lines.push("Phone: " + (R.device_note || "(not typed in)"));
   lines.push("UA: " + R.environment.userAgent);
   lines.push(`Secure context: ${R.environment.secureContext}, screen ${R.environment.screen}, dpr ${R.environment.devicePixelRatio}`);

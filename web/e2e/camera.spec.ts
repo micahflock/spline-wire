@@ -84,7 +84,7 @@ test.beforeAll(async () => {
   });
   context = await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] });
   await context.addInitScript(recordStreams);
-  await context.addInitScript((s) => localStorage.getItem("splinewire-phone:phone-settings") ?? localStorage.setItem("splinewire-phone:phone-settings", s), settings());
+  await context.addInitScript((s) => localStorage.getItem("splinelink-phone:phone-settings") ?? localStorage.setItem("splinelink-phone:phone-settings", s), settings());
   page = await context.newPage();
   page.on("console", (m) => { if (m.type() === "error") console.log("[page]", m.text()); });
   page.on("pageerror", (e) => console.log("[page error]", e.message));
@@ -228,7 +228,7 @@ test("with the right pin count it holds steady, takes the still, and measures it
   const id = (await item.getAttribute("data-id"))!;
   const got = await page.evaluate(async (id) => {
     const db = await new Promise<IDBDatabase>((res, rej) => {
-      const r = indexedDB.open("splinewire-phone");
+      const r = indexedDB.open("splinelink-phone");
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
     });
@@ -248,7 +248,7 @@ test("with the right pin count it holds steady, takes the still, and measures it
   fs.writeFileSync(still, Buffer.from(got.b64, "base64"));
   const native = JSON.parse(execFileSync("uv", ["run", "python", "-c", [
     "import json, sys",
-    "from splinewire.session import PhotoSession",
+    "from splinelink.session import PhotoSession",
     "s = PhotoSession.open(open(sys.argv[1], 'rb').read(), 'still')",
     "focal = None if sys.argv[3] == 'null' else float(sys.argv[3])",
     "d = s.measure({'chain': json.loads(sys.argv[2]), 'saved_focal_35mm': 24, 'focal_override_35mm': focal})",
@@ -317,7 +317,7 @@ test("Scan opens the camera and closing it gives it back; Upload never opens it;
   await expect(page.locator("#cam")).toBeHidden();
   // The camera is chosen in Settings, Camera (not in the view): the one the view opened is remembered and shown
   // there (this test's camera is a canvas stream, so the browser names no cameras: the menu holds that one).
-  const savedCamera = () => page.evaluate(() => (JSON.parse(localStorage.getItem("splinewire-phone:phone-settings") ?? "{}") as { camera?: { deviceId: string } | null }).camera ?? null);
+  const savedCamera = () => page.evaluate(() => (JSON.parse(localStorage.getItem("splinelink-phone:phone-settings") ?? "{}") as { camera?: { deviceId: string } | null }).camera ?? null);
   expect(await page.locator("#s-cam option").count()).toBeGreaterThanOrEqual(2);     // Automatic, and the camera
   const camId = await page.locator("#s-cam").inputValue();
   expect(camId).not.toBe("");
@@ -359,7 +359,7 @@ test("a live view that cannot lock on, the focal length unknown, offers to teach
   ].join("\n"), lensPhoto], { cwd: ROOT, stdio: "inherit" });
   // 15 pins for the 13 in view: it never locks. No focal length typed or learned, and the fast stream allowed.
   await page.goto("phone/");
-  const key = "splinewire-phone:phone-settings";
+  const key = "splinelink-phone:phone-settings";
   const put = (extra: Record<string, unknown>) => page.evaluate(([key, extra]) => {
     const s = JSON.parse(localStorage.getItem(key as string) ?? "{}") as Record<string, unknown>;
     localStorage.setItem(key as string, JSON.stringify({ ...s, ...(extra as Record<string, unknown>) }));
@@ -402,7 +402,7 @@ test("a permission prompt that hides the page does not close the camera view (iO
   // sent back to the page and had to tap Live camera again.
   const ctx = await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] });
   // 15 pins for a 13-pin chain: the coach never takes the still, so the view stays open.
-  await ctx.addInitScript((s) => localStorage.setItem("splinewire-phone:phone-settings", s), settings({ pins: 15 }));
+  await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
   await ctx.addInitScript(() => {
     let state: DocumentVisibilityState = "visible";
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
@@ -448,7 +448,7 @@ test("switching from iOS's triple camera to its main lens does not close the cam
   // a time, ending the open one as the next opens. The view took that end for
   // the camera going away and closed.
   const ctx = await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] });
-  await ctx.addInitScript((s) => localStorage.setItem("splinewire-phone:phone-settings", s), settings({ pins: 15 }));
+  await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
   await ctx.addInitScript(() => {
     const md = navigator.mediaDevices;
     const realGum = md.getUserMedia.bind(md);
@@ -505,7 +505,7 @@ for (const turn of [90, 270] as const) {
     // Safari on an iPhone gives a 3024×4032 video's VideoFrames as 4032×3024 (the
     // sensor's way round), saying nothing of the turn: here VideoFrame is made so.
     const ctx = await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] });
-    await ctx.addInitScript((s) => localStorage.setItem("splinewire-phone:phone-settings", s), settings({ pins: 15 }));
+    await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
     await ctx.addInitScript((turn) => {
       const Real = VideoFrame;
       const Turned = function (this: unknown, src: CanvasImageSource, init?: VideoFrameInit) {
@@ -560,7 +560,7 @@ test("a camera that is not allowed falls back to the system camera", async () =>
   const denied = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream=deny"] });
   try {
     const ctx = await denied.newContext({ ...PHONE, baseURL: BASE });
-    await ctx.addInitScript((s) => localStorage.getItem("splinewire-phone:phone-settings") ?? localStorage.setItem("splinewire-phone:phone-settings", s), settings());
+    await ctx.addInitScript((s) => localStorage.getItem("splinelink-phone:phone-settings") ?? localStorage.setItem("splinelink-phone:phone-settings", s), settings());
     const p = await ctx.newPage();
     await p.goto("phone/");
     await p.locator("#take-camera").click();

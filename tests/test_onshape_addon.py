@@ -1,8 +1,8 @@
-"""The Onshape custom feature (onshape/splinewire.fs): its Points box parser, transliterated to Python.
+"""The Onshape custom feature (onshape/splinelink.fs): its Points box parser, transliterated to Python.
 
-FeatureScript can't run here, so `splinewire_table` below follows splinewireTable and the functions it
+FeatureScript can't run here, so `splinelink_table` below follows splinelinkTable and the functions it
 calls line for line (match() is a whole-string match, as FeatureScript's is), and the tests check it
-against the Fusion add-in's parser (fusion/splinewire/curvedata.py) on what Copy points copies: with
+against the Fusion add-in's parser (fusion/splinelink/curvedata.py) on what Copy points copies: with
 its line breaks, with them turned into spaces, and with them dropped, as a browser may do on pasting
 into a one-line box (the pre-release audit, 2026-12-11, B3). A change to the .fs file's parsing goes
 here too. Whether the .fs file compiles, and how Onshape's box takes a paste, only Onshape can tell
@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent.parent
-FS = (ROOT / "onshape" / "splinewire.fs").read_text(encoding="utf-8")
-sys.path.insert(0, str(ROOT / "fusion" / "splinewire"))
+FS = (ROOT / "onshape" / "splinelink.fs").read_text(encoding="utf-8")
+sys.path.insert(0, str(ROOT / "fusion" / "splinelink"))
 try:
     import curvedata
 finally:
@@ -150,7 +150,7 @@ def to_points(rows, head):
     return points, [i for i in corners if 0 < i < len(points) - 1]
 
 
-def splinewire_table(text):
+def splinelink_table(text):
     lines = [line for line in re.split("\r\n|\r|\n", text) if fields_of(line)]
     head, rows = {"scale": 1, "corner": False, "columns": 2}, []
     if len(lines) == 1:
@@ -168,10 +168,10 @@ def splinewire_table(text):
 
 def test_the_transliteration_follows_the_feature():
     """The constants and the functions transliterated here are the .fs file's."""
-    assert f'const SPLINEWIRE_NUMBER = "{NUMBER.replace(chr(92), chr(92) * 2)}";' in FS
-    assert f'const SPLINEWIRE_FIXED = "{FIXED.replace(chr(92), chr(92) * 2)}";' in FS
-    for name in ("splinewireTable", "splinewireHeader", "splinewireWords", "splinewireOneLine", "splinewirePoints",
-                 "splinewireFields", "splinewireNumbers", "splinewireUnit"):
+    assert f'const SPLINELINK_NUMBER = "{NUMBER.replace(chr(92), chr(92) * 2)}";' in FS
+    assert f'const SPLINELINK_FIXED = "{FIXED.replace(chr(92), chr(92) * 2)}";' in FS
+    for name in ("splinelinkTable", "splinelinkHeader", "splinelinkWords", "splinelinkOneLine", "splinelinkPoints",
+                 "splinelinkFields", "splinelinkNumbers", "splinelinkUnit"):
         assert f"function {name}(" in FS, name
     assert FS.count("{") == FS.count("}") and FS.count("(") == FS.count(")") and FS.count("[") == FS.count("]")
 
@@ -196,35 +196,35 @@ PASTES = {
 @pytest.mark.parametrize("corners", [(), (2,), (1, 2, 4)])
 def test_copy_points_reads_the_same_however_the_box_takes_the_paste(paste, corners):
     text = _copied(CURVE, corners)
-    assert splinewire_table(PASTES[paste](text)) == curvedata.parse_table(text)
+    assert splinelink_table(PASTES[paste](text)) == curvedata.parse_table(text)
 
 
 @pytest.mark.parametrize("paste", PASTES)
 def test_a_spaced_header_a_bom_and_a_number_in_the_header(paste):
     body = "".join(f"{x:.4f}\t{y:.4f}\t{int(i == 2)}\n" for i, (x, y) in enumerate(CURVE))
     spaced = "﻿X (mm)\tY (mm)\tcorner\n" + body
-    assert splinewire_table(PASTES[paste](spaced)) == curvedata.parse_table(spaced)
+    assert splinelink_table(PASTES[paste](spaced)) == curvedata.parse_table(spaced)
     inches = "curve 1 (in)\n" + "".join(f"{x:.4f}\t{y:.4f}\n" for x, y in CURVE[:3])
-    assert splinewire_table(PASTES[paste](inches)) == curvedata.parse_table(inches)
-    assert splinewire_table(PASTES[paste](inches))[0][1] == pytest.approx((12.3456 * 25.4, -7.25 * 25.4))
+    assert splinelink_table(PASTES[paste](inches)) == curvedata.parse_table(inches)
+    assert splinelink_table(PASTES[paste](inches))[0][1] == pytest.approx((12.3456 * 25.4, -7.25 * 25.4))
 
 
 def test_tables_from_elsewhere_still_read():
-    assert splinewire_table("1 2 3 4 5 6") == ([(1, 2), (3, 4), (5, 6)], [])            # in pairs
-    assert splinewire_table("x_cm,y_cm\n1,2\n3,4\n") == curvedata.parse_table("x_cm,y_cm\n1,2\n3,4\n")
-    assert splinewire_table("x y z 1 2 0 3 4 0") == ([(1, 2), (3, 4)], [])               # three columns: z
+    assert splinelink_table("1 2 3 4 5 6") == ([(1, 2), (3, 4), (5, 6)], [])            # in pairs
+    assert splinelink_table("x_cm,y_cm\n1,2\n3,4\n") == curvedata.parse_table("x_cm,y_cm\n1,2\n3,4\n")
+    assert splinelink_table("x y z 1 2 0 3 4 0") == ([(1, 2), (3, 4)], [])               # three columns: z
 
 
 def test_repeated_points_and_limits():
     text = _copied([(0, 0), (10, 0), (10, 0), (20, 5)], corners=(2,))
-    assert splinewire_table(text) == curvedata.parse_table(text) == ([(0, 0), (10, 0), (20, 5)], [1])
+    assert splinelink_table(text) == curvedata.parse_table(text) == ([(0, 0), (10, 0), (20, 5)], [1])
     with pytest.raises(RegenError, match="100 m"):
-        splinewire_table(_copied([(0, 0), (200000, 0)]))
+        splinelink_table(_copied([(0, 0), (200000, 0)]))
     with pytest.raises(RegenError, match="2000"):
-        splinewire_table(_copied([(i, 0) for i in range(2001)]).replace("\n", ""))
+        splinelink_table(_copied([(i, 0) for i in range(2001)]).replace("\n", ""))
     with pytest.raises(RegenError, match="ran together|part way"):
-        splinewire_table("x_mm\ty_mm1.5\t2.53.5\t4.5")                                # not four decimals
+        splinelink_table("x_mm\ty_mm1.5\t2.53.5\t4.5")                                # not four decimals
     with pytest.raises(RegenError, match="part way"):
-        splinewire_table("x_mm\ty_mm\tcorner 1.0000 2.0000 0 3.0000")
+        splinelink_table("x_mm\ty_mm\tcorner 1.0000 2.0000 0 3.0000")
     with pytest.raises(RegenError, match="No points"):
-        splinewire_table("")
+        splinelink_table("")

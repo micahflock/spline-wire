@@ -55,7 +55,7 @@ async function phoneAt(span: number, query = "", dark = false, tilt?: number, fa
   });
   const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] });
   // The snap preset chosen, and the scene's focal length saved, as a person would have it.
-  await context.addInitScript(([shade, liveSize, liveView, channel, liveWork]) => localStorage.setItem("splinewire-phone:phone-settings",
+  await context.addInitScript(([shade, liveSize, liveView, channel, liveWork]) => localStorage.setItem("splinelink-phone:phone-settings",
     JSON.stringify({ savedFocal35: 24, chain: "snap", shade, liveSize, ...(liveView ? { liveView } : {}), ...(channel ? { channel } : {}),
       ...(liveWork ? { liveWork } : {}) })),
     [dark ? "dark" : "light", fast ? "fast" : "full", liveView ?? "", colour.channel ?? "", colour.liveWork ?? ""]);
@@ -313,7 +313,7 @@ test("the fast stream: 1920×1440 once the focal length is known, every rim trac
   expect(after.stillSize).toMatch(/^\d+×\d+$/);
   // A still smaller than the full sensor puts this camera back to full size (Settings.fullStreamCameras).
   const [w, h] = after.stillSize!.split("×").map(Number) as [number, number];
-  const refused = await page.evaluate(() => JSON.parse(localStorage.getItem("splinewire-phone:phone-settings")!).fullStreamCameras as string[]);
+  const refused = await page.evaluate(() => JSON.parse(localStorage.getItem("splinelink-phone:phone-settings")!).fullStreamCameras as string[]);
   expect(refused.length).toBe(Math.max(w, h) < 0.9 * 4032 ? 1 : 0);
   // Where the still's time went, in the photo's details: the stream back to full size, the sizes, takePhoto.
   expect(after.still).toMatch(/ \(full stream \d+, sizes \d+, takePhoto \d+ ms\)$/);
@@ -352,7 +352,7 @@ test("the fast stream when takePhoto gives nothing: the still is a full-size fra
   await expect(page.locator("#cam")).toBeHidden({ timeout: 30_000 });
   await expect(page.locator("#r-meta")).toContainText("4032×3024", { timeout: 30_000 });            // the frame at full size
   await expect(page.locator("#r-meta")).toContainText("video frame (takePhoto: NotSupportedError");
-  const refused = await page.evaluate(() => JSON.parse(localStorage.getItem("splinewire-phone:phone-settings")!).fullStreamCameras as string[]);
+  const refused = await page.evaluate(() => JSON.parse(localStorage.getItem("splinelink-phone:phone-settings")!).fullStreamCameras as string[]);
   expect(refused.length).toBe(1);
   await measured(page);
   // Next time this camera opens at full size, and says why.

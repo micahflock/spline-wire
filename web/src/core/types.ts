@@ -1,5 +1,5 @@
 // The documents the Python core hands to the page. They mirror
-// splinewire/session.py (SCHEMA "spline-wire/measurement@1") field for field:
+// splinelink/session.py (SCHEMA "splinelink/measurement@1") field for field:
 // change both together. tests/test_session.py pins the Python side.
 
 export type Point = [number, number];
@@ -107,7 +107,7 @@ export interface PhotoView {
 }
 
 export interface MeasurementDocument {
-  schema: "spline-wire/measurement@1";
+  schema: "splinelink/measurement@1";
   name: string;
   info: PhotoInfo;
   ok: boolean;

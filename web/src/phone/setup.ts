@@ -58,7 +58,7 @@ function computerRow({ computer }: SetupInput): SetupRow {
     const state = computer.linked ? "Linked" : "Paired";
     return { ...row, done: true, text: computer.name ? `${state} · ${computer.name}` : state };
   }
-  return { ...row, done: false, text: "Open splinewire.com on a computer and point Scan at its code. Curves then appear there." };
+  return { ...row, done: false, text: "Open splinelink.com on a computer and point Scan at its code. Curves then appear there." };
 }
 
 /** The line under the rows: what to do next. */

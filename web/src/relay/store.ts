@@ -27,7 +27,7 @@ export class MemoryStore implements KeyValueStore {
 /** localStorage, tolerating private modes where it throws: then nothing is
  * remembered, and the page still works for the visit. */
 export class LocalStore implements KeyValueStore {
-  constructor(private readonly prefix = "splinewire:") {}
+  constructor(private readonly prefix = "splinelink:") {}
   get(key: string): string | null {
     try {
       return localStorage.getItem(this.prefix + key);

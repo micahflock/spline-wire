@@ -1,5 +1,5 @@
 // What the TypeScript engine (src/core/engine.ts) reports of a photo, as
-// splinewire.session.photo_info does, and the focal length it measures with
+// splinelink.session.photo_info does, and the focal length it measures with
 // when the photo's EXIF gives one (camera.focal_px_from_exif).
 
 import type { PhotoInfo } from "../core/types";

@@ -1,4 +1,4 @@
-// splinewire/order.py: put unlabeled detections in chain order by walking
+// splinelink/order.py: put unlabeled detections in chain order by walking
 // about one pitch at a time, turning as little as possible. See that file for
 // the reasoning; this follows it step for step. The walk that wins is chosen
 // by comparing sums, medians and angles, so they are computed as NumPy

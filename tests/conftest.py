@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from splinewire.chain import ChainSpec, load_chain_spec
+from splinelink.chain import ChainSpec, load_chain_spec
 
 REPO = Path(__file__).parent.parent
 RING = dict(fiducial="ring", fiducial_mm=5.0, ring_inner_mm=2.0)

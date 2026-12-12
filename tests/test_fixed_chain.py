@@ -9,11 +9,11 @@ pytest.importorskip("manifold3d")
 
 import trimesh  # noqa: E402
 
-from splinewire.chain import chain_presets, load_chain_spec  # noqa: E402
-from splinewire.cli import main  # noqa: E402
-from splinewire import fixed_chain  # noqa: E402
-from splinewire.fixed_chain import RIM_MM, load_link, plaque_mesh, split_colours  # noqa: E402
-from splinewire.targets import PLAQUE_POSES, plaque_pins  # noqa: E402
+from splinelink.chain import chain_presets, load_chain_spec  # noqa: E402
+from splinelink.cli import main  # noqa: E402
+from splinelink import fixed_chain  # noqa: E402
+from splinelink.fixed_chain import RIM_MM, load_link, plaque_mesh, split_colours  # noqa: E402
+from splinelink.targets import PLAQUE_POSES, plaque_pins  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +34,7 @@ def test_the_link_mesh_is_the_link(snap):
 
 
 def test_a_missing_link_mesh_says_what_is_missing(monkeypatch, tmp_path):
-    """The wheel ships only splinewire/: without models/ the plaque fails with a message for people."""
+    """The wheel ships only splinelink/: without models/ the plaque fails with a message for people."""
     monkeypatch.setattr(fixed_chain, "LINK_MESH", "models/no-such-link.stl.gz")
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ValueError, match="checkout of the spline-wire repository"):

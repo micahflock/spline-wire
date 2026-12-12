@@ -13,7 +13,7 @@ Portrait 3024x4032 by default: the full 4:3 sensor an iPhone streams (S3).
 The chain spans about 0.55 of the short side (the snap-fit chain: SPAN, its
 pins' greatest distance plus a link's width over the short side) and is seen
 12 degrees off straight-on (the snap chain: tilt=DEG for another tilt), in
-the "daylight" scene of splinewire.scene. With `orange`, the snap chain in
+the "daylight" scene of splinelink.scene. With `orange`, the snap chain in
 colour: orange rims on off-white links on a dark table (dark rims, so its
 chain says fiducial_shade "dark"), the case of ChainSpec gray_channel, with
 the video's chroma 4:2:0 as a camera's is.
@@ -27,10 +27,10 @@ from pathlib import Path
 
 import numpy as np
 
-from splinewire.camera import focal_35mm_from_px, focal_px_from_35mm, look_at_plane
-from splinewire.chain import default_chain_path, load_chain_spec, oring_chain_path
-from splinewire.scene import PRESETS, render_scene
-from splinewire.synthetic import SNAP_RGB_NOISE, render_snap_photo, s_curve_pins, save_photo
+from splinelink.camera import focal_35mm_from_px, focal_px_from_35mm, look_at_plane
+from splinelink.chain import default_chain_path, load_chain_spec, oring_chain_path
+from splinelink.scene import PRESETS, render_scene
+from splinelink.synthetic import SNAP_RGB_NOISE, render_snap_photo, s_curve_pins, save_photo
 
 FOCAL_35MM = 24.0
 SPAN = 0.55

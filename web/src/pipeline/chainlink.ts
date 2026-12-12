@@ -1,8 +1,8 @@
 // A chain card's link: one chain's calibrated numbers in the phone page's address,
 //
-//   https://splinewire.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
+//   https://splinelink.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
 //
-// The port of splinewire/chainlink.py, which is the reference: the grammar, the
+// The port of splinelink/chainlink.py, which is the reference: the grammar, the
 // check character and worked examples are in docs/chain-link.md (D30), and both
 // are checked against the same test vectors (chainlink-vectors.json), messages
 // and all. A change here is made there too.
@@ -29,7 +29,7 @@ export const CHANNELS = GRAY_CHANNELS;
 export type { GrayChannel };
 export const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 /** The phone page a card opens. */
-export const PHONE_PAGE = "https://splinewire.com/phone/";
+export const PHONE_PAGE = "https://splinelink.com/phone/";
 
 /** Field names in the order the builder writes them, between the version and k. */
 const FIELDS = ["base", "p", "h", "shade", "ch", "n"];
@@ -116,8 +116,8 @@ function number(field: string, what: string, text: string): number {
 
 function nominal(presets: PresetNumbers, base: string) {
   if (!Object.hasOwn(presets, base)) {
-    throw new ChainLinkError("unknown_preset", `splinewire has no chain preset named "${base}" `
-      + `(there are ${Object.keys(presets).join(", ")}): if the card is new, reload the page to update splinewire.`);
+    throw new ChainLinkError("unknown_preset", `splinelink has no chain preset named "${base}" `
+      + `(there are ${Object.keys(presets).join(", ")}): if the card is new, reload the page to update splinelink.`);
   }
   return presets[base]!;
 }
@@ -217,7 +217,7 @@ export function parseLink(text: string, presets: PresetNumbers): ChainLink {
   }
   const version = Number(first);
   if (version > VERSION) {
-    throw new ChainLinkError("version", `This chain card was made for a newer version of splinewire (link version ${first.replace(/^0+/, "")}): reload the page to update it.`);
+    throw new ChainLinkError("version", `This chain card was made for a newer version of splinelink (link version ${first.replace(/^0+/, "")}): reload the page to update it.`);
   }
   if (first !== String(VERSION)) {
     throw new ChainLinkError("damaged", `This chain card's link is damaged (version ${first}): ${RETRY}.`);
@@ -244,7 +244,7 @@ export function parseLink(text: string, presets: PresetNumbers): ChainLink {
   }
   const unknown = [...given.keys()].filter((n) => !FIELDS.includes(n));
   if (unknown.length) {
-    throw new ChainLinkError("unknown_field", "This chain card's link has a field this version of splinewire "
+    throw new ChainLinkError("unknown_field", "This chain card's link has a field this version of splinelink "
       + `does not know (${unknown[0]}=${given.get(unknown[0]!)}): reload the page to update it, or type the pitch in Settings.`);
   }
   const base = given.get("base"), p = given.get("p");

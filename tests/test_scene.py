@@ -5,12 +5,12 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from splinewire.detect import detect_fiducials
-from splinewire.fiducials import ARUCO, BULLSEYE, RING_X, chain_design, marker_cells
-from splinewire.scene import (
+from splinelink.detect import detect_fiducials
+from splinelink.fiducials import ARUCO, BULLSEYE, RING_X, chain_design, marker_cells
+from splinelink.scene import (
     BASE, PERFECT_PRINT, PRESETS, PrintQuality, printed_fiducial, random_environment, render_scene,
 )
-from splinewire.synthetic import s_curve_pins
+from splinelink.synthetic import s_curve_pins
 
 # 200 mm from the chain, like a real phone photo. Much closer, the perspective
 # bias of ellipse centres (~f (r/Z)^2) grows past the tolerances used here.

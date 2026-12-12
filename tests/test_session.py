@@ -5,10 +5,10 @@ from dataclasses import asdict
 import numpy as np
 import pytest
 
-import splinewire.session as session_module
-from splinewire.process import process_photo
-from splinewire.session import SCHEMA, PhotoSession
-from splinewire.synthetic import s_curve_pins, write_synthetic_photo
+import splinelink.session as session_module
+from splinelink.process import process_photo
+from splinelink.session import SCHEMA, PhotoSession
+from splinelink.synthetic import s_curve_pins, write_synthetic_photo
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-// session.ts against splinewire/session.py (golden/session.json.gz,
+// session.ts against splinelink/session.py (golden/session.json.gz,
 // web/scripts/golden_session.py): the same documents and the same files, on
 // the committed photos under a range of options, failures included.
 //

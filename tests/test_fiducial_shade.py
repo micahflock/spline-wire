@@ -7,12 +7,12 @@ from dataclasses import asdict, replace
 import numpy as np
 import pytest
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.chain import chain_presets, load_chain_spec, oring_chain_path, pins_from_turns, spec_from_dict
-from splinewire.detect import detect_fiducials, snap_fiducial
-from splinewire.pipeline import compare_to_truth, measure
-from splinewire.session import PhotoSession
-from splinewire.synthetic import render_photo, render_snap_photo, s_curve_pins, write_synthetic_photo
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.chain import chain_presets, load_chain_spec, oring_chain_path, pins_from_turns, spec_from_dict
+from splinelink.detect import detect_fiducials, snap_fiducial
+from splinelink.pipeline import compare_to_truth, measure
+from splinelink.session import PhotoSession
+from splinelink.synthetic import render_photo, render_snap_photo, s_curve_pins, write_synthetic_photo
 
 SIZE = (2000, 1500)
 FOCAL = focal_px_from_35mm(26, SIZE)

@@ -1,6 +1,6 @@
 // The accuracy test page (spikes/accuracy/), as the owner will use it: a photo
 // of the S plaque picked from the "library" is measured and scored at once,
-// kept in the list, and the downloaded report is what splinewire score reads.
+// kept in the list, and the downloaded report is what splinelink score reads.
 
 import { readFileSync } from "node:fs";
 import { chromium, expect, test } from "@playwright/test";
@@ -28,7 +28,7 @@ test("the accuracy page scores a plaque photo and writes the report", async ({ p
 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download the report (JSON)" }).click()]);
   const report = JSON.parse(readFileSync((await download.path())!, "utf-8"));
-  expect(report.schema).toBe("spline-wire/test-report@1");
+  expect(report.schema).toBe("splinelink/test-report@1");
   const t = report.tests[0];
   expect(t).toMatchObject({ id: "testphone-001", photo: "testphone-001-plaque-s.jpg", target: "plaque-s", pins: 13, pitch_mm: 13,
     shade: "light", chain: "snap", route: "library", conditions: { surface: "white paper" } });

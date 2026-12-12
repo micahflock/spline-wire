@@ -77,7 +77,7 @@ export type LiveView = "color" | "grey" | "chain";
 const LIVE_VIEWS: readonly LiveView[] = ["color", "grey", "chain"];
 
 export const DEFAULT_SETTINGS: Settings = {
-  chain: "snap",               // the snap-fit chain is the default (splinewire.chain.DEFAULT_PRESET)
+  chain: "snap",               // the snap-fit chain is the default (splinelink.chain.DEFAULT_PRESET)
   chains: [],
   cal: null,
   pins: null,

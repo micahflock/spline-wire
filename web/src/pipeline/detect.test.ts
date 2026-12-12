@@ -1,10 +1,10 @@
-// detect.ts against splinewire/detect.py.
+// detect.ts against splinelink/detect.py.
 //
 // Always: two small photos committed with Python's detections
 // (golden/detect.json.gz, web/scripts/golden_detect.py): the same fiducials in
 // the same order, every field.
 //
-// With SPLINEWIRE_FULL_GOLDEN=1 and the renders cached in out/ (by
+// With SPLINELINK_FULL_GOLDEN=1 and the renders cached in out/ (by
 // experiments/cv_benchmark.py and web/scripts/golden.py): all 191 scenes of
 // golden/scenes.json.gz from pixels to curve, the TypeScript detections then
 // measured by measure.ts and compared with Python's measurements. About 8
@@ -57,9 +57,9 @@ interface Run {
 interface Scene { id: string; size: [number, number]; fiducials: number[][]; runs: Run[] }
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
-const full = env.SPLINEWIRE_FULL_GOLDEN === "1";
+const full = env.SPLINELINK_FULL_GOLDEN === "1";
 
-describe.skipIf(!full)("from pixels to curve, all scenes (SPLINEWIRE_FULL_GOLDEN=1)", () => {
+describe.skipIf(!full)("from pixels to curve, all scenes (SPLINELINK_FULL_GOLDEN=1)", () => {
   it("matches Python on every cached render", () => {
     const scenes = (read("scenes.json.gz") as { scenes: Scene[] }).scenes;
     let photos = 0, sameDetections = 0, runs = 0, sameRuns = 0, worstPx = 0, worstMm = 0, ms = 0;

@@ -1,10 +1,10 @@
 # What the browser keeps, and when Safari clears it
 
-Written 2026-12-06. The question: Safari's tracking prevention (ITP) clears a site's script-written storage after a run of days of Safari use without a tap on the site. Does that apply to splinewire, what would a person lose, and what can be done about it?
+Written 2026-12-06. The question: Safari's tracking prevention (ITP) clears a site's script-written storage after a run of days of Safari use without a tap on the site. Does that apply to splinelink, what would a person lose, and what can be done about it?
 
-**The short answer.** Yes, it applies, to the phone page in Safari on an iPhone and to the desktop page in Safari on a Mac. Apple's documentation still says **7 days** of Safari use without a tap. WebKit's own source code, in every Safari release branch since Safari 18.0 (September 2024), uses **30 days** of Safari use for a site like ours and 7 days only for a site reached from a tracker's link carrying unfiltered link decoration. Apple has not documented that change, so plan for 7 and expect 30. A tap anywhere on the page resets the clock, and the pages are tapped on every use, so only a pause in use loses anything: a person who leaves splinewire for a month (for some people a week) of Safari use. **A Home Screen web app (iPhone) or a Dock web app (Mac) is exempt** (documented). `navigator.storage.persist()` does **not** exempt a Safari tab: in WebKit's code it returns true only for sites that are already exempt.
+**The short answer.** Yes, it applies, to the phone page in Safari on an iPhone and to the desktop page in Safari on a Mac. Apple's documentation still says **7 days** of Safari use without a tap. WebKit's own source code, in every Safari release branch since Safari 18.0 (September 2024), uses **30 days** of Safari use for a site like ours and 7 days only for a site reached from a tracker's link carrying unfiltered link decoration. Apple has not documented that change, so plan for 7 and expect 30. A tap anywhere on the page resets the clock, and the pages are tapped on every use, so only a pause in use loses anything: a person who leaves splinelink for a month (for some people a week) of Safari use. **A Home Screen web app (iPhone) or a Dock web app (Mac) is exempt** (documented). `navigator.storage.persist()` does **not** exempt a Safari tab: in WebKit's code it returns true only for sites that are already exempt.
 
-Below: the rule as documented and as coded (sources at the end, each with its date), what each page keeps and what is lost, the mitigations ranked, the debug-mode check built for the owner's iPhone, and private tabs (section 5, 2026-12-09).
+Below: the rule as documented and as coded (sources at the end, each with its date), what each page keeps and what is lost, the mitigations ranked, the debug-mode check built for the owner's iPhone, private tabs (section 5, 2026-12-09), and the move to splinelink.com (section 6, 2026-12-12).
 
 ## 1. The rule
 
@@ -23,7 +23,7 @@ Below: the rule as documented and as coded (sources at the end, each with its da
 From `Source/WebKit/NetworkProcess/Classifier/ResourceLoadStatisticsStore.cpp` and `NetworkProcess/storage/NetworkStorageManager.cpp`, on `main` and on Safari's release branches (`safari-7618…` is Safari 17; Safari 18.0 is build 20619.1.26, released 2024-09-16; Safari 26.0 is 20622.1.22, 2025-09-15; Safari 27.0 beta is 20625.1.24, 2026-07-20):
 
 - **Days are days Safari was used.** ITP keeps a table of "operating dates", one row per day it ran; the windows are the last 7 (`operatingDatesWindowShort`) and the last 30 (`operatingDatesWindowLong`) such days. A site's data goes when its most recent user interaction is older than the window's first day.
-- **The window for an ordinary site changed in Safari 18.0.** In `safari-7618.3.11` (Safari 17) every site's script-written storage was cleared on the 7-day window (`window = OperatingDatesWindow::Short`). From `safari-7619.1.26` (Safari 18.0) through `safari-7625.2.8` and `main`, the window is 7 days only if the site's `dataRemovalFrequency` is `Short`, which is set when the site was navigated to from a domain ITP classifies as a tracker with link decoration it did not strip (`logCrossSiteLoadWithLinkDecoration`); otherwise it is the **30-day** window. A visitor arriving from a social network's link with an unknown tracking parameter could put splinewire.com on the 7-day window in that visitor's Safari.
+- **The window for an ordinary site changed in Safari 18.0.** In `safari-7618.3.11` (Safari 17) every site's script-written storage was cleared on the 7-day window (`window = OperatingDatesWindow::Short`). From `safari-7619.1.26` (Safari 18.0) through `safari-7625.2.8` and `main`, the window is 7 days only if the site's `dataRemovalFrequency` is `Short`, which is set when the site was navigated to from a domain ITP classifies as a tracker with link decoration it did not strip (`logCrossSiteLoadWithLinkDecoration`); otherwise it is the **30-day** window. A visitor arriving from a social network's link with an unknown tracking parameter could put splinelink.com on the 7-day window in that visitor's Safari.
 - **A site never tapped is cleared at the next sweep** (`hasHadUnexpiredRecentUserInteraction` is false without any interaction). Not a concern for us: both pages are used by tapping or clicking.
 - **What is exempt** (`domainsExemptFromWebsiteDataDeletion`): app-bound domains, managed domains, the Home Screen web app's own domain (`m_standaloneApplicationDomain`), and from Safari 18.2 (`safari-7620`) "persisted domains" that Safari itself passes in (the private `_persistedSites` setting, iOS 18.2 and macOS 15.2; which sites Safari lists there is not public). Domains with Web Push the person used in the last 30 days are skipped too.
 - **What `persist()` does in WebKit** (`NetworkStorageManager::persist`): no prompt and no user-gesture check; a frame from another origin gets false; otherwise it answers true only if the site's domain is in that same exempt set, and false (removing any earlier grant) if not. So in a Safari tab `persist()` says no unless Safari already exempts the site, and a yes means the site was exempt anyway. In a Home Screen web app it should say yes. A persisted origin is also skipped by quota eviction.
@@ -38,7 +38,7 @@ From `Source/WebKit/NetworkProcess/Classifier/ResourceLoadStatisticsStore.cpp` a
 
 ITP clears a site's script-written storage all at once, so a phone loses everything below together. No page registers a service worker or uses the Cache API (the retired `sw.js` removes itself and its caches, D29); the site sets no cookies.
 
-### Phone page (localStorage `splinewire-phone:`, IndexedDB `splinewire-phone`)
+### Phone page (localStorage `splinelink-phone:`, IndexedDB `splinelink-phone`)
 
 | What | Where | Lost if wiped | Back how |
 |---|---|---|---|
@@ -50,7 +50,7 @@ ITP clears a site's script-written storage all at once, so a phone loses everyth
 | Photos (original and preview; thumbnails are no longer kept), each curve's files, edits, names, stars | IndexedDB | The phone's history. Photos never leave the phone (D1, D5). | Curves already delivered stay on the computer. Photos are not recoverable. |
 | Ids of deleted curves | localStorage `deleted` | Nothing that matters: deletions are sent by id, so a wiped phone deletes nothing on the computer. | - |
 
-### Desktop page in Safari on a Mac (localStorage `splinewire-desktop:`)
+### Desktop page in Safari on a Mac (localStorage `splinelink-desktop:`)
 
 | What | Where | Lost if wiped | Back how |
 |---|---|---|---|
@@ -59,7 +59,7 @@ ITP clears a site's script-written storage all at once, so a phone loses everyth
 | Curves measured on this computer (Measure a photo…) | `inbox`, `inbox-here` | **Lost**: they were never on a phone. | Measure the photo again, if it is still on the computer. |
 | The phone's chain, the last phone seen, Measure a photo's chains | `phone-chain`, `phone`, `phone-settings` | The phone sends its chain again whenever the two meet, once it is paired again. | By itself. |
 
-The Fusion palette (`splinewire-fusion:`) keeps the same, plus which sketch each curve went to (`inserted`) and the auto-insert switch; it is not Safari, so ITP does not apply.
+The Fusion palette (`splinelink-fusion:`) keeps the same, plus which sketch each curve went to (`inserted`) and the auto-insert switch; it is not Safari, so ITP does not apply.
 
 ## 3. Mitigations, ranked by value for cost
 
@@ -78,7 +78,7 @@ The phone page with `?debug`, Settings, Debug, shows a **Storage** line, e.g. "b
 
 **For the owner, on the iPhone** (open-items.md item 4):
 
-1. In Safari, open `https://splinewire.com/phone/?debug`, Settings, Debug. Note the **Storage** line and the iOS version (Settings, General, About).
+1. In Safari, open `https://splinelink.com/phone/?debug`, Settings, Debug. Note the **Storage** line and the iOS version (Settings, General, About).
 2. Tap **Keep this phone's data**. Note what it says and the Storage line after. Expected from WebKit's code: "said no", "best effort", "browser tab".
 3. Share, **Add to Home Screen** from that page (with `?debug` in its address), open it from the Home Screen, Settings, Debug: the Storage line should say "Home Screen app"; tap Keep this phone's data again. Expected: "said yes", "persistent". Then, in the app: does Scan open the live camera and take a still; does the page's Scan pair from the computer's code and read a chain card; does a photo measure. (Its storage is the app's own: it starts unpaired.)
 4. Optionally the same on the Mac: the desktop page in Safari, File, Add to Dock (the desktop page has no storage line yet).
@@ -98,7 +98,15 @@ Report the four answers; they decide mitigations 3 and 4.
 - **The page says so.** Once a tab (sessionStorage), a toast: "This looks like a private tab: photos, curves and the pairing are forgotten when it closes. Curves sent to the computer stay there." (or "The phone's storage stopped answering (a private tab?) …"). Settings, Photos, **Kept** reads "On this phone" or "This visit only", with why under it; over the history, a line says the same while it lasts.
 - **Pairing again brings the chain back** (mitigation 2). The desktop page's pairing code (the QR, its link and Copy link) carries the paired phone's chain as `#pair=…&chain=<card value>` once the computer has heard it. A phone with no chain of its own (a private tab, a wiped Safari, a new Home Screen app) takes it on pairing, with Undo; a phone with chains of its own keeps them. Its own parameter rather than a card's `cal`, which would make it the phone's chain whatever the phone had. Pages from before ignore it.
 
-**For the owner, on the iPhone** (open-items.md item 4): in a private tab, `https://splinewire.com/phone/`: (1) is the toast shown, and Settings, Photos, Kept "This visit only"? (2) Scan three photos in a row: are all three measured, and can one be deleted? (3) Scan the computer's pairing code (after the computer has heard the phone's chain from an ordinary tab): is the chain back? (4) The live view's frame rate (Debug's info line, `?debug`) in a private and an ordinary tab, in the same light.
+**For the owner, on the iPhone** (open-items.md item 4): in a private tab, `https://splinelink.com/phone/`: (1) is the toast shown, and Settings, Photos, Kept "This visit only"? (2) Scan three photos in a row: are all three measured, and can one be deleted? (3) Scan the computer's pairing code (after the computer has heard the phone's chain from an ordinary tab): is the chain back? (4) The live view's frame rate (Debug's info line, `?debug`) in a private and an ordinary tab, in the same light.
+
+## 6. The move to splinelink.com (2026-12-12, D35)
+
+A browser keeps localStorage and IndexedDB per origin (scheme, host and port), so everything above belongs to `https://splinewire.com`, and the site at `https://splinelink.com` starts with nothing: no pairing, no chains, no settings or learned focal lengths, no photos, an empty curve list on the desktop page and in the Fusion palette (also per origin: the palette loads the new address). **Accepted** (the owner, the only user, pairs again and scans the card again); nothing copies the data across, which would need a page on each origin and a hand-off between them. Curves already on the computer are still in that browser's storage for splinewire.com, but no page runs there any more (every path redirects), and Safari's rule in section 1 clears it in time.
+
+With the move the prefixes are renamed too: localStorage `splinelink-phone:`, `splinelink-desktop:`, `splinelink-fusion:`, and IndexedDB `splinelink-phone`. The phone page no longer looks for the retired service worker's caches (D29): the new origin never had one.
+
+What to do before the move, if anything matters: let the phone deliver its queued curves (the pill says how many) and save any curve from the desktop page (Save as, or Copy points into a sketch). After it: scan the desktop page's new pairing code, then the Fusion palette's, then the chain's card. The phone's chain also comes back with a pairing code once the computer has heard it (section 5), which on a new origin it has not.
 
 ## Sources
 

@@ -4,8 +4,8 @@ import pytest
 trimesh = pytest.importorskip("trimesh")
 shapely = pytest.importorskip("shapely")
 
-from splinewire.plaque import BLACK_MM, PLATE_MM, plaque_geometry, plaque_meshes, write_plaque
-from splinewire.synthetic import circle_wrap_pins, s_curve_pins
+from splinelink.plaque import BLACK_MM, PLATE_MM, plaque_geometry, plaque_meshes, write_plaque
+from splinelink.synthetic import circle_wrap_pins, s_curve_pins
 
 
 @pytest.mark.parametrize("shape", ["s-curve", "pipe", "cove"])
@@ -89,8 +89,8 @@ def _photo_of_plaque(plaque, camera, table_gray, tau=20.0, ss=3, rng=None):
 def test_trimmed_plaque_measures_on_any_table(spec, shape, table_gray):
     """The plate follows the chain's outline, so the table shows around it:
     dark, mid-grey and white tables must all measure correctly."""
-    from splinewire.camera import focal_px_from_35mm, look_at_plane
-    from splinewire.pipeline import compare_to_truth, measure
+    from splinelink.camera import focal_px_from_35mm, look_at_plane
+    from splinelink.pipeline import compare_to_truth, measure
 
     pins = s_curve_pins(spec) if shape == "s-curve" else circle_wrap_pins(spec, 30.0, concave=shape == "cove")
     plaque = plaque_geometry(pins, spec)
@@ -106,7 +106,7 @@ def test_trimmed_plaque_measures_on_any_table(spec, shape, table_gray):
 def test_plate_is_trimmed_to_the_chain(spec):
     """No rectangular slab: the white base hugs the chain and the bar."""
     plaque = plaque_geometry(s_curve_pins(spec), spec)
-    from splinewire.plaque import RIM_MM, plaque_volume_cm3
+    from splinelink.plaque import RIM_MM, plaque_volume_cm3
     assert plaque.plate.geom_type == "Polygon"                 # one piece, bar attached
     assert plaque.plate.contains(plaque.pattern.buffer(RIM_MM * 0.9))
     x0, y0, x1, y1 = plaque.plate.bounds

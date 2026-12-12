@@ -4,7 +4,7 @@
 //
 //   Make, Model            IFD0
 //   FocalLength            Exif IFD, mm of the real lens (Android's takePhoto keeps it)
-//   FocalLengthIn35mmFilm  Exif IFD, else IFD0, as splinewire/camera.py looks it up;
+//   FocalLengthIn35mmFilm  Exif IFD, else IFD0, as splinelink/camera.py looks it up;
 //                          0 counts as missing (the Pixel's takePhoto writes 0)
 //   LensModel              Exif IFD ("iPhone 16 Pro back triple camera 6.765mm f/1.78")
 //   Orientation            IFD0: how the stored pixels turn upright (1-8), for the
@@ -13,7 +13,7 @@
 // Where each format keeps it: JPEG in an APP1 segment ("Exif\0\0", then the
 // TIFF block); HEIF (iPhone library photos) in an item of type "Exif" that the
 // meta box's iinf names and its iloc places; TIFF is the block itself; PNG in
-// an eXIf chunk; WebP in an EXIF chunk. Pillow (splinewire/camera.py, which
+// an eXIf chunk; WebP in an EXIF chunk. Pillow (splinelink/camera.py, which
 // this must agree with) reads all five.
 
 export interface Exif {

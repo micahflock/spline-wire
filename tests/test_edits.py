@@ -3,11 +3,11 @@ import cv2
 import numpy as np
 import pytest
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane
-from splinewire.detect import detect_fiducials
-from splinewire.edits import Edits, pin_to_pitch
-from splinewire.pipeline import compare_to_truth, measure
-from splinewire.synthetic import LINK_GRAY, render_photo, s_curve_pins
+from splinelink.camera import focal_px_from_35mm, look_at_plane
+from splinelink.detect import detect_fiducials
+from splinelink.edits import Edits, pin_to_pitch
+from splinelink.pipeline import compare_to_truth, measure
+from splinelink.synthetic import LINK_GRAY, render_photo, s_curve_pins
 
 SIZE = (2000, 1500)
 FOCAL = focal_px_from_35mm(26, SIZE)

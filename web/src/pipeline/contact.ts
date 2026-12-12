@@ -1,4 +1,4 @@
-// splinewire/contact.py: from pins to the points where the target touches
+// splinelink/contact.py: from pins to the points where the target touches
 // the chain. See that file for the geometry; this follows it line for line.
 
 import { DEG, clip, norm2, type Vec2 } from "./numeric";

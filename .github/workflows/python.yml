@@ -7,7 +7,7 @@ on:
   push:
     branches: ["**"]
     paths:
-      - "splinewire/**"
+      - "splinelink/**"
       - "data/**"
       - "fusion/**"
       - "freecad/**"
@@ -26,7 +26,7 @@ on:
       - ".github/workflows/python.yml"
   pull_request:
     paths:
-      - "splinewire/**"
+      - "splinelink/**"
       - "data/**"
       - "fusion/**"
       - "freecad/**"

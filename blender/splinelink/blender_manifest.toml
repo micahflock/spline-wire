@@ -1,0 +1,17 @@
+schema_version = "1.0.0"
+
+id = "splinelink"
+version = "0.2.0"
+name = "splinelink"
+tagline = "Paste a curve measured with a splinelink chain as a curve object"
+maintainer = "splinelink"
+type = "add-on"
+website = "https://splinelink.com"
+tags = ["Add Curve", "Import-Export"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:MIT"]
+
+[permissions]
+clipboard = "Reads the points copied with Copy points on splinelink.com"

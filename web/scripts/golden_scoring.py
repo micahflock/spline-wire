@@ -1,4 +1,4 @@
-"""Scores by Python's splinewire.scoring, for the TypeScript port's tests
+"""Scores by Python's splinelink.scoring, for the TypeScript port's tests
 (web/src/pipeline/scoring.test.ts), and the targets the test page offers.
 
     uv run python web/scripts/golden_scoring.py
@@ -31,12 +31,12 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
-from splinewire.chain import chain_presets, load_chain_spec  # noqa: E402
-from splinewire.pipeline import measure  # noqa: E402
-from splinewire.synthetic import render_snap_photo, save_photo  # noqa: E402
-from splinewire.scoring import score  # noqa: E402
-from splinewire.targets import GAUGES, PLAQUE_POSES, chain_on_gauge, plaque_pins, targets_json  # noqa: E402
+from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
+from splinelink.chain import chain_presets, load_chain_spec  # noqa: E402
+from splinelink.pipeline import measure  # noqa: E402
+from splinelink.synthetic import render_snap_photo, save_photo  # noqa: E402
+from splinelink.scoring import score  # noqa: E402
+from splinelink.targets import GAUGES, PLAQUE_POSES, chain_on_gauge, plaque_pins, targets_json  # noqa: E402
 
 TARGETS = REPO / "web" / "src" / "pipeline" / "targets.json"
 OUT = REPO / "web" / "src" / "pipeline" / "golden" / "scoring.json.gz"

@@ -21,10 +21,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from splinewire.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
-from splinewire.chain import pins_from_turns  # noqa: E402
-from splinewire.pipeline import rigid_fit_errors  # noqa: E402
-from splinewire.rectify import rectify_chain  # noqa: E402
+from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
+from splinelink.chain import pins_from_turns  # noqa: E402
+from splinelink.pipeline import rigid_fit_errors  # noqa: E402
+from splinelink.rectify import rectify_chain  # noqa: E402
 
 PITCH = 10.0
 SIZE = (4032, 3024)

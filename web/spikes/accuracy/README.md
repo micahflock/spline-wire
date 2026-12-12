@@ -1,14 +1,14 @@
 # Accuracy tests (the real-world test series)
 
 `index.html` is the test page for docs/real-world-tests.md, phases 1–3: photograph a fixed-chain
-plaque (`splinewire fixed-chain`) or the chain on a contact gauge (`splinewire test-gauges`), and the
+plaque (`splinelink fixed-chain`) or the chain on a contact gauge (`splinelink test-gauges`), and the
 page measures the photo with the TypeScript engine and scores it against the target's known shape at
 once, so a bad shot can be taken again on the spot. Its logic is `src/testbench/bench.ts`, the
-scorer `src/pipeline/scoring.ts` (a port of `splinewire/scoring.py`, pinned to it by
+scorer `src/pipeline/scoring.ts` (a port of `splinelink/scoring.py`, pinned to it by
 `scoring.test.ts`); `e2e/accuracy.spec.ts` checks the page in Chromium.
 
 Each test keeps its photo on the phone (IndexedDB). The report it downloads is what
-`splinewire score --report` reads, so the saved photos can be scored again by Python, the
+`splinelink score --report` reads, so the saved photos can be scored again by Python, the
 reference, with the EXIF, estimated and best-fit focal lengths (`--fit-focal`).
 
 `test-photo.jpg` is a render of the S plaque for the end-to-end test
@@ -41,7 +41,7 @@ Open `spikes/accuracy/` on the site, on the iPhone and on the Android phone.
    chain, for comparison.
 4. **After a session:** Download the report (JSON) and Save all photos (on iPhone: Save to Files),
    keep them together in one folder, and Copy the report into a message. Then
-   `uv run splinewire score --report spline-wire-tests-<phone>.json --fit-focal` scores them all
+   `uv run splinelink score --report splinelink-tests-<phone>.json --fit-focal` scores them all
    again in Python.
 
 The page keeps every test until **Delete every test on this phone**; save the photos and the report

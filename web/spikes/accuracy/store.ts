@@ -3,7 +3,7 @@
 
 import type { TestRecord } from "../../src/testbench/bench";
 
-const DB = "splinewire-bench";
+const DB = "splinelink-bench";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

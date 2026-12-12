@@ -681,7 +681,7 @@ function layout(name: string): string {
     </div>
     <div class="out">
       <button type="button" class="copy" data-here="add"><span>Add to the list</span></button>
-      <div class="then">then <b>Copy points</b>, and in Fusion: <b>Insert</b> → <b>Paste from splinewire</b></div>
+      <div class="then">then <b>Copy points</b>, and in Fusion: <b>Insert</b> → <b>Paste from splinelink</b></div>
     </div>
   </aside>`;
 }

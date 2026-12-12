@@ -72,7 +72,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 const NO_EDITS: Edits = { add: [], remove: [] };
 const history_ = window.history;
 
-const store = new LocalStore("splinewire-phone:");
+const store = new LocalStore("splinelink-phone:");
 /** The chain the computer's pairing code carried, read before pairing strips it from the address (restoreChain);
  * dropped if the person turns the pairing down (startPairing). */
 let arrivedChain = secretFromHash(location.hash) ? chainFromHash(location.hash) : null;
@@ -236,7 +236,7 @@ function keepForVisit(why: VisitOnly, detail?: string): void {
   if (visitOnly) return;
   visitOnly = why;
   photos = null;
-  const KEY = "splinewire-phone:visit-said";
+  const KEY = "splinelink-phone:visit-said";
   let said = false;
   try {
     said = sessionStorage.getItem(KEY) === why;
@@ -616,7 +616,7 @@ async function startEngine(): Promise<void> {
     const [loaded] = await Promise.all([core.preload(), chainsLoaded]);
     debug.engine = { readyAt: performance.now(), ms: loaded.ms };
     box.hidden = true;
-    footer(`engine ${loaded.versions.splinewire ?? "?"} (TypeScript)`);
+    footer(`engine ${loaded.versions.splinelink ?? "?"} (TypeScript)`);
     measurer.coreReady();
   } catch (e) {
     box.hidden = true;
@@ -632,26 +632,7 @@ function engineLost(): void {
 }
 
 function footer(extra = ""): void {
-  $("build").textContent = [`splinewire ${import.meta.env.APP_VERSION}`, `build ${import.meta.env.BUILD_ID}`, extra].filter(Boolean).join(" · ");
-}
-
-/** The site no longer has a service worker (it kept Pyodide's 40 MB on the phone; D29).
- * Remove one an earlier visit installed, with its caches. sw.js does the same when the
- * browser updates it. Only this site's: other sites can share an origin (as on GitHub Pages). */
-async function retireServiceWorker(): Promise<void> {
-  // The site's root, the folder above assets/ where this script is (written so
-  // that Vite does not take it for an asset of its own to bundle).
-  const root = new URL(["..", ""].join("/"), import.meta.url).href;
-  try {
-    for (const reg of (await navigator.serviceWorker?.getRegistrations()) ?? []) {
-      if (reg.scope.startsWith(root)) await reg.unregister();
-    }
-    if (typeof caches !== "undefined") {
-      for (const name of await caches.keys()) if (name.startsWith("splinewire-")) await caches.delete(name);
-    }
-  } catch {
-    /* not allowed here (private mode, http on a LAN address): nothing was installed */
-  }
+  $("build").textContent = [`splinelink ${import.meta.env.APP_VERSION}`, `build ${import.meta.env.BUILD_ID}`, extra].filter(Boolean).join(" · ");
 }
 
 // ---- the selected photo: editor ----
@@ -1380,7 +1361,7 @@ $("copy").onclick = async () => {
   if (!doc?.ok || !doc.curve) return;
   try {
     await copyText(pointsTsv(doc.curve.points));
-    toast(`Copied ${doc.curve.points.length} points. In Fusion: Insert → Paste from splinewire.`);
+    toast(`Copied ${doc.curve.points.length} points. In Fusion: Insert → Paste from splinelink.`);
   } catch (e) {
     toast(`Couldn't copy: ${(e as Error).message}`);
   }
@@ -1782,7 +1763,7 @@ function renderPairing(): void {
   if (!first) {
     lamp.className = "lamp";
     chip.textContent = "Not paired · tap to pair a computer";
-    $("pair-text").textContent = "Not paired. To send curves to a computer, open the splinewire site on the computer and point Scan (or the phone's Camera app) at the code it shows. Pairing is done once per phone. Copy points, Share and the downloads work without it.";
+    $("pair-text").textContent = "Not paired. To send curves to a computer, open the splinelink site on the computer and point Scan (or the phone's Camera app) at the code it shows. Pairing is done once per phone. Copy points, Share and the downloads work without it.";
     $("outbox").replaceChildren();
   } else {
     const states = pairings.map((e) => pairingState(livePairing(e)));
@@ -2368,7 +2349,6 @@ async function main(): Promise<void> {
     renderResult();
   });
   void startPairing().catch((e: Error) => toast(`Pairing: ${e.message}`));
-  void retireServiceWorker();
   void startEngine();
   // A private tab keeps nothing past the tab, and Safari's stalled on photo writes (docs/storage.md):
   // there the photos are kept in memory from the start.

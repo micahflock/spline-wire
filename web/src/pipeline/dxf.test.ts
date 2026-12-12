@@ -1,4 +1,4 @@
-// dxf.ts against splinewire/dxf.py (golden/dxf.json.gz, web/scripts/golden_dxf.py):
+// dxf.ts against splinelink/dxf.py (golden/dxf.json.gz, web/scripts/golden_dxf.py):
 // the same file, byte for byte.
 
 import { readFileSync } from "node:fs";

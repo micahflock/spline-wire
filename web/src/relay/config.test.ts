@@ -18,25 +18,25 @@ describe("where the relay is", () => {
   });
 
   it("takes ?relay= on the live site only with ?debug, and says so; never a ws:// relay from an https page", () => {
-    const live = { search: "?relay=wss%3A%2F%2Fother.example", hostname: "splinewire.com", protocol: "https:", built: "wss://relay.splinewire.com", dev: false };
-    expect(relayAddress(live)).toBe("wss://relay.splinewire.com");
+    const live = { search: "?relay=wss%3A%2F%2Fother.example", hostname: "splinelink.com", protocol: "https:", built: "wss://relay.splinelink.com", dev: false };
+    expect(relayAddress(live)).toBe("wss://relay.splinelink.com");
     expect(relayOverride(live)).toBeNull();
     expect(relayOverride({ ...live, search: live.search + "&debug" })).toEqual({ url: "wss://other.example", warn: true });
-    expect(relayAddress({ ...live, search: live.search + "&debug=0" })).toBe("wss://relay.splinewire.com");
-    expect(relayAddress({ ...live, search: "?debug&relay=ws%3A%2F%2F127.0.0.1%3A9000" })).toBe("wss://relay.splinewire.com");
+    expect(relayAddress({ ...live, search: live.search + "&debug=0" })).toBe("wss://relay.splinelink.com");
+    expect(relayAddress({ ...live, search: "?debug&relay=ws%3A%2F%2F127.0.0.1%3A9000" })).toBe("wss://relay.splinelink.com");
     // On this computer (vite preview, the end-to-end tests) and in development: taken, nothing to say.
     expect(relayOverride({ ...base, hostname: "127.0.0.1", search: "?relay=ws://127.0.0.1:9000" })).toEqual({ url: "ws://127.0.0.1:9000", warn: false });
     expect(relayOverride({ ...base, hostname: "localhost", protocol: "http:", search: "?relay=ws://x:1" })).toEqual({ url: "ws://x:1", warn: false });
     expect(relayOverride({ ...base, search: "?relay=ws://x:1" })).toBeNull();                  // a LAN address, production build
     expect(relayOverride({ ...base, dev: true, search: "?relay=ws://x:1" })).toEqual({ url: "ws://x:1", warn: false });
     // The pairing link carries ?debug along when the override needed it.
-    expect(phonePageUrl("https://splinewire.com/", live.search + "&debug", live)).toBe(
-      "https://splinewire.com/phone/?relay=wss%3A%2F%2Fother.example&debug=");
-    expect(phonePageUrl("https://splinewire.com/", live.search, live)).toBe("https://splinewire.com/phone/");
+    expect(phonePageUrl("https://splinelink.com/", live.search + "&debug", live)).toBe(
+      "https://splinelink.com/phone/?relay=wss%3A%2F%2Fother.example&debug=");
+    expect(phonePageUrl("https://splinelink.com/", live.search, live)).toBe("https://splinelink.com/phone/");
   });
 
   it("points the pairing link at phone/ under the site, carrying an override along", () => {
-    expect(phonePageUrl("https://u.github.io/spline-wire/", "")).toBe("https://u.github.io/spline-wire/phone/");
+    expect(phonePageUrl("https://u.github.io/splinelink/", "")).toBe("https://u.github.io/splinelink/phone/");
     expect(phonePageUrl("http://localhost:5173/", "?relay=ws://127.0.0.1:9000&x=1")).toBe(
       "http://localhost:5173/phone/?relay=ws%3A%2F%2F127.0.0.1%3A9000",
     );

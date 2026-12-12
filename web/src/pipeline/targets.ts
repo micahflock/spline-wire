@@ -1,4 +1,4 @@
-// splinewire/targets.py in TypeScript: the real-world test targets
+// splinelink/targets.py in TypeScript: the real-world test targets
 // (docs/real-world-tests.md). The gauges' shapes come from targets.json,
 // which web/scripts/golden_scoring.py writes from Python's targets_json; the
 // plaque poses are computed here as Python computes them (pinned by

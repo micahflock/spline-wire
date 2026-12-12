@@ -274,10 +274,10 @@ def fake_fusion(monkeypatch, panel_ids, tab_ids=("SolidTab", "SketchTab")):
     return app, panels
 
 
-# The add-in's folder, fusion/splinewire, has the name of this repo's pipeline package, so the tests
+# The add-in's folder, fusion/splinelink, has the name of this repo's pipeline package, so the tests
 # import it under another name: its modules import each other relatively, whatever the package's name.
-ADDIN = "splinewire"
-ADDIN_PACKAGE = "splinewire_addin"
+ADDIN = "splinelink"
+ADDIN_PACKAGE = "splinelink_addin"
 
 
 def _import(folder, module, package=None):
@@ -316,7 +316,7 @@ def test_paste_without_an_open_sketch_makes_one_on_xy(addin):
     module, app, _ = addin
     sketch = module.paste_points(app, TABLE)
     assert app.activeProduct.created == [sketch]
-    assert sketch.plane == "XY" and sketch.name == "splinewire"
+    assert sketch.plane == "XY" and sketch.name == "splinelink"
 
 
 def test_the_splines_fit_points_are_the_only_points(addin):
@@ -394,12 +394,12 @@ def test_run_puts_the_logo_on_the_solid_and_sketch_toolbars_and_paste_in_the_ins
     assert ui.messages == []
     for tab_id, panel_id in module.toolbar.TABS.items():
         panel = ui.tabs[tab_id].toolbarPanels.itemById(panel_id)
-        assert panel.name == "splinewire"
+        assert panel.name == "splinelink"
         assert panel.controls.itemById(module.palette.SHOW_ID).isPromoted        # the logo, on the toolbar
         assert not panel.controls.itemById(module.CMD_ID).isPromoted             # paste, in its dropdown
     paste = panels["InsertPanel"].controls.itemById(module.CMD_ID)
     assert paste is not None and not paste.isPromoted                            # in the Insert menu
-    assert ui.commandDefinitions.itemById(module.CMD_ID).name == "Paste from splinewire"
+    assert ui.commandDefinitions.itemById(module.CMD_ID).name == "Paste from splinelink"
     assert panels["SketchCreatePanel"].controls.items == {} and panels["SolidCreatePanel"].controls.items == {}
     module.stop({})
     assert all(t.toolbarPanels.items == {} for t in ui.tabs.values())
@@ -430,7 +430,7 @@ def test_without_the_solid_and_sketch_tabs_the_logo_goes_on_the_create_panels(mo
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("x_mm\ty_mm\n1\t2\n3\t4\n", [(1, 2), (3, 4)]),              # what splinewire copies
+    ("x_mm\ty_mm\n1\t2\n3\t4\n", [(1, 2), (3, 4)]),              # what splinelink copies
     ("x_cm,y_cm,z_cm\n1,2,0\n3,4,0\n", [(10, 20), (30, 40)]),    # cm header, xyz
     ("1.5 -2e1\n.5 3\n", [(1.5, -20), (0.5, 3)]),                # spaces, exponents
     ("X (in);Y (in)\n1;0\n0;1\n", [(25.4, 0), (0, 25.4)]),       # inches, semicolons
@@ -442,7 +442,7 @@ def test_without_the_solid_and_sketch_tabs_the_logo_goes_on_the_create_panels(mo
 def test_parse_points_formats(addin, text, expected):
     import numpy as np
 
-    from splinewire_addin import curvedata
+    from splinelink_addin import curvedata
     np.testing.assert_allclose(curvedata.parse_points(text), expected)
 
 
@@ -451,7 +451,7 @@ CORNER_TABLE = ("x_mm\ty_mm\tcorner\n0.0000\t0.0000\t0\n10.0000\t0.0000\t0\n20.0
 
 
 def test_a_corner_column_breaks_the_curve(addin):
-    from splinewire_addin import curvedata
+    from splinelink_addin import curvedata
     points, corners = curvedata.parse_table(CORNER_TABLE)
     assert len(points) == 6 and corners == [2, 3]
     # Without the header's "corner" a third number is z, and the ends are never corners.
@@ -482,8 +482,8 @@ def test_pieces_are_held_together_where_a_point_will_not_merge(addin, monkeypatc
 def test_copied_table_round_trips_through_the_addin_parser():
     import numpy as np
 
-    from splinewire.output import points_tsv
-    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
+    from splinelink.output import points_tsv
+    sys.path.insert(0, str(ADDIN_DIR / "splinelink"))
     try:
         import curvedata
     finally:
@@ -492,7 +492,7 @@ def test_copied_table_round_trips_through_the_addin_parser():
     np.testing.assert_allclose(curvedata.parse_points(points_tsv(pts)), pts, atol=1e-4)
 
 
-# --- the palette (fusion/splinewire/palette.py, docs/fusion-palette.md) -----------------------
+# --- the palette (fusion/splinelink/palette.py, docs/fusion-palette.md) -----------------------
 
 FUSION_PAGE = Path(__file__).parent.parent / "web" / "src" / "desktop" / "fusion.ts"
 CURVE = '{"v": 1, "id": "0mi4x2-ab12", "photo": "IMG_0042.jpg", "points_mm": [[0, 0], [10, 5], [20, 3]], "how": "%s"}'
@@ -507,7 +507,7 @@ def phone(addin):
     return module.palette, app, panels
 
 
-def _request(app, action, data, palette_id="SplineWirePhone"):
+def _request(app, action, data, palette_id="SplineLinkPhone"):
     """The page's adsk.fusionSendData(action, data): the add-in's returnData, parsed."""
     import json
     args = types.SimpleNamespace(action=action, data=data, returnData="")
@@ -515,7 +515,7 @@ def _request(app, action, data, palette_id="SplineWirePhone"):
     return json.loads(args.returnData)
 
 
-def _pushed(app, palette_id="SplineWirePhone"):
+def _pushed(app, palette_id="SplineLinkPhone"):
     import json
     return [(a, json.loads(d)) for a, d in app.userInterface.palettes.itemById(palette_id).sent]
 
@@ -537,7 +537,7 @@ def test_the_logo_button_shows_the_hosted_page_and_toggles_it(phone):
     palette, app, _ = phone
     ui = app.userInterface
     shown = ui.palettes.itemById(palette.PALETTE_ID)
-    assert shown.htmlFileURL == "https://splinewire.com/?fusion"   # https: Origin null is refused
+    assert shown.htmlFileURL == "https://splinelink.com/?fusion"   # https: Origin null is refused
     assert shown.isVisible and shown.dockingState == "right" and len(shown.incomingFromHTML.handlers) == 1
     button = ui.commandDefinitions.itemById(palette.SHOW_ID)
     button.execute()
@@ -556,11 +556,11 @@ def test_status_names_the_sketch_being_edited_and_the_add_in(phone):
 def test_the_manifest_carries_the_add_in_version(phone):
     import json
     palette, _, _ = phone
-    manifest = json.loads((ADDIN_DIR / "splinewire" / "splinewire.manifest").read_text(encoding="utf-8"))
+    manifest = json.loads((ADDIN_DIR / "splinelink" / "splinelink.manifest").read_text(encoding="utf-8"))
     assert manifest["version"] == palette.VERSION
     # Fusion's Add-Ins dialog shows the description: it names both commands, in plain ASCII.
     description = manifest["description"][""]
-    assert description.isascii() and "Paste from splinewire" in description and "logo" in description
+    assert description.isascii() and "Paste from splinelink" in description and "logo" in description
 
 
 def test_the_commands_are_named_for_what_they_do(phone):
@@ -568,8 +568,8 @@ def test_the_commands_are_named_for_what_they_do(phone):
     palette, app, _ = phone
     defs = app.userInterface.commandDefinitions
     names = {cid: defs.itemById(cid).name for cid in (palette.SHOW_ID, palette.INTO_ID, palette.NEW_ID)}
-    assert names == {palette.SHOW_ID: "splinewire", palette.INTO_ID: "Insert splinewire curve",
-                     palette.NEW_ID: "Insert splinewire curve in a new sketch"}
+    assert names == {palette.SHOW_ID: "splinelink", palette.INTO_ID: "Insert splinelink curve",
+                     palette.NEW_ID: "Insert splinelink curve in a new sketch"}
     assert "palette" in palette.SHOW_TOOLTIP and "panel" not in palette.SHOW_TOOLTIP
 
 
@@ -629,8 +629,8 @@ def test_insert_with_no_sketch_asks_for_a_plane_xy_if_none(phone):
     assert pick.filters == ["ConstructionPlanes", "PlanarFaces"] and pick.limits == (0, 1)
     assert pick.name == "Sketch plane" and "OK for the XY plane" in pick.prompt
     [made] = app.activeProduct.created
-    assert made.plane == "XY" and made.name == "splinewire · IMG_0042" and len(made.splines) == 1
-    assert _pushed(app)[0][1]["sketch"] == "splinewire · IMG_0042"
+    assert made.plane == "XY" and made.name == "splinelink · IMG_0042" and len(made.splines) == 1
+    assert _pushed(app)[0][1]["sketch"] == "splinelink · IMG_0042"
 
 
 def test_insert_on_a_picked_face(phone):
@@ -704,8 +704,8 @@ def test_a_photo_name_is_cleaned_for_the_sketch(phone):
     palette, app, _ = phone
     _request(app, "insert", (CURVE % "ask").replace("IMG_0042.jpg", r"a\u0000b\nc.jpeg"))
     _deliver(app)
-    assert app.activeProduct.created[0].name == "splinewire · a b c"
-    assert palette.sketch_name("") == "splinewire"
+    assert app.activeProduct.created[0].name == "splinelink · a b c"
+    assert palette.sketch_name("") == "splinelink"
 
 
 def test_too_many_curves_waiting_is_refused(phone):
@@ -744,7 +744,7 @@ def test_the_page_and_the_add_in_agree_on_the_contract(phone):
     import re
     palette, _, _ = phone
     page = FUSION_PAGE.read_text(encoding="utf-8")
-    from splinewire_addin import curvedata
+    from splinelink_addin import curvedata
     assert re.search(rf"FUSION_PROTOCOL = {curvedata.PROTOCOL};", page)
     for name in (*curvedata.ACTIONS, "inserted"):
         assert f'"{name}"' in page
@@ -883,7 +883,7 @@ def test_spike_page_and_add_in_agree_on_the_actions(spike):
     assert module.PAGE_URL.endswith("/spikes/fusion-palette/")
 
 
-def test_the_palettes_paste_points_runs_paste_from_spline_wire_as_a_command(addin, monkeypatch):
+def test_the_palettes_paste_points_runs_paste_from_splinelink_as_a_command(addin, monkeypatch):
     module, app, _ = addin
     module.run({})
     app.userInterface.commandDefinitions.itemById(module.palette.SHOW_ID).execute()
@@ -909,13 +909,13 @@ def test_the_palettes_paste_points_runs_paste_from_spline_wire_as_a_command(addi
     ("x_mm\ty_mm\n1\t2\n1\t2\n1\t2\n", "no points"),            # all at one place
 ])
 def test_a_pasted_table_is_checked_as_the_palettes_curves_are(text, message):
-    from splinewire_addin import curvedata
+    from splinelink_addin import curvedata
     with pytest.raises(ValueError, match=message):
         curvedata.parse_table(text)
 
 
 def test_a_pasted_table_drops_repeated_points_keeping_their_corners():
-    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
+    sys.path.insert(0, str(ADDIN_DIR / "splinelink"))
     try:
         import curvedata
     finally:
@@ -927,7 +927,7 @@ def test_a_pasted_table_drops_repeated_points_keeping_their_corners():
 
 
 def test_a_pasted_table_reads_a_bom_and_a_spaced_corner_header():
-    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
+    sys.path.insert(0, str(ADDIN_DIR / "splinelink"))
     try:
         import curvedata
     finally:
@@ -939,7 +939,7 @@ def test_a_pasted_table_reads_a_bom_and_a_spaced_corner_header():
 
 
 def test_dedupe_maps_corners_to_the_points_kept():
-    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
+    sys.path.insert(0, str(ADDIN_DIR / "splinelink"))
     try:
         import curvedata as c
     finally:
@@ -968,9 +968,9 @@ def test_the_protocol_version_must_be_the_number_1(phone, data):
 
 def test_sketch_names_keep_only_the_photos_own_name(phone):
     palette, _, _ = phone
-    assert palette.sketch_name("../../etc/passwd") == "splinewire · passwd"
-    assert palette.sketch_name(r"C:\Users\me\IMG_7.HEIC") == "splinewire · IMG_7"
-    assert palette.sketch_name("..") == "splinewire"
+    assert palette.sketch_name("../../etc/passwd") == "splinelink · passwd"
+    assert palette.sketch_name(r"C:\Users\me\IMG_7.HEIC") == "splinelink · IMG_7"
+    assert palette.sketch_name("..") == "splinelink"
 
 
 def test_an_unexpected_failure_reaches_the_page_without_its_traceback(phone, monkeypatch):
@@ -1031,14 +1031,14 @@ def test_another_command_starting_keeps_an_open_dialogs_handlers(phone):
 
 def test_the_palette_keeps_to_its_own_site(phone):
     palette, app, _ = phone
-    assert palette.on_page("https://splinewire.com/?fusion") and palette.on_page("https://splinewire.com/print/")
-    for url in ("https://splinewire.com.evil.example/", "http://splinewire.com/", "https://evil.example/",
-                "https://splinewire.com:8443/", "https://me@splinewire.com/", "javascript:alert(1)", ""):
+    assert palette.on_page("https://splinelink.com/?fusion") and palette.on_page("https://splinelink.com/print/")
+    for url in ("https://splinelink.com.evil.example/", "http://splinelink.com/", "https://evil.example/",
+                "https://splinelink.com:8443/", "https://me@splinelink.com/", "javascript:alert(1)", ""):
         assert not palette.on_page(url), url
     args = types.SimpleNamespace(navigationURL="https://github.com/micahflock/spline-wire", launchExternally=False)
     palette._navigating(args)
     assert args.launchExternally
-    args = types.SimpleNamespace(navigationURL="https://splinewire.com/?fusion", launchExternally=False)
+    args = types.SimpleNamespace(navigationURL="https://splinelink.com/?fusion", launchExternally=False)
     palette._navigating(args)
     assert not args.launchExternally
 
@@ -1068,7 +1068,7 @@ def test_stop_carries_on_past_a_step_that_fails(addin, monkeypatch):
 def test_the_mac_clipboard_is_read_as_utf8_by_pbpastes_full_path(monkeypatch):
     """Item 16: an app started with LANG=C made pbpaste's non-ASCII text fail to decode, and PATH may
     not hold /usr/bin."""
-    sys.path.insert(0, str(ADDIN_DIR / "splinewire"))
+    sys.path.insert(0, str(ADDIN_DIR / "splinelink"))
     try:
         import curvedata
     finally:

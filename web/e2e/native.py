@@ -5,7 +5,7 @@ what Python measures in them, for e2e/core.spec.ts to compare the browser with.
 
 For each photo: the pins in photo pixels and the clipboard table as
 PhotoSession measures them natively, and the truth comparison as
-`splinewire measure --truth` reports it.
+`splinelink measure --truth` reports it.
 """
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from splinewire.chain import default_chain_path, load_chain_spec
-from splinewire.cli import main as cli
-from splinewire.session import PhotoSession
+from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.cli import main as cli
+from splinelink.session import PhotoSession
 
 # name -> synth arguments, for the default chain (the snap-fit chain, drawn with
 # its relief): 12-megapixel photos of the pipe shape at 25 degrees' tilt, and

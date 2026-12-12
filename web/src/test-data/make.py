@@ -4,9 +4,9 @@ import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
-from splinewire.chain import load_chain_spec
-from splinewire.session import PhotoSession
-from splinewire.synthetic import s_curve_pins, write_synthetic_photo
+from splinelink.chain import load_chain_spec
+from splinelink.session import PhotoSession
+from splinelink.synthetic import s_curve_pins, write_synthetic_photo
 
 HERE = Path(__file__).parent
 REPO = HERE.parent.parent.parent

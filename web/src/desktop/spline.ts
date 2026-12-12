@@ -1,4 +1,4 @@
-// The smooth curve drawn through the points: a port of splinewire/contact.py
+// The smooth curve drawn through the points: a port of splinelink/contact.py
 // spline_samples, which is SciPy's CubicSpline with not-a-knot ends over the
 // chord length. Drawing only: the files and the clipboard carry the points,
 // and Fusion fits its own spline through them. spline.test.ts pins this to

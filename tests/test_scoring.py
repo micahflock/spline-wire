@@ -6,11 +6,11 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from splinewire.chain import chain_presets, load_chain_spec
-from splinewire.cli import main
-from splinewire.scoring import REPORT_SCHEMA, fit_circle, score, score_photo, target_side
-from splinewire.synthetic import write_synthetic_photo
-from splinewire.targets import GAUGES, PLAQUE_POSES, chain_on_gauge, plaque_pins, plaque_turns, targets_json
+from splinelink.chain import chain_presets, load_chain_spec
+from splinelink.cli import main
+from splinelink.scoring import REPORT_SCHEMA, fit_circle, score, score_photo, target_side
+from splinelink.synthetic import write_synthetic_photo
+from splinelink.targets import GAUGES, PLAQUE_POSES, chain_on_gauge, plaque_pins, plaque_turns, targets_json
 
 
 @pytest.fixture(scope="module")
@@ -134,6 +134,19 @@ def test_score_command_reads_the_test_pages_report(snap, tmp_path, capsys):
     assert scores[0]["focal"]["exif"]["score"]["max_error_mm"] < 0.02
 
 
+def test_score_command_reads_a_report_saved_before_the_rename(snap, tmp_path, capsys):
+    """The test page's reports from before 2026-12-12 say spline-wire/test-report@1 (D35):
+    the same format, still scored; any other schema is refused."""
+    write_synthetic_photo(tmp_path / "T1.jpg", plaque_pins("plaque-s", snap), snap, (3000, 2250))
+    tests = [{"id": "T1", "photo": "T1.jpg", "chain": "snap", "pins": 13, "target": "plaque-s"}]
+    (tmp_path / "old.json").write_text(json.dumps({"schema": "spline-wire/test-report@1", "tests": tests}))
+    assert main(["score", "--report", str(tmp_path / "old.json")]) == 0
+    assert "T1" in capsys.readouterr().out
+    (tmp_path / "other.json").write_text(json.dumps({"schema": "someone-else/report@1", "tests": tests}))
+    assert main(["score", "--report", str(tmp_path / "other.json")]) == 1
+    assert "not a test page report (splinelink/test-report@1)" in capsys.readouterr().err
+
+
 def test_score_command_measures_the_chain_at_its_own_pitch_and_a_plaque_at_its_printed_one(snap, tmp_path, capsys):
     """A chain whose pitch came out 12.98 mm (phase 0): its photo on a gauge,
     measured at 13.00, comes out 0.15% large; at 12.98, exact. A plaque is
@@ -160,8 +173,8 @@ def test_a_focal_override_beats_the_exif(snap, tmp_path, capsys):
     in-page still, phase 1): the override measures it as the truth; the
     report's focal_override_35mm does the same."""
     photo = tmp_path / "P.jpg"
-    from splinewire.camera import focal_px_from_35mm, look_at_plane
-    from splinewire.synthetic import render_snap_photo, save_photo
+    from splinelink.camera import focal_px_from_35mm, look_at_plane
+    from splinelink.synthetic import render_snap_photo, save_photo
     pins = plaque_pins("plaque-s", snap)
     cam = look_at_plane(focal_px_from_35mm(26.0, (3000, 2250)), (3000, 2250), 220.0, tilt_deg=38.0,
                         tilt_direction_deg=30.0, target_mm=tuple(pins.mean(axis=0)))
@@ -194,7 +207,7 @@ def test_the_web_pages_targets_are_up_to_date(snap):
 
 def test_fit_circle_refuses_points_on_a_line():
     """The audit's item 4: the TypeScript fit gave NaN there; both now refuse."""
-    from splinewire.scoring import fit_circle
+    from splinelink.scoring import fit_circle
     with pytest.raises(ValueError, match="on a line"):
         fit_circle(np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]))
     c, r = fit_circle(np.array([[3 + 50 * math.cos(0.15 * i), -2 + 50 * math.sin(0.15 * i)] for i in range(9)]))
@@ -205,7 +218,7 @@ def test_fit_circle_refuses_points_on_a_line():
 def test_score_report_reads_with_the_channel_given_and_names_a_missing_field(tmp_path, capsys, monkeypatch):
     """The audit's item 6: --report ignored --channel, and a report missing a
     field was blamed on args.chain (an AttributeError for chain-link)."""
-    import splinewire.scoring as scoring
+    import splinelink.scoring as scoring
     seen = []
 
     def fake(data, name, target, spec, **kw):
