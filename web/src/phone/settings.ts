@@ -10,7 +10,7 @@
 // camera's (lenses.savedFocal).
 //
 // Settings for testing, not for using the page, are shown only in debug mode
-// (`?debug`, remembered until Leave debug mode): the live stream's size, the focal override and the
+// (`?debug`, or its link scanned with the Scan key; remembered until Leave debug mode): the live stream's size, the focal override and the
 // chain-only live view. The live view's work size too, which applies only in debug mode (liveWorkSize).
 // The rest, the colours and the colour channel included, are on the ordinary page (D34).
 

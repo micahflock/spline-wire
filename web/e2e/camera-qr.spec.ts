@@ -8,7 +8,9 @@
 // module. Then a code a seventh of the frame wide, as the owner's iPhone saw a
 // 220 px code on a laptop screen from 25-30 cm (2026-11-30): about 5 px a module
 // at 2048 px, 2.4 at the 1024 px read before, which did not read it. Once as a
-// pairing code, once as a chain card.
+// pairing code, once as a chain card. Last the phone page's debug link (the
+// desktop page's ?debug test card shows it), the Home Screen app's way into
+// debug mode, and ?debug=0's way out.
 //
 //   npm run e2e         (after npm run assets)
 
@@ -55,7 +57,7 @@ let browser: Browser | undefined;
 test.afterEach(async () => { await browser?.close(); browser = undefined; });
 
 /** The phone page with the fake camera streaming `text` as a code `fraction` of the frame wide. */
-async function phoneSeeing(name: string, text: string, fraction: number) {
+async function phoneSeeing(name: string, text: string, fraction: number, address = "phone/") {
   fs.mkdirSync(OUT, { recursive: true });
   const video = path.join(OUT, `${name}.y4m`);
   codeVideo(video, text, fraction);
@@ -65,7 +67,7 @@ async function phoneSeeing(name: string, text: string, fraction: number) {
   const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("[page error]", e.message));
-  await page.goto("phone/");
+  await page.goto(address);
   return page;
 }
 
@@ -113,4 +115,30 @@ test("a chain card printed before the rename (splinewire.com, D35): sets up the 
   const page = await phoneSeeing("old-card", card, 1 / 4);
   await page.locator("#take-camera").click();
   await expect(page.locator("#toast")).toContainText("pitch 12.94 mm", { timeout: 20_000 });
+});
+
+test("the phone page's debug link turns debug mode on in place, with Undo, in a page opened without ?debug", async () => {
+  const page = await phoneSeeing("debug-on", `${BASE}phone/?debug`, 1 / 4);
+  await expect(page.locator("#debug-box")).toBeHidden();
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#toast")).toContainText("Debug mode is on (Settings, Debug).", { timeout: 20_000 });
+  await expect(page.locator("#debug-box")).toBeVisible();              // Settings, Debug, as with ?debug
+  await expect(page.locator("#cam-info")).toBeVisible();               // the camera's diagnostics, at once
+  await expect(page.locator("#cam")).toBeVisible();                    // the camera stays open
+  expect(page.url()).toBe(`${BASE}phone/`);                            // and the page is not navigated
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem("splinelink-phone:phone-settings")))!).debug).toBe(true);
+  await page.locator("#toast button", { hasText: "Undo" }).click();
+  await expect(page.locator("#toast")).toContainText("Undone: debug mode is off as before.");
+  await expect(page.locator("#debug-box")).toBeHidden();
+  await expect(page.locator("#cam-info")).toBeHidden();
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem("splinelink-phone:phone-settings")))!).debug).toBe(false);
+});
+
+test("?debug=0 in a code turns debug mode off, and the address's ?debug with it", async () => {
+  const page = await phoneSeeing("debug-off", `${BASE}phone/?debug=0`, 1 / 4, "phone/?debug");
+  await expect(page.locator("#debug-box")).toBeVisible();
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#toast")).toContainText("Debug mode is off.", { timeout: 20_000 });
+  await expect(page.locator("#debug-box")).toBeHidden();
+  expect(page.url()).toBe(`${BASE}phone/`);                            // so a reload does not turn it on again
 });
