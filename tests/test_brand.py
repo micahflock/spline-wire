@@ -40,6 +40,7 @@ def test_every_icon_is_as_the_generator_wrote_it(manifest):
 def test_the_icons_cover_the_add_in_the_site_and_the_stores(manifest):
     files = set(manifest["files"])
     for rel in ("web/public/favicon.svg", "web/public/favicon.ico", "web/public/apple-touch-icon.png",
+                "web/public/icon-192.png", "web/public/icon-512.png", "web/public/icon-maskable-512.png",
                 "brand/generated/app-store-icon-120.png", "brand/generated/app-icon-1024.png"):
         assert rel in files, rel
     addin = [f for f in files if f.startswith("fusion/")]

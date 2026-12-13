@@ -8,7 +8,9 @@
 //   Fusion picks a file by size and theme from the command's resource folder;
 // - the site's icons in web/public/ (served at the site's root to every page; vite.config.ts links
 //   them from each page's <head>): favicon.svg (light and dark in one file, by prefers-color-scheme),
-//   favicon.ico (16, 32, 48 px) and apple-touch-icon.png (180 px, opaque);
+//   favicon.ico (16, 32, 48 px) and apple-touch-icon.png (180 px, opaque), and the web app manifests'
+//   icons (phone/manifest.webmanifest and manifest.webmanifest list them): icon-192.png and icon-512.png
+//   (opaque, as apple-touch-icon.png) and icon-maskable-512.png (the logo inside a mask's safe circle);
 // - brand/generated/: the Autodesk App Store icon (120 px, opaque and framed, as the store asks;
 //   fusion/app_store.py puts it in the bundle) and the iOS app icon (1024 px, opaque);
 // - brand/generated/manifest.json: the masters' hashes and every file made from them, which
@@ -222,6 +224,12 @@ try {
   for (const px of [16, 32, 48]) icoImages.push({ px, png: await png(page, light, px) });
   write(`${PATHS.web}/favicon.ico`, ico(icoImages));
   write(`${PATHS.web}/apple-touch-icon.png`, await png(page, await onPaper(page, light, 180, 0.14), 180));
+  // The manifests' (Android's and Chrome's installed app, Safari's when it reads the manifest): the same
+  // picture as apple-touch-icon.png at 192 and 512 px, and a maskable one, which Android cuts to its own
+  // shape: everything that matters within 40% of the side from the centre. The logo reaches half its own
+  // width from its centre (the end pins' heads), so 0.18 of the side clear round it keeps it within 32%.
+  for (const px of [192, 512]) write(`${PATHS.web}/icon-${px}.png`, await png(page, await onPaper(page, light, px, 0.14), px));
+  write(`${PATHS.web}/icon-maskable-512.png`, await png(page, await onPaper(page, light, 512, 0.18), 512));
 
   // For the stores: Autodesk's (framed, 120 px) and the iOS app's (1024 px; iOS rounds the corners itself).
   write(`${PATHS.generated}/app-store-icon-120.png`, await png(page, await onPaper(page, light, 120, 0.13, 2), 120));
