@@ -8,12 +8,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
-
-try:  # HEIC/HEIF, the iPhone default photo format
-    from pillow_heif import register_heif_opener
-    register_heif_opener()
-except ImportError:  # pragma: no cover
-    pass
+from pillow_heif import register_heif_opener
 
 from splinelink.camera import focal_px_from_exif
 from splinelink.chain import ChainSpec
@@ -22,6 +17,8 @@ from splinelink.detect import Fiducial, detect_fiducials
 from splinelink.edits import Edits, ManualPin, add_pins, pin_to_pitch, remove_detections
 from splinelink.order import ChainOrder, order_chain
 from splinelink.rectify import Rectification, min_links, rectify_chain
+
+register_heif_opener()          # HEIC/HEIF, the iPhone default photo format
 
 # How many times pins that turn out not to belong on the chain are dropped
 # and the chain solved again.

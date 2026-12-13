@@ -100,7 +100,7 @@ def order_chain(
         # Least turning last, and only by more than rounding: the two
         # directions along one chain turn alike, and which of them adds up a
         # hair less depends on the platform's atan2 in its last bit (glibc,
-        # musl under Pyodide, MSVC and V8 differ there). On a near tie the
+        # musl, MSVC and V8 differ there). On a near tie the
         # earlier start keeps it, so every platform picks the same direction.
         key = (length, stands_out, -off, -gaps)
         if (best_key is None or key > best_key

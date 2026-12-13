@@ -1,8 +1,7 @@
 """One photo, measured in memory: bytes in, JSON-ready documents out, no files.
 
-It was the browser build's entry point under Pyodide (removed on 2026-11-25,
-D29 in docs/web-build.md); the website now runs its TypeScript port,
-web/src/pipeline/session.ts, which is tested against this one's documents.
+The website runs its TypeScript port, web/src/pipeline/session.ts, which is
+tested against this one's documents.
 `process.process_photo` is a wrapper that adds the files, so the CLI and the
 documents the port is checked against cannot drift apart.
 
@@ -418,7 +417,7 @@ class PhotoSession:
         return self.last
 
 
-# Output kind -> the file's name after the photo's stem. The browser build and
+# Output kind -> the file's name after the photo's stem. The website and
 # process_photo name downloads and files the same way.
 OUTPUT_NAMES = {
     "json": "{stem}.json",
