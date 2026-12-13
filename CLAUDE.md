@@ -60,6 +60,7 @@ Primary CAD target: **Autodesk Fusion**. Minimize user interaction between "meas
 ```bash
 uv sync                                   # install
 uv run pytest                             # tests (~2 min)
+uv run ruff check .                       # lint all the Python (CI; lint only, no formatter)
 uv run splinelink synth --shape pipe      # synthetic photo of the default (snap-fit) chain + truth -> out/synth/
 uv run splinelink synth --env shadow      # realistic printed plaque (the O-ring dot chain) in a simulated environment
 uv run splinelink synth --chain data/chain.yaml --shape pipe        # the O-ring dot chain (also on measure)
@@ -72,6 +73,7 @@ uv run splinelink fixed-chain --pose plaque-s     # the snap-fit chain posed and
 uv run splinelink score PHOTO... --target convex-r40   # test photos against a gauge or plaque (or --report)
 uv run splinelink chain-link --pitch 12.987 --qr out/card.svg   # a chain card's link and QR code (measure --chain-link URL, --pitch)
 cd web && npm install && npm test        # the website's unit tests (more in web/README.md: assets, dev, e2e, golden)
+cd web && npm run lint && npm run knip   # Biome lint and unused code/dependencies (CI)
 ```
 
 The pages show the version and CI build in their footers. `npm run assets` bundles every `data/chain*.yaml` into `chains.json`, so a new `chain-<name>.yaml` preset reaches the pages without listing it.
