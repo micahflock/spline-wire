@@ -11,8 +11,9 @@ thin shell around it.
 | `worker.ts`, `wrangler.toml` | The real relay: a Cloudflare Worker with one Durable Object per room, WebSocket Hibernation API. |
 | `dev-relay.ts` | The same relay as a Node server (`ws`), for development and tests. |
 | `test/relay.itest.ts` | The client backbone (link, outbox, inbox) through a relay over real sockets; runs against either relay. |
-| `test/browser-check.ts`, `demo/` | Two Chromium pages paired by the link, curves passed, reload, relay restart. |
-| `test/desktop-check.ts` | The site's desktop page (`web/index.html`, at the site's root) under the vite dev server, paired with a test phone (`desktop-check-phone.html`) that sends a Python measurement: clipboard, downloads, reload, unpair. |
+| `demo/` | Two small pages paired by the link, for trying the relay by hand (`npm run demo`) and for the site's end-to-end tests: `web/e2e/relay-demo.spec.ts` (curves passed, reload, relay restart) and `e2e/phone.spec.ts`. |
+
+In Chromium, with the site's other end-to-end tests (`npm run e2e` in `web/`): the demo pages (`e2e/relay-demo.spec.ts`), and the site's desktop page paired with a test phone through the dev relay (`e2e/desktop-paired.spec.ts`: clipboard, downloads, reload, unpair).
 
 This folder has its own `package.json` so its packages (ws, wrangler, Cloudflare's types, esbuild)
 stay out of the site's. `web/`'s `npm test` runs `rules.test.ts` only; the rest is run here.
@@ -23,8 +24,6 @@ npm install
 npm run relay            # dev relay on ws://127.0.0.1:8787 (PORT, HOST, ALLOWED_ORIGINS)
 npm test                 # rules + integration tests against the dev relay (~5 s)
 npm run test:worker      # the same integration tests against worker.ts under `wrangler dev` (~40 s)
-npm run check:browser    # two-tab check in Chromium through Playwright
-npm run check:desktop    # the desktop page end to end in Chromium (SCREENSHOTS=<dir> saves them)
 npm run demo             # the demo pages at http://127.0.0.1:8788/desktop.html, by hand
 npm run typecheck        # worker.ts against Cloudflare's types; the rest against Node's and the DOM's
 npm run dev:worker       # the Worker locally on :8787, no account needed

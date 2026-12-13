@@ -3,10 +3,10 @@ name: Web
 # The hosted build (web/) and its relay (web/relay/): lint, unused code, typechecks, unit tests,
 # the relay's tests over real sockets (the Node dev relay and the Worker under
 # `wrangler dev`), the site's assets (the chain presets and the Fusion
-# add-in's zip), the build, and every end-to-end check in Chromium: the core worker,
-# the desktop page measuring a dropped photo and the phone page, all against
-# native Python on synthetic photos (npm run e2e); the two-tab relay check; the
-# desktop page paired with a test phone; the phone-capabilities spike page.
+# add-in's zip), the build, and every end-to-end check in Chromium (npm run e2e, on
+# that build): the core worker, the desktop page measuring a dropped photo and the
+# phone page, all against native Python on synthetic photos; the relay's demo pages;
+# the desktop page paired with a test phone; the phone-capabilities spike page.
 # Nothing is deployed here: deploy.yml does that, by hand.
 
 on:
@@ -102,25 +102,19 @@ jobs:
       - name: Site assets
         run: npm run assets
 
+      # The one build of the run: the end-to-end tests serve this dist/ (E2E_PREBUILT below).
       - name: Build
         run: npm run build
 
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
 
-      - name: End-to-end tests (core worker, desktop page, phone page)
+      # The core worker, the desktop and phone pages, the relay's demo pages, the desktop page
+      # paired with a test phone, the spike pages; on the Build step's dist/, not built again.
+      - name: End-to-end tests
         run: npm run e2e
-
-      - name: Relay check in two browser pages
-        run: npm run check:browser --prefix relay
-
-      - name: Desktop page paired with a test phone
-        run: npm run check:desktop --prefix relay
         env:
-          SCREENSHOTS: ${{ github.workspace }}/web/test-results/desktop-check
-
-      - name: Phone-capabilities spike page
-        run: node spikes/phone-capabilities/check.mjs
+          E2E_PREBUILT: "1"
 
       - uses: actions/upload-artifact@v4
         if: failure()

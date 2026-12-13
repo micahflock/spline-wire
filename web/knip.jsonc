@@ -4,8 +4,8 @@
   // Beside what knip finds itself (vite.config.ts, the tests, playwright.config.ts and e2e/, the
   // scripts package.json runs): the pages' scripts, which their HTML loads (index.html, phone/,
   // print/, buy/, start/, privacy/ and the spikes vite.config.ts builds); the workers, started with
-  // new Worker(new URL(...)); the scripts run by hand (README.md); the bundle e2e/decode.spec.ts
-  // builds; the spike check web.yml runs. Python reads some files (src/desktop/fusion.ts,
+  // new Worker(new URL(...)); the scripts run by hand (README.md); the bundles e2e/decode.spec.ts
+  // and e2e/desktop-paired.spec.ts build. Python reads some files (src/desktop/fusion.ts,
   // src/relay/messages.ts, the golden files) but none of their exports.
   "entry": [
     "src/desktop/main.ts",
@@ -14,13 +14,13 @@
     "src/buy/main.ts",
     "src/pages/main.ts",
     "spikes/*/main.ts",
-    "spikes/phone-capabilities/check.mjs",
     "src/core/engine.ts",
     "src/camera/qr-worker.ts",
     "src/camera/grab-worker.ts",
     "src/pipeline/live-worker.ts",
     "scripts/*.ts",
-    "e2e/decode-entry.ts"
+    "e2e/decode-entry.ts",
+    "e2e/desktop-phone-entry.ts"
   ],
   "project": ["*.ts", "src/**/*.ts", "e2e/**/*.ts", "scripts/**/*.ts", "spikes/**/*.{ts,mjs}"],
   // An export used in its own file is the module's documented value (a limit, a tuned constant, a
