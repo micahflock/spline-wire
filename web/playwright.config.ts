@@ -1,8 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
 // The end-to-end tests (e2e/): build the site, serve it with `vite preview`
-// and drive the core worker, the desktop page and the phone page in Chromium.
-// `npm run assets` must have filled public/ first.
+// and drive the core worker, the desktop page and the phone page in Chromium
+// (and, beside the built site, the relay's demo pages and the phone-capabilities
+// spike page, each served by its spec). `npm run assets` must have filled public/ first.
 const PORT = 4173;
 
 export default defineConfig({

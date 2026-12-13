@@ -5,9 +5,12 @@
 over plain HTTP. Nothing leaves the phone: photos are read in the page and only the text report is
 copied or shared.
 
-Check in desktop Chromium (fake camera, test photos generated at run time), from the repo root:
+Checked in desktop Chromium (fake camera, test photos generated at run time) by
+`web/e2e/phone-capabilities.spec.ts`, from `web/`, with the other end-to-end tests:
 
-    node web/spikes/phone-capabilities/check.mjs [--shots DIR]
+    npx playwright test e2e/phone-capabilities.spec.ts
+
+Its phone-width screenshots are attached to the test (and kept in `web/test-results/`).
 
 ## For the owner: what to do on the phone
 

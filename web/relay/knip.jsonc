@@ -3,7 +3,8 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // worker.ts, dev-relay.ts and the scripts' files come from package.json and wrangler.toml. Beside
   // them: memory-relay.ts, which the site's tests import (web/src/relay/delivery.test.ts); the
-  // checks and the demo pages' scripts, loaded by their HTML or bundled by demo/serve.ts.
+  // integration tests (test/); the demo pages' scripts, loaded by their HTML or bundled by
+  // demo/serve.ts, which the site's end-to-end tests import (web/e2e/).
   "entry": ["memory-relay.ts", "test/*.ts", "demo/*.ts"],
   "project": ["**/*.ts"],
   // An export used in its own file is the module's documented value (a limit, a code), not dead.

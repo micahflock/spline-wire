@@ -1,14 +1,15 @@
-// A minimal phone for desktop-check.ts: the real backbone (link, outbox,
-// pairing, packed files, curveFrom) with no page around it. The check calls
-// window.sendCurve with a Python measurement document and its output files.
-import type { MeasurementDocument } from "../../src/core/types";
-import { curveFrom, type CurveContext } from "../../src/phone/curve";
-import { deriveKeys } from "../../src/relay/crypto";
-import { pack, type FileKind } from "../../src/relay/files";
-import { RelayLink, type LinkStatus } from "../../src/relay/link";
-import { Outbox } from "../../src/relay/outbox";
-import { phoneSecret } from "../../src/relay/pairing";
-import { MemoryStore } from "../../src/relay/store";
+// A minimal phone for desktop-paired.spec.ts: the real backbone (link, outbox,
+// pairing, packed files, curveFrom) with no page around it, bundled by the spec
+// and served beside the built site. The spec calls window.sendCurve with a
+// Python measurement document and its output files.
+import type { MeasurementDocument } from "../src/core/types";
+import { curveFrom, type CurveContext } from "../src/phone/curve";
+import { deriveKeys } from "../src/relay/crypto";
+import { pack, type FileKind } from "../src/relay/files";
+import { RelayLink, type LinkStatus } from "../src/relay/link";
+import { Outbox } from "../src/relay/outbox";
+import { phoneSecret } from "../src/relay/pairing";
+import { MemoryStore } from "../src/relay/store";
 
 const store = new MemoryStore();
 const secret = phoneSecret(store, location.hash, () => history.replaceState(null, "", location.pathname + location.search));
