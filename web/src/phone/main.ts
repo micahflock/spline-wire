@@ -37,7 +37,7 @@ import { CameraView, cameras, stillStepsText, type Still } from "./camera-view";
 import { curveFrom } from "./curve";
 import { cardCrop, cardSvg, clampBox, curveDrawing, fitBox, stripSvg, type Box } from "./drawings";
 import { TapFilter } from "./taps";
-import { NO_EXIF, exifOfFile, type Exif } from "./exif";
+import { exifOfFile, type Exif } from "./exif";
 import { cameraLines, isFront, learn, lensFocal, lensName, mainLens, savedFocal } from "./lenses";
 import { Measurer, measureTimingText, type Update } from "./measurer";
 import {
@@ -162,7 +162,7 @@ for (const id of ["s-colours", "r-colours"]) {
   $<HTMLSelectElement>(id).replaceChildren(...NAMED.map((n) => new Option(n.label, n.key)), new Option(OTHER_LABEL, OTHER));
 }
 /** Other chosen in a Colours menu: its two raw settings stay shown even while they match a name. */
-let otherOpen = { settings: false, photo: null as string | null };
+const otherOpen = { settings: false, photo: null as string | null };
 /** The photo Find colours is trying, and how far it has got. */
 let finding: { id: string; text: string } | null = null;
 
@@ -1175,7 +1175,7 @@ function pictureOf(inView: boolean): SVGSVGElement | null {
 interface Placed { m: DOMMatrix; cx: number; cy: number; w: number; h: number }
 function placeOf(el: SVGSVGElement | null): Placed | null {
   const m = el?.getScreenCTM(), b = el?.getBoundingClientRect();
-  return m && b && b.width && b.height ? { m, cx: b.left + b.width / 2, cy: b.top + b.height / 2, w: b.width, h: b.height } : null;
+  return m && b?.width && b.height ? { m, cx: b.left + b.width / 2, cy: b.top + b.height / 2, w: b.width, h: b.height } : null;
 }
 
 /** The two snapshots of the picture in the morphing box (phone.css keeps each at its own size, clipped to the box).
@@ -1955,7 +1955,7 @@ function renderSettings(): void {
   $<HTMLSelectElement>("s-hell").value = settings.hell ?? "";
   $("debug-box").hidden = !settings.debug;
   if (settings.debug) void renderStorage();
-  const leftovers = settings.debug ? [] : debugLeftovers(settings, chains);
+  const leftovers = settings.debug ? [] : debugLeftovers(settings);
   $("debug-note").hidden = !leftovers.length;
   $("debug-note").textContent = leftovers.length ? `Debug settings still on: ${leftovers.join(", ")}. Open the page with ?debug to change them.` : "";
   document.documentElement.classList.toggle("photos-grey", photosGrey());

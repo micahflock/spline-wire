@@ -12,7 +12,6 @@ import type { MeasureOptions, MeasurementDocument, PhotoInfo } from "../core/typ
 import type { Gray } from "./cv";
 import { readGrayPng } from "./golden/png";
 import { decodeHeif, grayFromRgbRows, type LibheifFactory } from "./heif";
-import type { Rgba } from "../photo/downscale";
 import { greyPixels, previewSizeOf } from "../photo/preview";
 import { isHeif, photoInfo } from "./photo-info";
 import { PhotoSession } from "./session";
@@ -26,9 +25,8 @@ const factory = createLibheif as unknown as LibheifFactory;
 
 describe("HEIC decoded with libheif, as pillow-heif decodes it", () => {
   let gray: Gray;
-  let preview: Rgba | null;
   beforeAll(async () => {
-    ({ gray, preview } = await decodeHeif(heic, "photo-snap.heic", factory, wasm, previewSizeOf));
+    ({ gray } = await decodeHeif(heic, "photo-snap.heic", factory, wasm, previewSizeOf));
   }, 60000);
 
   it("is a HEIF file, turned upright by its container and not again by its EXIF", () => {

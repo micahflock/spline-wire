@@ -37,6 +37,7 @@ export function downloadName(kind: DownloadKind, photo: string, title = ""): str
 /** A person's name for a curve as a file's stem: what file systems refuse
  * replaced, whole otherwise (a name's dot is not an extension: "Pipe 1.5in"). */
 export function fileStem(title: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it replaces
   return title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").replace(/[. ]+$/, "").trim().slice(0, 100) || "curve";
 }
 

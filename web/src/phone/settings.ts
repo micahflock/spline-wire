@@ -163,7 +163,7 @@ export function debugFromQuery(search: string): boolean | null {
 
 /** The debug-only settings that differ from their defaults, in words: said
  * outside debug mode, where they cannot be seen but still apply. */
-export function debugLeftovers(s: Settings, chains: Record<string, ChainSpec>): string[] {
+export function debugLeftovers(s: Settings): string[] {
   const out: string[] = [];
   if (s.focalOverride35 !== null) out.push(`focal override ${s.focalOverride35} mm`);
   if (s.liveSize === "full") out.push("full-resolution live stream");

@@ -17,6 +17,7 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
+// biome-ignore lint/suspicious/noConfusingVoidType: fn may return nothing (a put whose result is not wanted)
 async function tx<T>(stores: string[], mode: IDBTransactionMode, fn: (t: IDBTransaction) => IDBRequest<T> | void): Promise<T | undefined> {
   const db = await open();
   return new Promise((resolve, reject) => {

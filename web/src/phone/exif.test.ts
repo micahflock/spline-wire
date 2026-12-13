@@ -4,7 +4,7 @@ import { NO_EXIF, exifOfFile, readExif } from "./exif";
 type Entry = [tag: number, type: 2 | 3 | 5, value: string | number];
 
 /** A TIFF block (little- or big-endian) with IFD0 and an Exif IFD, as cameras write them. */
-export function tiff(ifd0: Entry[], exif: Entry[], le = true): Uint8Array {
+function tiff(ifd0: Entry[], exif: Entry[], le = true): Uint8Array {
   const out: number[] = [];
   const u16 = (v: number) => (le ? [v & 255, v >> 8] : [v >> 8, v & 255]);
   const u32 = (v: number) => (le ? [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24] : [v >>> 24, (v >> 16) & 255, (v >> 8) & 255, v & 255]);
@@ -36,14 +36,14 @@ export function tiff(ifd0: Entry[], exif: Entry[], le = true): Uint8Array {
 }
 
 /** A JPEG that is only its markers: SOI, a JFIF APP0, the EXIF APP1, EOI. */
-export function jpegWith(t: Uint8Array): Uint8Array {
+function jpegWith(t: Uint8Array): Uint8Array {
   const app1 = [..."Exif"].map((c) => c.charCodeAt(0)).concat(0, 0, ...t);
   const len = app1.length + 2;
   return Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xe1, len >> 8, len & 255, ...app1, 0xff, 0xd9]);
 }
 
-export const PIXEL_TAKEPHOTO = tiff([[0x010f, 2, "Google"], [0x0110, 2, "Pixel 7 Pro"]], [[0x920a, 5, 6.81], [0xa405, 3, 0]]);
-export const PIXEL_LIBRARY = tiff([[0x010f, 2, "Google"], [0x0110, 2, "Pixel 7 Pro"]],
+const PIXEL_TAKEPHOTO = tiff([[0x010f, 2, "Google"], [0x0110, 2, "Pixel 7 Pro"]], [[0x920a, 5, 6.81], [0xa405, 3, 0]]);
+const PIXEL_LIBRARY = tiff([[0x010f, 2, "Google"], [0x0110, 2, "Pixel 7 Pro"]],
   [[0x920a, 5, 6.81], [0xa405, 3, 24], [0xa434, 2, "Pixel 7 Pro back camera 6.81mm f/1.85"]]);
 
 describe("EXIF in the page", () => {

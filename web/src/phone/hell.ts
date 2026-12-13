@@ -22,7 +22,7 @@ export const HELL_COLORS = {
 export type HellColor = keyof typeof HELL_COLORS;
 
 export function isHellColor(v: unknown): v is HellColor {
-  return typeof v === "string" && Object.prototype.hasOwnProperty.call(HELL_COLORS, v);
+  return typeof v === "string" && Object.hasOwn(HELL_COLORS, v);
 }
 
 /** Settings with HELL MODE on in `color`, or off (null). On, the live camera shows only the chain;

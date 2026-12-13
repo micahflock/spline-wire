@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "esbuild";
 import { expect, test } from "@playwright/test";
+import type { Pipeline } from "./decode-entry";
 
 const OUT = join("test-results", "decode");
 
@@ -33,7 +34,7 @@ test("Chromium decodes phone JPEGs as Pillow does, and measures the same pins", 
 
   for (const [name, want] of Object.entries(native.photos)) {
     const got = await page.evaluate(async ({ name, chain, focal }) => {
-      const p = (globalThis as any).pipeline;
+      const p = (globalThis as unknown as { pipeline: Pipeline }).pipeline;
       const t0 = performance.now();
       const gray = await p.decodeToGray(await (await fetch(`/${name}.jpg`)).blob());
       const decodeMs = performance.now() - t0;
@@ -51,7 +52,7 @@ test("Chromium decodes phone JPEGs as Pillow does, and measures the same pins", 
       const m = p.measureDetections(fids, [gray.width, gray.height], spec, focal);
       return {
         width: gray.width, height: gray.height, differ, worst, decodeMs, detectMs,
-        fiducials: fids.map((f: any) => f.center_px), pinsPx: m.pins_px, pinsMm: m.rectification.pins_mm,
+        fiducials: fids.map((f) => f.center_px), pinsPx: m.pins_px, pinsMm: m.rectification.pins_mm,
       };
     }, { name, chain: native.chain, focal: want.focal_px });
 
@@ -59,8 +60,8 @@ test("Chromium decodes phone JPEGs as Pillow does, and measures the same pins", 
     expect(got.fiducials.length, `${name}: fiducials`).toBe(want.fiducials.length);
     expect(got.pinsPx.length, `${name}: pins`).toBe(want.pins_px.length);
     // Same direction along the chain, then pin by pin.
-    const px = Math.max(...got.pinsPx.map((p: number[], i: number) => Math.hypot(p[0]! - want.pins_px[i]![0]!, p[1]! - want.pins_px[i]![1]!)));
-    const mm = Math.max(...got.pinsMm.map((p: number[], i: number) => Math.hypot(p[0]! - want.pins_mm[i]![0]!, p[1]! - want.pins_mm[i]![1]!)));
+    const px = Math.max(...got.pinsPx.map((p: readonly number[], i: number) => Math.hypot(p[0]! - want.pins_px[i]![0]!, p[1]! - want.pins_px[i]![1]!)));
+    const mm = Math.max(...got.pinsMm.map((p: readonly number[], i: number) => Math.hypot(p[0]! - want.pins_mm[i]![0]!, p[1]! - want.pins_mm[i]![1]!)));
     console.log(`[decode] ${name} ${got.width}x${got.height}: ${got.differ} of ${got.width * got.height} gray pixels differ `
       + `(${(100 * got.differ / (got.width * got.height)).toFixed(3)}%, at most ${got.worst} levels); pins ${px.toFixed(4)} px, `
       + `${mm.toFixed(5)} mm from Python's; decode ${got.decodeMs.toFixed(0)} ms, detect ${got.detectMs.toFixed(0)} ms`);

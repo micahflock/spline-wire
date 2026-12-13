@@ -224,7 +224,7 @@ try {
   await page.waitForFunction(() => /Streaming \d+x\d+/.test(document.getElementById("stream-status").textContent), null, { timeout: 15000 });
   const s3a = await page.evaluate(() => window.__spike.report.s3);
   check(Array.isArray(s3a.devices) && s3a.devices.length > 0 && s3a.devices[0].label !== "(no label)", "devices listed with labels", s3a.devices);
-  check(s3a.capabilities && s3a.capabilities.width && s3a.capabilities.width.max > 0, "track capabilities recorded", s3a.capabilities && s3a.capabilities.width);
+  check(s3a.capabilities?.width?.max > 0, "track capabilities recorded", s3a.capabilities?.width);
   check(s3a.settings && s3a.settings.width > 0, "track settings recorded", s3a.settings);
 
   await page.click("#btn-ladder");

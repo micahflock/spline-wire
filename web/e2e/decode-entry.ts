@@ -5,4 +5,6 @@ import { decodeToGray } from "../src/pipeline/decode";
 import { detectFiducials } from "../src/pipeline/detect";
 import { measureDetections } from "../src/pipeline/measure";
 
-(globalThis as Record<string, unknown>).pipeline = { specFromDict, decodeToGray, detectFiducials, measureDetections };
+const pipeline = { specFromDict, decodeToGray, detectFiducials, measureDetections };
+export type Pipeline = typeof pipeline;
+(globalThis as Record<string, unknown>).pipeline = pipeline;
