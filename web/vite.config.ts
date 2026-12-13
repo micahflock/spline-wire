@@ -1,9 +1,8 @@
 import { defineConfig, type Plugin } from "vitest/config";
 import pkg from "./package.json";
 
-// The version and CI run the pages show (src/env.d.ts); CI sets BUILD_ID. Read through
-// globalThis because this file is checked without Node's types.
-const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+// The version and CI run the pages show (src/env.d.ts); CI sets BUILD_ID.
+const env = process.env;
 
 // The site's icons (public/, rendered from the master logo in ../brand/ by `npm run icons`), linked from
 // the <head> of every page, the debug and spike pages too: a URL relative to the page, as base "./" keeps

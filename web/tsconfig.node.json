@@ -1,0 +1,33 @@
+{
+  // What runs in Node (npm run typecheck checks it after tsconfig.json): the unit tests (vitest) and
+  // the golden files' reader, the end-to-end tests (Playwright) with what they evaluate in the page,
+  // the scripts (vite-node), vite.config.ts and playwright.config.ts. Node's types and the DOM's,
+  // since the tests drive browser code and e2e/ passes functions to page.evaluate. The e2e tests
+  // start the relay's dev server (../relay/dev-relay.ts, its packages from relay/node_modules).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": false,
+    "verbatimModuleSyntax": true,
+    // relay/demo/serve.ts imports ../dev-relay.ts, as Node runs it.
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "resolveJsonModule": true
+  },
+  "include": [
+    "src/env.d.ts",
+    "src/**/*.test.ts",
+    "src/pipeline/golden/*.ts",
+    "e2e/**/*.ts",
+    "scripts/**/*.ts",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ]
+}

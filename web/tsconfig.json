@@ -1,9 +1,13 @@
 {
+  // The site's code, which runs in the browser and its workers: the DOM's types, not Node's.
+  // "types": [] keeps @types/node (a devDependency for tsconfig.node.json) out, and the unit tests
+  // are checked there, since their imports of vitest pull Node's types in through vite's.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
+    "types": [],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
@@ -13,8 +17,12 @@
     "noEmit": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "relay", "vite.config.ts"],
-  // The relay's server side needs its own packages (relay/package.json) and
-  // Cloudflare's types; relay/tsconfig*.json check it.
-  "exclude": ["node_modules", "relay/node_modules", "relay/worker.ts", "relay/dev-relay.ts", "relay/test", "relay/demo"]
+  "include": ["src", "relay"],
+  // The relay's server side needs its own packages (relay/package.json) and Cloudflare's types;
+  // relay/tsconfig*.json check it, its tests and its vitest.config.ts. What runs in Node here (the
+  // unit tests and the golden files' reader): tsconfig.node.json.
+  "exclude": [
+    "node_modules", "relay/node_modules", "relay/worker.ts", "relay/dev-relay.ts", "relay/test", "relay/demo",
+    "relay/vitest.config.ts", "**/*.test.ts", "src/pipeline/golden"
+  ]
 }

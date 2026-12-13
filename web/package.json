@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "lint": "biome lint",
     "knip": "knip && knip --directory relay",
     "test": "vitest run",
@@ -21,6 +21,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@playwright/test": "1.63.0",
+    "@types/node": "22.20.5",
     "esbuild": "0.25.12",
     "fake-indexeddb": "6.2.8",
     "knip": "6.56.0",
