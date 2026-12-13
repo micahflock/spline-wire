@@ -7,6 +7,8 @@ The website that replaced `SplineWire.exe` (retired 2026-11-18). The plan, decis
 npm install
 npm test            # vitest: relay, overlay and core client logic, no browser needed
 npm run typecheck
+npm run lint        # Biome's lint rules (biome.jsonc: the rules turned off say why; no formatter)
+npm run knip        # unused files, exports and dependencies, here and in relay/ (knip.jsonc, relay/knip.jsonc)
 npm run assets      # chains.json, the add-ins' zips (Fusion, FreeCAD, Blender), the Onshape feature and the chain's model files -> public/ (needs uv)
 npm run dev         # the desktop page at /, the phone page at /phone/, /print/, /buy/, /start/ and /privacy/ (relay: cd relay && npm run relay)
 npm run build       # dist/
