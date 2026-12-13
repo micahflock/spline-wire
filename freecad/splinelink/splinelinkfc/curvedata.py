@@ -151,7 +151,7 @@ def _read_clipboard_windows() -> str:
     kernel32.GlobalLock.restype = wintypes.LPVOID
     kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
     kernel32.GlobalUnlock.restype = wintypes.BOOL
-    for attempt in range(5):
+    for _attempt in range(5):
         if user32.OpenClipboard(None):
             break
         time.sleep(0.05)

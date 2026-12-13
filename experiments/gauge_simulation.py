@@ -92,7 +92,7 @@ def main() -> int:
         ok = [p for p in ps if "error" not in p and p["pins_found"] == spec.n_pins]
 
         def worst(key, field):
-            vals = [p["focal"][key]["score"]["inner"][field] for p in ok
+            vals = [p["focal"][key]["score"]["inner"][field] for p in ok  # noqa: B023 - used in this iteration only
                     if key in p["focal"] and "score" in p["focal"][key] and field in p["focal"][key]["score"]["inner"]]
             return max((abs(v) for v in vals), default=float("nan"))
 

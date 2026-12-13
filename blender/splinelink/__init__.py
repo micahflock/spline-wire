@@ -117,13 +117,13 @@ def _handles(pts, corners):
     left, right = [None] * len(pts), [None] * len(pts)
     bounds = [0, *sorted(set(i for i in corners if 0 < i < len(pts) - 1)), len(pts) - 1]
     for a, b in zip(bounds, bounds[1:]):
-        l, r = geometry.bezier_handles(pts[a:b + 1])
+        lh, rh = geometry.bezier_handles(pts[a:b + 1])
         for k in range(b - a + 1):
             j = a + k
             if k > 0 or j == 0:
-                left[j] = tuple(l[k])
+                left[j] = tuple(lh[k])
             if k < b - a or j == len(pts) - 1:
-                right[j] = tuple(r[k])
+                right[j] = tuple(rh[k])
     return left, right
 
 

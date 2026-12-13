@@ -4,8 +4,8 @@ import pytest
 trimesh = pytest.importorskip("trimesh")
 shapely = pytest.importorskip("shapely")
 
-from splinelink.plaque import BLACK_MM, PLATE_MM, plaque_geometry, plaque_meshes, write_plaque
-from splinelink.synthetic import circle_wrap_pins, s_curve_pins
+from splinelink.plaque import BLACK_MM, PLATE_MM, plaque_geometry, plaque_meshes, write_plaque  # noqa: E402
+from splinelink.synthetic import circle_wrap_pins, s_curve_pins  # noqa: E402
 
 
 @pytest.mark.parametrize("shape", ["s-curve", "pipe", "cove"])

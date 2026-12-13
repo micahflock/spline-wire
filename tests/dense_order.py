@@ -143,7 +143,7 @@ def _walk(start, pts, dist, nn_pitch, max_turn, sizes: _Sizes | None):
             is_gap = ratio > 1.5
             if not _fits(cur, j, path):
                 continue
-            if is_gap and _passes_over(cur, j, dist, pitch, visited, like=lambda m: _fits(cur, m, path)):
+            if is_gap and _passes_over(cur, j, dist, pitch, visited, like=lambda m: _fits(cur, m, path)):  # noqa: B023 - called here
                 continue                    # the pin it would step over is there, not missing
             score = turn + 2.0 * abs(ratio - (2.0 if is_gap else 1.0)) + (1.0 if is_gap else 0.0)
             if not is_gap and _passes_over(cur, j, dist, pitch, visited):

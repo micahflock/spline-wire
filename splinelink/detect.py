@@ -636,7 +636,7 @@ def _refine_dot(gray: np.ndarray, cand: _Candidate, passes: int = 2,
         q = cv2.remap(gray, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
         def idx(v):
-            return int(np.clip(round(v / ds), 0, n_s - 1))
+            return int(np.clip(round(v / ds), 0, n_s - 1))  # noqa: B023 - used in this iteration only
 
         inside = np.median(q[:, idx(0.1):idx(0.7) + 1], axis=1)
         outside = np.median(q[:, idx(margin[0]):idx(margin[1]) + 1], axis=1)

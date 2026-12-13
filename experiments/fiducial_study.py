@@ -181,7 +181,7 @@ def _refine_multi(gray, cand, edges: list[float], design: str, passes: int = 2):
             q = 255.0 - q
 
         def idx(v):
-            return int(np.clip(round(v / ds), 0, n_s - 1))
+            return int(np.clip(round(v / ds), 0, n_s - 1))  # noqa: B023 - used in this iteration only
 
         # zone boundaries from the outside in: [1.3, 1.1] outside, then between edges
         bounds = [1.3] + edges + [_FLOOR.get(design, 0.0)]
