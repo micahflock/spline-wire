@@ -11,7 +11,7 @@ import { labelled, rearCameras, type CameraInfo } from "../camera/choose";
 import { fovRatio, stillSearchBox } from "../camera/focal";
 import { CoreClient, type PhotoSource } from "../core/client";
 import { makeCoreWorker } from "../core/make-worker";
-import { CoreError, type Commands, type EnginePreviews, type Progress } from "../core/protocol";
+import { CoreError, type Commands, type EnginePreviews } from "../core/protocol";
 import type { ChainSpec, Edits, MeasureOptions, MeasurementDocument, OutputKind, Side } from "../core/types";
 import { LiveAnalyser } from "../pipeline/live-client";
 import { EditHistory, editsAfterTap } from "../editor/edits";
@@ -57,7 +57,7 @@ import { WORK_SIZES, isWorkSize } from "../overlay/work-size";
 import { HELL_COLORS, HELL_PINS, applyHell, isHellColor, withHell, type HellColor } from "./hell";
 import { askPersist, isStandalone, lookPrivate, persistText, readStorage, storageText } from "./storage";
 import {
-  ENGINE_STAGE, errorAdvice, errorTitle, failureText, focalStatus, keptText, measurementRows, photoFocalText, readNote, readWarning,
+  errorAdvice, errorTitle, failureText, focalStatus, keptText, measurementRows, photoFocalText, readNote, readWarning,
   spaceText, visitNote, visitToast, type VisitOnly,
 } from "./wording";
 import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, whole, type Colours } from "./colours";
@@ -91,7 +91,7 @@ const live = new LiveAnalyser(() => new Worker(new URL("../pipeline/live-worker.
 const timings: { id: string; status: string; ms: number }[] = [];
 // For the end-to-end test, and for looking at a phone's timings and memory
 // from its console: phone.core.call("stats", {}).
-const debug = { core, timings, engine: null as null | { readyAt: number; ms: number }, link: [] as (LinkStatus & { t: number })[],
+const debug = { core, timings, engine: null as null | { readyAt: number }, link: [] as (LinkStatus & { t: number })[],
   camera: null as null | CameraView["stats"], cameraView: null as null | CameraView };
 Object.assign(window, { phone: debug });
 
@@ -600,12 +600,6 @@ $("clear-all").onclick = async () => {
 
 let chainsLoaded: Promise<void>;
 
-function engineProgress(p: Progress): void {
-  $("engine-stage").textContent = ENGINE_STAGE[p.stage];
-  $("engine-pct").textContent = `${Math.round(p.fraction * 100)}%`;
-  $("engine-bar").style.width = `${p.fraction * 100}%`;
-}
-
 /** The engine's line under the header while it loads (a 2 px bar and a mono label); a failure shows where the card is, with Try again. */
 async function startEngine(): Promise<void> {
   const box = $("engine");
@@ -614,7 +608,7 @@ async function startEngine(): Promise<void> {
   $("engine-note").textContent = "";
   try {
     const [loaded] = await Promise.all([core.preload(), chainsLoaded]);
-    debug.engine = { readyAt: performance.now(), ms: loaded.ms };
+    debug.engine = { readyAt: performance.now() };
     box.hidden = true;
     footer(`engine ${loaded.versions.splinelink ?? "?"} (TypeScript)`);
     measurer.coreReady();
@@ -2337,7 +2331,6 @@ $("engine-retry").onclick = () => void startEngine();
 async function main(): Promise<void> {
   footer();
   renderStrip();
-  core.onProgress = engineProgress;
   chainsLoaded = fetch(new URL("../chains.json", location.href)).then(async (r) => {
     if (!r.ok) throw new Error(`chains.json: HTTP ${r.status}`);
     chains = (await r.json()) as Record<string, ChainSpec>;

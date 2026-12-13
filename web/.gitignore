@@ -1,10 +1,7 @@
 node_modules/
 dist/
-public/pyodide/
-public/wheels/
 .wrangler/
 public/chains.json
-public/core-manifest.json
 test-results/
 playwright-report/
 public/splinelink-fusion-addin.zip

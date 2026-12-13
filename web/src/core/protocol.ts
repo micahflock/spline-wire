@@ -1,9 +1,7 @@
 // The messages between a page and the core worker (src/core/engine.ts), which
-// runs the TypeScript pipeline (decision D18; it began as the Python package
-// under Pyodide, D2, removed on 2026-11-25, D29).
+// runs the TypeScript pipeline (decision D18).
 //
-// One request, one response, matched by id; `progress` events may come in
-// between. Photos are named by an id the page chooses (its IndexedDB key), so
+// One request, one response, matched by id. Photos are named by an id the page chooses (its IndexedDB key), so
 // the worker can drop a photo to save memory and the page can open it again.
 //
 // Memory is the constraint this protocol is shaped by (S1: a 12-megapixel
@@ -18,8 +16,8 @@ import type { MeasureOptions, MeasurementDocument, OutputKind, PhotoInfo, Point 
 export const MAX_OPEN_PHOTOS = 2;
 
 export interface Commands {
-  /** Get the engine ready (the TypeScript engine has nothing to load). Idempotent. */
-  load: { args: Record<string, never>; result: { versions: Record<string, string>; ms: number } };
+  /** Start the worker and say its versions (there is nothing to load). Idempotent. */
+  load: { args: Record<string, never>; result: { versions: Record<string, string> } };
   /** Decode a photo. Fails (kind "person") if it is not one. */
   /** With `previews`, also the copies the pages draw, for a photo the browser could
    * not decode (HEIC outside Safari); null for any other photo, which the page draws itself. */
@@ -36,9 +34,8 @@ export interface Commands {
   close: { args: { photo: string }; result: null };
   /** For the live overlay: order and rectify points a frame detector found (pipeline/live.ts, as splinelink/live.py). */
   analyse: { args: FramePoints; result: FrameAnalysis };
-  /** What the worker holds: a wasm heap's size (null: the TypeScript engine has none) and
-   * the open photos, least recently used first. For deciding when to restart(). */
-  stats: { args: Record<string, never>; result: { heap_bytes: number | null; open: string[] } };
+  /** The open photos, least recently used first. */
+  stats: { args: Record<string, never>; result: { open: string[] } };
 }
 
 /** What photo/preview.ts's previews() makes, made by the engine instead (JPEG blobs). */
@@ -66,15 +63,7 @@ export interface Failure {
 
 export type Response =
   | { id: number; ok: true; result: unknown }
-  | { id: number; ok: false; error: Failure }
-  | { event: "progress"; progress: Progress };
-
-/** How far the engine has got loading (the TypeScript engine: ready at once). */
-export interface Progress {
-  stage: "ready";
-  /** 0 to 1 over the whole load. */
-  fraction: number;
-}
+  | { id: number; ok: false; error: Failure };
 
 /** Fiducial candidates a frame detector found, in frame pixels. */
 export interface FramePoints {

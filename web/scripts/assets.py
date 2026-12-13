@@ -13,10 +13,6 @@
 
 First it checks that web/package.json's version (what the pages show) is
 splinelink's __version__: one product, one number.
-
-Until 2026-11-25 it also put Pyodide, its packages and the package's wheel
-under public/ for the Python engine (D29 in docs/web-build.md removed it);
-it deletes what an earlier run left of those.
 """
 from __future__ import annotations
 
@@ -30,10 +26,9 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parents[1]
 ROOT = WEB.parent
 PUBLIC = WEB / "public"
-# What the Python engine used to need (D29), the add-in zip under its name before 2026-12-06, and
-# the downloads under the product's name before 2026-12-12 (D35): removed from public/ if an
-# earlier run left them.
-RETIRED = ["pyodide", "wheels", "core-manifest.json", "SplineWire-fusion-addin.zip",
+# The add-in zip under its name before 2026-12-06, and the downloads under the product's name
+# before 2026-12-12 (D35): removed from public/ if an earlier run left them.
+RETIRED = ["SplineWire-fusion-addin.zip",
            "splinewire-fusion-addin.zip", "splinewire-freecad-addon.zip",
            "splinewire-blender-extension.zip", "splinewire-onshape.fs"]
 

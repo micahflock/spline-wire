@@ -6,7 +6,7 @@
 //
 //   npm run e2e         (after npm run assets)
 //
-// Timings and memory are printed as "[core] ..." lines.
+// Timings are printed as "[core] ..." lines.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -15,7 +15,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import type { CoreClient } from "../src/core/client";
-import type { Progress } from "../src/core/protocol";
 import type { ChainSpec, MeasureOptions, Point } from "../src/core/types";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -40,17 +39,17 @@ const MM_TOLERANCE = 0.005;
 
 declare global {
   interface Window {
-    core: CoreClient; chains: Promise<Record<string, ChainSpec>>; progressLog: Progress[];
-    desktop: { engine(): Promise<{ core: CoreClient; chains: Promise<Record<string, ChainSpec>>; progress: Progress[] }> };
+    core: CoreClient; chains: Promise<Record<string, ChainSpec>>;
+    desktop: { engine(): Promise<{ core: CoreClient; chains: Promise<Record<string, ChainSpec>> }> };
   }
 }
 
-/** The desktop page's engine, as window.core, window.chains and window.progressLog. */
+/** The desktop page's engine, as window.core and window.chains. */
 async function openCore(p: Page): Promise<void> {
   await p.goto("./");
   await p.evaluate(async () => {
     const e = await window.desktop.engine();
-    Object.assign(window, { core: e.core, chains: e.chains, progressLog: e.progress });
+    Object.assign(window, { core: e.core, chains: e.chains });
   });
 }
 
@@ -95,16 +94,14 @@ test.describe("the engine", () => {
 
   test("is ready at once, with nothing to download", async () => {
     // Nothing has started the load yet: the desktop page loads the engine only for a photo.
-    const { progress, result } = await page.evaluate(async () => {
-      const result = await window.core.preload();
-      return { progress: window.progressLog, result };
-    });
+    const t0 = Date.now();
+    const result = await page.evaluate(() => window.core.preload());
+    const ms = Date.now() - t0;
     const again = await page.evaluate(() => window.core.preload());
-    expect(again.ms).toBe(result.ms);            // idempotent: the same load
-    expect(progress.map((p) => p.stage)).toEqual(["ready"]);
+    expect(again).toEqual(result);               // idempotent
     expect(result.versions).toMatchObject({ engine: "typescript", splinelink: expect.any(String) });
-    expect(requests.filter((u) => /\.wasm|pyodide|wheels|core-manifest/.test(u))).toEqual([]);
-    log(`load ${result.ms} ms, versions ${JSON.stringify(result.versions)}`);
+    expect(requests.filter((u) => /\.wasm/.test(u))).toEqual([]);   // libheif's, only for a HEIC photo
+    log(`ready in ${ms} ms, versions ${JSON.stringify(result.versions)}`);
   });
 
   for (const name of ["pipe", "tilted"] as const) {

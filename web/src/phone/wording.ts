@@ -4,7 +4,7 @@
 // Windows app's readWarning and readError. Warnings are shown in orange, notes in grey; a person's error
 // (a Python ValueError) is shown as is, under a plain heading.
 
-import type { Failure, Progress } from "../core/protocol";
+import type { Failure } from "../core/protocol";
 import type { FocalSource, MeasurementResult } from "../core/types";
 
 export interface Reading {
@@ -143,11 +143,6 @@ export function measurementRows(r: MeasurementResult, expectedPins: number, foca
     ["Focal length", `${r.focal_35mm.toFixed(1)} mm`, focalDetail ?? FOCAL_SOURCE[r.focal_source], r.focal_source === "estimated"],
   ];
 }
-
-/** What the engine is doing while it loads (8-11 s on a desktop, S1). */
-export const ENGINE_STAGE: Record<Progress["stage"], string> = {
-  ready: "Ready",
-};
 
 /** What the phone keeps (the list of photos): photos with their size, curves whose photo is gone, and the limit. */
 export function spaceText(photos: number, bytes: number, curvesOnly: number): string {
