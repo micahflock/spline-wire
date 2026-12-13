@@ -1,6 +1,6 @@
 // The small pages beside the tool: /print/ (the model files, the calibration calculator and the card it
 // makes), /buy/ (the run's checkout, or "no run is open"), /start/ (getting started) and /privacy/, their
-// footers' links to each other, and the desktop page's footer links to them, in debug mode only for now.
+// footers' links to each other, and the desktop page's footer links to them (never in Fusion).
 //
 //   npm run e2e -- pages      (after npm run assets)
 //

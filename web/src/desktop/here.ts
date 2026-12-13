@@ -17,7 +17,7 @@ import "../photo/photo.css";
 import "./here.css";
 import { CoreClient } from "../core/client";
 import { makeCoreWorker } from "../core/make-worker";
-import { CoreError, type Commands, type EnginePreviews, type Failure, type Progress } from "../core/protocol";
+import { CoreError, type Commands, type EnginePreviews, type Failure } from "../core/protocol";
 import type { ChainSpec, Edits, MeasureOptions, MeasurementDocument, Side } from "../core/types";
 import { EditHistory, editsAfterTap } from "../editor/edits";
 import type { Pt } from "../editor/viewport";
@@ -28,7 +28,7 @@ import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, t
 import { CHANNEL_TEXT, GRAY_CHANNELS, SHADE_TEXT, chainLabel, chainSpec, defaultPins, loadSettings,
   newPhotoChain, parseFocal, parsePins, saveSettings, useChain, type GrayChannel, type Settings, type Shade } from "../phone/settings";
 import { calLabel, findChain, photoCalibration, type PhotoCalibration } from "../phone/calibration";
-import { ENGINE_STAGE, errorAdvice, errorTitle, failureText, numbers, readNote, readWarning } from "../phone/wording";
+import { errorAdvice, errorTitle, failureText, numbers, readNote, readWarning } from "../phone/wording";
 import { greyCopy, previews, type Previews } from "../photo/preview";
 import { PhotoEditor } from "../photo/view";
 import { pack } from "../relay/files";
@@ -40,14 +40,11 @@ import { esc } from "./wording";
 
 export interface Engine {
   core: CoreClient;
-  /** Every progress event since the engine was made, with its time (ms since the page opened). */
-  progress: (Progress & { t: number })[];
   chains: Promise<Record<string, ChainSpec>>;
   /** Load the engine and the presets; the same promise until a load fails or the worker dies. */
   load(): Promise<Commands["load"]["result"]>;
   /** The worker died: the next load() starts a new one. */
   lost(): void;
-  listen(fn: (p: Progress) => void): () => void;
   /** The previews the engine makes of a photo this browser cannot draw (HEIC outside Safari), once it opens it. */
   onPreviews(photo: string, fn: (p: EnginePreviews) => void): () => void;
 }
@@ -57,14 +54,8 @@ let shared: Engine | null = null;
 export function engine(siteRoot: string): Engine {
   if (shared) return shared;
   const core = new CoreClient(() => makeCoreWorker());
-  const progress: Engine["progress"] = [];
-  const listeners = new Set<(p: Progress) => void>();
   const previewTakers = new Map<string, (p: EnginePreviews) => void>();
   core.onPreviews = (photo, p) => previewTakers.get(photo)?.(p);
-  core.onProgress = (p) => {
-    progress.push({ ...p, t: Math.round(performance.now()) });
-    for (const fn of listeners) fn(p);
-  };
   let chains: Promise<Record<string, ChainSpec>> | null = null;
   const presets = () => (chains ??= fetch(new URL("chains.json", siteRoot)).then(async (r) => {
     if (!r.ok) throw new Error(`chains.json: HTTP ${r.status}`);
@@ -76,7 +67,6 @@ export function engine(siteRoot: string): Engine {
   let loading: Promise<Commands["load"]["result"]> | null = null;
   shared = {
     core,
-    progress,
     get chains() {
       return presets();
     },
@@ -89,10 +79,6 @@ export function engine(siteRoot: string): Engine {
     },
     lost() {
       loading = null;
-    },
-    listen(fn) {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
     },
     onPreviews(photo, fn) {
       previewTakers.set(photo, fn);
@@ -163,7 +149,6 @@ export class Draft {
   private adding = false;
   private closed = false;
   private previewUrl: string | null = null;
-  private readonly unlisten: () => void;
   private readonly unlistenPreviews: () => void;
   /** Other chosen in Colours: Colors and Channel stay shown. */
   private otherOpen = false;
@@ -188,7 +173,6 @@ export class Draft {
       source: () => ({ name: this.name, bytes: () => this.file.arrayBuffer() }),
       update: (_id, u) => this.onUpdate(u),
     });
-    this.unlisten = this.engine.listen((p) => this.progress(p));
     // Before the first measurement opens the photo, so a HEIC this browser cannot draw is drawn from the engine's copy.
     this.unlistenPreviews = this.engine.onPreviews(this.id, (p) => void this.showEnginePhoto(p));
     this.wire();
@@ -210,7 +194,6 @@ export class Draft {
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    this.unlisten();
     this.unlistenPreviews();
     this.measurer.forget(this.id);
     if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
@@ -534,12 +517,6 @@ export class Draft {
     this.remeasure();
   }
 
-  private progress(p: Progress): void {
-    this.q("[data-out=stage]").textContent = ENGINE_STAGE[p.stage];
-    this.q("[data-out=pct]").textContent = `${Math.round(p.fraction * 100)}%`;
-    this.q<HTMLElement>("[data-out=bar]").style.width = `${p.fraction * 100}%`;
-  }
-
   private render(): void {
     if (this.closed) return;
     const doc = this.doc;
@@ -554,9 +531,9 @@ export class Draft {
     this.q("[data-here=retry]").hidden = !this.engineError;
     if (this.engineError) {
       this.q("[data-out=stage]").textContent = "Couldn't load the measuring engine.";
-      this.q("[data-out=pct]").textContent = "";
       this.q("[data-out=engine-note]").textContent = `${this.engineError}. Check the connection and try again.`;
     } else {
+      this.q("[data-out=stage]").textContent = "Getting the measuring engine ready…";
       this.q("[data-out=engine-note]").textContent =
         "The photo is measured in this browser: it is not uploaded anywhere.";
     }
@@ -636,8 +613,8 @@ function layout(name: string): string {
       <span class="spacer"></span>
       <button type="button" class="btn plain small" data-here="discard">Discard</button></div>
     <div class="engine" data-out="engine" role="status" aria-live="polite" hidden>
-      <div class="engine-text"><span data-out="stage">Getting the measuring engine ready…</span><span class="mono" data-out="pct"></span></div>
-      <div class="bar"><div data-out="bar"></div></div>
+      <div class="engine-text"><span data-out="stage">Getting the measuring engine ready…</span></div>
+      <div class="bar"></div>
       <p data-out="engine-note"></p>
       <button type="button" class="btn small" data-here="retry" hidden>Try again</button>
     </div>

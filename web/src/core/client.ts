@@ -1,7 +1,6 @@
 // The page's handle on the core worker: typed calls that return promises.
 //
 //   const core = new CoreClient(() => makeCoreWorker());
-//   core.onProgress = (p) => ...;
 //   const doc = await core.measure(photoId, options, () => blobFromIndexedDb(photoId));
 //
 // Calls run one at a time in the worker. A stale measure (the person changed
@@ -10,7 +9,7 @@
 // work that is already out of date.
 
 import {
-  CoreError, type Command, type Commands, type EnginePreviews, type Progress, type Request, type Response,
+  CoreError, type Command, type Commands, type EnginePreviews, type Request, type Response,
 } from "./protocol";
 import type { MeasureOptions, MeasurementDocument } from "./types";
 
@@ -42,7 +41,6 @@ export interface MeasureSteps {
 }
 
 export class CoreClient {
-  onProgress: (progress: Progress) => void = () => {};
   /** Set it to have the engine make the previews of photos the browser cannot draw
    * (HEIC outside Safari) when it opens them for measuring: called with each. */
   onPreviews: ((photo: string, previews: EnginePreviews) => void) | null = null;
@@ -68,7 +66,7 @@ export class CoreClient {
     });
   }
 
-  /** Start loading now, e.g. while the person is still taking the photo. */
+  /** Start the worker now, e.g. while the person is still taking the photo. */
   preload(): Promise<Commands["load"]["result"]> {
     return this.call("load", {});
   }
@@ -111,8 +109,7 @@ export class CoreClient {
     return () => this.generation.get(photo) === g;
   }
 
-  /** Throw the worker away and free its memory (all of the wasm heap). The
-   * next call starts a new one. */
+  /** Throw the worker away and free its memory. The next call starts a new one. */
   restart(): void {
     this.worker?.terminate();
     this.worker = null;
@@ -137,10 +134,6 @@ export class CoreClient {
   }
 
   private receive(msg: Response): void {
-    if ("event" in msg) {
-      this.onProgress(msg.progress);
-      return;
-    }
     const w = this.waiting.get(msg.id);
     if (!w) return;
     this.waiting.delete(msg.id);

@@ -74,8 +74,7 @@ button { cursor: pointer; touch-action: manipulation; }
 
 /* The engine: a 2 px line and a tiny mono label, gone once it is ready. */
 .engine { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-.engine .ln { height: 2px; background: var(--rule); position: relative; overflow: hidden; }
-.engine .ln i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--curve); transition: width .3s; }
+.engine .ln { height: 2px; background: var(--rule); }
 .engine .tx { display: flex; justify-content: space-between; gap: 8px; font: 500 10px/1.3 var(--f-data); letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
 .engine-fail { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; background: var(--card);
   border: 2px solid var(--bad); border-radius: 3px; font-size: 13.5px; }
@@ -136,7 +135,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .pair { border: 1px solid var(--rule-2); border-top: 0; padding: 10px 16px 14px; background: var(--card); font-size: 14px; border-radius: 0 0 22px 22px; }
 .pair p { margin: 0 0 8px; }
 .pair > .btn.plain { padding-left: 0; padding-right: 0; }
-/* A second computer (debug mode, pairings.ts): below the first, on a rule. */
+/* A second computer (pairings.ts): below the first, on a rule. */
 .pair-one { border-top: 1px solid var(--rule); margin-top: 8px; padding-top: 10px; }
 .pair-one > .btn.plain { padding-left: 0; padding-right: 0; }
 .outbox { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; }
@@ -346,7 +345,7 @@ html.vt-bad::view-transition-group(x-frame) { border: 2px solid var(--bad); }
 .msgs.warn li { border-left-color: var(--chk); }
 .msgs.note li { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
-  .strip .new, .lamp.chk, .engine .ln i { transition: none; animation: none; }
+  .strip .new, .lamp.chk { transition: none; animation: none; }
 }
 
 #toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100% - 32px);
@@ -409,7 +408,7 @@ html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Ch
 .cam-count { position: absolute; top: var(--cam-pad); right: var(--cam-pad); z-index: 1; font: 600 18px/1 var(--f-data);
   letter-spacing: .04em; white-space: nowrap; text-shadow: 0 1px 4px #000; pointer-events: none; }
 .cam-count i { font-style: normal; color: var(--curve); }
-/* Top left: the torch key (when the camera has one) and the low-light note, debug mode only for now (camera/light.ts). */
+/* Top left: the torch key (when the camera has one) and the low-light note (camera/light.ts). */
 .cam-top { position: absolute; top: var(--cam-pad); left: var(--cam-pad); z-index: 1; display: flex; flex-wrap: wrap; gap: 8px;
   align-items: center; max-width: calc(100% - 2 * var(--cam-pad) - 80px); }
 .cam-torch { border: 1px solid rgba(255, 255, 255, .6); background: rgba(0, 0, 0, .45); color: #fff; font-size: 14px; padding: 6px 12px;

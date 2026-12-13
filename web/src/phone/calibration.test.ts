@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChainSpec } from "../core/types";
-import { ChainLinkError, parseLink } from "../pipeline/chainlink";
+import { type ChainLinkError, parseLink } from "../pipeline/chainlink";
 import { MemoryStore } from "../relay/store";
 import {
   MAX_CHAINS, calKey, calLabel, findChain, forgetChain, linkText, photoCalibration, rememberChain, storedCalibration, typedChain,
@@ -94,7 +94,7 @@ describe("settings with a calibrated chain", () => {
     const s = useChain(DEFAULT_SETTINGS, A, chains, 3);
     saveSettings(store, s);
     expect(loadSettings(store)).toEqual(s);
-    expect(debugLeftovers(s, chains)).toEqual([]);
+    expect(debugLeftovers(s)).toEqual([]);
     store.set("phone-settings", JSON.stringify({ ...s, chains: [{ base: "snap" }, "x"] }));
     expect(loadSettings(store)).toEqual({ ...s, chains: [], cal: null });
   });

@@ -29,10 +29,9 @@ const PX_TOLERANCE = 0.06;
 const MM_TOLERANCE = 0.005;
 
 interface NativePhoto { photo: string; pins_px: Point[]; tsv: string; cli_truth: { max_error_mm: number } }
-interface PhoneWindow { phone: { core: CoreClient; timings: { id: string; status: string; ms: number }[]; engine: { readyAt: number; ms: number } | null } }
+interface PhoneWindow { phone: { core: CoreClient; timings: { id: string; status: string; ms: number }[]; engine: { readyAt: number } | null } }
 
 const log = (...a: unknown[]) => console.log("[phone]", ...a);
-const mib = (b: number | null) => (b == null ? "?" : `${(b / 2 ** 20).toFixed(0)} MiB`);
 
 /** A small JPEG in three bands, red, green and blue (made in the page): a photo whose colour shows. */
 async function colourJpeg(page: Page): Promise<Buffer> {
@@ -261,10 +260,9 @@ test("a photo taken while the engine loads is measured when it is ready", async 
   await expect(page.locator("#numbers")).toContainText("13 / 13");
   await expect(page.locator("#numbers")).toContainText("from the photo");
   await expect(page.locator("#r-tag")).toHaveText(/OK|CHECK/);
-  const stats = await page.evaluate(() => (window as unknown as PhoneWindow).phone.core.call("stats", {}));
-  log(`first visit: engine ready ${(engine!.readyAt / 1000).toFixed(1)} s after the page opened (load ${(engine!.ms / 1000).toFixed(1)} s);`,
+  log(`first visit: engine ready ${(engine!.readyAt / 1000).toFixed(1)} s after the page opened;`,
       `photo measured ${(ms / 1000).toFixed(2)} s; pins ${fwd.toFixed(3)} px from native (CLI truth error`,
-      `${pipe.cli_truth.max_error_mm.toFixed(4)} mm); heap ${mib(stats.heap_bytes)}; ${(Date.now() - t0) / 1000} s in all`);
+      `${pipe.cli_truth.max_error_mm.toFixed(4)} mm); ${(Date.now() - t0) / 1000} s in all`);
   await page.locator("#result").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(SHOTS, "measured-light.png"), fullPage: true });
 });
@@ -1335,7 +1333,7 @@ test("the engine downloads nothing and is ready at once", async ({ browser }) =>
   const ctx = await browser.newContext({ ...PHONE });
   const p = await ctx.newPage();
   const fetched: string[] = [];
-  p.on("request", (r) => { if (/\.wasm|\/pyodide\/|\/wheels\/|core-manifest/.test(r.url())) fetched.push(r.url()); });
+  p.on("request", (r) => { if (/\.wasm/.test(r.url())) fetched.push(r.url()); });
   await p.goto("phone/");
   await p.waitForFunction(() => (window as unknown as PhoneWindow).phone.engine !== null, null, { timeout: 60_000 });
   const engine = await p.evaluate(() => (window as unknown as PhoneWindow).phone.engine!);

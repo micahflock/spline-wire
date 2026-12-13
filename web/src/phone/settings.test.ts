@@ -46,14 +46,14 @@ describe("settings", () => {
     expect(debugFromQuery("?relay=x&debug=1")).toBe(true);
     expect(debugFromQuery("?debug=0")).toBe(false);
     expect(debugFromQuery("?debug=off")).toBe(false);
-    expect(debugLeftovers(DEFAULT_SETTINGS, chains)).toEqual([]);
-    expect(debugLeftovers({ ...DEFAULT_SETTINGS, chain: "default" }, chains)).toEqual([]);   // an old name follows the default
-    expect(debugLeftovers({ ...DEFAULT_SETTINGS, chain: "oring", focalOverride35: 25, liveSize: "full", liveView: "chain" }, chains))
+    expect(debugLeftovers(DEFAULT_SETTINGS)).toEqual([]);
+    expect(debugLeftovers({ ...DEFAULT_SETTINGS, chain: "default" })).toEqual([]);   // an old name follows the default
+    expect(debugLeftovers({ ...DEFAULT_SETTINGS, chain: "oring", focalOverride35: 25, liveSize: "full", liveView: "chain" }))
       .toEqual(["focal override 25 mm", "full-resolution live stream", "chain-only live view"]);   // the chain is in Settings for everyone
-    expect(debugLeftovers({ ...DEFAULT_SETTINGS, liveView: "color" }, chains)).toEqual([]);  // colour is a setting for everyone
+    expect(debugLeftovers({ ...DEFAULT_SETTINGS, liveView: "color" })).toEqual([]);  // colour is a setting for everyone
     // The colour channel is an ordinary setting since 2026-12-11 (D34): not a leftover.
-    expect(debugLeftovers({ ...DEFAULT_SETTINGS, channel: "b" }, chains)).toEqual([]);
-    expect(debugLeftovers({ ...DEFAULT_SETTINGS, focalOverride35: 25, channel: "r" }, chains)).toEqual(["focal override 25 mm"]);
+    expect(debugLeftovers({ ...DEFAULT_SETTINGS, channel: "b" })).toEqual([]);
+    expect(debugLeftovers({ ...DEFAULT_SETTINGS, focalOverride35: 25, channel: "r" })).toEqual(["focal override 25 mm"]);
   });
 
   it("keep the live view's work size, used only in debug mode (standard unless chosen there)", () => {
@@ -70,7 +70,7 @@ describe("settings", () => {
       saveSettings(store, { ...DEFAULT_SETTINGS, debug: false, liveWork });
       expect(loadSettings(store).liveWork).toBe(liveWork);
       expect(liveWorkSize(loadSettings(store))).toBe("standard");
-      expect(debugLeftovers(loadSettings(store), chains)).toEqual([]);
+      expect(debugLeftovers(loadSettings(store))).toEqual([]);
     }
     for (const odd of ["tiny", 0.5, null, true]) {
       store.set("phone-settings", JSON.stringify({ debug: true, liveWork: odd }));

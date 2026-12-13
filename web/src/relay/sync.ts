@@ -100,6 +100,7 @@ export function cleanCorners(marks: unknown): [number, number][] {
 
 /** A name as typed, tidied: one line, no control characters, at most NAME_CHARS. */
 export function cleanName(text: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it removes
   return text.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, NAME_CHARS);
 }
 

@@ -32,7 +32,7 @@ describe("HELL MODE", () => {
   });
 
   it("does not count its chain-only view as a debug setting left on", () => {
-    expect(debugLeftovers(withHell(DEFAULT_SETTINGS, "red"), {})).toEqual([]);
-    expect(debugLeftovers({ ...DEFAULT_SETTINGS, liveView: "chain" }, {})).toEqual(["chain-only live view"]);
+    expect(debugLeftovers(withHell(DEFAULT_SETTINGS, "red"))).toEqual([]);
+    expect(debugLeftovers({ ...DEFAULT_SETTINGS, liveView: "chain" })).toEqual(["chain-only live view"]);
   });
 });

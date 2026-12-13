@@ -7,7 +7,7 @@
 // within xtol (1e-8) of the minimum, and where the minimum is flat (steep
 // tilt, focal length estimated) the 25 starts stop up to ~1e-6 apart with
 // costs equal to 1e-13, so the start that wins is chosen by rounding, which
-// differs between V8, glibc and Pyodide. The largest differences are printed.
+// differs between V8 and glibc. The largest differences are printed.
 
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";

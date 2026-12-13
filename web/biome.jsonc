@@ -1,0 +1,58 @@
+{
+  // Lint only (npm run lint): the formatter is off, so the code keeps its hand layout.
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    // The site's, the tests', the scripts' and the relay's TypeScript (and the spikes' scripts). Not
+    // public/ (made by npm run assets, or vendored), dist/ or the CSS and HTML.
+    "includes": [
+      "*.ts",
+      "src/**/*.ts",
+      "e2e/**/*.ts",
+      "scripts/**/*.ts",
+      "relay/**/*.ts",
+      "spikes/**/*.ts",
+      "spikes/**/*.mjs",
+      "!**/node_modules",
+      "!relay/.wrangler"
+    ]
+  },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // noUncheckedIndexedAccess makes every indexed read possibly undefined; the ported numeric
+        // code (src/pipeline/, which mirrors NumPy, OpenCV and MINPACK loop for loop) asserts with !
+        // thousands of times where the index is in range by construction.
+        "noNonNullAssertion": "off",
+        // String concatenation is kept where it reads better, and in code ported line for line.
+        "useTemplate": "off"
+      },
+      "complexity": {
+        // Brackets mark a Record's index signature (an entry that may be missing), as
+        // noPropertyAccessFromIndexSignature would.
+        "useLiteralKeys": "off",
+        // The ternaries mirror the C and NumPy they were ported from; Math.min and Math.max differ
+        // from them on NaN and -0, and the port must give Python's numbers bit for bit.
+        "useMathMinMax": "off",
+        // Test fakes return a value after recording a call: (sent.push(m), true).
+        "noCommaOperator": "off"
+      },
+      "suspicious": {
+        // The house style: if ((m = w.match(...))), return (this.state = ...), seeded random
+        // generators in tests.
+        "noAssignInExpressions": "off",
+        // Arrow callbacks with an expression body: xs.forEach((x) => set.add(x)).
+        "useIterableCallbackReturn": "off",
+        // let x; assigned in try or in branches: TypeScript narrows it from its assignments.
+        "noImplicitAnyLet": "off",
+        // fit() is a function here (fitting a view, a circle), not Jasmine's focused test; vitest
+        // refuses .only under CI and playwright.config.ts forbids it there.
+        "noFocusedTests": "off"
+      }
+    }
+  }
+}

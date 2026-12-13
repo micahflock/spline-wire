@@ -60,7 +60,7 @@ export function detectFiducials(image: Gray, spec: ChainSpec, region: readonly n
   image = shaded(image, spec);
   const box = region ? searchBox(image.width, image.height, region) : null;
   if (!box) return detectIn(image, spec, null);
-  const [x0, y0, x1, y1] = box;
+  const [x0, y0] = box;
   stage("detect.box", () => ({ box }));
   const found = detectIn(crop(image, box), spec, Math.min(image.width, image.height));
   return found.map((f) => ({ ...f, center_px: [f.center_px[0] + x0, f.center_px[1] + y0] as Vec2 }));

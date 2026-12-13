@@ -1,6 +1,6 @@
 name: Web
 
-# The hosted build (web/) and its relay (web/relay/): typechecks, unit tests,
+# The hosted build (web/) and its relay (web/relay/): lint, unused code, typechecks, unit tests,
 # the relay's tests over real sockets (the Node dev relay and the Worker under
 # `wrangler dev`), the site's assets (the chain presets and the Fusion
 # add-in's zip), the build, and every end-to-end check in Chromium: the core worker,
@@ -75,6 +75,14 @@ jobs:
           npm ci
           npm ci --prefix relay
           uv sync
+
+      # Biome's lint rules (biome.jsonc) and knip's unused files, exports and dependencies
+      # (knip.jsonc, relay/knip.jsonc).
+      - name: Lint
+        run: npm run lint
+
+      - name: Unused code and dependencies
+        run: npm run knip
 
       - name: Typecheck
         run: |

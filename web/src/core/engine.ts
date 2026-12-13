@@ -1,8 +1,7 @@
 /// <reference types="vite/client" />
 // The core worker (D18): answers protocol.ts's requests with the TypeScript
 // port of the pipeline in src/pipeline/, so there is nothing to download and
-// nothing to load. (It replaced the Python package under Pyodide, removed on
-// 2026-11-25, D29.)
+// nothing to load.
 //
 // A HEIC photo the browser cannot decode (every browser but Safari) is
 // decoded with libheif in WebAssembly (src/pipeline/heif.ts, D28), loaded
@@ -138,8 +137,7 @@ type Handlers = { [C in Command]: (args: Commands[C]["args"]) => Promise<Command
 
 const handlers: Handlers = {
   async load() {
-    self.postMessage({ event: "progress", progress: { stage: "ready", fraction: 1 } } satisfies Response);
-    return { versions: { splinelink: import.meta.env.APP_VERSION ?? "dev", engine: "typescript" }, ms: 0 };
+    return { versions: { splinelink: import.meta.env.APP_VERSION ?? "dev", engine: "typescript" } };
   },
 
   async open({ photo, name, data, previews: wanted, channel: asked }) {
@@ -205,7 +203,7 @@ const handlers: Handlers = {
   },
 
   async stats() {
-    return { heap_bytes: null, open: [...recent] };
+    return { open: [...recent] };
   },
 };
 

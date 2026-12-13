@@ -47,23 +47,18 @@ describe("CoreClient", () => {
     expect(workers).toHaveLength(1);                     // one worker for all calls
     expect(w.sent.map((s) => s.msg.cmd)).toEqual(["close", "stats"]);
     expect(w.sent[0]!.msg.id).not.toBe(w.sent[1]!.msg.id);
-    w.ok(1, { heap_bytes: 5, open: [] });
+    w.ok(1, { open: ["b"] });
     w.ok(0, null);
     w.reply({ id: 999, ok: true, result: "nobody asked" });   // ignored
-    await expect(b).resolves.toEqual({ heap_bytes: 5, open: [] });
+    await expect(b).resolves.toEqual({ open: ["b"] });
     await expect(a).resolves.toBeNull();
   });
 
-  it("passes progress events on and turns failures into CoreErrors", async () => {
+  it("turns failures into CoreErrors", async () => {
     const { core, workers } = setup();
-    const seen: unknown[] = [];
-    core.onProgress = (p) => seen.push(p);
     const load = core.preload();
     const w = workers[0]!;
-    w.reply({ event: "progress", progress: { stage: "ready", fraction: 0.5 } });
-    w.reply({ event: "progress", progress: { stage: "ready", fraction: 1 } });
     w.fail(0, "person", "not a photo");
-    expect(seen).toEqual([{ stage: "ready", fraction: 0.5 }, { stage: "ready", fraction: 1 }]);
     const err = await load.catch((e: unknown) => e);
     expect(err).toBeInstanceOf(CoreError);
     expect((err as CoreError).failure.kind).toBe("person");
@@ -168,8 +163,8 @@ describe("CoreClient", () => {
     await expect(waiting).rejects.toThrow("restarted");
     const next = core.call("stats", {});
     expect(workers).toHaveLength(2);
-    workers[1]!.ok(0, { heap_bytes: null, open: [] });
-    await expect(next).resolves.toEqual({ heap_bytes: null, open: [] });
+    workers[1]!.ok(0, { open: [] });
+    await expect(next).resolves.toEqual({ open: [] });
   });
 
   it("a worker that dies fails its calls, and the next call starts a new one", async () => {

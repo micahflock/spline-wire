@@ -838,7 +838,10 @@ export class CameraView {
     // while regions came out shifted, so only a region tests the worker's drawing.
     if (this.grab && (this.grab.mode === "worker" || r.kind !== "full") && this.grab.wants()) {
       const frame = this.videoFrame();
-      if (frame && this.grab.mode === "worker") return this.toWorker(frame, now, r, t0);
+      if (frame && this.grab.mode === "worker") {
+        this.toWorker(frame, now, r, t0);
+        return;
+      }
       check = frame;
     }
     try {

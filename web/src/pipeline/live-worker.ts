@@ -1,7 +1,7 @@
 // A small module worker that answers the live overlay's analyses with the
-// TypeScript pipeline (live.ts): no Pyodide, so the camera view coaches from
-// its first frame instead of after the engine's 8-11 s load. An analysis can
-// take ~160 ms (focal length estimated, busy background), too long for the
+// TypeScript pipeline (live.ts), apart from the core worker, so the camera view
+// coaches from its first frame whatever the core worker is doing. An analysis
+// can take ~160 ms (focal length estimated, busy background), too long for the
 // page's own thread. Messages: { id, points: FramePoints } in, { id, result }
 // or { id, error } out.
 

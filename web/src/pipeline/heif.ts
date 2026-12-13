@@ -10,9 +10,8 @@
 // Not bit for bit: the wasm build's HEVC decoder is libde265 1.0.15 and
 // pillow-heif's 1.1.3. On a 12 MP photo at quality 90, 15 of 12 million gray
 // values differ, by 1, and the pins by 0.00002 mm; on heif.test.ts's coarse
-// quality-50 photo, pins 0.010 px and 0.0015 mm. (Pyodide's pillow-heif,
-// which decoded HEIC in the browser before, has libheif 1.12.) Decoding a
-// 12 MP photo takes about 1.3 s in Node.
+// quality-50 photo, pins 0.010 px and 0.0015 mm. Decoding a 12 MP photo takes
+// about 1.3 s in Node.
 //
 // The decoder (1.4 MB of wasm) is loaded only for a HEIC photo, and a new
 // instance is made for each photo, so the memory a decode needs is given

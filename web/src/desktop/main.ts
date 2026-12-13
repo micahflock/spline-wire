@@ -406,7 +406,10 @@ function onMessage(m: Message): void {
 function arrived(curve: Curve, updated: boolean): void {
   if (!phoneHere) phoneHere = { device: "" };
   rememberPhone(phoneHere.device);
-  if (updated) return changedOnPhone(curve);
+  if (updated) {
+    changedOnPhone(curve);
+    return;
+  }
   // A photo being measured here is the person's own pick: a curve arriving does not take its place.
   const shown = !showingDraft && selection.arrived(curve.id, Date.now());
   unseen.arrived(document.hidden);
@@ -506,7 +509,10 @@ function endRename(keep: boolean): void {
     tile.insertAdjacentHTML("beforeend", tileTopHtml(c));
     tile.setAttribute("aria-label", tileLabel(c));
   }
-  if (!pressing) return showName(c, input);
+  if (!pressing) {
+    showName(c, input);
+    return;
+  }
   // On release, or soon at the latest (a press the browser took over, to scroll, never ends in a pointerup).
   const show = () => {
     clearTimeout(late);
