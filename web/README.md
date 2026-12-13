@@ -25,6 +25,7 @@ npm run e2e         # Playwright: builds, serves dist/, measures synthetic photo
                     # phone page; prints timings as [core], [desktop], [phone] and [camera] lines.
                     # Also the relay's demo pages, the desktop page paired with a test phone and
                     # the phone-capabilities spike page (needs npm install in relay/).
+                    # E2E_PREBUILT=1 serves the dist/ there is instead of building (CI does).
 ```
 
 `npm run assets` (`scripts/assets.py`) must run before `dev`, `build` or `e2e`, and again after a
