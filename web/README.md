@@ -36,6 +36,8 @@ above and the relay's (`relay/README.md`); `deploy.yml` deploys, by hand only (s
 
 `npm run icons` (`scripts/icons.ts`) renders every icon from the master logo in `../brand/` (its README): the site's
 `public/favicon.svg`, `favicon.ico` and `apple-touch-icon.png`, which `vite.config.ts` links from every page's `<head>`,
+the web app manifests' `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` (the manifests themselves,
+`public/manifest.webmanifest` for the desktop page and `public/phone/manifest.webmanifest`, are written by hand),
 the add-in's logo buttons and the store icons; `tests/test_brand.py` fails if they are older than the masters.
 
 ## How the parts fit
