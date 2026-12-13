@@ -1,6 +1,7 @@
 name: Python
 
-# The Python package's test suite (pytest), on Linux. Python is the reference
+# The lint of every Python file in the repository (ruff) and the Python
+# package's test suite (pytest), on Linux. Python is the reference
 # implementation the website's TypeScript port is checked against.
 
 on:
@@ -21,6 +22,10 @@ on:
       - "web/src/pipeline/chainlink-vectors.json"
       - "web/src/pipeline/targets.json"
       - "tests/**"
+      # Linted (ruff covers every Python file), and some read by the tests.
+      - "experiments/**"
+      - "web/scripts/**"
+      - "web/**/*.py"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/python.yml"
@@ -40,6 +45,10 @@ on:
       - "web/src/pipeline/chainlink-vectors.json"
       - "web/src/pipeline/targets.json"
       - "tests/**"
+      # Linted (ruff covers every Python file), and some read by the tests.
+      - "experiments/**"
+      - "web/scripts/**"
+      - "web/**/*.py"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/python.yml"
@@ -60,6 +69,9 @@ jobs:
 
       - name: Install
         run: uv sync
+
+      - name: Lint
+        run: uv run ruff check .
 
       - name: Test
         run: uv run pytest -q

@@ -41,6 +41,24 @@ dev = [
     "manifold3d>=3.0",                     # fuses the fixed-chain plaque
     "mapbox-earcut>=2.1.0",
     "pytest>=8.0",
+    "ruff>=0.17.7",
     "shapely>=2.1.2",
     "trimesh>=5.1.0",
+]
+
+# Lint only (`uv run ruff check .`, in python.yml): the formatter is not used, so
+# `ruff format` would rewrite most files. Covers every Python file in the
+# repository not in .gitignore: the package, tests, experiments, web/scripts and
+# the add-ons.
+[tool.ruff]
+target-version = "py312"
+line-length = 120               # for isort's wrapping; long lines are allowed (E501 below)
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",     # the code wraps by sense, not at a column: hundreds of lines run past 120
+    "E731",     # one-line local lambdas in tests and scripts are deliberate
+    "B905",     # zip() without strict=: two dozen calls over sequences of one length;
+                # marking each strict=False would be churn, strict=True a behaviour change
 ]
