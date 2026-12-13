@@ -38,7 +38,7 @@ import { hashWithout } from "../relay/pairing";
 import { dxfText } from "../pipeline/dxf";
 import { pieces, shape, toggleMark, type Shaped } from "./corners";
 import { qrSvg } from "./qr";
-import { TEST_CARD, testCardCode, testCardHtml } from "./test-card";
+import { TEST_CARD, phoneDebugUrl, testCardCode, testCardHtml } from "./test-card";
 import { debugFromQuery } from "../phone/settings";
 import { Selection } from "./selection";
 import { splineSamples } from "./spline";
@@ -270,7 +270,7 @@ function renderSiteLinks(): void {
 function renderTestCard(): void {
   if (FUSION || debugFromQuery(location.search) !== true) return;
   const side = $("card-side");
-  side.innerHTML = testCardHtml(TEST_CARD.pitch, TEST_CARD.halfWidth, chains);
+  side.innerHTML = testCardHtml(TEST_CARD.pitch, TEST_CARD.halfWidth, chains, phoneDebugUrl(SITE_ROOT));
   side.hidden = false;
   const pitch = $<HTMLInputElement>("card-pitch"), hw = $<HTMLInputElement>("card-hw");
   const redraw = () => { side.querySelector("[data-card-code]")!.innerHTML = testCardCode(pitch.value, hw.value, chains); };

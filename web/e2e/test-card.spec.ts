@@ -1,6 +1,7 @@
 // The desktop page's test chain card (debug mode only, src/desktop/test-card.ts):
 // with ?debug the owner's chain card is drawn under the pairing, to scan off
-// the screen; it follows the numbers typed; without ?debug it is not there.
+// the screen; it follows the numbers typed; under it the phone page's debug
+// link as a second code; without ?debug it is not there.
 //
 //   npm run e2e -- test-card      (after npm run assets)
 //
@@ -19,14 +20,19 @@ test("with ?debug: the owner's chain card, redrawn as the numbers change", async
   const card = page.locator("#card-side");
   await expect(card).toBeVisible();
   await expect(card.locator("[data-card-link]")).toHaveText(OWNER);
-  await expect(card.locator("svg.qr")).toBeVisible();
+  await expect(card.locator("[data-card-code] svg.qr")).toBeVisible();
+  // Under it, the phone page's debug link for the Scan key (the Home Screen app's way into debug mode).
+  await expect(card.locator("[data-debug-link]")).toHaveText("http://127.0.0.1:4173/phone/?debug");
+  await expect(card.locator("[data-debug-code] svg.qr")).toBeVisible();
+  await expect(card.locator("[data-debug-code]")).toContainText("Phone debug mode");
   await page.screenshot({ path: path.join(SHOTS, "card.png") });
 
   await card.locator("#card-pitch").fill("12.98");
   await expect(card.locator("[data-card-link]")).toContainText(";p=12.98;h=4.44;");
   await card.locator("#card-hw").fill("44.4");
   await expect(card.locator('[role="alert"]')).toBeVisible();
-  await expect(card.locator("svg.qr")).toHaveCount(0);
+  await expect(card.locator("[data-card-code] svg.qr")).toHaveCount(0);
+  await expect(card.locator("[data-debug-code] svg.qr")).toBeVisible();      // the debug code stays
 });
 
 test("without ?debug: no test card", async ({ page }) => {
