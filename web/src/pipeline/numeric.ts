@@ -87,12 +87,6 @@ export function fixed(x: number, digits: number): string {
   return last % 2 === 0 ? kept : s;
 }
 
-export function argmin(v: ArrayLike<number>): number {
-  let best = 0;
-  for (let i = 1; i < v.length; i++) if (v[i]! < v[best]!) best = i;
-  return best;
-}
-
 export function clip(x: number, lo: number, hi: number): number {
   return x < lo ? lo : x > hi ? hi : x;
 }

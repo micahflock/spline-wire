@@ -107,11 +107,6 @@ export const FOCAL_SOURCE: Record<FocalSource, string> = {
   estimated: "estimated from the chain",
 };
 
-export const SIDE_TEXT = {
-  inside: "inside of the bend (chain around the object)",
-  outside: "outside of the bend (chain in a hollow)",
-};
-
 /** Where a photo's focal length came from when the page supplied it (main.ts,
  * PhotoRecord.focal): the core only sees an override. */
 export function photoFocalText(f: { why: "lens" | "frame"; lens: string | null }): string {
