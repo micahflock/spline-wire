@@ -778,7 +778,7 @@ $<HTMLSelectElement>("r-shade").onchange = (e) => {
   toast(`This photo: ${words}.`, settings.shade === shade ? 3500 : 8000, settings.shade === shade ? undefined
     : { label: "New photos too", run: () => { setSettings({ ...settings, shade }); toast(`New photos: ${words}.`); } });
 };
-/** As Colors, this photo's colour channel (debug mode, or while the photo has one other than gray). */
+/** As Colors, this photo's colour channel. */
 $<HTMLSelectElement>("r-channel").onchange = (e) => {
   const r = selected ? records.get(selected) : undefined;
   const channel = (e.target as HTMLSelectElement).value as GrayChannel;
@@ -1439,7 +1439,7 @@ const nameOfPairing = (p: Pairing): string => entryOf(p)?.name ?? "";
 const linked = (s: LinkStatus): boolean => s.state === "open" && s.peers > 0;
 
 /** Keep a change to the pairings: stop the links of those dropped, and drop their queued curves unless a
- * pairing still uses their outbox (a new code outside debug mode takes over the old one's). */
+ * pairing still uses their outbox (a new code of a kind already paired takes over that one's). */
 function applyPairings(change: Change): void {
   pairings = change.list;
   savePairings(store, pairings);
@@ -1693,7 +1693,7 @@ $("send").onclick = $("x-send").onclick = async () => {
   else renderResult();                                   // the keys as they now are
 };
 
-/** The setup card (setup.ts): while nothing has been measured, what the phone still needs. Debug mode only for now.
+/** The setup card (setup.ts): while nothing has been measured, what the phone still needs.
  * Waits for the stored photos, so a returning visit doesn't flash it. */
 function renderSetup(): void {
   const box = $("setup");
@@ -1746,7 +1746,7 @@ function pairingState(p: Pairing | undefined): [string, string, string] {
 }
 
 /** The computer pill: a lamp, the computer's name and how it is (linked; off, with curves queued; not paired).
- * With two computers (debug mode), both: the lamp green only when both are linked, and each in the details. */
+ * With two computers (the website and Fusion's palette, pairings.ts), both: the lamp green only when both are linked, and each in the details. */
 function renderPairing(): void {
   const lamp = $("lamp");
   const chip = $("link-text");
@@ -1773,7 +1773,7 @@ function renderPairing(): void {
     $("pair-text").textContent = states.length === 1 ? long : `${first.name || "Computer 1"}: ${long}`;
     $("outbox").replaceChildren(...outboxRows(livePairing(first)));
   }
-  // A second computer (debug mode): its own sentence, outbox and Forget.
+  // A second computer (pairings.ts): its own sentence, outbox and Forget.
   $("pair-more").replaceChildren(...pairings.slice(1).map((e, i) => {
     const p = livePairing(e);
     const forgetKey = el("button", { type: "button", className: "btn plain", textContent: `Forget ${e.name || "this computer"}` });
@@ -1869,7 +1869,7 @@ addEventListener("hashchange", () => {
   if (hasLink(hash)) void readCard(hash);
 });
 
-/** Pair with the computer whose code this is: in place of the current pairing, or (debug mode) beside it. */
+/** Pair with the computer whose code this is: beside the current pairing, or in place of one of the same kind (pairings.ts). */
 function pairAgain(hash: string, chain: string | null = null): void {
   const scanned = secretFromHash(hash);
   if (scanned && computers.some((p) => p.secret === scanned)) {

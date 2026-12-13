@@ -1,4 +1,4 @@
-// Whether this phone keeps the page's data, for debug mode (docs/storage.md).
+// Whether this phone keeps the page's data (docs/storage.md): debug mode's Storage line, and whether this is a private tab.
 //
 // Everything the phone page keeps (the pairing, its chains and settings, the
 // outbox in localStorage; the photos and curves in IndexedDB) is the browser's

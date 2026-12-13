@@ -10,8 +10,9 @@
 // camera's (lenses.savedFocal).
 //
 // Settings for testing, not for using the page, are shown only in debug mode
-// (`?debug`, remembered until Leave debug mode): the colour channel detection reads, the live stream's size, the focal override and the
+// (`?debug`, remembered until Leave debug mode): the live stream's size, the focal override and the
 // chain-only live view. The live view's work size too, which applies only in debug mode (liveWorkSize).
+// The rest, the colours and the colour channel included, are on the ordinary page (D34).
 
 import type { CameraInfo } from "../camera/choose";
 import type { ChainLink } from "../pipeline/chainlink";
@@ -48,7 +49,7 @@ export interface Settings extends LensState {
    * or dark ones on light links (ChainSpec fiducial_shade). */
   shade: Shade;
   /** What of a photo's colour detection reads (ChainSpec gray_channel): the gray (luma),
-   * or red, green or blue alone, for coloured rims (debug mode). */
+   * or red, green or blue alone, for coloured rims. */
   channel: GrayChannel;
   /** The live camera's stream: "fast" (1440×1920 once the camera's focal length
    * is known, camera/stream.ts) or always the "full" sensor. */

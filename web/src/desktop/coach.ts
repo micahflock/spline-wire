@@ -1,8 +1,8 @@
 // The coach (for UI review/FLOW.md, "The coach ticks live"): once a phone has paired and before the
 // first curve, the desktop's main area says what to do next on the phone, ticking each step from
 // what the phone tells it: its hello (the phone's page is open), its chain message (a card's link or
-// a typed pitch, else the design's numbers) and its activity message (the camera open). Debug mode
-// only until the owner promotes it (D31). Never in the Fusion palette.
+// a typed pitch, else the design's numbers) and its activity message (the camera open). On the
+// ordinary page (D34); never in the Fusion palette.
 //
 // Pure: the page passes in what it knows (main.ts, coachHtml).
 
