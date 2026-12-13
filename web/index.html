@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<!-- Added to the Dock (Safari on a Mac) or installed (Chrome) it opens as an app at / (docs/storage.md,
+     section 3, mitigation 4); the phone page has its own (phone/manifest.webmanifest). -->
+<link rel="manifest" href="manifest.webmanifest">
 <title>splinelink</title>
 <meta name="description" content="Measure a curve with a chain and your phone: wrap it round the object, take a photo, and the curve arrives in Fusion or as DXF and SVG, to within a millimetre.">
 <meta property="og:type" content="website">

@@ -6,6 +6,11 @@
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<!-- Added to the Home Screen it opens as an app (docs/storage.md, section 3, mitigation 4): the manifest names it,
+     opens it at /phone/ (never with ?debug or a #pair= or #cal= link) and gives Android and Chrome its icons. -->
+<link rel="manifest" href="manifest.webmanifest">
 <title>splinelink</title>
 <meta name="description" content="Photograph the splinelink chain and measure the curve on your phone. The photo stays on the phone; only the curve goes to your computer.">
 <meta property="og:type" content="website">

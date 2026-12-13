@@ -26,7 +26,9 @@ function icons(): Plugin {
  * files (wrangler.toml; the pre-release audit's H4). The pages load nothing from elsewhere: their scripts,
  * workers, fonts and libheif's WebAssembly are the site's own, and they talk only to the relay the build was
  * made for (VITE_RELAY_URL) — so a `?relay=` override (relay/config.ts) cannot reach another server on the
- * live site whatever the address says. Style attributes are allowed (the drawings set them). No
+ * live site whatever the address says. The web app manifests (public/manifest.webmanifest and
+ * public/phone/manifest.webmanifest) and their icons come under default-src (e2e/manifest.spec.ts fetches
+ * them under this policy). Style attributes are allowed (the drawings set them). No
  * frame-ancestors: the Fusion add-in shows the page in its palette, not checked with it yet. The spikes
  * (test pages) keep inline scripts and styles. `vite preview` does not read this file; the end-to-end
  * check e2e/csp.spec.ts applies it. */
