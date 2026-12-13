@@ -3,6 +3,7 @@
 // qr-worker.ts (jsQR).
 
 import { hasLink } from "../pipeline/chainlink";
+import { debugFromQuery } from "../phone/settings";
 import { chainFromHash, secretFromHash } from "../relay/pairing";
 
 export type CodeMeaning =
@@ -30,4 +31,23 @@ export function codeMeaning(text: string, here: string): CodeMeaning {
   if (!secret) return hasLink(url.hash) ? { kind: "card", hash: url.hash } : { kind: "other" };
   if (url.origin !== page.origin || url.pathname !== page.pathname) return { kind: "elsewhere", where: url.host + url.pathname };
   return { kind: "pair", secret, chain: chainFromHash(url.hash) };
+}
+
+/** Debug mode asked by a code: true for this phone page's address with `?debug`, false with
+ * `?debug=0`, as loading that address would (phone/settings.ts debugFromQuery); null for any
+ * other code. The Home Screen app always opens at the phone page with nothing in its address
+ * (its manifest), so the Scan key is its way into debug mode (the desktop page's ?debug test card
+ * shows the code). Only this very page's address, as for a pairing code: not another site's, nor
+ * another page of this one (the desktop page's own ?debug). A fragment may come with it (#pair=,
+ * #cal=): codeMeaning reads that part. */
+export function debugMeaning(text: string, here: string): boolean | null {
+  let url: URL, page: URL;
+  try {
+    url = new URL(text);
+    page = new URL(here);
+  } catch {
+    return null;
+  }
+  if (url.origin !== page.origin || url.pathname !== page.pathname) return null;
+  return debugFromQuery(url.search);
 }

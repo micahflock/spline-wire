@@ -26,7 +26,7 @@ import { RelayLink, type LinkStatus } from "../relay/link";
 import { pointsTsv, type Message } from "../relay/messages";
 import { DeletedIds } from "../relay/sync";
 import { Outbox } from "../relay/outbox";
-import { codeMeaning } from "../camera/qr";
+import { codeMeaning, debugMeaning } from "../camera/qr";
 import { SETUP_NEXT, setupRows, showSetup } from "./setup";
 import { chainFromHash, hashParam, hashWithout, secretFromHash } from "../relay/pairing";
 import { addPairing, forget as forgetPairingEntry, learnComputer, loadPairings, savePairings, type Change, type PairingEntry } from "./pairings";
@@ -1893,9 +1893,13 @@ function pairQuestion(): string {
 }
 
 /** A QR code the computers camera saw: the desktop page's pairing code pairs here,
- * without leaving the camera (the address is not changed: that would close it). */
+ * without leaving the camera (the address is not changed: that would close it). A debug
+ * link (this page's address with ?debug) turns debug mode on in place; one with a pairing
+ * code or a card in it does both, as opening it would. */
 function cameraCode(text: string): void {
   const m = codeMeaning(text, location.href);
+  const debugAsked = debugMeaning(text, location.href);
+  if (debugAsked !== null) scannedDebug(debugAsked, m.kind === "pair" || m.kind === "card");
   if (m.kind === "pair") pairAgain(`#pair=${m.secret}`, m.chain);
   else if (m.kind === "card") void readCard(m.hash);
   else if (m.kind === "elsewhere") toast(`That pairing code is for another copy of the site (${m.where}). Open the site at ${location.host} on the computer.`, 6000);
@@ -2186,13 +2190,39 @@ $("keep-data").onclick = async () => {
   button.disabled = false;
 };
 $("debug-off").onclick = () => {
-  setSettings({ ...settings, debug: false });
-  // Off the address too, so a reload does not turn it on again.
-  const url = new URL(location.href);
-  url.searchParams.delete("debug");
-  window.history.replaceState(window.history.state, "", url);
-  toast("Debug mode is off. Open the page with ?debug to turn it on again.");
+  setDebug(false);
+  toast("Debug mode is off. Open the page with ?debug, or scan a debug code with Scan, to turn it on again.");
 };
+
+/** Debug mode on or off, in place, as loading the address with ?debug or ?debug=0 does; off the
+ * address too, so a reload does not undo it (Leave debug mode, or a code saying otherwise). */
+function setDebug(on: boolean): void {
+  setSettings({ ...settings, debug: on });
+  $("x-details").hidden = !on;                             // the photo's details (renderResult)
+  cameraView.debugChanged();                               // the camera's diagnostics, if it is open
+  if (debugFromQuery(location.search) !== null && debugFromQuery(location.search) !== on) {
+    const url = new URL(location.href);
+    url.searchParams.delete("debug");
+    history_.replaceState(history_.state, "", url);
+  }
+}
+
+/** A debug link read by the Scan key (camera/qr.ts debugMeaning): the Home Screen app's way into
+ * debug mode, which opens with nothing in its address. Said with Undo, as a chain card is; `quiet`
+ * when the code also pairs or carries a card, whose own toast is shown (as opening it would). */
+function scannedDebug(on: boolean, quiet: boolean): void {
+  const before = settings.debug;
+  if (on === before) {
+    if (!quiet) toast(on ? "Debug mode is already on (Settings, Debug)." : "Debug mode is already off.");
+    return;
+  }
+  setDebug(on);
+  if (quiet) return;
+  toast(on ? "Debug mode is on (Settings, Debug)." : "Debug mode is off.", 10000, {
+    label: "Undo",
+    run: () => { setDebug(before); toast(before ? "Undone: debug mode is on as before." : "Undone: debug mode is off as before."); },
+  });
+}
 
 // Teaching the focal length from any photo of this phone's camera (D17): what
 // Android's in-page stills leave out (S2: the Pixel's takePhoto has no 35 mm tag).

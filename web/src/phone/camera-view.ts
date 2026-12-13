@@ -579,6 +579,11 @@ export class CameraView {
     this.deps.closedBy?.(why);
   }
 
+  /** Debug mode turned on or off with the view open (a debug code scanned): its diagnostics shown or not. */
+  debugChanged(): void {
+    this.el["cam-info"]!.hidden = !this.deps.settings().debug;
+  }
+
   close(fromButton = true): void {
     if (!this.open) return;
     this.open = false;

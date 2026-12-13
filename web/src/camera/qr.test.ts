@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pairingUrl } from "../relay/pairing";
-import { codeMeaning } from "./qr";
+import { codeMeaning, debugMeaning } from "./qr";
 
 const HERE = "https://example.github.io/splinelink/phone/";
 const SECRET = "UkypDe-UM7GtIrxg48MQHw";
@@ -36,6 +36,51 @@ describe("codeMeaning", () => {
   it("ignores codes that are not pairing codes", () => {
     for (const text of ["hello", "", HERE, `${HERE}#pair=short`, "https://example.com/#pair=", "WIFI:S:x;;"]) {
       expect(codeMeaning(text, HERE), text).toEqual({ kind: "other" });
+    }
+  });
+});
+
+describe("debugMeaning", () => {
+  const SITE = "https://splinelink.com/phone/";
+
+  it("turns debug mode on for this page's address with ?debug, and off with ?debug=0, as loading it would", () => {
+    expect(debugMeaning(`${SITE}?debug`, SITE)).toBe(true);
+    expect(debugMeaning(`${SITE}?debug=1`, SITE)).toBe(true);
+    expect(debugMeaning(`${SITE}?debug=`, SITE)).toBe(true);
+    expect(debugMeaning(`${SITE}?relay=wss%3A%2F%2Fr.example&debug`, SITE)).toBe(true);
+    expect(debugMeaning(`${SITE}?debug=0`, SITE)).toBe(false);
+    expect(debugMeaning(`${SITE}?debug=off`, SITE)).toBe(false);
+    // The page open with something in its own address (a Home Screen app opens at /phone/ with nothing).
+    expect(debugMeaning(`${SITE}?debug`, `${SITE}?debug=0#pair=x`)).toBe(true);
+    expect(debugMeaning(`${HERE}?debug`, HERE)).toBe(true);                 // wherever the site is served
+  });
+
+  it("reads a debug link that pairs or carries a card as well; codeMeaning reads that part", () => {
+    const pair = `${SITE}?debug#pair=${SECRET}`, card = `${SITE}?debug#cal=1;base=snap;p=12.94;h=4.44;k=l`;
+    expect(debugMeaning(pair, SITE)).toBe(true);
+    expect(codeMeaning(pair, SITE)).toEqual({ kind: "pair", secret: SECRET, chain: null });
+    expect(debugMeaning(card, SITE)).toBe(true);
+    expect(codeMeaning(card, SITE)).toEqual({ kind: "card", hash: "#cal=1;base=snap;p=12.94;h=4.44;k=l" });
+    expect(codeMeaning(`${SITE}?debug`, SITE)).toEqual({ kind: "other" });     // debug alone: nothing else to do
+  });
+
+  it("refuses another site, another path and the site's other pages", () => {
+    for (const text of [
+      "https://evil.example/phone/?debug",
+      "https://splinewire.com/phone/?debug",             // the old address only redirects: no page runs there
+      "http://splinelink.com/phone/?debug",              // another origin: the scheme
+      "https://splinelink.com:8443/phone/?debug",
+      "https://splinelink.com/?debug",                   // the desktop page's own debug mode
+      "https://splinelink.com/print/?debug",
+      "https://splinelink.com/phone/x/?debug",
+      "https://splinelink.com/phone?debug",
+      "https://splinelink.com/other/phone/?debug",
+    ]) expect(debugMeaning(text, SITE), text).toBeNull();
+  });
+
+  it("ignores codes that do not say", () => {
+    for (const text of ["hello", "", SITE, `${SITE}?relay=x`, `${SITE}#pair=${SECRET}`, `${SITE}#debug`, "WIFI:S:x;;"]) {
+      expect(debugMeaning(text, SITE), text).toBeNull();
     }
   });
 });
