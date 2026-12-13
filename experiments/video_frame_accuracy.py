@@ -78,6 +78,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "experiments"))
 
 import cv_benchmark as cvb  # noqa: E402
+
 from splinelink.camera import focal_35mm_from_px, focal_px_from_35mm  # noqa: E402
 
 OUT = REPO / "out" / "video-frame-accuracy"

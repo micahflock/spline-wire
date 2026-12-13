@@ -14,7 +14,12 @@ import numpy as np
 from PIL import Image
 
 from splinelink.camera import (
-    EXIF_IFD, TAG_FOCAL_LENGTH_35MM, Camera, apply_homography, focal_px_from_35mm, look_at_plane,
+    EXIF_IFD,
+    TAG_FOCAL_LENGTH_35MM,
+    Camera,
+    apply_homography,
+    focal_px_from_35mm,
+    look_at_plane,
 )
 from splinelink.chain import ChainSpec, pins_from_turns
 

@@ -13,10 +13,9 @@ from __future__ import annotations
 
 import gzip
 import hashlib
-import io
 import json
 import sys
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np

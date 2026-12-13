@@ -149,7 +149,7 @@ def printing_notes(pose: str, n: int, mesh) -> str:
         f"z = {top - RIM_MM:.2f} mm (the rims are the top {RIM_MM} mm):",
         "  white rims on black links: black, then white;",
         "  orange rims on white links: white, then orange.",
-        f"With two filaments instead: the -body.stl and -rims.stl parts.",
+        "With two filaments instead: the -body.stl and -rims.stl parts.",
         "",
         "Print scale-bar-50mm.stl in the same job, and measure it with calipers:",
         "more than 0.1 mm off 50.00 means the printer's scale is off, and every score",

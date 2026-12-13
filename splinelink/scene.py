@@ -36,7 +36,7 @@ import numpy as np
 from splinelink.camera import Camera, focal_px_from_35mm, look_at_plane
 from splinelink.chain import ChainSpec
 from splinelink.fiducials import Design, chain_design, draw_windows
-from splinelink.plaque import BLACK_MM, PLATE_MM, RIM_MM     # the plaque photographed here is the one printed
+from splinelink.plaque import BLACK_MM, PLATE_MM, RIM_MM  # the plaque photographed here is the one printed
 
 TAU_PRINT = 30.0          # print raster, px per mm (0.033 mm)
 

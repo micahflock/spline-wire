@@ -42,7 +42,7 @@ class Edits:
         return {"add": [list(p) for p in self.add_px], "remove": [list(p) for p in self.remove_px]}
 
     @classmethod
-    def from_json(cls, doc, size: tuple[int, int] | None = None) -> "Edits":
+    def from_json(cls, doc, size: tuple[int, int] | None = None) -> Edits:
         """Edits from the web page's JSON, checked: it comes from a browser.
 
         size: the photo's (width, height); points outside it are refused.

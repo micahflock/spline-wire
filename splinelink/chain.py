@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-
 FIDUCIALS = ("dot", "ring")
 # What touches the target: "edge", a link's straight edge between round
 # ends, or "round", a round sleeve about every pin with the link between

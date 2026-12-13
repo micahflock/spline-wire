@@ -42,8 +42,8 @@ import cv_benchmark as bench  # noqa: E402
 from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
 from splinelink.chain import chain_presets, load_chain_spec, pins_from_turns  # noqa: E402
 from splinelink.detect import detect_fiducials  # noqa: E402
-from splinelink.order import order_chain  # noqa: E402
 from splinelink.live import analyse  # noqa: E402
+from splinelink.order import order_chain  # noqa: E402
 from splinelink.pipeline import measure  # noqa: E402
 from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins  # noqa: E402
 

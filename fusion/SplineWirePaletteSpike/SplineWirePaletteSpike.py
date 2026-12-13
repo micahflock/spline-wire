@@ -8,7 +8,12 @@ the page's main.ts); anything else gets {"ok": false, "error": <a message for a 
 undo step, then pushes "spike-inserted" back with palette.sendInfoToHTML. The palette is made
 again when a workspace switch deletes it.
 """
-import datetime, json, math, os, sys, traceback
+import datetime
+import json
+import math
+import os
+import sys
+import traceback
 
 import adsk.core
 import adsk.fusion

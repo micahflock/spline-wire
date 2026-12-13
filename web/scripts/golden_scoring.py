@@ -34,8 +34,8 @@ sys.path.insert(0, str(REPO))
 from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
 from splinelink.chain import chain_presets, load_chain_spec  # noqa: E402
 from splinelink.pipeline import measure  # noqa: E402
-from splinelink.synthetic import render_snap_photo, save_photo  # noqa: E402
 from splinelink.scoring import score  # noqa: E402
+from splinelink.synthetic import render_snap_photo, save_photo  # noqa: E402
 from splinelink.targets import GAUGES, PLAQUE_POSES, chain_on_gauge, plaque_pins, targets_json  # noqa: E402
 
 TARGETS = REPO / "web" / "src" / "pipeline" / "targets.json"

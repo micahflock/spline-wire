@@ -8,7 +8,13 @@ import pytest
 from splinelink.detect import detect_fiducials
 from splinelink.fiducials import ARUCO, BULLSEYE, RING_X, chain_design, marker_cells
 from splinelink.scene import (
-    BASE, PERFECT_PRINT, PRESETS, PrintQuality, printed_fiducial, random_environment, render_scene,
+    BASE,
+    PERFECT_PRINT,
+    PRESETS,
+    PrintQuality,
+    printed_fiducial,
+    random_environment,
+    render_scene,
 )
 from splinelink.synthetic import s_curve_pins
 

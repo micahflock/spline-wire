@@ -64,8 +64,9 @@ def test_an_edit_measures_again_without_detecting_again(spec, photo, monkeypatch
 
 
 def test_no_chain_is_a_document_not_an_exception(spec):
-    from PIL import Image
     import io
+
+    from PIL import Image
 
     buf = io.BytesIO()
     Image.new("L", (640, 480), 128).save(buf, "JPEG")

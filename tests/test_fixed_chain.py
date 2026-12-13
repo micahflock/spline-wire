@@ -9,9 +9,9 @@ pytest.importorskip("manifold3d")
 
 import trimesh  # noqa: E402
 
+from splinelink import fixed_chain  # noqa: E402
 from splinelink.chain import chain_presets, load_chain_spec  # noqa: E402
 from splinelink.cli import main  # noqa: E402
-from splinelink import fixed_chain  # noqa: E402
 from splinelink.fixed_chain import RIM_MM, load_link, plaque_mesh, split_colours  # noqa: E402
 from splinelink.targets import PLAQUE_POSES, plaque_pins  # noqa: E402
 

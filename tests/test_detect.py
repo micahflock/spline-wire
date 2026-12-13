@@ -6,7 +6,7 @@ import pytest
 
 from splinelink.camera import focal_px_from_35mm, look_at_plane
 from splinelink.detect import detect_dots, detect_fiducials, detect_rings
-from splinelink.synthetic import s_curve_pins, render_photo
+from splinelink.synthetic import render_photo, s_curve_pins
 
 SIZE = (2000, 1500)
 

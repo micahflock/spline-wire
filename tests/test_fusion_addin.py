@@ -441,7 +441,6 @@ def test_without_the_solid_and_sketch_tabs_the_logo_goes_on_the_create_panels(mo
 ])
 def test_parse_points_formats(addin, text, expected):
     import numpy as np
-
     from splinelink_addin import curvedata
     np.testing.assert_allclose(curvedata.parse_points(text), expected)
 
@@ -1077,7 +1076,7 @@ def test_the_mac_clipboard_is_read_as_utf8_by_pbpastes_full_path(monkeypatch):
 
     def run(args, **kw):
         calls.append((args, kw))
-        return types.SimpleNamespace(stdout="x_mm\ty_mm\n1\t2\nµ\n".encode("utf-8") + b"\xff")
+        return types.SimpleNamespace(stdout="x_mm\ty_mm\n1\t2\nµ\n".encode() + b"\xff")
     monkeypatch.setattr(curvedata.sys, "platform", "darwin")
     monkeypatch.setattr(curvedata.subprocess, "run", run)
     text = curvedata.read_clipboard()

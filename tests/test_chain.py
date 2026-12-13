@@ -5,8 +5,8 @@ from splinelink.chain import ChainSpec, link_lengths, load_chain_spec, pins_from
 
 
 def test_spec_file_loads():
-    from tests.conftest import REPO
     from splinelink.chain import load_chain_spec
+    from tests.conftest import REPO
     spec = load_chain_spec(REPO / "data" / "chain.yaml")
     assert spec.pitch_mm == 10.0 and spec.n_pins == 13
     assert (spec.fiducial, spec.fiducial_mm) == ("dot", 5.0)

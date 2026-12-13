@@ -25,7 +25,10 @@ import numpy as np
 from PIL import Image
 
 from splinelink.camera import (
-    EXIF_IFD, TAG_FOCAL_LENGTH_35MM, focal_35mm_from_px, focal_px_from_35mm,
+    EXIF_IFD,
+    TAG_FOCAL_LENGTH_35MM,
+    focal_35mm_from_px,
+    focal_px_from_35mm,
 )
 from splinelink.chain import ChainSpec, spec_from_dict
 from splinelink.contact import Side, spline_samples
@@ -74,7 +77,7 @@ class Truth:
     pins_mm: np.ndarray
 
     @classmethod
-    def from_json(cls, doc, name: str = "the truth file") -> "Truth":
+    def from_json(cls, doc, name: str = "the truth file") -> Truth:
         try:
             pins = np.asarray(doc["pin_points"], dtype=float)
         except (KeyError, TypeError, ValueError):
@@ -101,7 +104,7 @@ class Options:
     search_px: tuple[float, float, float, float] | None = None
 
     @classmethod
-    def from_json(cls, doc: dict, size: tuple[int, int] | None = None) -> "Options":
+    def from_json(cls, doc: dict, size: tuple[int, int] | None = None) -> Options:
         """Options from the page's JSON, checked: it comes from a browser.
 
         {"chain": {pitch_mm, half_width_mm, fiducial_mm, n_pins, ...},     required
@@ -194,7 +197,7 @@ class PhotoSession:
         self._edits = Edits()                   # the edits of the latest attempt, successful or not
 
     @classmethod
-    def open(cls, data: bytes, name: str, channel: str = "luma") -> "PhotoSession":
+    def open(cls, data: bytes, name: str, channel: str = "luma") -> PhotoSession:
         """Decode a photo. ValueError (for the person) if it is not one. The
         bytes are kept: a measurement whose chain reads another colour
         channel (ChainSpec gray_channel) decodes them again (use_channel)."""

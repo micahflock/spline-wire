@@ -17,7 +17,12 @@ from splinelink.edits import Edits
 from splinelink.output import render_preview, write_image
 from splinelink.pipeline import Measurement, load_photo
 from splinelink.session import (  # noqa: F401  (photo_info and the constant are part of this module's API)
-    NOT_THE_TEST_PART_PITCHES, OUTPUT_NAMES, Options, PhotoSession, Truth, photo_info,
+    NOT_THE_TEST_PART_PITCHES,
+    OUTPUT_NAMES,
+    Options,
+    PhotoSession,
+    Truth,
+    photo_info,
 )
 
 PHOTO_SUFFIXES = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff", ".bmp", ".webp")
