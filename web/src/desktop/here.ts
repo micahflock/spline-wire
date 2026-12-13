@@ -533,6 +533,7 @@ export class Draft {
       this.q("[data-out=stage]").textContent = "Couldn't load the measuring engine.";
       this.q("[data-out=engine-note]").textContent = `${this.engineError}. Check the connection and try again.`;
     } else {
+      this.q("[data-out=stage]").textContent = "Getting the measuring engine ready…";
       this.q("[data-out=engine-note]").textContent =
         "The photo is measured in this browser: it is not uploaded anywhere.";
     }
