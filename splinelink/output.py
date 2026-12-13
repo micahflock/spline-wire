@@ -109,35 +109,6 @@ def svg_text(m: Measurement, margin_mm: float = 5.0) -> str:
     return "\n".join(parts) + "\n"
 
 
-# The same documents as files. The *_text functions are the single source, so
-# a file written here and a download made in the browser cannot differ.
-
-def _write(path: Path, text: str) -> None:
-    # newline="": the text already carries its line endings (CSV's are \r\n)
-    with Path(path).open("w", encoding="utf-8", newline="") as f:
-        f.write(text)
-
-
-def write_json(path: Path, m: Measurement, extra: dict | None = None) -> None:
-    _write(path, json_text(m, extra))
-
-
-def write_csv(path: Path, points_mm: np.ndarray) -> None:
-    _write(path, csv_text(points_mm))
-
-
-def write_dxf(path: Path, curve_points_mm: np.ndarray) -> None:
-    _write(path, dxf_text(curve_points_mm))
-
-
-def write_fusion_csv(path: Path, curve_points_mm: np.ndarray) -> None:
-    _write(path, fusion_csv_text(curve_points_mm))
-
-
-def write_svg(path: Path, m: Measurement, margin_mm: float = 5.0) -> None:
-    _write(path, svg_text(m, margin_mm))
-
-
 def write_image(path: Path, bgr: np.ndarray) -> None:
     # imencode + write_bytes rather than cv2.imwrite, which cannot open
     # non-ASCII paths on Windows.
@@ -178,18 +149,3 @@ def _ip(p) -> tuple[int, int]:
 
 def _round(pts: np.ndarray) -> list[list[float]]:
     return [[round(float(x), 4), round(float(y), 4)] for x, y in pts]
-
-
-def crop_to_chain(preview: np.ndarray, m: Measurement, margin: float = 0.25) -> np.ndarray:
-    """The preview cropped to the detected fiducials plus a margin, so the chain
-    fills the view even when it is small in the photo."""
-    if not m.fiducials:
-        return preview
-    pts = np.array([r.center_px for r in m.fiducials])
-    size = max(r.outer_axes_px[0] for r in m.fiducials)
-    lo, hi = pts.min(axis=0) - size, pts.max(axis=0) + size
-    pad = margin * (hi - lo).max()
-    h, w = preview.shape[:2]
-    x0, y0 = int(max(0, lo[0] - pad)), int(max(0, lo[1] - pad))
-    x1, y1 = int(min(w, hi[0] + pad)), int(min(h, hi[1] + pad))
-    return preview[y0:y1, x0:x1]

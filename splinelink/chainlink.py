@@ -70,11 +70,6 @@ class ChainLink:
 
 # --- the check character -----------------------------------------------------
 
-def _counted(text: str) -> str:
-    """The characters the check covers: digits and letters, case-folded."""
-    return "".join(c for c in text.lower() if c in ALPHABET)
-
-
 def _luhn_sum(codes: list[int], n: int, double_last: bool) -> int:
     total, double = 0, double_last
     for code in reversed(codes):
