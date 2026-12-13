@@ -146,7 +146,7 @@ test("every page links the logo's icons (brand/, npm run icons), and each is ser
   for (const at of ["", "phone/", "print/", "buy/", "start/", "privacy/"]) {
     const url = new URL(at, baseURL).href;
     const html = await (await request.get(url)).text();
-    const links = [...html.matchAll(/<link rel="(icon|apple-touch-icon)" href="([^"]+)"/g)].map((m) => [m[1]!, m[2]!]);
+    const links = [...html.matchAll(/<link rel="(icon|apple-touch-icon)" href="([^"]+)"/g)].map((m): [string, string] => [m[1]!, m[2]!]);
     expect(links.map(([rel]) => rel).sort(), at || "/").toEqual(["apple-touch-icon", "icon", "icon"]);
     for (const [, href] of links) {
       const r = await request.get(new URL(href, url).href);

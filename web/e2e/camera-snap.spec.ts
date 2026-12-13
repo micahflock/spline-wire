@@ -67,13 +67,16 @@ async function phoneAt(span: number, query = "", dark = false, tilt?: number, fa
   // A camera with a torch, reporting its exposure as Chrome on Android does (100 µs units): 1/25 s with the light
   // off, 1/100 s with it on. Chromium's fake camera has neither. The constraints each call asked for are kept.
   if (colour.torch) await context.addInitScript(() => {
-    const P = MediaStreamTrack.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
-    const caps = P.getCapabilities!, settings = P.getSettings!, apply = P.applyConstraints!;
+    type Constraints = { advanced?: { torch?: boolean }[] };
+    const P = MediaStreamTrack.prototype as unknown as {
+      getCapabilities(): object; getSettings(): object; applyConstraints(c?: Constraints): Promise<void>;
+    };
+    const caps = P.getCapabilities, settings = P.getSettings, apply = P.applyConstraints;
     const torch = new WeakMap<object, boolean>();
     const asked: unknown[] = ((globalThis as unknown as { torchAsked: unknown[] }).torchAsked = []);
-    P.getCapabilities = function (this: object) { return { ...(caps.call(this) as object), torch: true }; };
-    P.getSettings = function (this: object) { const on = torch.get(this) ?? false; return { ...(settings.call(this) as object), torch: on, exposureTime: on ? 100 : 400 }; };
-    P.applyConstraints = async function (this: object, c?: { advanced?: { torch?: boolean }[] }) {
+    P.getCapabilities = function (this: object) { return { ...caps.call(this), torch: true }; };
+    P.getSettings = function (this: object) { const on = torch.get(this) ?? false; return { ...settings.call(this), torch: on, exposureTime: on ? 100 : 400 }; };
+    P.applyConstraints = async function (this: object, c?: Constraints) {
       asked.push(JSON.parse(JSON.stringify(c ?? {})));
       const t = c?.advanced?.find((a) => "torch" in a)?.torch;
       const { advanced: _, ...rest } = c ?? {};
