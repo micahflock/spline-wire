@@ -11,7 +11,8 @@ npm run lint        # Biome's lint rules (biome.jsonc: the rules turned off say 
 npm run knip        # unused files, exports and dependencies, here and in relay/ (knip.jsonc, relay/knip.jsonc)
 npm run assets      # chains.json, the add-ins' zips (Fusion, FreeCAD, Blender), the Onshape feature and the chain's model files -> public/ (needs uv)
 npm run dev         # the desktop page at /, the phone page at /phone/, /print/, /buy/, /start/ and /privacy/ (relay: cd relay && npm run relay)
-npm run build       # dist/
+npm run build       # dist/, after tsc (refuses to build code that does not typecheck)
+npm run build:site  # dist/ with vite build alone, for CI, whose Typecheck step has run tsc
 npm run golden      # Python's detections and measurements on 191 scenes (the 167 benchmark renders
                     # and 24 snap-fit renders) -> src/pipeline/golden/scenes.json.gz, for the
                     # TypeScript port's tests (~1 min once cv_benchmark has rendered its scenes);
