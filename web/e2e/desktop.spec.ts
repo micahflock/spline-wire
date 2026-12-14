@@ -354,7 +354,8 @@ test("the Fusion add-in can be downloaded from beside Copy points", async () => 
     "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", (await zip.path())!]).toString();
   const files = listing.split("\n").filter(Boolean);
   expect(files.filter((f) => !f.includes("/resources/")).sort()).toEqual(
-    ["splinelink/LICENSE", "splinelink/curvedata.py", "splinelink/palette.py", "splinelink/sketch.py", "splinelink/splinelink.manifest",
+    ["splinelink/LICENSE", "splinelink/clipboard.py", "splinelink/curvedata.py", "splinelink/palette.py", "splinelink/palettedata.py",
+      "splinelink/sketch.py", "splinelink/splinelink.manifest",
       "splinelink/splinelink.py", "splinelink/toolbar.py"]);
   // The toolbar icons, light and dark (web/scripts/icons.ts).
   for (const icon of ["splinelink", "paste-from-splinelink"])
