@@ -54,7 +54,7 @@ The pairing (128-bit secret, end-to-end AES-GCM, a relay that sees nothing) is e
 
 1. Spike (½ day, below).
 2. `?fusion` mode and `fusion.ts` (1–1.5 days).
-3. Add-in: palette, insert command, validation (pure Python, e.g. `curvedata.py`), workspace recreation (1–1.5 days).
+3. Add-in: palette, insert command, validation (pure Python, e.g. `curvedata.py`; since 2026-12-14 the palette's checks are in `palettedata.py`), workspace recreation (1–1.5 days).
 4. Tests (1 day): Playwright with a stubbed `adsk.fusionSendData`, paired with the test phone through the dev relay (pairing, insert calls, acks, reload); pytest with `tests/test_fusion_addin.py`'s fake `adsk` extended to palettes, HTML events, custom events and `execute`.
 
 Risks: the Qt Chromium's age; a site deploy breaking the add-in's contract (hence versioned actions); the 4-socket room cap; one pairing per phone (two since 2026-12-11).

@@ -40,7 +40,7 @@ splinelink.bundle/
     LICENSE.txt                the add-in's own LICENSE (MIT; fusion/splinelink/LICENSE)
     Resources/app-store-icon-120.png   the store's icon (brand/generated/)
     splinelink/                fusion/splinelink as it is: the same folder the desktop page's zip holds
-      splinelink.manifest, splinelink.py, palette.py, toolbar.py, sketch.py, curvedata.py
+      splinelink.manifest, splinelink.py, palette.py, palettedata.py, toolbar.py, sketch.py, curvedata.py, clipboard.py
       resources/splinelink/, resources/paste-from-splinelink/   (the icons)
 ```
 
