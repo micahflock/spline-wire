@@ -103,8 +103,9 @@ jobs:
         run: npm run assets
 
       # The one build of the run: the end-to-end tests serve this dist/ (E2E_PREBUILT below).
+      # build:site is vite build alone: the Typecheck step above has run tsc already.
       - name: Build
-        run: npm run build
+        run: npm run build:site
 
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium

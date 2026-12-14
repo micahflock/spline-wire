@@ -7,7 +7,7 @@ import { defineConfig } from "@playwright/test";
 // (and, beside the built site, the relay's demo pages and the phone-capabilities
 // spike page, each served by its spec). `npm run assets` must have filled public/ first.
 // E2E_PREBUILT=1 serves the dist/ already there instead of building it again: CI
-// sets it, its Build step (npm run build) having built this commit's site just before.
+// sets it, its Build step (npm run build:site) having built this commit's site just before.
 const PORT = 4173;
 const PREBUILT = !!process.env.E2E_PREBUILT;
 if (PREBUILT && !existsSync(fileURLToPath(new URL("dist/index.html", import.meta.url)))) {
