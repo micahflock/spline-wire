@@ -1,10 +1,12 @@
-// splinelink/output.py: the measurement's files as text, byte for byte as
-// Python writes them (golden tests in session.test.ts). The DXF is in dxf.ts.
+// splinelink/output.py: the measurement's files as text, as Python writes them
+// (golden tests in session.test.ts): the CSV, SVG, Fusion CSV and clipboard
+// table character for character; the JSON the same document (keys, order, indent), its numbers as JavaScript
+// writes them (1 for Python's 1.0) and its text in UTF-8 rather than \u escapes.
+// The DXF is in dxf.ts.
 
 import { splineSamples } from "../desktop/spline";
 import type { Measurement } from "./measure";
-import { fixed, type Vec2 } from "./numeric";
-import { pyDumps, pyFloat } from "./pyjson";
+import { fixed, floatRepr, type Vec2 } from "./numeric";
 
 export const POINTS_SCHEMA = "splinelink/points@1";
 
@@ -13,9 +15,9 @@ export function pyRound(x: number, digits: number): number {
   return Number(fixed(x, digits));
 }
 
-const round4 = (pts: readonly Vec2[]) => pts.map(([x, y]) => [pyFloat(pyRound(x, 4)), pyFloat(pyRound(y, 4))]);
+const round4 = (pts: readonly Vec2[]) => pts.map(([x, y]): Vec2 => [pyRound(x, 4), pyRound(y, 4)]);
 
-/** output.json_text; `extra` is already in pyDumps form (floats marked). */
+/** output.json_text: json.dumps(doc, indent=2). */
 export function jsonText(m: Measurement, extra: Record<string, unknown> = {}): string {
   const r = m.rectification;
   const doc: Record<string, unknown> = {
@@ -28,22 +30,22 @@ export function jsonText(m: Measurement, extra: Record<string, unknown> = {}): s
       pins_found: m.order.indices.length,
       missing_pins: m.order.gaps.length,
       rejected_detections: m.order.rejected.length,
-      focal_px: pyFloat(pyRound(r.focal_px, 1)),
+      focal_px: pyRound(r.focal_px, 1),
       focal_estimated: r.focal_estimated,
-      tilt_deg: pyFloat(pyRound(r.tilt_deg, 2)),
-      link_residual_rms_mm: pyFloat(pyRound(r.residual_rms_mm, 4)),
-      link_residual_max_mm: pyFloat(pyRound(r.residual_max_mm, 4)),
+      tilt_deg: pyRound(r.tilt_deg, 2),
+      link_residual_rms_mm: pyRound(r.residual_rms_mm, 4),
+      link_residual_max_mm: pyRound(r.residual_max_mm, 4),
     },
     warnings: m.warnings,
     notes: m.notes,
     ...extra,
   };
-  return pyDumps(doc, 2) + "\n";
+  return JSON.stringify(doc, null, 2) + "\n";
 }
 
 /** output.csv_text: csv.writer's \r\n line endings, floats as repr. */
 export function csvText(points: readonly Vec2[]): string {
-  const rows = ["x_mm,y_mm", ...round4(points).map(([x, y]) => `${pyDumps(x)},${pyDumps(y)}`)];
+  const rows = ["x_mm,y_mm", ...round4(points).map(([x, y]) => `${floatRepr(x)},${floatRepr(y)}`)];
   return rows.map((r) => r + "\r\n").join("");
 }
 

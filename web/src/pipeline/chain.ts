@@ -2,7 +2,7 @@
 // checks it (a ValueError there is a PipelineError here).
 
 import { PipelineError } from "./errors";
-import { floatRepr as f } from "./pyjson";
+import { floatRepr as f } from "./numeric";
 import type { ChainSpec } from "./types";
 
 const FIDUCIALS = ["dot", "ring"] as const;

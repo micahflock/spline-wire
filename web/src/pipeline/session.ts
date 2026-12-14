@@ -20,7 +20,6 @@ import { PipelineError } from "./errors";
 import { measureDetections, type Measurement } from "./measure";
 import { fixed, median, type Vec2 } from "./numeric";
 import { csvText, fusionCsvText, jsonText, pointsTsv, pyRound, svgText } from "./output";
-import { pyFloat } from "./pyjson";
 import { decide, stage } from "./trace";
 import { compareToTruth, type TruthComparison } from "./truth";
 import type { ChainSpec, Fiducial, GrayChannel, Side } from "./types";
@@ -340,18 +339,18 @@ export class PhotoSession {
     };
   }
 
-  /** What the JSON file says beyond the measurement (session.json_extra), in pyDumps form. */
+  /** What the JSON file says beyond the measurement (session.json_extra). */
   private jsonExtra(): Record<string, unknown> {
     const r = this.need();
     const m = r.measurement;
     const extra: Record<string, unknown> = { photo: this.name };
     const e = r.options.edits;
     if (e.add_px.length || e.remove_px.length) {
-      extra.edits = { add: e.add_px.map((p) => p.map(pyFloat)), remove: e.remove_px.map((p) => p.map(pyFloat)) };
+      extra.edits = { add: e.add_px, remove: e.remove_px };
     }
-    if (m.side_px !== null) extra.object_side_picked_px = m.side_px.map((v) => pyFloat(pyRound(v, 1)));
+    if (m.side_px !== null) extra.object_side_picked_px = m.side_px.map((v) => pyRound(v, 1));
     if (r.truth_comparison !== null) {
-      extra.truth_comparison = Object.fromEntries(Object.entries(r.truth_comparison).map(([k, v]) => [k, pyFloat(v)]));
+      extra.truth_comparison = r.truth_comparison;
     }
     return extra;
   }

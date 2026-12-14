@@ -8,7 +8,8 @@
 // decimals) can round the other way; unrounded numbers (the DXF's
 // coordinates, the truth comparison) must agree to 1e-4 mm, as in golden.test.ts. Files are
 // compared the same way, number by number, the text between the numbers
-// exactly.
+// exactly; the JSON file as the document it holds (output.ts writes its
+// numbers as JavaScript does, 1 for Python's 1.0), its keys in Python's order.
 
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -59,6 +60,21 @@ function same(got: unknown, want: unknown, path: string): void {
   expect(got, path).toEqual(want);
 }
 
+/** Every key of a parsed JSON document, with its path, in the order written. */
+function keyOrder(v: unknown, path = ""): string[] {
+  if (Array.isArray(v)) return v.flatMap((x, i) => keyOrder(x, `${path}[${i}]`));
+  if (!v || typeof v !== "object") return [];
+  return Object.entries(v).flatMap(([k, x]) => [`${path}.${k}`, ...keyOrder(x, `${path}.${k}`)]);
+}
+
+/** The JSON file: the same document as Python's, its keys in the same order, written with an indent of 2. */
+function sameJson(got: string, want: string): void {
+  const g: unknown = JSON.parse(got), w: unknown = JSON.parse(want);
+  same(g, w, "json");
+  expect(keyOrder(g), "json: its keys' order").toEqual(keyOrder(w));
+  expect(got, "json: indent 2, one line ending").toBe(JSON.stringify(g, null, 2) + "\n");
+}
+
 const NUMBER = /-?\d+\.\d+(?:e[-+]\d+)?/g;
 
 function sameText(got: string, want: string, kind: string, atLeast = 0): void {
@@ -98,7 +114,8 @@ describe("PhotoSession against Python", () => {
       same(s.measure(c.options), c.document, "document");
       if (c.outputs) {
         const files = s.outputs();
-        for (const kind of ["json", "csv", "svg", "fusion_csv", "tsv"] as const) sameText(files[kind]!, c.outputs[kind]!, kind);
+        sameJson(files.json, c.outputs.json!);
+        for (const kind of ["csv", "svg", "fusion_csv", "tsv"] as const) sameText(files[kind]!, c.outputs[kind]!, kind);
         // The DXF's coordinates have 6 decimals, finer than the two measurements agree
         // (1e-4 mm, golden.test.ts); dxf.test.ts holds the writer itself to Python's byte for byte.
         sameText(files.dxf, c.outputs.dxf!, "dxf", 1e-4);
