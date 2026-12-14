@@ -17,7 +17,7 @@ import traceback
 import adsk.core
 import adsk.fusion
 
-from . import curvedata, palette, sketch, toolbar
+from . import clipboard, curvedata, palette, sketch, toolbar
 
 CMD_ID = "SplineLinkPastePoints"
 CMD_NAME = "Paste from splinelink"
@@ -91,7 +91,7 @@ class _Execute(adsk.core.CommandEventHandler):
     def notify(self, args):
         app = adsk.core.Application.get()
         try:
-            paste_points(app, curvedata.read_clipboard())
+            paste_points(app, clipboard.text())
         except ValueError as err:
             # Raised before anything is added (the table, no design): nothing to undo.
             app.userInterface.messageBox(str(err), CMD_NAME)

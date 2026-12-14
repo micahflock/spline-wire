@@ -442,7 +442,7 @@ def test_without_the_solid_and_sketch_tabs_the_logo_goes_on_the_create_panels(mo
 def test_parse_points_formats(addin, text, expected):
     import numpy as np
     from splinelink_addin import curvedata
-    np.testing.assert_allclose(curvedata.parse_points(text), expected)
+    np.testing.assert_allclose(curvedata.parse_table(text)[0], expected)
 
 
 CORNER_TABLE = ("x_mm\ty_mm\tcorner\n0.0000\t0.0000\t0\n10.0000\t0.0000\t0\n20.0000\t0.0000\t1\n"
@@ -456,7 +456,6 @@ def test_a_corner_column_breaks_the_curve(addin):
     # Without the header's "corner" a third number is z, and the ends are never corners.
     assert curvedata.parse_table("1 2 1\n3 4 1\n5 6 1\n")[1] == []
     assert curvedata.parse_table("x\ty\tcorner\n1\t2\t1\n3\t4\t1\n5\t6\t1\n")[1] == [1]
-    assert curvedata.parse_points(CORNER_TABLE) == points
 
 
 def test_paste_with_corners_puts_one_spline_per_piece_joined_at_the_corners(addin):
@@ -488,7 +487,19 @@ def test_copied_table_round_trips_through_the_addin_parser():
     finally:
         sys.path.pop(0)
     pts = np.array([[0.0, 0.0], [12.3456, -7.25], [30.5, 4.125]])
-    np.testing.assert_allclose(curvedata.parse_points(points_tsv(pts)), pts, atol=1e-4)
+    np.testing.assert_allclose(curvedata.parse_table(points_tsv(pts))[0], pts, atol=1e-4)
+
+
+def test_curvedata_stands_alone_for_its_copies():
+    """FreeCAD's and Blender's add-ons carry copies of curvedata.py (their tests check the bytes)
+    without the Fusion add-in's other modules: it imports nothing but the standard library."""
+    import ast
+    tree = ast.parse((ADDIN_DIR / ADDIN / "curvedata.py").read_text(encoding="utf-8"))
+    imports = [n for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))]
+    assert not [n for n in imports if isinstance(n, ast.ImportFrom) and n.level], "a relative import"
+    names = {a.name for n in imports if isinstance(n, ast.Import) for a in n.names} \
+        | {n.module for n in imports if isinstance(n, ast.ImportFrom)}
+    assert {name.split(".")[0] for name in names} <= set(sys.stdlib_module_names) | {"__future__"}
 
 
 # --- the palette (fusion/splinelink/palette.py, docs/fusion-palette.md) -----------------------
@@ -743,9 +754,9 @@ def test_the_page_and_the_add_in_agree_on_the_contract(phone):
     import re
     palette, _, _ = phone
     page = FUSION_PAGE.read_text(encoding="utf-8")
-    from splinelink_addin import curvedata
-    assert re.search(rf"FUSION_PROTOCOL = {curvedata.PROTOCOL};", page)
-    for name in (*curvedata.ACTIONS, "inserted"):
+    from splinelink_addin import palettedata
+    assert re.search(rf"FUSION_PROTOCOL = {palettedata.PROTOCOL};", page)
+    for name in (*palettedata.ACTIONS, "inserted"):
         assert f'"{name}"' in page
     assert "?fusion" in palette.PAGE_URL
 
@@ -886,7 +897,7 @@ def test_the_palettes_paste_points_runs_paste_from_splinelink_as_a_command(addin
     module, app, _ = addin
     module.run({})
     app.userInterface.commandDefinitions.itemById(module.palette.SHOW_ID).execute()
-    monkeypatch.setattr(module.curvedata, "read_clipboard", lambda: TABLE)
+    monkeypatch.setattr(module.clipboard, "text", lambda: TABLE)
     sketch = app.activeEditObject = FakeSketch(name="Sketch3")
     assert _request(app, "paste", '{"v": 1}') == {"ok": True, "queued": True}
     assert sketch.points == []                           # nothing inside the palette's HTML event
@@ -938,11 +949,7 @@ def test_a_pasted_table_reads_a_bom_and_a_spaced_corner_header():
 
 
 def test_dedupe_maps_corners_to_the_points_kept():
-    sys.path.insert(0, str(ADDIN_DIR / "splinelink"))
-    try:
-        import curvedata as c
-    finally:
-        sys.path.pop(0)
+    c = _import(ADDIN, "palettedata", ADDIN_PACKAGE)
     assert c.dedupe([(0, 0), (1, 1), (1, 1), (2, 2), (3, 3)], [2, 3]) == ([(0, 0), (1, 1), (2, 2), (3, 3)], [1, 2])
     assert c.dedupe([(0, 0), (0, 0), (1, 1)], [1]) == ([(0, 0), (1, 1)], [])       # a corner at an end goes
 
@@ -1045,7 +1052,7 @@ def test_the_palette_keeps_to_its_own_site(phone):
 def test_each_paste_lets_its_handlers_go_and_a_failure_mid_curve_is_undone(addin, monkeypatch):
     module, app, _ = addin
     module.run({})
-    monkeypatch.setattr(module.curvedata, "read_clipboard", lambda: TABLE)
+    monkeypatch.setattr(module.clipboard, "text", lambda: TABLE)
     app.activeEditObject = FakeSketch()
     paste = app.userInterface.commandDefinitions.itemById(module.CMD_ID)
     for _ in range(3):
@@ -1067,24 +1074,20 @@ def test_stop_carries_on_past_a_step_that_fails(addin, monkeypatch):
 def test_the_mac_clipboard_is_read_as_utf8_by_pbpastes_full_path(monkeypatch):
     """Item 16: an app started with LANG=C made pbpaste's non-ASCII text fail to decode, and PATH may
     not hold /usr/bin."""
-    sys.path.insert(0, str(ADDIN_DIR / "splinelink"))
-    try:
-        import curvedata
-    finally:
-        sys.path.pop(0)
+    clipboard = _import(ADDIN, "clipboard", ADDIN_PACKAGE)
     calls = []
 
     def run(args, **kw):
         calls.append((args, kw))
         return types.SimpleNamespace(stdout="x_mm\ty_mm\n1\t2\nµ\n".encode() + b"\xff")
-    monkeypatch.setattr(curvedata.sys, "platform", "darwin")
-    monkeypatch.setattr(curvedata.subprocess, "run", run)
-    text = curvedata.read_clipboard()
+    monkeypatch.setattr(clipboard.sys, "platform", "darwin")
+    monkeypatch.setattr(clipboard.subprocess, "run", run)
+    text = clipboard.text()
     assert text.startswith("x_mm") and "µ" in text and text.endswith("�")
     [(args, kw)] = calls
     assert args[0] == "/usr/bin/pbpaste" and kw["timeout"] and kw["env"]["LC_ALL"].endswith("UTF-8")
 
     def broken(args, **kw):
-        raise curvedata.subprocess.TimeoutExpired(args, 5)
-    monkeypatch.setattr(curvedata.subprocess, "run", broken)
-    assert curvedata.read_clipboard() == ""
+        raise clipboard.subprocess.TimeoutExpired(args, 5)
+    monkeypatch.setattr(clipboard.subprocess, "run", broken)
+    assert clipboard.text() == ""

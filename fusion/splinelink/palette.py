@@ -3,7 +3,7 @@
 A palette loads the website's desktop page in its ?fusion mode from PAGE_URL. It must be the
 https page: a local file sends Origin null, which the relay refuses. The page pairs with the phone,
 receives and keeps the curves, and asks this module to insert them; this module only answers and
-inserts. The contract, version curvedata.PROTOCOL, is written out in web/src/desktop/fusion.ts:
+inserts. The contract, version palettedata.PROTOCOL, is written out in web/src/desktop/fusion.ts:
 
   page -> add-in   adsk.fusionSendData(action, json) -> returnData (json)
     "status" {v}                                -> {ok, v, addin, sketch: name | null}
@@ -34,7 +34,7 @@ from urllib.parse import urlsplit
 import adsk.core
 import adsk.fusion
 
-from . import curvedata, sketch, toolbar
+from . import palettedata, sketch, toolbar
 
 VERSION = "0.6.0"          # the manifest's; the page shows it
 PAGE_URL = "https://splinelink.com/?fusion"
@@ -45,7 +45,7 @@ SHOW_TOOLTIP = ("Shows or hides the splinelink palette. Pair your phone in it on
                 "you measure goes into the sketch you are editing.")
 INTO_ID, NEW_ID = "SplineLinkInsertIntoSketch", "SplineLinkInsertNewSketch"
 EVENT_ID = "SplineLinkInsertCurve"
-PASTE_EVENT = "paste:clipboard"        # the custom event's info for a paste: never a curve id (curvedata._ID)
+PASTE_EVENT = "paste:clipboard"        # the custom event's info for a paste: never a curve id (palettedata._ID)
 MAX_PENDING = 20
 
 _handlers = []             # (event, handler) for the add-in's life: Fusion holds handlers weakly
@@ -211,16 +211,16 @@ def _incoming(args):
 
 def answer(app, action, data):
     """The reply to one request from the page. Raises ValueError with a message for a person."""
-    msg = curvedata.parse_request(action, data)
+    msg = palettedata.parse_request(action, data)
     if action == "status":
         current = sketch.active_sketch(app)
-        return {"ok": True, "v": curvedata.PROTOCOL, "addin": VERSION, "sketch": current.name if current else None}
+        return {"ok": True, "v": palettedata.PROTOCOL, "addin": VERSION, "sketch": current.name if current else None}
     if action == "paste":
         if not _state["paste"]:
             raise ValueError("This add-in can't paste from here: use Insert → Paste from splinelink.")
         app.fireCustomEvent(EVENT_ID, PASTE_EVENT)  # run as a command, after this event
         return {"ok": True, "queued": True}
-    req = curvedata.parse_insert(msg)
+    req = palettedata.parse_insert(msg)
     if req["how"] == "auto" and not sketch.active_sketch(app):
         return {"ok": True, "queued": False, "sketch": None}
     pending = _state["pending"]
@@ -358,7 +358,7 @@ def _report(app, req, into=None, error=None, cancelled=False):
     tell it changes nothing in the design."""
     if req is None:
         return
-    reply = {"v": curvedata.PROTOCOL, "id": req["id"]}
+    reply = {"v": palettedata.PROTOCOL, "id": req["id"]}
     reply.update({"ok": True, "sketch": into, "points": len(req["points"])} if error is None
                  else {"ok": False, "error": error, "cancelled": cancelled})
     try:

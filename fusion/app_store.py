@@ -14,7 +14,8 @@ nothing copied into the repo, and a zip of it to upload:
         LICENSE.txt          the add-in's own (MIT): fusion/splinelink/LICENSE
         Resources/           app-store-icon-120.png, the store's icon (brand/generated/)
         splinelink/          fusion/splinelink, the same folder the desktop page's zip holds
-          splinelink.manifest, splinelink.py, palette.py, toolbar.py, sketch.py, curvedata.py,
+          splinelink.manifest, splinelink.py, palette.py, palettedata.py, toolbar.py, sketch.py,
+          curvedata.py, clipboard.py,
           resources/...
 
 The version is the add-in manifest's; the desktop page's zip (web/scripts/assets.py) is unchanged.
