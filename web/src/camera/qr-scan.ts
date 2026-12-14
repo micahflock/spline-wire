@@ -1,9 +1,10 @@
 // Looks for a QR code in the live camera's frames, beside the chain overlay:
 // so the desktop page's pairing code can be scanned without leaving the camera.
 //
-// Only while the overlay tracks no chain and has not for a while (nobody points
-// at a chain and a code at once; camera-view.ts), and once a second, not every
-// frame: the whole frame is drawn at the stream's own resolution, up to QR_SIZE
+// Every QR_EVERY_FRAMES video frames (about once a second), whatever the overlay
+// tracks: a hold while a chain was tracked (2026-11-30) never let go on the
+// owner's phone, since the code's own modules were tracked as a chain
+// (2026-12-14). The whole frame is drawn at the stream's own resolution, up to QR_SIZE
 // (as camera-view.ts draws it: drawImage's source rectangle is unreliable on
 // iPhone), and decoded in a worker, at that size and then at half (qr-worker.ts).
 // Read at 1024 px, a 220 px code on a laptop screen at 25-30 cm was not found
@@ -25,14 +26,8 @@ import type { QrReply, QrRequest } from "./qr-worker";
 
 /** The longer side of the frame the decoder reads. */
 export const QR_SIZE = 2048;
-/** Between frames handed to the decoder. */
-export const QR_GAP_MS = 1000;
-/** No code is looked for until this long after a chain was last tracked. */
-export const QR_QUIET_MS = 3000;
-/** A chain counts as tracked, for QR_QUIET_MS, from this many pins: the live view
- * also tracks 3-5 look-alikes for a moment, and on a real desk does so often
- * enough that any tracking would keep the scan off (the owner's iPhone, 2026-11-30). */
-export const QR_CHAIN_PINS = 6;
+/** Video frames from one frame handed to the decoder to the next (at least: not while it decodes). */
+export const QR_EVERY_FRAMES = 30;
 
 /** The size a frame of width × height is read at: its own, or smaller to QR_SIZE on its longer side. */
 export function qrFrameSize(width: number, height: number): { width: number; height: number } {
@@ -69,7 +64,8 @@ export class QrScan {
   frames = 0;
   private worker: QrWorkerLike | null = null;
   private busy = false;
-  private last = -Infinity;
+  /** Video frames since the last taken (tick): the first is taken at once. */
+  private since = QR_EVERY_FRAMES;
   private readonly seen = new Set<string>();
   /** The page's canvas, made only when the page reads a frame. */
   private page: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D | null } | null = null;
@@ -79,16 +75,21 @@ export class QrScan {
   constructor(private readonly found: (text: string) => void, private readonly make: () => QrWorkerLike = makeWorker,
     private readonly canvasKind: CanvasKind | null = null) {}
 
-  /** Called for each video frame; does nothing most of the time. Returns
-   * whether it took this frame (the page's time it spent is grabMs).
+  /** Called for every video frame, the live view's skipped ones too. */
+  tick(): void {
+    this.since++;
+  }
+
+  /** Called for each video frame the live view works on; does nothing most of
+   * the time. Returns whether it took this frame (the page's time it spent is grabMs).
    * `inWorker`: the live view grabs its frames in a worker (FrameGrab's mode is
    * not "main"), so a VideoFrame of the video can be drawn in one. */
-  frame(video: HTMLVideoElement, now: number, inWorker = false): boolean {
-    if (this.busy || now - this.last < QR_GAP_MS || !video.videoWidth) return false;
+  frame(video: HTMLVideoElement, inWorker = false): boolean {
+    if (this.busy || this.since < QR_EVERY_FRAMES || !video.videoWidth) return false;
     const w = this.worker ?? this.start();
     const t0 = performance.now();
     if (!(inWorker && !this.why && this.toWorker(w, video)) && !this.onPage(w, video)) return false;
-    this.last = now;
+    this.since = 0;
     this.grabMs = performance.now() - t0;
     return true;
   }

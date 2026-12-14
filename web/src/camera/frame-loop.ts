@@ -12,7 +12,7 @@ import { median } from "../overlay/work-size";
 import { canvasAsked, compareGrays, FrameGrab, grayCorrelation, grayDifference, turnsFor, whyNotWorker, type GrabWorkerLike } from "./grab";
 import { type CameraStats, push } from "./info";
 import { frameLight } from "./light";
-import { QR_CHAIN_PINS, QR_QUIET_MS, QrScan } from "./qr-scan";
+import { QrScan } from "./qr-scan";
 import type { StreamControl, ViewState } from "./stream-control";
 
 export type VideoWithCallback = HTMLVideoElement & {
@@ -51,10 +51,6 @@ export class FrameLoop {
   private trial: Record<WorkMode, number[]> = { gpu: [], cpu: [] };
   /** The gray work frame, reused from frame to frame. */
   private gray = new Uint8Array(0);
-  /** When a chain was last tracked: no code is looked for until QR_QUIET_MS after. */
-  private trackedAt = -Infinity;
-  /** Frames the scan for a code was held off by a chain tracked lately (diagnostics). */
-  private qrHeld = 0;
   /** The video frame callbacks stopped while the video played (VFC_STALL_MS): animation frames from then on, for the visit. */
   private vfcStalled = false;
   /** The one VFC_STALL_MS timer of the loop: cleared at each frame and on stop, so they do not pile up. */
@@ -72,8 +68,6 @@ export class FrameLoop {
       whyNotWorker(location.search), undefined, canvasAsked(location.search));
     this.stats.grab = this.grabText();
     this.qr = new QrScan(this.code, undefined, canvasAsked(location.search));
-    this.trackedAt = -Infinity;
-    this.qrHeld = 0;
     this.loop(this.gen);
   }
 
@@ -139,6 +133,7 @@ export class FrameLoop {
   private frame(now: number): void {
     const v = this.video, session = this.session;
     if (this.view.shooting || !session || v.readyState < 2 || !v.videoWidth) return;
+    this.qr?.tick();
     // Leave the page at least half of its time: skip frames after a slow one;
     // and while the worker has the last frame, wait for it.
     if (now - this.lastWork < this.gap || this.grab?.busy) {
@@ -146,19 +141,15 @@ export class FrameLoop {
       return;
     }
     const t0 = performance.now();
-    // A pairing code or chain card (camera/qr-scan.ts), looked for once a second
-    // while no chain of QR_CHAIN_PINS or more is tracked or has been for QR_QUIET_MS:
-    // measuring is never slowed, and look-alikes tracked for a moment do not stop it.
+    // A pairing code or chain card (camera/qr-scan.ts), looked for every
+    // QR_EVERY_FRAMES video frames, chain tracked or not: no hold, since the
+    // code's own modules tracked as a chain kept a hold on for good.
     // A frame it takes is the overlay's frame skipped, under the same budget;
     // asked before the region, so that it does not use up a step of the scan.
-    if (session.trackedPins >= QR_CHAIN_PINS) this.trackedAt = now;
-    const quiet = now - this.trackedAt > QR_QUIET_MS;
-    if (this.qr && !quiet) this.qrHeld++;
     // Drawn in a worker, from a VideoFrame, where the live view grabs in one (camera/qr-scan.ts).
-    if (this.qr && quiet && this.qr.frame(v, now, !!this.grab && this.grab.mode !== "main")) {
+    if (this.qr?.frame(v, !!this.grab && this.grab.mode !== "main")) {
       const cost = this.qr.grabMs;
-      this.stats.qr = this.qr.describe() + (this.qrHeld ? ` · held ${this.qrHeld}` : "") +
-        (this.qr.why ? ` · on the page: ${this.qr.why}` : "");
+      this.stats.qr = this.qr.describe() + (this.qr.why ? ` · on the page: ${this.qr.why}` : "");
       this.lastWork = now;
       this.gap = cost / BUSY_SHARE - cost;
       return;
