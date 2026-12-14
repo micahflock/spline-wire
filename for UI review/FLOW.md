@@ -79,7 +79,8 @@ Still shown only while the phone has no photos (`showSetup`). Rows, in order, th
 | Chain | A calibrated chain is active | Scan the chain's card, or **Measure my chain** (the wizard); a hint, "Not white rims on black links? Set its colours.", to Settings, Colours |
 | Focal length | A focal length is known (`savedFocal`, which falls back to `mainLens`) | Choose photo: one photo from the phone's own camera app (Settings' Teach from a photo) |
 
-The Focal length row shows on every phone, iPhone included. A chain the wizard measured reads **"Calibrated · pitch
+The Focal length row shows on every phone, iPhone included. As built it ticks from the main lens (or a focal length
+typed in Settings): a photo from the ultra-wide or a telephoto lens is learned for that lens, but leaves the row unticked. A chain the wizard measured reads **"Calibrated · pitch
 … mm"**, on the phone and from the computer's code (m). The phone reports to the computer whether a focal length is
 known, so the Calibrate card can tick (a new relay message; the relay worker does not change: it forwards sealed
 frames it cannot read).
@@ -116,7 +117,7 @@ line is the CAD card's.
 |---|---|---|
 | 1 | The Setup page and Settings sheet, the CAD pick stored | Built 2026-12-14 (`src/desktop/setup.ts`, `setup-view.ts`, `hero.ts`, `cad.ts`) |
 | 2 | The export area filtered by the pick, More exports, Into CAD only with nothing picked | Built 2026-12-14 (`cad.ts` shownExports, `help.ts` programHint, `cad-pick.ts`, `curve-view.ts`) |
-| 3 | The phone's setup rows, the focal length reported | Not built |
+| 3 | The phone's setup rows, the focal length reported | Built 2026-12-14 (`src/phone/setup.ts`, `setup-view.ts`, `link.ts`; the `focal` message; the desktop's `PHONE_FOCAL_KEY`) |
 | 4 | The calibration wizard | Not built |
 | 5 | One QR pairs and sends the chain | Not built |
 
