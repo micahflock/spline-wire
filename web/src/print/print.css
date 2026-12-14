@@ -10,7 +10,7 @@
 .field .label { display: block; font-weight: 600; font-size: 15px; }
 .field .pair { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin-top: 4px; }
 .field .pair label { font-weight: 400; }
-.field select { font: 15px/1.3 var(--f-body, inherit); padding: 6px 8px; border: 1px solid var(--rule-2); border-radius: var(--radius);
+.field select { font: 15px/1.3 var(--f-ui); padding: 6px 8px; border: 1px solid var(--rule-2); border-radius: var(--radius);
   background: var(--card); color: var(--ink); }
 .calc-out .warn { color: var(--chk-text); }
 
