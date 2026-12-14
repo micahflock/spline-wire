@@ -14,10 +14,6 @@ export interface Reading {
 
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
-export function esc(s: unknown): string {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-}
-
 export function readNote(n: string): Reading {
   const m = n.match(/^ignored (\d+) look-alike/);
   if (m) {

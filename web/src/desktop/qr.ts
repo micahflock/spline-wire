@@ -2,7 +2,7 @@
 // zone whatever the page's theme (phone cameras read dark-on-light best).
 
 import qrcode from "qrcode-generator";
-import { esc } from "./wording";
+import { esc } from "../ui/dom";
 
 /** Quiet zone in modules; the standard asks for 4. */
 const MARGIN = 4;

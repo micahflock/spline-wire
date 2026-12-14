@@ -34,7 +34,7 @@ import { PhotoEditor } from "../photo/view";
 import { pack } from "../relay/files";
 import type { Curve } from "../relay/messages";
 import type { KeyValueStore } from "../relay/store";
-import { esc } from "./wording";
+import { esc } from "../ui/dom";
 
 // ---- the engine: one per page, loaded on the first photo ----------------
 

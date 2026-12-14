@@ -49,9 +49,11 @@ import { UnseenTitle } from "./title";
 import type { Draft, DraftHost } from "./here";
 import type { ChainSpec } from "../core/types";
 import { clockTime, exactTime } from "./when";
-import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, esc, plural, readNote, readWarning } from "./wording";
+import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, plural, readNote, readWarning } from "./wording";
+import { $, esc } from "../ui/dom";
+import { toaster } from "../ui/toast";
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const toast = toaster($("toast"), { ms: 3200, shown: "show" });
 
 const APP = `splinelink ${import.meta.env.APP_VERSION}`;
 const BUILD = import.meta.env.BUILD_ID;
@@ -1378,15 +1380,6 @@ function calibrated(c: Curve, field: "pitch_mm" | "half_width_mm"): string {
   const key = Object.keys(chains).find((k) => chainLabel(k) === c.chain.name);
   return key && fmtMm(chains[key]![field]) !== fmtMm(c.chain[field]) ? ", calibrated" : "";
 }
-
-function toast(message: string, ms = 3200): void {
-  const t = $("toast");
-  t.textContent = message;
-  t.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), ms);
-}
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 function storageWorks(): boolean {
   try {

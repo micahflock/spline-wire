@@ -9,7 +9,7 @@
 
 import { ChainLinkError, linkUrl, type PresetNumbers } from "../pipeline/chainlink";
 import { qrSvg } from "./qr";
-import { esc } from "./wording";
+import { esc } from "../ui/dom";
 
 export const TEST_CARD = { base: "snap", pitch: "12.94", halfWidth: "4.44" };
 

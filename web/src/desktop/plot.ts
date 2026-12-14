@@ -13,7 +13,7 @@
 
 import type { Point } from "../relay/messages";
 import { chainArt, type ChainLook } from "../drawing/chain-art";
-import { esc } from "./wording";
+import { esc } from "../ui/dom";
 
 export interface PlotGeometry {
   /** The drawing's extent in mm, on whole major lines (with an aspect, grown from them to it). y is up, as in the files. */

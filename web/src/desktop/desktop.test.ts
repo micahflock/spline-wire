@@ -8,7 +8,7 @@ import { HOLD_MS, Selection } from "./selection";
 import { statusLine } from "./status";
 import { UnseenTitle } from "./title";
 import { clockTime, exactTime, relativeTime } from "./when";
-import { esc, readNote, readWarning } from "./wording";
+import { readNote, readWarning } from "./wording";
 
 describe("which curve is shown", () => {
   it("shows each new curve while the person has not picked one", () => {
@@ -231,7 +231,6 @@ describe("plain words", () => {
     expect(readWarning("link lengths deviate from the pitch by up to 0.62 mm; check")).toMatchObject({ title: "A link is 0.62 mm off its length" });
     expect(readWarning("something new")).toMatchObject({ level: "warn", text: "something new" });
     expect(readNote("ignored 1 look-alike detection(s) not on the chain")).toMatchObject({ level: "info", title: "1 stray dot ignored" });
-    expect(esc(`<a href="x">'&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
   });
 
   it("points a curve measured here back to its photo, not to a phone", () => {
