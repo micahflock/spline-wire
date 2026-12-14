@@ -1041,7 +1041,7 @@ def test_the_palette_keeps_to_its_own_site(phone):
     for url in ("https://splinelink.com.evil.example/", "http://splinelink.com/", "https://evil.example/",
                 "https://splinelink.com:8443/", "https://me@splinelink.com/", "javascript:alert(1)", ""):
         assert not palette.on_page(url), url
-    args = types.SimpleNamespace(navigationURL="https://github.com/micahflock/spline-wire", launchExternally=False)
+    args = types.SimpleNamespace(navigationURL="https://github.com/splinelink/splinelink", launchExternally=False)
     palette._navigating(args)
     assert args.launchExternally
     args = types.SimpleNamespace(navigationURL="https://splinelink.com/?fusion", launchExternally=False)

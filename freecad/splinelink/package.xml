@@ -7,7 +7,7 @@
   <maintainer email="">splinelink</maintainer>
   <license file="LICENSE">MIT</license>
   <url type="website">https://splinelink.com</url>
-  <url type="repository" branch="main">https://github.com/micahflock/spline-wire</url>
+  <url type="repository" branch="main">https://github.com/splinelink/splinelink</url>
   <icon>splinelinkfc/icons/paste-from-splinelink.svg</icon>
   <freecadmin>1.0.0</freecadmin>
   <content>

@@ -2,7 +2,7 @@ Third-party software and fonts in splinelink.com
 ================================================
 
 splinelink's own code is MIT-licensed and its chain models are CC BY-NC-SA 4.0
-with an additional permission (https://github.com/micahflock/spline-wire,
+with an additional permission (https://github.com/splinelink/splinelink,
 LICENSE and models/LICENSE). The website also ships the following, each under
 its own license. Their full license texts follow this list.
 
