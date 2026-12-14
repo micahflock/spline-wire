@@ -27,7 +27,8 @@ import {
 } from "./send";
 import { activeChain, chainLabel } from "./settings";
 import { readCard, restoreChain, scannedDebug } from "./settings-view";
-import { debug, paired, presetsIn, refresh, selectedRecord, specOf, state, store, toast, type Pairing } from "./state";
+import { focalKnown, focalReporter } from "./setup";
+import { debug, onRefresh, paired, presetsIn, refresh, selectedRecord, specOf, state, store, toast, type Pairing } from "./state";
 
 export const relayUrl = relayAddress(pageRelaySetting());
 /** Curves deleted on this phone or on a computer (relay/sync.ts). */
@@ -104,6 +105,7 @@ async function connect(secret: string): Promise<void> {
           sendFullState(p);
           sendChain(p);
           sendActivity(p);
+          sendFocal(p);
         }
         refresh("pairing");
       },
@@ -113,6 +115,7 @@ async function connect(secret: string): Promise<void> {
           sendFullState(p);
           sendChain(p);
           sendActivity(p);
+          sendFocal(p);
           const change = learnComputer(state.pairings, p.secret, m.device);
           if (JSON.stringify(change.list) !== JSON.stringify(state.pairings)) {
             applyPairings(change);
@@ -142,6 +145,14 @@ export function sendChain(only?: Pairing): void {
 export function sendActivity(only?: Pairing): void {
   for (const p of only ? [only] : state.computers) void p.link.send({ type: "activity", camera: state.cameraOpen ? "open" : "closed" });
 }
+
+/** Whether the phone knows its focal length, for the computer's Setup page (D37). To one computer on meeting it;
+ * to all only when it changes (a lens learned, a focal length typed or cleared): `focalNews`. */
+function sendFocal(only?: Pairing): void {
+  const known = focalKnown(state.settings);
+  for (const p of only ? [only] : state.computers) void p.link.send({ type: "focal", known });
+}
+let focalNews: (known: boolean) => boolean;
 
 /** Everything this phone holds of its curves on that pairing: the computer answers with all it holds. */
 export function sendFullState(p: Pairing): void {
@@ -341,6 +352,10 @@ export function cameraCode(text: string): void {
 }
 
 export function mountLink(): void {
+  focalNews = focalReporter(focalKnown(state.settings));
+  onRefresh(["settings"], () => {
+    if (focalNews(focalKnown(state.settings))) sendFocal();
+  });
   if (relayOverride(pageRelaySetting())?.warn) warnOtherRelay(relayUrl!);
   // A code scanned while this page is already open in the browser: the address
   // differs from the open one only in its #fragment, so the browser does not load
