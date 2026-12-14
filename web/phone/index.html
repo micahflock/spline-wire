@@ -80,27 +80,16 @@
     <button type="button" class="btn" id="engine-retry">Try again</button>
   </div>
 
+  <!-- The working curve card: its picture, problem and corners are drawn by result-view.ts (the corners shared with the
+       expanded view's). -->
   <section class="work" id="result" hidden aria-label="Working curve">
     <div class="pic" id="card-pic"></div>
     <div class="frame" aria-hidden="true"></div>
     <div class="status mono" id="r-status" role="status" aria-live="polite"></div>
     <div class="problem" id="r-problem" hidden></div>
-    <div class="fl tl">
-      <button type="button" class="star" id="star" aria-pressed="false" aria-label="Favourite">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z" stroke-linejoin="round"/></svg>
-      </button>
-      <span class="nm" id="r-name"></span>
-    </div>
-    <div class="fl tr"><span class="time mono" id="r-time"></span><span class="tag" id="r-tag"></span></div>
-    <div class="fl bl">
-      <button type="button" class="swap" id="swap" aria-label="Swap the curve to the other side of the chain">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9c4-5 12-5 16 0M4 15c4 5 12 5 16 0"/><path d="M17 5l3 4-4 1M7 19l-3-4 4-1"/></svg>
-        Swap side
-      </button>
-      <button type="button" class="send-key" id="send" hidden aria-label="Send to computer" title="Send to computer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 20h16"/></svg>
-      </button>
-    </div>
+    <div class="fl tl"></div>
+    <div class="fl tr"></div>
+    <div class="fl bl"></div>
     <div class="fl br">
       <button type="button" class="exp" id="expand" aria-label="Expand the photo to fix its pins" aria-controls="xv" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 4H4v6M4 4l7 7M14 20h6v-6M20 20l-7-7"/></svg>
@@ -220,31 +209,18 @@
   </section>
 </main>
 
-<!-- The expanded view: in the page's flow, shown in place of #page while open (main.ts). -->
+<!-- The expanded view: in the page's flow, shown in place of #page while open (expanded.ts); its corners are drawn by
+     result-view.ts, its photo by photo-edit.ts. -->
 <section class="xv" id="xv" hidden aria-label="Curve">
-  <!-- The photo's details: debug mode only (the camera's diagnostics); main.ts names the view after the curve. -->
+  <!-- The photo's details: debug mode only (the camera's diagnostics); result-view.ts names the view after the curve. -->
   <div class="xbar" id="x-details" hidden><small class="mono" id="r-meta"></small></div>
   <div class="vp" id="editor">
     <svg id="photo" class="photo-svg" role="img" aria-label="The photo with the measured chain"><image id="photo-img" x="-0.5" y="-0.5" preserveAspectRatio="none"/><g id="overlay"></g></svg>
     <div class="drawing" id="x-drawing" hidden></div>
     <div class="frame" aria-hidden="true"></div>
-    <div class="fl tl">
-      <button type="button" class="star" id="x-star" aria-pressed="false" aria-label="Favourite">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z" stroke-linejoin="round"/></svg>
-      </button>
-      <span class="nm" id="x-nm"></span>
-    </div>
-    <div class="fl tr"><span class="time mono" id="x-time"></span><span class="tag" id="x-tag"></span></div>
-    <div class="fl bl">
-      <button type="button" class="swap" id="x-swap" aria-label="Swap the curve to the other side of the chain">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9c4-5 12-5 16 0M4 15c4 5 12 5 16 0"/><path d="M17 5l3 4-4 1M7 19l-3-4 4-1"/></svg>
-        Swap side
-      </button>
-      <button type="button" class="send-key wide" id="x-send" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 20h16"/></svg>
-        Send to computer
-      </button>
-    </div>
+    <div class="fl tl"></div>
+    <div class="fl tr"></div>
+    <div class="fl bl"></div>
     <div class="fl br">
       <button type="button" class="exp" id="collapse" aria-label="Collapse">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h6V4M10 10L3 3M20 14h-6v6M14 14l7 7"/></svg>
