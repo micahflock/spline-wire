@@ -490,6 +490,17 @@ def test_copied_table_round_trips_through_the_addin_parser():
     np.testing.assert_allclose(curvedata.parse_table(points_tsv(pts))[0], pts, atol=1e-4)
 
 
+def test_curvedata_stands_alone_for_its_copies():
+    """FreeCAD's and Blender's add-ons carry copies of curvedata.py (their tests check the bytes)
+    without the Fusion add-in's other modules: it imports nothing but the standard library."""
+    import ast
+    tree = ast.parse((ADDIN_DIR / ADDIN / "curvedata.py").read_text(encoding="utf-8"))
+    imports = [n for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))]
+    assert not [n for n in imports if isinstance(n, ast.ImportFrom) and n.level], "a relative import"
+    names = {a.name for n in imports if isinstance(n, ast.Import) for a in n.names} \
+        | {n.module for n in imports if isinstance(n, ast.ImportFrom)}
+    assert {name.split(".")[0] for name in names} <= set(sys.stdlib_module_names) | {"__future__"}
+
 
 # --- the palette (fusion/splinelink/palette.py, docs/fusion-palette.md) -----------------------
 
