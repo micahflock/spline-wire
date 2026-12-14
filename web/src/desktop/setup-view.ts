@@ -14,7 +14,7 @@ import { HERO_STEPS, startHero } from "./hero";
 import { unpair } from "./link";
 import { qrSvg } from "./qr";
 import { WheelIntent, opensOnLoad, setupCards, showsHero, wheelPixels, type SetupCard, type SetupInput } from "./setup";
-import { FUSION, HAVE_CHAIN_KEY, SETUP_CLOSED_KEY, lastPhone, page, pairUrl, paired, phoneChain, refresh, store } from "./state";
+import { FUSION, HAVE_CHAIN_KEY, SETUP_CLOSED_KEY, lastPhone, page, pairUrl, paired, phoneChain, phoneFocal, refresh, store } from "./state";
 
 /** The CAD card shows its programs to pick from: from opening while nothing is picked until Done, or after Change. */
 let cadEditing = false;
@@ -29,7 +29,7 @@ function input(): SetupInput {
     haveChain: store.get(HAVE_CHAIN_KEY) === "1",
     phoneChain: phone ? phoneChain() : undefined,
     phone: phone ? { device: phone.device } : null,
-    focalKnown: undefined,
+    focalKnown: phone ? phoneFocal() : undefined,
     cad: cadPick(),
   };
 }

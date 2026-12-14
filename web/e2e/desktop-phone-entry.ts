@@ -1,12 +1,14 @@
 // A minimal phone for desktop-paired.spec.ts: the real backbone (link, outbox,
 // pairing, packed files, curveFrom) with no page around it, bundled by the spec
 // and served beside the built site. The spec calls window.sendCurve with a
-// Python measurement document and its output files.
+// Python measurement document and its output files, and window.say with any
+// other message (the phone's chain, whether it knows its focal length).
 import type { MeasurementDocument } from "../src/core/types";
 import { curveFrom, type CurveContext } from "../src/phone/curve";
 import { deriveKeys } from "../src/relay/crypto";
 import { pack, type FileKind } from "../src/relay/files";
 import { RelayLink, type LinkStatus } from "../src/relay/link";
+import type { Message } from "../src/relay/messages";
 import { Outbox } from "../src/relay/outbox";
 import { phoneSecret } from "../src/relay/pairing";
 import { MemoryStore } from "../src/relay/store";
@@ -45,4 +47,5 @@ Object.assign(window, {
     return curve.id;
   },
   delivered: () => outbox.delivered.length,
+  say: (m: Message): Promise<boolean> => link.send(m),
 });

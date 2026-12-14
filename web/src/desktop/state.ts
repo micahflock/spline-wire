@@ -41,6 +41,9 @@ export const SITE_ROOT = new URL("./", location.href).href;
 export const PHONE_KEY = "phone";
 /** The paired phone's chain, as its card's link: Measure a photo uses it, and the pairing code carries it. */
 export const PHONE_CHAIN_KEY = "phone-chain";
+/** Whether the paired phone knows its camera's focal length, as it last said ("1" or "0"): the Setup page's Calibrate
+ * card ticks with it. */
+export const PHONE_FOCAL_KEY = "phone-focal";
 /** The Into CAD panel is shown until dismissed, or a first Copy points or download (kept), while no CAD program is
  * picked. */
 export const INTO_CAD_KEY = "into-cad-done";
@@ -215,6 +218,12 @@ export function phoneChain(): { pitch_mm: number } | null | undefined {
   } catch {
     return undefined;                       // a chain this build cannot read
   }
+}
+
+/** Whether the paired phone knows its camera's focal length, as it last said; undefined before it has. */
+export function phoneFocal(): boolean | undefined {
+  const said = store.get(PHONE_FOCAL_KEY);
+  return said === "1" ? true : said === "0" ? false : undefined;
 }
 
 /** The pairing code's address: with the paired phone's chain (its card's link, kept as PHONE_CHAIN_KEY),

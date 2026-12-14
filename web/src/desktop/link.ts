@@ -1,6 +1,6 @@
-// The pairing and the relay: joining the pairing's room, what the phone says (hello, its chain, its camera), the
-// curves the inbox receives, changes and deletes (relay/inbox.ts), a chain card's link in the address, Unpair,
-// and another tab of this page changing the same store.
+// The pairing and the relay: joining the pairing's room, what the phone says (hello, its chain, its camera, whether it
+// knows its focal length), the curves the inbox receives, changes and deletes (relay/inbox.ts), a chain card's link in
+// the address, Unpair, and another tab of this page changing the same store.
 
 import { deriveKeys } from "../relay/crypto";
 import { deviceName } from "../relay/device";
@@ -16,7 +16,7 @@ import { AUTO_KEY, autoInsert } from "./fusion";
 import { insertCurve } from "./fusion-ui";
 import { flashTile } from "./list-view";
 import {
-  APP, BUILD, CAD_KEY, FUSION, HAVE_CHAIN_KEY, INTO_CAD_KEY, SETUP_CLOSED_KEY, PHONE_CHAIN_KEY, PHONE_KEY, PREFIX, edits, ids, lastPhone, loadPresets, marks, page,
+  APP, BUILD, CAD_KEY, FUSION, HAVE_CHAIN_KEY, INTO_CAD_KEY, SETUP_CLOSED_KEY, PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, PHONE_KEY, PREFIX, edits, ids, lastPhone, loadPresets, marks, page,
   refresh, relayUrl, selection, store, title, toast, unseen,
 } from "./state";
 
@@ -87,6 +87,7 @@ function onMessage(m: Message): void {
     page.phoneSaidChain = true;
     void phoneChainArrived(m.link).then(refresh);
   }
+  if (m.type === "focal") phoneFocalArrived(m.known);
   if (m.type === "activity") {
     page.phoneCamera = m.camera === "open";
     refresh();
@@ -197,6 +198,14 @@ async function phoneChainArrived(link: string | null): Promise<void> {
   }
 }
 
+/** Whether the phone knows its camera's focal length: the Setup page's Calibrate card ticks with it. */
+function phoneFocalArrived(known: boolean): void {
+  const value = known ? "1" : "0";
+  if (store.get(PHONE_FOCAL_KEY) === value) return;
+  store.set(PHONE_FOCAL_KEY, value);
+  refresh();
+}
+
 export async function unpair(): Promise<void> {
   const sure = await confirmBox("Unpair every phone?",
     "This computer gets a new pairing code. Phones paired with the old one can't send curves here until they scan the new code. The curves already here stay.",
@@ -205,6 +214,7 @@ export async function unpair(): Promise<void> {
   forgetPairing(store);
   store.remove(PHONE_KEY);
   store.remove(PHONE_CHAIN_KEY);              // the old phone's chain stays out of the new code
+  store.remove(PHONE_FOCAL_KEY);
   page.secret = desktopSecret(store);
   await connect();
   refresh();
@@ -243,7 +253,7 @@ function otherTab(ev: StorageEvent): void {
     return;
   }
   // Another tab's settings that this one only draws: drawn again from the store.
-  if ([PHONE_CHAIN_KEY, INTO_CAD_KEY, AUTO_KEY, SETUP_CLOSED_KEY, CAD_KEY, HAVE_CHAIN_KEY].includes(key)) {
+  if ([PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, INTO_CAD_KEY, AUTO_KEY, SETUP_CLOSED_KEY, CAD_KEY, HAVE_CHAIN_KEY].includes(key)) {
     refresh();
     return;
   }

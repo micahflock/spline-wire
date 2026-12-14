@@ -131,14 +131,33 @@ test("the desktop page paired with a test phone: a Python measurement received, 
       await shot(desktop, "desktop-welcome-light");
     });
 
-    await test.step("the test phone opens the link: the status line names it, the Link card ticks; closed, the Setup page gives way to the coach", async () => {
+    await test.step("the test phone opens the link: the status line names it, the Link card ticks; its chain and focal length tick the Calibrate card, kept on reload; closed, the Setup page gives way to the coach", async () => {
       const pairUrl = new URL(pairing);
       await phone.goto(`${phoneSite}/${pairUrl.search}${pairUrl.hash}`);
       await expect(linkText).toHaveText("Phone connected · Test phone");
       const card = desktop.locator('#setup [data-card="link"]');
       await expect(card).toHaveClass(/done/);
       await expect(card.locator(".tx")).toHaveText("Paired · Test phone");
-      await expect(desktop.locator('#setup [data-card="calibrate"] .tx')).toHaveText("Finish on your phone.");
+      const calibrate = desktop.locator('#setup [data-card="calibrate"]');
+      const focalRow = desktop.locator('#setup [data-cal="focal"]');
+      await expect(calibrate.locator(".tx")).toHaveText("Finish on your phone.");
+      await expect(focalRow).toHaveText("Not known yet");
+      // The phone's calibrated chain, then that it knows its focal length: the Calibrate card ticks.
+      await phone.evaluate(`say(${JSON.stringify({ type: "chain", link: "1;base=snap;p=12.987;h=4.39;k=k" })})`);
+      await expect(calibrate.locator(".tx")).toHaveText("Chain set. Finish the focal length on your phone.");
+      await expect(pairLink).toHaveText(/&chain=1;base=snap;p=12\.987;h=4\.39;k=k$/);   // the pairing code carries the phone's chain
+      pairing = (await pairLink.textContent())!;
+      await expect(calibrate).not.toHaveClass(/done/);
+      await phone.evaluate(`say(${JSON.stringify({ type: "focal", known: true })})`);
+      await expect(calibrate.locator(".tx")).toHaveText("Pitch 12.987 mm · focal length set");
+      await expect(calibrate).toHaveClass(/done/);
+      await expect(focalRow).toHaveText("Set");
+      // Kept: the test phone says neither again on meeting the reloaded page.
+      await desktop.reload();
+      await expect(linkText).toHaveText("Phone connected · Test phone");
+      await expect(calibrate.locator(".tx")).toHaveText("Pitch 12.987 mm · focal length set");
+      await expect(calibrate).toHaveClass(/done/);
+      await expect(focalRow).toHaveText("Set");
       await desktop.getByRole("button", { name: "Close setup" }).click();
       await expect(desktop.locator("#setup")).toBeHidden();
       await expect(desktop.locator("#main .coach")).toBeVisible();
@@ -260,6 +279,8 @@ test("the desktop page paired with a test phone: a Python measurement received, 
       expect(await desktop.innerHTML("#pair-side svg.qr"), "Unpair made a new QR code").not.toBe(qrBefore);
       await expect(linkText).toHaveText("Connected · no phone open");
       expect(await tiles.count(), "Unpair kept the curves").toBe(3);
+      expect(await desktop.evaluate(() => [localStorage.getItem("splinelink-desktop:phone-chain"), localStorage.getItem("splinelink-desktop:phone-focal")]),
+        "Unpair forgot the old phone's chain and focal length").toEqual([null, null]);
       await shot(desktop, "desktop-unpaired-light");
     });
 
