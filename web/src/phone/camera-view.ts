@@ -170,7 +170,10 @@ export interface CameraStats {
   work: string;
   /** The stream's size and why (camera/stream.ts, streamFor). */
   stream: string;
-  /** The QR scan beside the overlay: frames decoded × the page's draw + the worker's decode of the last (ms). */
+  /** The QR scan beside the overlay (camera/qr-scan.ts, QrScan.describe): frames decoded × the page's time
+   * for the last (ms: the VideoFrame and the post, or the draw and read back), the worker's draw and read
+   * back where it drew (and its canvas) + its decode (ms), which read found the last code, frames held off,
+   * and why the page draws when it does on its own account: "3 × page 0.1 ms, worker 38+420 ms gpu, read full". */
   qr: string;
   imageCapture: boolean;
   takePhotoMs: number | null;
@@ -508,7 +511,7 @@ export class CameraView {
     this.grab = new FrameGrab(() => new Worker(new URL("../camera/grab-worker.ts", import.meta.url), { type: "module" }) as unknown as GrabWorkerLike,
       whyNotWorker(location.search), undefined, canvasAsked(location.search));
     this.stats.grab = this.grabText();
-    this.qr = new QrScan((text) => this.deps.code?.(text));
+    this.qr = new QrScan((text) => this.deps.code?.(text), undefined, canvasAsked(location.search));
     this.trackedAt = -Infinity;
     this.qrHeld = 0;
     this.setReady(true);
@@ -825,10 +828,11 @@ export class CameraView {
     if (this.session.trackedPins >= QR_CHAIN_PINS) this.trackedAt = now;
     const quiet = now - this.trackedAt > QR_QUIET_MS;
     if (this.qr && !quiet) this.qrHeld++;
-    if (this.qr && quiet && this.qr.frame(v, now)) {
+    // Drawn in a worker, from a VideoFrame, where the live view grabs in one (camera/qr-scan.ts).
+    if (this.qr && quiet && this.qr.frame(v, now, !!this.grab && this.grab.mode !== "main")) {
       const cost = this.qr.grabMs;
-      this.stats.qr = `${this.qr.frames + 1} × ${cost.toFixed(0)}+${this.qr.lastMs.toFixed(0)} ms` +
-        (this.qr.lastScale ? ` (read ${this.qr.lastScale})` : "") + (this.qrHeld ? ` · held ${this.qrHeld}` : "");
+      this.stats.qr = this.qr.describe() + (this.qrHeld ? ` · held ${this.qrHeld}` : "") +
+        (this.qr.why ? ` · on the page: ${this.qr.why}` : "");
       this.lastWork = now;
       this.gap = cost / BUSY_SHARE - cost;
       return;

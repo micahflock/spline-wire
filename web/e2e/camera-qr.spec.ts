@@ -8,16 +8,17 @@
 // module. Then a code a seventh of the frame wide, as the owner's iPhone saw a
 // 220 px code on a laptop screen from 25-30 cm (2026-11-30): about 5 px a module
 // at 2048 px, 2.4 at the 1024 px read before, which did not read it. Once as a
-// pairing code, once as a chain card. Last the phone page's debug link (the
-// desktop page's ?debug test card shows it), the Home Screen app's way into
-// debug mode, and ?debug=0's way out.
+// pairing code, once as a chain card. The frames are drawn in the QR worker from
+// a VideoFrame (camera/qr-scan.ts); with ?grab=main on the page, as before. Last
+// the phone page's debug link (the desktop page's ?debug test card shows it), the
+// Home Screen app's way into debug mode, and ?debug=0's way out.
 //
 //   npm run e2e         (after npm run assets)
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, devices, expect, test, type Browser } from "@playwright/test";
+import { chromium, devices, expect, test, type Browser, type Page } from "@playwright/test";
 import qrcode from "qrcode-generator";
 import type { CameraStats } from "../src/phone/camera-view";
 
@@ -71,6 +72,9 @@ async function phoneSeeing(name: string, text: string, fraction: number, address
   return page;
 }
 
+/** The camera view's QR line (CameraStats.qr). */
+const qrStats = (page: Page) => page.evaluate(() => (window as unknown as { phone: { camera: CameraStats } }).phone.camera.qr);
+
 test("the live camera pairs with the computer whose code it sees, and stays open", async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const video = path.join(OUT, "camera.y4m");
@@ -88,11 +92,22 @@ test("the live camera pairs with the computer whose code it sees, and stays open
   expect(await page.evaluate(() => localStorage.getItem("splinelink-phone:pairing"))).toBe(SECRET);
   await expect(page.locator("#cam")).toBeVisible();                 // still measuring: the camera stays open
   expect(page.url()).toBe(`${BASE}phone/`);                          // and the address is left alone
+  // The frames drawn in the worker from a VideoFrame, the page's share a fraction of a ms (camera/qr-scan.ts):
+  // "2 × page 0.1 ms, worker 54+412 ms gpu, read full" once a frame drawn there is decoded.
+  await expect.poll(() => qrStats(page), { timeout: 10_000 }).toMatch(/× page \d+\.\d ms, worker \d+\+\d+ ms (gpu|cpu)/);
   const st = await page.evaluate(() => (window as unknown as { phone: { camera: CameraStats } }).phone.camera);
   console.log("[camera-qr]", `qr: ${st.qr}; page ${st.pageMs.length ? Math.max(...st.pageMs).toFixed(1) : "–"} ms a frame at most`);
   await expect(page.locator("html")).not.toHaveClass(/cam-starting/);
   await page.locator("#cam").click({ position: { x: 4, y: 4 } });      // a tap round the card closes it
   await expect(page.locator("#pair-text")).toContainText("Paired");
+});
+
+test("with the grab on the page (?grab=main, as where a browser cannot draw a VideoFrame in a worker): the page reads the code itself, and pairs", async () => {
+  const page = await phoneSeeing("grab-main", `${BASE}phone/#pair=${SECRET}`, 1 / 4, "phone/?grab=main");
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#toast")).toContainText("Paired with the computer.", { timeout: 20_000 });
+  await expect.poll(() => qrStats(page), { timeout: 10_000 }).toMatch(/× page \d+(\.\d)? ms, worker \d+ ms(,|$)/);
+  console.log("[camera-qr] grab=main:", `qr: ${await qrStats(page)}`);
 });
 
 test("a small code, a seventh of the frame wide: pairs", async () => {
