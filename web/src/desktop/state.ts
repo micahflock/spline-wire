@@ -15,6 +15,7 @@ import type { ChainSpec } from "../core/types";
 import { fmtMm, parseLink } from "../pipeline/chainlink";
 import { $ } from "../ui/dom";
 import { toaster } from "../ui/toast";
+import { readPick } from "./cad";
 import { shape, type Shaped } from "./corners";
 import { InsertLog, fusionMode, type FusionBridge, type FusionStatus } from "./fusion";
 import type { Draft } from "./here";
@@ -40,7 +41,8 @@ export const SITE_ROOT = new URL("./", location.href).href;
 export const PHONE_KEY = "phone";
 /** The paired phone's chain, as its card's link: Measure a photo uses it, and the pairing code carries it. */
 export const PHONE_CHAIN_KEY = "phone-chain";
-/** The Into CAD panel is shown until dismissed, or a first Copy points or download (kept). */
+/** The Into CAD panel is shown until dismissed, or a first Copy points or download (kept), while no CAD program is
+ * picked. */
 export const INTO_CAD_KEY = "into-cad-done";
 /** The Setup page has been closed once: it no longer opens on load (setup.ts, D37). */
 export const SETUP_CLOSED_KEY = "setup-closed";
@@ -221,14 +223,16 @@ export function pairUrl(): string {
   return pairingUrl(phonePageUrl(SITE_ROOT, location.search, relaySetting), page.secret, store.get(PHONE_CHAIN_KEY) || null);
 }
 
-/** The Into CAD panel above Copy points, until it is done with. */
+/** The Into CAD panel above Copy points, until it is done with, and only while no CAD program is picked (it offers
+ * the pick; a pick shows its hints there instead). */
 export function intoCadOpen(): boolean {
-  return COACH && !store.get(INTO_CAD_KEY);
+  return COACH && !store.get(INTO_CAD_KEY) && readPick(store.get(CAD_KEY)).length === 0;
 }
 
-/** Done with the Into CAD panel: its Done key, a first Copy points or a first download. */
+/** Done with the Into CAD panel: its Done key, a first Copy points or a first download, whether it is on show or
+ * not (something picked), so that it doesn't come back once the curves are going into CAD. */
 export function intoCadDone(): void {
-  if (!intoCadOpen()) return;
+  if (!COACH || store.get(INTO_CAD_KEY)) return;
   store.set(INTO_CAD_KEY, "1");
   refresh();
 }

@@ -1,10 +1,12 @@
-// Into CAD: how to install the Fusion add-in (this computer's system's steps, or the other's), the other programs'
-// add-ons and import steps (docs/cad-targets.md, docs/cad-import.md, as /start/ has them) for the Setup page's CAD
-// settings, the Into CAD panel above Copy points at the first curve (FLOW.md), and each picked program's one-line
-// hint beside the exports (programHint, D37).
+// Into CAD: how to install the Fusion add-in (this computer's system's steps, or the other's) and the other programs'
+// add-ons and import steps (docs/cad-targets.md, docs/cad-import.md, as /start/ has them), for the Setup page's CAD
+// settings; the Into CAD panel above Copy points at the first curve, offering the Setup page's CAD pick while nothing
+// is picked (FLOW.md, First-run setup); and each picked program's one-line hint beside the exports (programHint, D37).
 
 import { html, type TemplateResult } from "../ui/html";
 import { programName, type ProgramKey } from "./cad";
+import { cadChips } from "./cad-pick";
+import { CAD_PICK_TEXT } from "./setup";
 import { IS_MAC, intoCadDone, refresh, toast } from "./state";
 
 /** Fusion's own add-ins folder, where it finds the splinelink add-in when it starts (decision O5,
@@ -17,10 +19,9 @@ const ADDIN_FOLDER = {
 
 /** Which system's steps the add-in's section shows: this computer's, until switched. */
 let addinMac = IS_MAC;
-// Whether the two sections are open: they move (into the Into CAD panel and out of it) and come back with the
-// curve's view after the welcome, so the page keeps it rather than their elements.
+// Whether the add-in's steps are open: the Setup page is drawn again on every change, and closed and opened, so the
+// page keeps it rather than their elements.
 let addinOpen = false;
-let othersOpen = false;
 
 const toggled = (set: (open: boolean) => void) => (ev: Event) => set((ev.target as HTMLDetailsElement).open);
 
@@ -58,38 +59,24 @@ async function copyPath(path: string): Promise<void> {
 }
 
 /** What each program other than Fusion needs, from download to paste: the add-ons' downloads and the import steps in
- * short (as /start/ has them). `lead` is how the Other programs list names it. */
-const OTHERS: Record<Exclude<ProgramKey, "fusion">, { lead: TemplateResult; body: () => TemplateResult }> = {
-  onshape: { lead: html`<b>Onshape:</b>`, body: () => html`<a href="splinelink-onshape.fs" download>download the splinelink curve feature</a>. In a document,
+ * short (as /start/ has them). */
+const OTHERS: Record<Exclude<ProgramKey, "fusion">, { body: () => TemplateResult }> = {
+  onshape: { body: () => html`<a href="splinelink-onshape.fs" download>download the splinelink curve feature</a>. In a document,
       make a Feature Studio, replace its text with the file's and commit. Then in a Part Studio: <b>Custom features</b> →
       <b>splinelink curve</b>, a plane, <b>Copy points</b> here and paste into <b>Points</b>.` },
-  freecad: { lead: html`<b>FreeCAD:</b>`, body: () => html`<a href="splinelink-freecad-addon.zip" download>download the add-on</a> and put its <b>splinelink</b>
+  freecad: { body: () => html`<a href="splinelink-freecad-addon.zip" download>download the add-on</a> and put its <b>splinelink</b>
       folder in FreeCAD's <b>Mod</b> folder (in FreeCAD's Python console, <code>App.getUserAppDataDir()</code> shows where), then
       restart FreeCAD. <b>Copy points</b> here, then <b>Edit</b> → <b>Paste from splinelink</b>.` },
-  blender: { lead: html`<b>Blender</b> 4.2 or later:`, body: () => html`<a href="splinelink-blender-extension.zip" download>download the extension</a> and drag the
+  blender: { body: () => html`<a href="splinelink-blender-extension.zip" download>download the extension</a> and drag the
       zip onto Blender's window. <b>Copy points</b> here, then <b>Add</b> → <b>Curve</b> → <b>splinelink curve</b>.` },
-  inkscape: { lead: html`<b>Inkscape</b> and other drawing programs:`, body: () => html`<b>Copy as SVG</b>, then <b>Edit</b> → <b>Paste</b>. Or <b>Save as</b> SVG 1:1.` },
-  openscad: { lead: html`<b>OpenSCAD:</b>`, body: () => html`<b>Copy as OpenSCAD</b> and paste it into your file.` },
-  solidworks: { lead: html`<b>SOLIDWORKS:</b>`, body: () => html`<b>Save as</b> DXF. Select a plane, <b>Insert</b> → <b>DXF/DWG</b>, import as a 2D sketch in millimeters.` },
-  autocad: { lead: html`<b>AutoCAD:</b>`, body: () => html`open the DXF, or <b>INSERT</b> it as a block.` },
-  nx: { lead: html`<b>NX:</b>`, body: () => html`<b>File</b> → <b>Import</b> → <b>AutoCAD DXF/DWG</b>.` },
-  creo: { lead: html`<b>Creo:</b>`, body: () => html`in a sketch, <b>Get Data</b> → <b>File System</b>, scale 1.` },
+  inkscape: { body: () => html`<b>Copy as SVG</b>, then <b>Edit</b> → <b>Paste</b>. Or <b>Save as</b> SVG 1:1.` },
+  openscad: { body: () => html`<b>Copy as OpenSCAD</b> and paste it into your file.` },
+  solidworks: { body: () => html`<b>Save as</b> DXF. Select a plane, <b>Insert</b> → <b>DXF/DWG</b>, import as a 2D sketch in millimeters.` },
+  autocad: { body: () => html`open the DXF, or <b>INSERT</b> it as a block.` },
+  nx: { body: () => html`<b>File</b> → <b>Import</b> → <b>AutoCAD DXF/DWG</b>.` },
+  creo: { body: () => html`in a sketch, <b>Get Data</b> → <b>File System</b>, scale 1.` },
 };
 const DXF_IN_MM = "The DXF is in mm and says so.";
-
-/** Other programs than Fusion: the add-ons' downloads and the import steps in short. Closed until opened, like the
- * Fusion add-in's. */
-export function otherProgramsHelp(): TemplateResult {
-  const item = (k: keyof typeof OTHERS) => html`${OTHERS[k].lead} ${OTHERS[k].body()}`;
-  return html`<details class="others" .open=${othersOpen} @toggle=${toggled((o) => (othersOpen = o))}><summary>Other programs</summary>
-  <ul>
-    ${(["onshape", "freecad", "blender", "inkscape", "openscad", "solidworks"] as const).map((k) => html`<li>${item(k)}</li>`)}
-    <li>${item("autocad")} ${item("nx")}
-      ${item("creo")} ${DXF_IN_MM}</li>
-  </ul>
-  <p><a href="start/#other">More on each</a></p>
-</details>`;
-}
 
 /** Each picked program's steps open on the Setup page (setup-view.ts), by program. */
 const programOpen: Partial<Record<ProgramKey, boolean>> = {};
@@ -110,16 +97,14 @@ export function programHelp(key: ProgramKey): TemplateResult {
 </details>`;
 }
 
-/** At the first curve, above Copy points: how it gets into CAD, the add-in first (FLOW.md). */
+/** At the first curve, above Copy points, while nothing is picked: the CAD pick, as on the Setup page's CAD card
+ * (FLOW.md). A pick ends it; one with an add-on opens its install steps in Settings (setup-view.ts). */
 export function intoCad(): TemplateResult {
   return html`<div class="into-cad" role="region" aria-labelledby="into-cad-title">
     <div class="head"><b id="into-cad-title">Into CAD</b><button type="button" class="btn small plain" data-act="into-cad-done"
       @click=${intoCadDone}>Done</button></div>
-    <p>For Fusion, install the splinelink add-in once. Then <b>Copy points</b> here and <b>Insert</b> → <b>Paste from splinelink</b> there,
-      or pair its palette with the phone and each curve goes straight into the open sketch.</p>
-    <a class="btn small" href="splinelink-fusion-addin.zip" download>Download the add-in</a>
-    ${addinHelp()}
-    ${otherProgramsHelp()}
+    <p>${CAD_PICK_TEXT}</p>
+    ${cadChips([])}
   </div>`;
 }
 

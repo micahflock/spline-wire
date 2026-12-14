@@ -56,10 +56,13 @@ function calibrateCard({ phone, phoneChain, focalKnown }: SetupInput): SetupCard
   return { ...card, done: false, text: "Finish on your phone." };
 }
 
+/** The CAD card's line until something is picked; the Into CAD panel's too (help.ts). */
+export const CAD_PICK_TEXT = "Pick the software you'll use. It decides which export buttons you see.";
+
 function cadCard({ cad }: SetupInput): SetupCard {
   const card = { key: "cad", label: CARD_LABELS.cad } as const;
   if (cad.length) return { ...card, done: true, text: pickNames(cad) };
-  return { ...card, done: false, text: "Pick the software you'll use. It decides which export buttons you see." };
+  return { ...card, done: false, text: CAD_PICK_TEXT };
 }
 
 /** Whether the Setup page opens when the tool loads: a first visit, until it has been closed once. A visitor

@@ -312,6 +312,49 @@ test("Add to the list: marked as measured here, Python's table on the clipboard,
   log(`clipboard table ${rows.length - 1} rows, worst ${worst.toFixed(4)} mm from native Python`);
 });
 
+test("Into CAD at the first curve while nothing is picked: the Setup page's CAD pick; Done ends it for good", async () => {
+  // Add to the list's Copy points and download ended the panel: here it is again, at the first curve, nothing picked.
+  await page.evaluate(() => localStorage.removeItem("splinelink-desktop:into-cad-done"));
+  await page.reload();
+  await expect(page.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
+  const panel = page.locator(".into-cad"), setup = page.locator("#setup");
+  const cad = setup.locator('[data-grp="cad"]');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("#into-cad-title")).toHaveText("Into CAD");
+  await expect(panel.locator("p")).toHaveText("Pick the software you'll use. It decides which export buttons you see.");
+  await expect(panel.locator(".chip")).toHaveText(["Fusion", "Onshape", "FreeCAD", "Blender", "SOLIDWORKS", "AutoCAD", "NX", "Creo",
+    "Inkscape", "OpenSCAD"]);
+  await expect(panel.locator('.chip[aria-pressed="true"]')).toHaveCount(0);
+  await expect(panel.locator("details, a[download]")).toHaveCount(0);       // the install steps are in Settings now
+  // A program without an add-on: picked, the panel goes; Settings stays closed.
+  await panel.locator('.chip[data-prog="solidworks"]').click();
+  await expect(panel).toHaveCount(0);
+  await expect(setup).toBeHidden();
+  // Unpicked in Settings: the panel is back.
+  await page.locator("#setup-tab").click();
+  await expect(cad.locator('.chip[data-prog="solidworks"]')).toHaveAttribute("aria-pressed", "true");
+  await cad.locator('.chip[data-prog="solidworks"]').click();
+  await page.keyboard.press("Escape");
+  await expect(setup).toBeHidden();
+  await expect(panel).toBeVisible();
+  // One with an add-on: Settings opens on its install steps.
+  await panel.locator('.chip[data-prog="fusion"]').click();
+  await expect(panel).toHaveCount(0);
+  await expect(setup).toBeVisible();
+  await expect(cad.locator('details[data-prog="fusion"]')).toHaveAttribute("open", "");
+  await expect(cad.locator('details[data-prog="fusion"] summary')).toBeInViewport();
+  await cad.locator('.chip[data-prog="fusion"]').click();
+  await expect(cad.locator('.chip[aria-pressed="true"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(setup).toBeHidden();
+  // Done ends it, for good.
+  await panel.locator('[data-act="into-cad-done"]').click();
+  await expect(panel).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
+  await expect(page.locator(".into-cad")).toHaveCount(0);
+});
+
 test("Swap side, Undo and Reset on a curve in the list; the star names it", async () => {
   const swap = page.getByRole("button", { name: "Swap side" });
   const undo = page.getByRole("button", { name: "Undo" }), reset = page.getByRole("button", { name: "Reset" });
@@ -357,10 +400,14 @@ test("Swap side, Undo and Reset on a curve in the list; the star names it", asyn
   await expect(page.locator(".tile[data-id] .tl")).toHaveCount(0);
 });
 
-test("the Fusion add-in can be downloaded from beside Copy points", async () => {
-  await page.locator(".addin summary").click();
+test("Settings, CAD: the Fusion add-in can be downloaded from its install steps, which picking Fusion opens", async () => {
+  await page.locator("#setup-tab").click();
+  const cad = page.locator('#setup [data-grp="cad"]');
+  await cad.locator('.chip[data-prog="fusion"]').click();
+  const addin = cad.locator('details.addin[data-prog="fusion"]');
+  await expect(addin).toHaveAttribute("open", "");
   const download = page.waitForEvent("download");
-  await page.locator('.addin a[download]').click();
+  await addin.locator("a[download]").click();
   const zip = await download;
   expect(zip.suggestedFilename()).toBe("splinelink-fusion-addin.zip");
   // The add-in folder as Fusion wants it: splinelink/ holding splinelink.py and its manifest.
@@ -375,21 +422,30 @@ test("the Fusion add-in can be downloaded from beside Copy points", async () => 
   for (const icon of ["splinelink", "paste-from-splinelink"])
     for (const f of ["16x16.png", "32x32.png", "32x32@2x.png", "64x64.png", "16x16-dark.png"])
       expect(files).toContain(`splinelink/resources/${icon}/${f}`);
+  await cad.locator('.chip[data-prog="fusion"]').click();       // unpicked and closed again for the tests after
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#setup")).toBeHidden();
 });
 
-test("the add-in's steps copy Fusion's add-ins folder, for this system or the other", async () => {
+test("Settings, CAD: the add-in's steps copy Fusion's add-ins folder, for this system or the other", async () => {
+  await page.locator("#setup-tab").click();
+  const cad = page.locator('#setup [data-grp="cad"]');
+  await cad.locator('.chip[data-prog="fusion"]').click();
+  const addin = cad.locator('details.addin[data-prog="fusion"]');
   // Headless Chromium on Linux: not a Mac, so the Windows steps first.
-  await expect(page.locator(".addin")).toHaveAttribute("open", "");
-  await expect(page.locator(".addin ol")).toContainText("Win+R");
-  await page.locator('.addin [data-act="copy-path"]').click();
+  await expect(addin).toHaveAttribute("open", "");
+  await expect(addin.locator("ol")).toContainText("Win+R");
+  await addin.locator('[data-act="copy-path"]').click();
   await expect(page.locator("#toast")).toContainText("Folder copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("%APPDATA%\\Autodesk\\Autodesk Fusion 360\\API\\AddIns");
-  await page.locator('.addin [data-act="addin-os"]').click();
-  await expect(page.locator(".addin ol")).toContainText("Go to Folder");
-  await expect(page.locator(".addin code").first()).toHaveText("~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns");
-  await page.locator('.addin [data-act="addin-os"]').click();
-  await expect(page.locator(".addin ol")).toContainText("Win+R");
-  await page.locator(".addin summary").click();         // closed again for the tests after
+  await addin.locator('[data-act="addin-os"]').click();
+  await expect(addin.locator("ol")).toContainText("Go to Folder");
+  await expect(addin.locator("code").first()).toHaveText("~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns");
+  await addin.locator('[data-act="addin-os"]').click();
+  await expect(addin.locator("ol")).toContainText("Win+R");
+  await cad.locator('.chip[data-prog="fusion"]').click();       // unpicked and closed again for the tests after
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#setup")).toBeHidden();
 });
 
 test("Copy as SVG and Copy as OpenSCAD: the curve for Inkscape and OpenSCAD", async () => {
@@ -449,26 +505,35 @@ test("the CAD programs picked in Settings choose the hints and exports beside Co
   await expect(main).toHaveText(["DXF", "SVG 1:1"]);
 });
 
-test("Other programs: the Onshape feature, and the FreeCAD and Blender add-ons as their programs want them", async () => {
-  await page.locator(".others summary").click();
-  const zipFiles = async (link: string) => {
+test("Settings, CAD: the Onshape feature, and the FreeCAD and Blender add-ons as their programs want them", async () => {
+  await page.locator("#setup-tab").click();
+  const cad = page.locator('#setup [data-grp="cad"]');
+  const progs = ["onshape", "freecad", "blender"] as const;
+  for (const k of progs) {
+    await cad.locator(`.chip[data-prog="${k}"]`).click();
+    await expect(cad.locator(`details[data-prog="${k}"]`)).toHaveAttribute("open", "");    // their steps, open at once
+  }
+  const zipFiles = async (prog: string, link: string) => {
     const download = page.waitForEvent("download");
-    await page.locator(`.others a[href="${link}"]`).click();
+    await cad.locator(`details[data-prog="${prog}"] a[href="${link}"]`).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe(link);
     return execFileSync("python3", ["-c",
       "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", (await file.path())!]).toString().split("\n").filter(Boolean);
   };
   // FreeCAD: a splinelink folder for its Mod folder. Blender: the manifest at the zip's top, as an extension has it.
-  expect(await zipFiles("splinelink-freecad-addon.zip")).toEqual(expect.arrayContaining(["splinelink/InitGui.py", "splinelink/package.xml",
+  expect(await zipFiles("freecad", "splinelink-freecad-addon.zip")).toEqual(expect.arrayContaining(["splinelink/InitGui.py", "splinelink/package.xml",
     "splinelink/splinelinkfc/sketch.py", "splinelink/splinelinkfc/curvedata.py"]));
-  expect(await zipFiles("splinelink-blender-extension.zip")).toEqual(expect.arrayContaining(["blender_manifest.toml", "__init__.py",
+  expect(await zipFiles("blender", "splinelink-blender-extension.zip")).toEqual(expect.arrayContaining(["blender_manifest.toml", "__init__.py",
     "curvedata.py", "geometry.py"]));
   const download = page.waitForEvent("download");
-  await page.locator('.others a[href="splinelink-onshape.fs"]').click();
+  await cad.locator('details[data-prog="onshape"] a[href="splinelink-onshape.fs"]').click();
   const feature = await download;
   expect(fs.readFileSync((await feature.path())!, "utf8")).toMatch(/^FeatureScript \d+;/);
-  await page.locator(".others summary").click();         // closed again for the tests after
+  for (const k of progs) await cad.locator(`.chip[data-prog="${k}"]`).click();      // unpicked and closed again for the tests after
+  await expect(cad.locator('.chip[aria-pressed="true"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#setup")).toBeHidden();
 });
 
 test("a reload keeps the curve and its mark", async () => {

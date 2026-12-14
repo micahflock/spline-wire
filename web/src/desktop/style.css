@@ -148,12 +148,13 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .welcome.coach li.now .mk::after { content: ""; width: 8px; height: 8px; background: var(--cap); border-radius: 1px; }
 .welcome.coach li.now .lg { color: var(--cap); }
 .welcome.coach .then { color: var(--muted); font-size: 13px; }
-/* Into CAD, above Copy points at the first curve (never in Fusion). */
+/* Into CAD, above Copy points at the first curve while no CAD program is picked (never in Fusion): the pick's
+   chips (setup.css). */
 .into-cad { border: 1px solid var(--rule-2); border-top: 2px solid var(--link); background: var(--card); padding: 10px 12px; font-size: 13.5px; }
 .into-cad .head { display: flex; align-items: center; justify-content: space-between; }
 .into-cad .head b { font: 600 11px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; }
 .into-cad p { margin: 6px 0; }
-.into-cad > .btn { display: inline-flex; margin: 2px 0 4px; }
+.into-cad .chips { margin: 2px 0 4px; }
 .into-cad .small { font-size: 12.5px; color: var(--muted); }
 
 /* the curve */
@@ -235,17 +236,17 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .copy:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--key-2); filter: brightness(.9); }
 .then { font-size: 12.5px; color: var(--muted); }
 .then b { color: var(--ink); }
-.addin, .others { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-.addin summary, .others summary { cursor: pointer; }
-.addin summary:hover, .others summary:hover { color: var(--ink); }
-.addin ol, .addin ul, .others ol, .others ul { margin: 6px 0 2px; padding-left: 18px; }
-.addin li, .others li { margin: 3px 0; }
-.addin b, .others b { color: var(--ink); font-weight: 600; }
-.addin .path, .others .path { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
-.addin code, .others code { font: 11.5px/1.3 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: var(--radius);
+.addin, .prog { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.addin summary, .prog summary { cursor: pointer; }
+.addin summary:hover, .prog summary:hover { color: var(--ink); }
+.addin ol, .addin ul, .prog ol, .prog ul { margin: 6px 0 2px; padding-left: 18px; }
+.addin li, .prog li { margin: 3px 0; }
+.addin b, .prog b { color: var(--ink); font-weight: 600; }
+.addin .path, .prog .path { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.addin code, .prog code { font: 11.5px/1.3 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: var(--radius);
   padding: 3px 5px; overflow-wrap: anywhere; user-select: all; }
-.addin .path code, .others .path code { flex: 1; min-width: 0; }
-.addin p, .others p { margin: 6px 0; }
+.addin .path code, .prog .path code { flex: 1; min-width: 0; }
+.addin p, .prog p { margin: 6px 0; }
 /* Each picked CAD program's hint under Copy points (D37), small as .then. */
 .hints { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
 .hints b { color: var(--ink); font-weight: 600; }

@@ -64,7 +64,9 @@ every export whatever is picked, and CSV, JSON, Fusion CSV and TSV appear only t
 | Inkscape | Copy as SVG, then Edit → Paste |
 | OpenSCAD | Copy as OpenSCAD, then paste into your file |
 
-The **Into CAD** panel shows at the first curve only if nothing is picked, and offers the same pick.
+The **Into CAD** panel shows at the first curve only if nothing is picked, and offers the same pick. As built: picking a
+program with an add-on there also opens Settings at its install steps; Done, or a first Copy points or download (picked
+or not), ends the panel for good.
 
 ### Phone: the setup card
 
@@ -103,15 +105,17 @@ for the focal length. A bought chain's printed card keeps its `#cal=` QR, which 
 
 The spec's Draft copy is used as written. Where it had none, best guesses for m to edit (m, 2026-12-14): the hero's
 words (the landing draft's, "in your Fusion sketch" made "in your CAD sketch"), the page's title ("Set up" on a first
-run, "Settings" after), the CAD card's Done while picking, the settings' read-only labels, and the tool's empty state
-with no phone and no curves ("No curves yet").
+run, "Settings" after), the CAD card's Done while picking, the settings' read-only labels, the tool's empty state
+with no phone and no curves ("No curves yet"), and the hints for the programs other than Fusion (the spec's table and
+`help.ts`'s import lines as sentences, "Copy points, then in FreeCAD: Edit → Paste from splinelink."). The Into CAD panel's
+line is the CAD card's.
 
 ### Built
 
 | Phase | What | State |
 |---|---|---|
 | 1 | The Setup page and Settings sheet, the CAD pick stored | Built 2026-12-14 (`src/desktop/setup.ts`, `setup-view.ts`, `hero.ts`, `cad.ts`) |
-| 2 | The export area filtered by the pick, More exports, Into CAD only with nothing picked | Not built |
+| 2 | The export area filtered by the pick, More exports, Into CAD only with nothing picked | Built 2026-12-14 (`cad.ts` shownExports, `help.ts` programHint, `cad-pick.ts`, `curve-view.ts`) |
 | 3 | The phone's setup rows, the focal length reported | Not built |
 | 4 | The calibration wizard | Not built |
 | 5 | One QR pairs and sends the chain | Not built |

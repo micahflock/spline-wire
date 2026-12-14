@@ -6,14 +6,15 @@
 import { fmtMm } from "../pipeline/chainlink";
 import { $, reducedMotion } from "../ui/dom";
 import { html, nothing, render, unsafeSVG, type TemplateResult } from "../ui/html";
-import { PROGRAMS, hasAddon, readPick, togglePick, writePick, type ProgramKey } from "./cad";
+import { hasAddon, type ProgramKey } from "./cad";
+import { cadChips, cadPick, onPicked } from "./cad-pick";
 import { copyLink } from "./clipboard";
 import { openProgramHelp, programHelp } from "./help";
 import { HERO_STEPS, startHero } from "./hero";
 import { unpair } from "./link";
 import { qrSvg } from "./qr";
 import { WheelIntent, opensOnLoad, setupCards, showsHero, wheelPixels, type SetupCard, type SetupInput } from "./setup";
-import { CAD_KEY, FUSION, HAVE_CHAIN_KEY, SETUP_CLOSED_KEY, lastPhone, page, pairUrl, paired, phoneChain, refresh, store } from "./state";
+import { FUSION, HAVE_CHAIN_KEY, SETUP_CLOSED_KEY, lastPhone, page, pairUrl, paired, phoneChain, refresh, store } from "./state";
 
 /** The CAD card shows its programs to pick from: from opening while nothing is picked until Done, or after Change. */
 let cadEditing = false;
@@ -21,7 +22,6 @@ let cadEditing = false;
 let sliding = false;
 
 const closedOnce = () => store.get(SETUP_CLOSED_KEY) === "1";
-const pick = () => readPick(store.get(CAD_KEY));
 
 function input(): SetupInput {
   const phone = lastPhone();
@@ -30,7 +30,7 @@ function input(): SetupInput {
     phoneChain: phone ? phoneChain() : undefined,
     phone: phone ? { device: phone.device } : null,
     focalKnown: undefined,
-    cad: pick(),
+    cad: cadPick(),
   };
 }
 
@@ -39,7 +39,7 @@ export function openSetup(slide = true): void {
   if (FUSION || page.setupOpen) return;
   page.setupOpen = true;
   sliding = slide && !reducedMotion();
-  cadEditing = pick().length === 0;
+  cadEditing = cadPick().length === 0;
   refresh();
   const box = $("setup");
   box.scrollTop = 0;
@@ -136,22 +136,15 @@ function cardBody(c: SetupCard, i: SetupInput): TemplateResult | typeof nothing 
   }
 }
 
-/** The programs as keys that stay pressed once picked. */
-function cadChips(picked: readonly ProgramKey[]): TemplateResult {
-  return html`<div class="chips" role="group" aria-label="CAD software">${PROGRAMS.map((p) => html`<button type="button" class="chip"
-    data-prog=${p.key} aria-pressed=${String(picked.includes(p.key))} @click=${() => pickProgram(p.key)}>${p.name}</button>`)}</div>`;
-}
-
-function pickProgram(key: ProgramKey): void {
-  const before = pick();
-  const next = togglePick(before, key);
-  store.set(CAD_KEY, writePick(next));
-  const added = next.includes(key) && !before.includes(key);
-  if (added) openProgramHelp(key);
+/** A program just picked, here or in the Into CAD panel (cad-pick.ts): its steps open, below. One with an add-on
+ * opens them on the Settings sheet if it isn't open, and brings them into view. */
+function showProgramSteps(key: ProgramKey): void {
+  openProgramHelp(key);
+  if (hasAddon(key)) openSetup();
   refresh();
-  // A program with an add-on: its install steps, open, below.
-  if (added && hasAddon(key)) document.querySelector(`#setup .groups [data-prog="${key}"]`)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
+  if (hasAddon(key)) document.querySelector(`#setup .groups [data-prog="${key}"]`)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
 }
+onPicked(showProgramSteps);
 
 function haveChain(): void {
   store.set(HAVE_CHAIN_KEY, "1");
