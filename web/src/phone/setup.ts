@@ -4,7 +4,7 @@
 // else the design's numbers) and the computer (paired or not; optional, since the phone
 // measures, copies and shares alone). On the ordinary pages since 2026-12-11 (D34).
 //
-// Pure: the page passes in what it knows and draws the rows (main.ts, renderSetup).
+// Pure: the page passes in what it knows and draws the rows (setup-view.ts).
 
 import { fmtMm } from "../pipeline/chainlink";
 import type { Calibration } from "./calibration";

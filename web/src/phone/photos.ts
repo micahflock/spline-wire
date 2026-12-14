@@ -94,7 +94,7 @@ export interface PhotoRecord {
   title?: Name;
   /** Points marked as sharp corners on the computer's drawing; the phone only keeps them in step. */
   corners?: Corners;
-  /** The focal length settings the document was measured with (main.ts focalKey):
+  /** The focal length settings the document was measured with (state.ts focalKey):
    * a photo measured before they changed is measured again when opened. */
   measuredWith: string | null;
   /** The tags the page read (exif.ts); missing in records from before D17. */

@@ -1,4 +1,4 @@
-/* HELL MODE (hell.ts): black and one colour, --hell (red unless another is picked; main.ts sets it on <html>),
+/* HELL MODE (hell.ts): black and one colour, --hell (red unless another is picked; settings-view.ts sets it on <html>),
    square corners, mono type, and no hints or explanations. Everything here is under html.hell, so the page's
    own look (phone.css) is untouched without it. States that had colours of their own (Check, Failed, the link,
    a favourite) keep their shapes, words and marks. */
