@@ -10,12 +10,12 @@ function fakeWorker(opts: { crash?: boolean } = {}) {
     onmessage: null as ((e: MessageEvent) => void) | null,
     onerror: null as ((e: ErrorEvent) => void) | null,
     terminated: false,
-    postMessage(msg: { id: number; points: FramePoints }) {
+    postMessage(msg: { id: number; cmd: "analyse"; args: FramePoints }) {
       queueMicrotask(() => {
         if (opts.crash) return w.onerror?.({ message: "boom" } as ErrorEvent);
-        const p = msg.points;
+        const p = msg.args;
         const result = analyse(p.points, p.diameters, [p.width, p.height], specFromDict(p.chain as never), p.focal_px);
-        w.onmessage?.({ data: { id: msg.id, result } } as MessageEvent);
+        w.onmessage?.({ data: { id: msg.id, ok: true, result } } as MessageEvent);
       });
     },
     terminate() {
