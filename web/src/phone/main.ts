@@ -62,6 +62,9 @@ import {
 } from "./wording";
 import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, whole, type Colours } from "./colours";
 import { $, el, reducedMotion } from "../ui/dom";
+import { toaster } from "../ui/toast";
+
+const toast = toaster($("toast"), { ms: 3500, shown: "on" });
 
 const NO_EDITS: Edits = { add: [], remove: [] };
 const history_ = window.history;
@@ -2265,26 +2268,6 @@ $<HTMLInputElement>("s-teach").onchange = async (e) => {
     if (r.id === selected && (r.status === "done" || r.status === "error")) remeasure(r.id, true);
   }
 };
-
-// ---- the rest ----
-
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
-function toast(text: string, ms = 3500, action?: { label: string; run: () => void }): void {
-  const t = $("toast");
-  t.textContent = text;
-  t.classList.toggle("act", !!action);
-  if (action) {
-    const b = el("button", { type: "button", textContent: action.label });
-    b.onclick = () => {
-      t.classList.remove("on");
-      action.run();
-    };
-    t.append(" ", b);
-  }
-  t.classList.add("on");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("on"), ms);
-}
 
 // ---- the camera ----
 
