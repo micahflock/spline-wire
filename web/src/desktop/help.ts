@@ -1,6 +1,7 @@
-// Into CAD, under Copy points: how to install the Fusion add-in (this computer's system's steps, or the other's),
-// the other programs' add-ons and import steps (docs/cad-targets.md, docs/cad-import.md, as /start/ has them), and
-// the Into CAD panel above them at the first curve (FLOW.md).
+// Into CAD: how to install the Fusion add-in (this computer's system's steps, or the other's), the other programs'
+// add-ons and import steps (docs/cad-targets.md, docs/cad-import.md, as /start/ has them) for the Setup page's CAD
+// settings, the Into CAD panel above Copy points at the first curve (FLOW.md), and each picked program's one-line
+// hint beside the exports (programHint, D37).
 
 import { html, type TemplateResult } from "../ui/html";
 import { programName, type ProgramKey } from "./cad";
@@ -120,4 +121,25 @@ export function intoCad(): TemplateResult {
     ${addinHelp()}
     ${otherProgramsHelp()}
   </div>`;
+}
+
+/** Each picked program's hint beside the exports (curve-view.ts, D37): from the export it uses (cad.ts HINT_USES) to
+ * the curve in the program. */
+const HINTS: Record<ProgramKey, () => TemplateResult> = {
+  fusion: () => html`<b>Copy points</b>, then in Fusion: <b>Insert</b> → <b>Paste from splinelink</b>. Or pair the splinelink add-in with your
+    phone and each curve goes straight into the open sketch.`,
+  freecad: () => html`<b>Copy points</b>, then in FreeCAD: <b>Edit</b> → <b>Paste from splinelink</b>.`,
+  blender: () => html`<b>Copy points</b>, then in Blender: <b>Add</b> → <b>Curve</b> → <b>splinelink curve</b>.`,
+  onshape: () => html`<b>Copy points</b>, then in Onshape: <b>Custom features</b> → <b>splinelink curve</b>, and paste into <b>Points</b>.`,
+  solidworks: () => html`Save the <b>DXF</b>, then in SOLIDWORKS: select a plane, <b>Insert</b> → <b>DXF/DWG</b>, and import it as a 2D sketch in millimeters.`,
+  autocad: () => html`Save the <b>DXF</b>, then in AutoCAD: open it, or <b>INSERT</b> it as a block.`,
+  nx: () => html`Save the <b>DXF</b>, then in NX: <b>File</b> → <b>Import</b> → <b>AutoCAD DXF/DWG</b>.`,
+  creo: () => html`Save the <b>DXF</b>, then in Creo: in a sketch, <b>Get Data</b> → <b>File System</b>, scale 1.`,
+  inkscape: () => html`<b>Copy as SVG</b>, then in Inkscape: <b>Edit</b> → <b>Paste</b>.`,
+  openscad: () => html`<b>Copy as OpenSCAD</b>, then paste it into your file.`,
+};
+
+/** A picked program's hint beside the exports. */
+export function programHint(key: ProgramKey): TemplateResult {
+  return HINTS[key]();
 }

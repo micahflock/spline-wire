@@ -246,12 +246,22 @@ h1.mark span { color: var(--muted); font-weight: 400; }
   padding: 3px 5px; overflow-wrap: anywhere; user-select: all; }
 .addin .path code, .others .path code { flex: 1; min-width: 0; }
 .addin p, .others p { margin: 6px 0; }
+/* Each picked CAD program's hint under Copy points (D37), small as .then. */
+.hints { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.hints b { color: var(--ink); font-weight: 600; }
 .exp { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--rule); }
-/* The downloads: a row of equal grey keys in mono, as in the phone's This curve. */
-.exp .keys { display: flex; gap: 6px; }
-.exp .btn { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 4px; min-height: 34px; font: 500 12px/1.1 var(--f-data); color: var(--ink);
+/* The downloads, and the exports the pick uses beside Copy points: a row of equal grey keys in mono, as in the
+ * phone's This curve. */
+.exp .keys, .main-exp { display: flex; gap: 6px; }
+.exp .btn, .main-exp .btn { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 4px; min-height: 34px; font: 500 12px/1.1 var(--f-data); color: var(--ink);
   text-align: center; white-space: normal; }
 .exp > span:not(.lg) { font: 12px/1.35 var(--f-ui); color: var(--muted); }
+/* More exports: every export, folded as the add-in's steps are. */
+.more-exp { font-size: 12.5px; color: var(--muted); padding-top: 8px; border-top: 1px solid var(--rule); }
+.more-exp summary { cursor: pointer; }
+.more-exp summary:hover { color: var(--ink); }
+.more-exp .copy-as { margin: 8px 0; }
+.more-exp .exp { padding-top: 0; border-top: 0; }
 
 .foot { display: flex; gap: 12px; padding: 6px 16px; border-top: 1px solid var(--rule-2); background: var(--page); font: 11px/1.3 var(--f-data); color: var(--muted); }
 .foot a { color: var(--muted); }

@@ -165,6 +165,7 @@ test("the desktop page paired with a test phone: a Python measurement received, 
 
     await test.step("all 6 downloads have their names; the CSV, JSON, Fusion CSV and TSV are Python's bytes, the DXF and SVG made here from the points (the SVG within 0.0001 mm of Python's)", async () => {
       await expect(desktop.locator("#exp a[data-kind]")).toHaveCount(6);
+      await desktop.click(".more-exp summary");            // every download is in More exports
       // The DXF and SVG are made here from the curve's points (curve-view.ts makeDownloads: nothing the phone sent is served as a
       // drawing), so they are the site's own writers' files of the points as received, which carry 4 decimals:
       // compared with what swap.ts's swappedFiles makes of the stored curve, and the SVG with Python's to 0.0001 mm.

@@ -298,9 +298,13 @@ test("Add to the list: marked as measured here, Python's table on the clipboard,
     return Math.max(Math.abs(a[0]! - b[0]!), Math.abs(a[1]! - b[1]!));
   }));
   expect(worst).toBeLessThan(MM_TOLERANCE);
+  // Every download in More exports (closed); with no CAD program picked, the DXF and SVG beside Copy points.
   await expect(page.locator("#exp a[data-kind]")).toHaveCount(6);
+  await expect(page.locator(".more-exp")).not.toHaveAttribute("open", "");
+  await expect(page.locator(".out .hints")).toHaveCount(0);
+  await expect(page.locator(".main-exp .btn")).toHaveText(["DXF", "SVG 1:1"]);
   const download = page.waitForEvent("download");
-  await page.locator('#exp a[data-kind="dxf"]').click();
+  await page.locator('.main-exp a[data-kind="dxf"]').click();
   const dxf = await download;
   expect(dxf.suggestedFilename()).toBe("pipe-curve.dxf");
   expect(fs.readFileSync((await dxf.path())!, "utf8")).toContain("SPLINE");
@@ -389,7 +393,9 @@ test("the add-in's steps copy Fusion's add-ins folder, for this system or the ot
 });
 
 test("Copy as SVG and Copy as OpenSCAD: the curve for Inkscape and OpenSCAD", async () => {
-  await page.locator('[data-act="copy-svg"]').click();
+  // In More exports, with nothing picked (the next test picks the programs that put them beside Copy points).
+  await page.locator(".more-exp summary").click();
+  await page.locator('.more-exp [data-act="copy-svg"]').click();
   await expect(page.locator("#toast")).toContainText("as SVG");
   const svg = await page.evaluate(() => navigator.clipboard.readText());
   expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="[\d.]+mm" height="[\d.]+mm" viewBox="0 0 [\d. ]+">/);
@@ -398,12 +404,49 @@ test("Copy as SVG and Copy as OpenSCAD: the curve for Inkscape and OpenSCAD", as
   const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => [...i.types]));
   log(`Copy as SVG: clipboard types ${types.join(", ")}`);
   expect(types).toEqual(expect.arrayContaining(["text/plain", "image/svg+xml"]));
-  await page.locator('[data-act="copy-scad"]').click();
+  await page.locator('.more-exp [data-act="copy-scad"]').click();
   await expect(page.locator("#toast")).toContainText("OpenSCAD");
   const scad = await page.evaluate(() => navigator.clipboard.readText());
   expect(scad).toMatch(/^splinelink_points = \[\[/m);
   expect(scad).toMatch(/^splinelink_curve = \[\[/m);
   expect(scad).toMatch(/^splinelink_line\(\);$/m);
+  await page.locator(".more-exp summary").click();         // closed again for the tests after
+});
+
+test("the CAD programs picked in Settings choose the hints and exports beside Copy points; More exports has every one", async () => {
+  const hints = page.locator(".out .hints li"), main = page.locator(".main-exp .btn"), more = page.locator(".more-exp");
+  /** Settings' CAD chips pressed, then closed. */
+  const toggle = async (...progs: string[]) => {
+    await page.locator("#setup-tab").click();
+    for (const p of progs) await page.locator(`#setup [data-grp="cad"] .chip[data-prog="${p}"]`).click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#setup")).toBeHidden();
+  };
+  // Nothing picked: no hints, the DXF and SVG beside Copy points. More exports, opened, stays open as the pick changes.
+  await expect(hints).toHaveCount(0);
+  await expect(main).toHaveText(["DXF", "SVG 1:1"]);
+  await more.locator("summary").click();
+  await toggle("fusion", "openscad");
+  await expect(more).toHaveAttribute("open", "");
+  // Fusion and OpenSCAD: their hints, in the programs' order, and Copy as OpenSCAD beside the DXF and SVG (not Copy as SVG).
+  await expect(hints).toHaveCount(2);
+  await expect(page.locator('.out .hints li[data-hint="fusion"]')).toHaveText("Copy points, then in Fusion: Insert → Paste from splinelink. "
+    + "Or pair the splinelink add-in with your phone and each curve goes straight into the open sketch.");
+  await expect(page.locator('.out .hints li[data-hint="openscad"]')).toHaveText("Copy as OpenSCAD, then paste it into your file.");
+  await expect(main).toHaveText(["DXF", "SVG 1:1", "Copy as OpenSCAD"]);
+  await expect(page.locator('.main-exp [data-act="copy-svg"]')).toHaveCount(0);
+  await page.locator('.main-exp [data-act="copy-scad"]').click();
+  await expect(page.locator("#toast")).toContainText("OpenSCAD");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^splinelink_line\(\);$/m);
+  // More exports has every one, whatever is picked.
+  await expect(more.locator("a[data-kind]")).toHaveText(["DXF", "SVG 1:1", "CSV", "JSON", "Fusion CSV", "TSV"]);
+  await expect(more.locator('[data-act="copy-svg"], [data-act="copy-scad"]')).toHaveCount(2);
+  await page.screenshot({ path: path.join(SHOTS, "exports-picked-light.png") });
+  await more.locator("summary").click();
+  // Nothing picked again, for the tests after.
+  await toggle("fusion", "openscad");
+  await expect(hints).toHaveCount(0);
+  await expect(main).toHaveText(["DXF", "SVG 1:1"]);
 });
 
 test("Other programs: the Onshape feature, and the FreeCAD and Blender add-ons as their programs want them", async () => {

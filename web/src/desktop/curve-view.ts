@@ -1,7 +1,8 @@
 // The page's middle (#main): the curve on show, drawn in mm with its star, name, time, tag and Swap side in the
-// drawing's corners (as the phone's expanded view), Undo, Reset and Delete under it, and its readout, Copy points,
-// Copy as, the add-ins' help and the downloads beside it (in Fusion, Insert); else the photo being measured here
-// (here.ts's draft), the coach, the welcome with the pairing code, or waiting for a curve.
+// drawing's corners (as the phone's expanded view), Undo, Reset and Delete under it, and its readout and exports
+// beside it (in Fusion, Insert): Copy points, the hints and exports of the CAD programs picked on the Setup page
+// (cad.ts shownExports, D37), and More exports, with every one; else the photo being measured here (here.ts's
+// draft), the coach, the welcome with the pairing code, or waiting for a curve.
 
 import { pointsTsv, type Curve } from "../relay/messages";
 import { unpack } from "../relay/files";
@@ -10,19 +11,20 @@ import { chainMarkSvg } from "../drawing/chain-art";
 import { loadSettings, presetKey } from "../phone/settings";
 import { $ } from "../ui/dom";
 import { html, nothing, ref, render, unsafeSVG, type TemplateResult } from "../ui/html";
+import { readPick, shownExports, type ExportKey } from "./cad";
 import { coachSteps } from "./coach";
 import { pieces } from "./corners";
 import { copyAs, copyPoints } from "./clipboard";
 import { remove, reset, swapSide, toggleCorner, undo } from "./curve-edits";
 import { fusionOut } from "./fusion-ui";
-import { addinHelp, intoCad, otherProgramsHelp } from "./help";
+import { intoCad, programHint } from "./help";
 import { DOWNLOADS, downloadName, type DownloadKind } from "./names";
 import { plotSvg } from "./plot";
 import { qrSvg } from "./qr";
 import { splineSamples } from "./spline";
 import { swappedFiles } from "./swap";
 import {
-  COACH, DEBUG, FUSION, IS_MAC, UNDO, calibrated, current, edits, intoCadDone, intoCadOpen, lastPhone, lookOf,
+  CAD_KEY, COACH, DEBUG, FUSION, IS_MAC, UNDO, calibrated, current, edits, intoCadDone, intoCadOpen, lastPhone, lookOf,
   otherSide, page, pairUrl, paired, phoneChain, refresh, shapedOf, store, title,
 } from "./state";
 import { STAR_SVG, SWAP_SVG } from "./svg";
@@ -179,19 +181,51 @@ function curveView(c: Curve): TemplateResult {
         html`<tr class=${warn ? "warn" : nothing}><th scope="row">${k}</th><td>${v}${sub ? html`<small>${sub}</small>` : nothing}</td></tr>`)}</tbody></table>
       ${notes.length ? html`<div class="notes">${notes.map((r) => html`<div class="note ${r.level}"><b>${r.title}</b>${r.text}</div>`)}</div>` : nothing}
     </div>
-    ${FUSION ? fusionOut(c) : html`<div class="out">
-      ${intoCadOpen() ? intoCad() : nothing}
-      <button type="button" class="copy" data-act="copy" @click=${() => void copyPoints()}><span>Copy points</span><kbd>${IS_MAC ? "⌘ C" : "Ctrl C"}</kbd></button>
-      <div class="then">then in Fusion: <b>Insert</b> → <b>Paste from splinelink</b></div>
-      <div class="copy-as"><span>Copy as</span>
-        <button type="button" class="btn small" data-act="copy-svg" title="The curve as an SVG path, 1:1 in mm: paste into Inkscape or another drawing program"
-          @click=${() => void copyAs("svg")}>SVG</button>
-        <button type="button" class="btn small" data-act="copy-scad" title="The points and the curve as OpenSCAD lists, with a module that draws the curve"
-          @click=${() => void copyAs("scad")}>OpenSCAD</button></div>
-      ${intoCadOpen() ? nothing : html`${addinHelp()}${otherProgramsHelp()}`}
-      ${downloadsView(c)}
-    </div>`}
+    ${FUSION ? fusionOut(c) : exportsView(c)}
   </aside>`;
+}
+
+// ---- the exports ----------------------------------------------------------------------------
+
+/** Each Copy as: its key's words beside the curve, its words in More exports' Copy as row, its title and what it copies. */
+const COPY_AS = {
+  "copy-svg": { label: "Copy as SVG", short: "SVG", kind: "svg",
+    title: "The curve as an SVG path, 1:1 in mm: paste into Inkscape or another drawing program" },
+  "copy-scad": { label: "Copy as OpenSCAD", short: "OpenSCAD", kind: "scad",
+    title: "The points and the curve as OpenSCAD lists, with a module that draws the curve" },
+} as const;
+
+const copyAsKey = (key: keyof typeof COPY_AS, short = false) => {
+  const k = COPY_AS[key];
+  return html`<button type="button" class="btn small" data-act=${key} title=${k.title} @click=${() => void copyAs(k.kind)}>${short ? k.short : k.label}</button>`;
+};
+
+/** Whether More exports is open: kept across redraws and curves, closed at first. */
+let moreOpen = false;
+
+/** Beside the curve, top to bottom: Into CAD at the first curve, Copy points, each picked program's hint, the other
+ * exports the pick uses (the DXF and SVG always), and More exports with every one (D37). */
+function exportsView(c: Curve): TemplateResult {
+  const pick = readPick(store.get(CAD_KEY));
+  const links = madeFor(c)?.links ?? [];
+  // A download not made yet (or not made at all: sharp corners drop the SVG) has no key.
+  const key = (e: ExportKey) => {
+    if (e === "copy-svg" || e === "copy-scad") return copyAsKey(e);
+    const l = links.find((x) => x.kind === e);
+    return l ? downloadLink(l) : nothing;
+  };
+  const shown = shownExports(pick).filter((e) => e !== "copy-points").map(key).filter((k) => k !== nothing);
+  return html`<div class="out">
+    ${intoCadOpen() ? intoCad() : nothing}
+    <button type="button" class="copy" data-act="copy" @click=${() => void copyPoints()}><span>Copy points</span><kbd>${IS_MAC ? "⌘ C" : "Ctrl C"}</kbd></button>
+    ${pick.length ? html`<ul class="hints">${pick.map((k) => html`<li data-hint=${k}>${programHint(k)}</li>`)}</ul>` : nothing}
+    ${shown.length ? html`<div class="keys main-exp">${shown}</div>` : nothing}
+    <details class="more-exp" .open=${moreOpen} @toggle=${(ev: Event) => (moreOpen = (ev.target as HTMLDetailsElement).open)}>
+      <summary>More exports</summary>
+      <div class="copy-as"><span>Copy as</span>${copyAsKey("copy-svg", true)}${copyAsKey("copy-scad", true)}</div>
+      ${downloadsView(c)}
+    </details>
+  </div>`;
 }
 
 // ---- the name and the star -------------------------------------------------------------
@@ -285,10 +319,16 @@ let making: { c: Curve; key: string } | null = null;
 const downloadsKey = (c: Curve) =>
   JSON.stringify([page.inbox.isSwapped(c.id), page.inbox.cornersOf(c.id), page.inbox.nameOf(c.id)]);
 
+/** The curve's downloads as they are now, or null while they are being made. */
+const madeFor = (c: Curve): Made | null => (downloads?.c === c && downloads.key === downloadsKey(c) ? downloads : null);
+
+const downloadLink = (l: Made["links"][number]) =>
+  html`<a class="btn" href=${l.url} download=${l.name} data-kind=${l.kind} title=${l.name} @click=${intoCadDone}>${l.label}</a>`;
+
+/** Every download, in More exports. */
 function downloadsView(c: Curve): TemplateResult {
-  const d = downloads?.c === c && downloads.key === downloadsKey(c) ? downloads : null;
-  return html`<div class="exp" id="exp">${d ? html`<span class="lg">Save as</span><div class="keys">${d.links.map((l) =>
-      html`<a class="btn" href=${l.url} download=${l.name} data-kind=${l.kind} title=${l.name} @click=${intoCadDone}>${l.label}</a>`)}</div>${
+  const d = madeFor(c);
+  return html`<div class="exp" id="exp">${d ? html`<span class="lg">Save as</span><div class="keys">${d.links.map(downloadLink)}</div>${
       d.notes.map((n) => html`<span>${n}</span>`)}` : html`<span class="lg">Save as …</span>`}</div>`;
 }
 
