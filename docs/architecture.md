@@ -78,7 +78,7 @@ The curve is a cubic spline through the contact points (chord-length parameter, 
 
 `splinelink measure PHOTO` writes:
 
-- `PHOTO.json` — schema `splinelink/points@1`:
+- `PHOTO.json` — schema `splinelink/points@1` (the website writes it with `JSON.stringify` since 2026-12-14: the same document, but whole-number floats as `1` where Python writes `1.0`, and text as UTF-8 rather than `\u` escapes):
   ```json
   {
     "schema": "splinelink/points@1",
