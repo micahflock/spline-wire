@@ -2,20 +2,25 @@ import { describe, expect, it, vi } from "vitest";
 import { fullRegion, region as makeRegion } from "../overlay/region";
 import { canvasAsked, CanvasTrial, compareGrays, FrameGrab, GRAB, type GrabReply, type GrabRequest, type GrabWorkerLike, type Turn, transformFor, grayCorrelation, turnsFor, whyNotWorker } from "./grab";
 
-/** A worker that answers each request as `answer` says (or never, with null). */
-function fakeWorker(answer: (req: GrabRequest) => GrabReply | null) {
+/** A worker that answers each request as `answer` says (or never, with null), as grab-worker.ts does (core/rpc.ts). */
+function fakeWorker(answer: (req: GrabRequest) => GrabReply | { error: string } | null) {
   const sent: GrabRequest[] = [];
+  const transferred: Transferable[][] = [];
   let terminated = 0;
   const w: GrabWorkerLike = {
     onmessage: null, onerror: null,
-    postMessage(msg) {
-      sent.push(msg);
-      const reply = answer(msg);
-      if (reply) queueMicrotask(() => w.onmessage?.({ data: reply } as MessageEvent<GrabReply>));
+    postMessage(msg, transfer = []) {
+      const { id, cmd, args } = msg as { id: number; cmd: string; args: GrabRequest };
+      expect(cmd).toBe("grab");
+      sent.push(args);
+      transferred.push(transfer);
+      const reply = answer(args);
+      const data = reply && ("error" in reply ? { id, ok: false, error: reply.error } : { id, ok: true, result: reply });
+      if (data) queueMicrotask(() => w.onmessage?.({ data } as MessageEvent));
     },
     terminate: () => void terminated++,
   };
-  return { w, sent, terminated: () => terminated };
+  return { w, sent, transferred, terminated: () => terminated };
 }
 
 const frame = () => ({ close: vi.fn() }) as unknown as VideoFrame;
@@ -40,7 +45,7 @@ describe("the frame grab in a worker", () => {
   });
 
   it("checks first, then hands frames over one at a time, transferring them", async () => {
-    const fw = fakeWorker((req) => ({ id: req.id, blobs: [{ x: 1, y: 2, d: 3, contrast: 4, sharpness: 1 }], grabMs: 5, blobMs: 1 }));
+    const fw = fakeWorker(() => ({ blobs: [{ x: 1, y: 2, d: 3, contrast: 4, sharpness: 1 }], grabMs: 5, blobMs: 1 }));
     const grab = new FrameGrab(() => fw.w, null);
     expect(grab.mode).toBe("check");
     expect(grab.wants()).toBe(true);
@@ -56,13 +61,14 @@ describe("the frame grab in a worker", () => {
     const reply = await p;
     expect(grab.busy).toBe(false);
     expect(reply.blobs).toHaveLength(1);
-    expect(fw.sent[0]).toMatchObject({ id: 1, region, shape, gray: false });
+    expect(fw.sent[0]).toMatchObject({ region, shape, gray: false });
+    expect(fw.transferred[0]).toEqual([fw.sent[0]!.frame]);       // transferred, not copied
     await grab.run(frame(), region, shape, true);
     expect(fw.sent[1]!.gray).toBe(true);
   });
 
   it("rejects on the worker's error and when it does not answer, and the page can then grab", async () => {
-    const failing = fakeWorker((req) => ({ id: req.id, error: "InvalidStateError: closed" }));
+    const failing = fakeWorker(() => ({ error: "InvalidStateError: closed" }));
     const a = new FrameGrab(() => failing.w, null);
     await expect(a.run(frame(), region, shape)).rejects.toThrow("InvalidStateError");
     a.fallBack("it failed");

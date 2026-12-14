@@ -20,6 +20,7 @@
 // worker) makes the page grab from then on, as it did before. ?grab=main in
 // the page's address skips the worker, to compare.
 
+import { RpcClient, type WorkerLike } from "../core/rpc";
 import type { Shape } from "../overlay/blobs";
 import type { Region } from "../overlay/region";
 import type { Blob } from "../overlay/types";
@@ -30,8 +31,12 @@ import type { Blob } from "../overlay/types";
  * 2026-11-19), with no rotation said: 90 or 270, the check tells which. */
 export type Turn = 0 | 90 | 180 | 270;
 
+/** The frame worker's one method (core/rpc.ts); a failure goes back as "Name: message". */
+export interface GrabMethods {
+  grab: { args: GrabRequest; result: GrabReply };
+}
+
 export interface GrabRequest {
-  id: number;
   frame: VideoFrame;
   region: Region;
   shape: Shape;
@@ -43,7 +48,6 @@ export interface GrabRequest {
 }
 
 export interface GrabReply {
-  id: number;
   blobs?: Blob[];
   gray?: Uint8Array;
   grabMs?: number;
@@ -52,16 +56,9 @@ export interface GrabReply {
   canvas?: string;
   /** For the scan's whole frame (region kind "full"): its level and noise (camera/light.ts frameLight). */
   light?: { level: number; noise: number };
-  error?: string;
 }
 
-export interface GrabWorkerLike {
-  postMessage(msg: GrabRequest, transfer: Transferable[]): void;
-  terminate(): void;
-  onmessage: ((e: MessageEvent<GrabReply>) => void) | null;
-  onerror: ((e: ErrorEvent) => void) | null;
-  onmessageerror?: ((e: MessageEvent) => void) | null;
-}
+export type GrabWorkerLike = WorkerLike;
 
 export type GrabMode = "check" | "worker" | "main";
 
@@ -186,17 +183,19 @@ export class FrameGrab {
   private tried: string[] = [];
   /** Why the page grabs, when it does. */
   why: string;
-  private worker: GrabWorkerLike | null = null;
-  private next = 1;
+  private readonly rpc: RpcClient<GrabMethods>;
   /** Frames the page grabs before the next check (after an unsure one). */
   private wait = 0;
-  private pending: { id: number; resolve: (r: GrabReply) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> } | null = null;
 
   /** `blocked`: why the worker cannot be tried here (whyNotWorker), or null. */
-  constructor(private readonly make: () => GrabWorkerLike, blocked: string | null, private readonly timeoutMs = GRAB.timeoutMs,
+  constructor(make: () => GrabWorkerLike, blocked: string | null, timeoutMs = GRAB.timeoutMs,
     private readonly canvasKind: CanvasKind | null = null) {
     this.mode = blocked === null ? "check" : "main";
     this.why = blocked ?? "";
+    this.rpc = new RpcClient(make, {
+      died: (ev) => new Error(ev ? `the frame worker stopped: ${ev.message}` : "a reply from the frame worker could not be read"),
+      timeout: { ms: timeoutMs, error: () => new Error(`the frame worker did not answer in ${timeoutMs / 1000} s`) },
+    });
   }
 
   /** The worker's canvas, as its last reply described it (CanvasTrial.describe). */
@@ -211,38 +210,24 @@ export class FrameGrab {
 
   /** A frame is with the worker: the page waits for it rather than send another. */
   get busy(): boolean {
-    return this.pending !== null;
+    return this.rpc.pending > 0;
   }
 
   /** Send a frame to the worker (it takes the frame, and closes it). Rejects if
    * the worker fails or does not answer; the page then grabs (fallBack). */
   run(frame: VideoFrame, region: Region, shape: Shape, gray = false): Promise<GrabReply> {
-    const w = this.worker ?? this.start();
-    const id = this.next++;
-    return new Promise<GrabReply>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (this.pending?.id !== id) return;
-        this.pending = null;
-        reject(new Error(`the frame worker did not answer in ${this.timeoutMs / 1000} s`));
-      }, this.timeoutMs);
-      this.pending = { id, resolve, reject, timer };
-      try {
-        w.postMessage({ id, frame, region, shape, gray, turn: this.turn, ...(this.canvasKind ? { canvas: this.canvasKind } : {}) },
-          [frame as unknown as Transferable]);
-      } catch (e) {
-        clearTimeout(timer);
-        this.pending = null;
-        try {
-          frame.close();
-        } catch {
-          /* closed already */
-        }
-        reject(e as Error);
-      }
-    }).then((reply) => {
-      if (reply.error !== undefined) throw new Error(reply.error);
+    return this.rpc.call("grab", { frame, region, shape, gray, turn: this.turn, ...(this.canvasKind ? { canvas: this.canvasKind } : {}) },
+      [frame as unknown as Transferable]).then((reply) => {
       if (reply.canvas) this.canvas = reply.canvas;
       return reply;
+    }, (err) => {
+      // A frame that was not sent is still the page's: give it back (one sent is closed here already).
+      try {
+        frame.close();
+      } catch {
+        /* closed already */
+      }
+      throw err;
     });
   }
 
@@ -300,38 +285,7 @@ export class FrameGrab {
   }
 
   close(): void {
-    if (this.pending) {
-      clearTimeout(this.pending.timer);
-      this.pending.reject(new Error("the frame worker was closed"));
-      this.pending = null;
-    }
-    this.worker?.terminate();
-    this.worker = null;
-  }
-
-  private start(): GrabWorkerLike {
-    const w = this.make();
-    w.onmessage = (e) => {
-      const p = this.pending;
-      if (!p || p.id !== e.data.id) return;
-      clearTimeout(p.timer);
-      this.pending = null;
-      p.resolve(e.data);
-    };
-    const died = (why: string) => {
-      const p = this.pending;
-      this.pending = null;
-      if (this.worker === w) this.worker = null;
-      w.terminate();
-      if (p) {
-        clearTimeout(p.timer);
-        p.reject(new Error(why));
-      }
-    };
-    w.onerror = (e) => died(`the frame worker stopped: ${e.message}`);
-    w.onmessageerror = () => died("a reply from the frame worker could not be read");
-    this.worker = w;
-    return w;
+    this.rpc.close(new Error("the frame worker was closed"));
   }
 }
 

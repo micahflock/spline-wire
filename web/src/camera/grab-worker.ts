@@ -7,17 +7,14 @@
 // fiducials: the work that, on the page's thread, took a 12 MP frame's
 // conversion (~40 ms in headless Chromium) plus the detector.
 //
-// Messages: GrabRequest in (the frame transferred), GrabReply out. The frame
+// One method, grab (grab.ts, GrabMethods; core/rpc.ts): a GrabRequest in (the
+// frame transferred), a GrabReply out, a failure as "Name: message". The frame
 // is always closed here: a VideoFrame left open holds the camera's buffer.
 
+import { serve, transfer } from "../core/rpc";
 import { detectBlobs, toGray } from "../overlay/blobs";
 import { frameLight } from "./light";
-import { CanvasTrial, transformFor, type CanvasKind, type GrabReply, type GrabRequest } from "./grab";
-
-const scope = self as unknown as {
-  onmessage: ((e: MessageEvent<GrabRequest>) => void) | null;
-  postMessage(msg: GrabReply, transfer?: Transferable[]): void;
-};
+import { CanvasTrial, transformFor, type CanvasKind, type GrabMethods, type GrabRequest } from "./grab";
 
 // One canvas of each kind (grab.ts, CanvasKind), tried in turn, the faster kept.
 const canvases: Partial<Record<CanvasKind, { canvas: OffscreenCanvas; g: OffscreenCanvasRenderingContext2D }>> = {};
@@ -37,11 +34,11 @@ function workCanvas(kind: CanvasKind, width: number, height: number): OffscreenC
   return c.g;
 }
 
-scope.onmessage = (e) => {
-  const { id, frame, region: r, shape, turn } = e.data;
+function grab(req: GrabRequest) {
+  const { frame, region: r, shape, turn } = req;
   try {
     const t0 = performance.now();
-    trial ??= new CanvasTrial(e.data.canvas ?? null);
+    trial ??= new CanvasTrial(req.canvas ?? null);
     const kind = trial.next();
     const g = workCanvas(kind, r.workWidth, r.workHeight);
     g.imageSmoothingEnabled = true;
@@ -64,19 +61,16 @@ scope.onmessage = (e) => {
       delete canvases[kind === "gpu" ? "cpu" : "gpu"];
     }
     const canvas = trial.describe();
-    if (e.data.gray) {
+    if (req.gray) {
       // The check (grab.ts): the pixels themselves, to compare with the page's own grab.
       const copy = work.data.slice();
-      scope.postMessage({ id, gray: copy, grabMs: t1 - t0, canvas }, [copy.buffer]);
-      return;
+      return transfer({ gray: copy, grabMs: t1 - t0, canvas }, [copy.buffer]);
     }
     const blobs = detectBlobs(work, r, shape);
     const blobMs = performance.now() - t1;
     // The light meter's level and noise, from the scan's whole frame only (camera/light.ts): one scale per stream.
     const light = r.kind === "full" ? frameLight(work, (r.scaleX + r.scaleY) / 2) : undefined;
-    scope.postMessage({ id, blobs, grabMs: t1 - t0, blobMs, canvas, ...(light ? { light } : {}) });
-  } catch (err) {
-    scope.postMessage({ id, error: err instanceof Error ? `${err.name}: ${err.message}` : String(err) });
+    return { blobs, grabMs: t1 - t0, blobMs, canvas, ...(light ? { light } : {}) };
   } finally {
     try {
       frame.close();
@@ -84,4 +78,6 @@ scope.onmessage = (e) => {
       /* closed already */
     }
   }
-};
+}
+
+serve<GrabMethods>({ grab }, (err) => (err instanceof Error ? `${err.name}: ${err.message}` : String(err)));
