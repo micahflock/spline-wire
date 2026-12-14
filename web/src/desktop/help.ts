@@ -1,9 +1,12 @@
 // Into CAD, under Copy points: how to install the Fusion add-in (this computer's system's steps, or the other's),
 // the other programs' add-ons and import steps (docs/cad-targets.md, docs/cad-import.md, as /start/ has them), and
-// the Into CAD panel above them at the first curve (FLOW.md).
+// the Into CAD panel above them at the first curve, offering the Setup page's CAD pick while nothing is picked
+// (FLOW.md, First-run setup).
 
 import { html, type TemplateResult } from "../ui/html";
 import { programName, type ProgramKey } from "./cad";
+import { cadChips } from "./cad-pick";
+import { CAD_PICK_TEXT } from "./setup";
 import { IS_MAC, intoCadDone, refresh, toast } from "./state";
 
 /** Fusion's own add-ins folder, where it finds the splinelink add-in when it starts (decision O5,
@@ -109,15 +112,13 @@ export function programHelp(key: ProgramKey): TemplateResult {
 </details>`;
 }
 
-/** At the first curve, above Copy points: how it gets into CAD, the add-in first (FLOW.md). */
+/** At the first curve, above Copy points, while nothing is picked: the CAD pick, as on the Setup page's CAD card
+ * (FLOW.md). A pick ends it; one with an add-on opens its install steps in Settings (setup-view.ts). */
 export function intoCad(): TemplateResult {
   return html`<div class="into-cad" role="region" aria-labelledby="into-cad-title">
     <div class="head"><b id="into-cad-title">Into CAD</b><button type="button" class="btn small plain" data-act="into-cad-done"
       @click=${intoCadDone}>Done</button></div>
-    <p>For Fusion, install the splinelink add-in once. Then <b>Copy points</b> here and <b>Insert</b> → <b>Paste from splinelink</b> there,
-      or pair its palette with the phone and each curve goes straight into the open sketch.</p>
-    <a class="btn small" href="splinelink-fusion-addin.zip" download>Download the add-in</a>
-    ${addinHelp()}
-    ${otherProgramsHelp()}
+    <p>${CAD_PICK_TEXT}</p>
+    ${cadChips([])}
   </div>`;
 }

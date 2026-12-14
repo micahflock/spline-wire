@@ -148,12 +148,13 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .welcome.coach li.now .mk::after { content: ""; width: 8px; height: 8px; background: var(--cap); border-radius: 1px; }
 .welcome.coach li.now .lg { color: var(--cap); }
 .welcome.coach .then { color: var(--muted); font-size: 13px; }
-/* Into CAD, above Copy points at the first curve (never in Fusion). */
+/* Into CAD, above Copy points at the first curve while no CAD program is picked (never in Fusion): the pick's
+   chips (setup.css). */
 .into-cad { border: 1px solid var(--rule-2); border-top: 2px solid var(--link); background: var(--card); padding: 10px 12px; font-size: 13.5px; }
 .into-cad .head { display: flex; align-items: center; justify-content: space-between; }
 .into-cad .head b { font: 600 11px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; }
 .into-cad p { margin: 6px 0; }
-.into-cad > .btn { display: inline-flex; margin: 2px 0 4px; }
+.into-cad .chips { margin: 2px 0 4px; }
 .into-cad .small { font-size: 12.5px; color: var(--muted); }
 
 /* the curve */

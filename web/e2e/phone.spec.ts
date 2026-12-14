@@ -1048,7 +1048,7 @@ test.describe("paired with a computer", () => {
     }
   });
 
-  test("the computer's coach ticks what the phone says, and the first curve offers the add-in", async ({ browser }) => {
+  test("the computer's coach ticks what the phone says, and the first curve offers the CAD pick", async ({ browser }) => {
     // A computer and a phone of their own: a new pairing, apart from the tests above.
     const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
     const phoneCtx = await browser.newContext({ ...PHONE });
@@ -1058,6 +1058,7 @@ test.describe("paired with a computer", () => {
       const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
       await d.goto(`./?${relay}`);
       const secret = new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
+      await d.getByRole("button", { name: "Close setup" }).click();      // a first visit: the Setup page, closed to the tool
       await expect(d.locator("#main .coach")).toHaveCount(0);            // not before a phone has paired
       const p = await phoneCtx.newPage();
       acceptPairing(p);
@@ -1083,7 +1084,8 @@ test.describe("paired with a computer", () => {
       // The phone's page closed: the coach asks for it.
       await p.close();
       await expect(step("phone")).toHaveClass("now");
-      // The first curve: the coach goes, and Into CAD offers the add-in above Copy points.
+      // The first curve: the coach goes, and Into CAD offers the Setup page's CAD pick above Copy points (nothing is
+      // picked here).
       const p2 = await phoneCtx.newPage();
       await p2.goto(`phone/?${relay}`);
       await expect(step("phone")).toHaveClass("done");
@@ -1092,15 +1094,13 @@ test.describe("paired with a computer", () => {
       await expect(d.locator("#main .coach")).toHaveCount(0);
       const panel = d.locator(".into-cad");
       await expect(panel).toBeVisible();
-      await expect(panel.getByRole("link", { name: "Download the add-in" })).toHaveAttribute("href", "splinelink-fusion-addin.zip");
-      await expect(panel.locator("details.addin")).toHaveCount(1);       // the install steps, folded
+      await expect(panel.locator(".chip")).toHaveCount(10);
       await expect(d.locator(".read table.spec")).toBeInViewport();      // the measurement stays in view
-      await expect(d.locator(".out > details.addin")).toHaveCount(0);   // the add-in once, in the panel
+      await expect(d.locator(".out details.addin")).toHaveCount(0);     // the install steps are in Settings
       await d.screenshot({ path: path.join(SHOTS, "desktop-into-cad.png") });
       // Copy points ends it, for good.
       await d.locator("[data-act=copy]").click();
       await expect(panel).toHaveCount(0);
-      await expect(d.locator(".out > details.addin")).toHaveCount(1);
       await d.reload();
       await expect(d.locator("#list button.tile[data-id]")).toHaveCount(1);
       await expect(d.locator(".into-cad")).toHaveCount(0);
