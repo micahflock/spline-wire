@@ -313,7 +313,8 @@ function update(): void {
   $("hint").textContent = gone ? ""
     : v ? "Tap a pin to remove it, a dot to add one. Drag to move, pinch to zoom, double-tap to fit."
     : r.pixels ? "" : "This browser can't show this photo, but it can still measure it.";
-  photoPins.value = String(r.pins);
+  // A count being typed is left as it is: a refresh for another photo's measurement must not overwrite it.
+  if (document.activeElement !== photoPins) photoPins.value = String(r.pins);
   for (const c of $("r-pins").querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button")) c.disabled = gone;
   const chain = $<HTMLSelectElement>("r-chain");
   render(optionsOf(chainChoices(r.cal ? { key: r.cal.key, label: photoChainLabel(r) } : null)), chain);
