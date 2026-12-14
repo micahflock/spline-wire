@@ -16,12 +16,10 @@ export type Toast = (text: string, ms?: number, action?: ToastAction) => void;
 export interface ToastLook {
   /** How long a toast stays, in ms, when the call doesn't say. */
   ms: number;
-  /** The class that shows it (the page's CSS fades it in and out). It also has the class `act` while it has a key,
-   * so that it takes taps only then. */
-  shown: string;
 }
 
-/** The toast shown in `box`, the page's `#toast`. */
+/** The toast shown in `box`, the page's `#toast`: the class `on` shows it (the page's CSS fades it in and out),
+ * and it also has the class `act` while it has a key, so that it takes taps only then. */
 export function toaster(box: HTMLElement, look: ToastLook): Toast {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return (text, ms = look.ms, action) => {
@@ -30,13 +28,13 @@ export function toaster(box: HTMLElement, look: ToastLook): Toast {
     if (action) {
       const key = el("button", { type: "button", textContent: action.label });
       key.onclick = () => {
-        box.classList.remove(look.shown);
+        box.classList.remove("on");
         action.run();
       };
       box.append(" ", key);
     }
-    box.classList.add(look.shown);
+    box.classList.add("on");
     clearTimeout(timer);
-    timer = setTimeout(() => box.classList.remove(look.shown), ms);
+    timer = setTimeout(() => box.classList.remove("on"), ms);
   };
 }

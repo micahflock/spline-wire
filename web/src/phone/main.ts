@@ -64,7 +64,7 @@ import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, w
 import { $, el, reducedMotion } from "../ui/dom";
 import { toaster } from "../ui/toast";
 
-const toast = toaster($("toast"), { ms: 3500, shown: "on" });
+const toast = toaster($("toast"), { ms: 3500 });
 
 const NO_EDITS: Edits = { add: [], remove: [] };
 const history_ = window.history;

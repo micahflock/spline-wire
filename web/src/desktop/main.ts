@@ -53,7 +53,7 @@ import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, plural, readNote, readWarning } from "
 import { $, esc } from "../ui/dom";
 import { toaster } from "../ui/toast";
 
-const toast = toaster($("toast"), { ms: 3200, shown: "show" });
+const toast = toaster($("toast"), { ms: 3200 });
 
 const APP = `splinelink ${import.meta.env.APP_VERSION}`;
 const BUILD = import.meta.env.BUILD_ID;
