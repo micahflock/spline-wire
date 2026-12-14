@@ -26,6 +26,7 @@ import {
   APP, BUILD, FUSION, SITE_ROOT, current, edits, ids, loadPresets, onRefresh, page, persistent, refresh, relaySetting, relayUrl,
   selection, store, toast,
 } from "./state";
+import { closeSetup, renderSetup, wireSetup } from "./setup-view";
 import { renderChainMark, renderPairing, renderStatus, renderTestCard } from "./side-view";
 
 /** here.ts and what it imports (the core client, the editor): loaded on the first photo. */
@@ -47,6 +48,7 @@ function draw(): void {
   renderPairing();
   renderMain();
   renderFusionBar();
+  renderSetup();
   void renderChainMark();               // the newest curve's chain
 }
 onRefresh(draw);
@@ -63,6 +65,7 @@ wireFusion();
 await connect();
 selection.keepIn(ids());
 draw();
+wireSetup(page.inbox.curves.length);
 wireLink();
 wireClipboard();
 void loadPresets().then(() => { refresh(); renderTestCard(); }, () => {});
@@ -88,6 +91,7 @@ async function measureHere(files: File[]): Promise<void> {
   if (files.length > 1) toast(`One photo at a time: measuring ${file.name}.`);
   else if (page.draft) toast(`${page.draft.name} was not added; measuring ${file.name} instead.`);
   page.draft?.close();
+  closeSetup();                             // a photo dropped on the Setup page: it is measured on the tool
   page.draft = mod.openDraft(file, draftHost);
   page.showingDraft = true;
   refresh();

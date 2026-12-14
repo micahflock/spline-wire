@@ -1,5 +1,5 @@
 // Around the list: the link's status in the header, the newest curve's chain across the header, the pairing box
-// under the list (once a phone has paired or a curve is here; before, the welcome shows the code), and in debug mode
+// under the list (in Fusion's palette, once a phone has paired or a curve is here; before, its welcome shows the code), and in debug mode
 // a chain card to scan off the screen (test-card.ts).
 
 import { stripSvg } from "../phone/drawings";
@@ -37,9 +37,9 @@ const pairBox: { open: boolean; for?: boolean } = { open: false };
 export function renderPairing(): void {
   const side = $("pair-side");
   const now = paired();
-  if (!now && page.inbox.curves.length === 0 && !page.showingDraft) {
+  if (FUSION && !now && page.inbox.curves.length === 0 && !page.showingDraft) {
     pairBox.for = undefined;
-    render(nothing, side);            // the welcome in the middle shows the code
+    render(nothing, side);            // the palette's welcome in the middle shows the code
     return;
   }
   if (pairBox.for !== now) Object.assign(pairBox, { open: !now, for: now });

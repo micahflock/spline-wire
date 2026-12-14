@@ -229,6 +229,16 @@ test("the mouse: a click removes a pin and Undo brings it back; the wheel zooms 
   const panned = await viewBox();
   expect(panned[0]).toBeLessThan(zoomed[0]!);
   expect(panned[2]).toBeCloseTo(zoomed[2]!, 3);
+  // Scrolling down over the photo zooms out: it never opens Settings (the Setup page, D37), whose tab still does.
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(async () => (await viewBox())[2]).toBeGreaterThan(panned[2]!);
+  await expect(page.locator("#setup")).toBeHidden();
+  await page.locator("#setup-tab").click();
+  await expect(page.locator("#setup .setup-title")).toHaveText("Settings");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#setup")).toBeHidden();
+  await expect(page.locator(".here .photo-svg")).toBeVisible();                 // the photo, as it was
   await page.waitForTimeout(300);
   await expect(pins()).toHaveCount(13);
   await expect(page.locator(".here .ov-hand, .here .ov-mine, .here .ov-removed")).toHaveCount(0);

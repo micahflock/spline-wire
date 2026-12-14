@@ -16,7 +16,7 @@ import { AUTO_KEY, autoInsert } from "./fusion";
 import { insertCurve } from "./fusion-ui";
 import { flashTile } from "./list-view";
 import {
-  APP, BUILD, FUSION, INTO_CAD_KEY, PHONE_CHAIN_KEY, PHONE_KEY, PREFIX, edits, ids, lastPhone, loadPresets, marks, page,
+  APP, BUILD, CAD_KEY, FUSION, HAVE_CHAIN_KEY, INTO_CAD_KEY, SETUP_CLOSED_KEY, PHONE_CHAIN_KEY, PHONE_KEY, PREFIX, edits, ids, lastPhone, loadPresets, marks, page,
   refresh, relayUrl, selection, store, title, toast, unseen,
 } from "./state";
 
@@ -243,7 +243,7 @@ function otherTab(ev: StorageEvent): void {
     return;
   }
   // Another tab's settings that this one only draws: drawn again from the store.
-  if (key === PHONE_CHAIN_KEY || key === INTO_CAD_KEY || key === AUTO_KEY) {
+  if ([PHONE_CHAIN_KEY, INTO_CAD_KEY, AUTO_KEY, SETUP_CLOSED_KEY, CAD_KEY, HAVE_CHAIN_KEY].includes(key)) {
     refresh();
     return;
   }

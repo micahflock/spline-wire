@@ -128,6 +128,8 @@ test("the desktop page's footer links: on the page, never in ?fusion", async ({ 
   await page.goto("./?fusion");
   await expect(page.locator("body")).toHaveClass(/fusion/);
   for (const id of FOOT) await expect(page.locator(id)).toBeHidden();
+  // A returning visitor's page: the Setup page, which covers it on a first visit, has been closed once.
+  await page.addInitScript(() => localStorage.setItem("splinelink-desktop:setup-closed", "1"));
   await page.goto("./");
   await expect(page.locator("#chain-mark svg")).toBeVisible();
   for (const id of FOOT) await expect(page.locator(id)).toBeVisible();

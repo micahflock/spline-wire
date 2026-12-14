@@ -68,6 +68,10 @@
     </div>
   </form>
 </dialog>
+<!-- The Setup page (src/desktop/setup-view.ts, D37): over the tool on a first visit, then Settings, opened by
+     scrolling down or by the tab at the bottom edge. Not in Fusion's palette. -->
+<section id="setup" class="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title" tabindex="-1" hidden></section>
+<button type="button" id="setup-tab" class="setup-tab" hidden>Settings</button>
 <div id="drop-hint" hidden><span>Drop the photo to measure it on this computer</span></div>
 <div id="toast" role="status" aria-live="polite"></div>
 </body>

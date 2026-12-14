@@ -1,0 +1,58 @@
+// The CAD programs a person can pick on the Setup page's CAD card (first-run setup, D37): the ones the
+// install and import help names (help.ts, docs/cad-targets.md, docs/cad-import.md). The pick is kept in the
+// desktop's store (CAD_KEY) as the programs' keys, comma separated, in this list's order.
+//
+// Pure: no DOM.
+
+export type ProgramKey =
+  | "fusion" | "onshape" | "freecad" | "blender" | "solidworks" | "autocad" | "nx" | "creo" | "inkscape" | "openscad";
+
+export interface Program {
+  key: ProgramKey;
+  name: string;
+  /** It has an add-on or add-in of ours: picking it opens its install steps at once. */
+  addon: boolean;
+}
+
+export const PROGRAMS: readonly Program[] = [
+  { key: "fusion", name: "Fusion", addon: true },
+  { key: "onshape", name: "Onshape", addon: true },
+  { key: "freecad", name: "FreeCAD", addon: true },
+  { key: "blender", name: "Blender", addon: true },
+  { key: "solidworks", name: "SOLIDWORKS", addon: false },
+  { key: "autocad", name: "AutoCAD", addon: false },
+  { key: "nx", name: "NX", addon: false },
+  { key: "creo", name: "Creo", addon: false },
+  { key: "inkscape", name: "Inkscape", addon: false },
+  { key: "openscad", name: "OpenSCAD", addon: false },
+];
+
+const KEYS = new Set<string>(PROGRAMS.map((p) => p.key));
+
+/** The pick as stored: unknown keys (a later build's) dropped, each once, in PROGRAMS' order. */
+export function readPick(stored: string | null | undefined): ProgramKey[] {
+  const got = new Set((stored ?? "").split(",").map((s) => s.trim()).filter((s) => KEYS.has(s)));
+  return PROGRAMS.filter((p) => got.has(p.key)).map((p) => p.key);
+}
+
+export function writePick(pick: readonly ProgramKey[]): string {
+  return readPick(pick.join(",")).join(",");
+}
+
+/** The pick with `key` added, or taken out if it was in. */
+export function togglePick(pick: readonly ProgramKey[], key: ProgramKey): ProgramKey[] {
+  return readPick((pick.includes(key) ? pick.filter((k) => k !== key) : [...pick, key]).join(","));
+}
+
+export function programName(key: ProgramKey): string {
+  return PROGRAMS.find((p) => p.key === key)!.name;
+}
+
+/** The picked programs' names, as the CAD card shows them once done. */
+export function pickNames(pick: readonly ProgramKey[]): string {
+  return pick.map(programName).join(", ");
+}
+
+export function hasAddon(key: ProgramKey): boolean {
+  return PROGRAMS.find((p) => p.key === key)!.addon;
+}

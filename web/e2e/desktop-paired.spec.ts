@@ -114,23 +114,35 @@ test("the desktop page paired with a test phone: a Python measurement received, 
     const delivered = () => phone.evaluate("delivered()");
     let pairing = "";
 
-    await test.step("first visit: QR code and link to /phone/ with the relay passed on; status \"connected, no phone\"; the footer", async () => {
+    await test.step("first visit: the Setup page, its Link card's QR code and link to /phone/ with the relay passed on; status \"connected, no phone\"; the footer", async () => {
       await desktop.goto(`./?relay=${encodeURIComponent(relay.url)}`);
+      const setup = desktop.locator("#setup");
+      await expect(setup).toBeVisible();
+      await expect(setup.locator(".hero svg")).toBeVisible();             // the hero, on a first visit only
       await expect(pairLink).toHaveText(/#pair=[A-Za-z0-9_-]{22}$/);
       await expect(linkText).toHaveText("Connected · no phone open");
       pairing = (await pairLink.textContent())!;
       const pairUrl = new URL(pairing);
       expect(`${pairUrl.origin}${pairUrl.pathname}`, "the pairing link is the phone page").toBe(`${site}/phone/`);
       expect(pairUrl.searchParams.get("relay"), "the pairing link carries the relay override").toBe(relay.url);
-      expect(await desktop.innerHTML("#main"), "a QR code on a first visit").toContain('class="qr"');
+      await expect(setup.locator('[data-card="link"] svg.qr'), "a QR code on a first visit").toBeVisible();
+      await expect(setup.locator('[data-card="calibrate"] .tx')).toHaveText("Pair your phone first.");
       expect(await desktop.textContent("#build"), "the footer").toMatch(/^splinelink \S+ · build \S+$/);
       await shot(desktop, "desktop-welcome-light");
     });
 
-    await test.step("the test phone opens the link: the status line names it", async () => {
+    await test.step("the test phone opens the link: the status line names it, the Link card ticks; closed, the Setup page gives way to the coach", async () => {
       const pairUrl = new URL(pairing);
       await phone.goto(`${phoneSite}/${pairUrl.search}${pairUrl.hash}`);
       await expect(linkText).toHaveText("Phone connected · Test phone");
+      const card = desktop.locator('#setup [data-card="link"]');
+      await expect(card).toHaveClass(/done/);
+      await expect(card.locator(".tx")).toHaveText("Paired · Test phone");
+      await expect(desktop.locator('#setup [data-card="calibrate"] .tx')).toHaveText("Finish on your phone.");
+      await desktop.getByRole("button", { name: "Close setup" }).click();
+      await expect(desktop.locator("#setup")).toBeHidden();
+      await expect(desktop.locator("#main .coach")).toBeVisible();
+      await expect(desktop.locator("#setup-tab")).toBeVisible();
     });
 
     await test.step("a curve from Python's measurement arrives, is acknowledged, selected and drawn; the QR code moves to \"Pair another phone\"", async () => {
@@ -258,7 +270,7 @@ test("the desktop page paired with a test phone: a Python measurement received, 
         `Object.defineProperty(window, "localStorage", { get() { throw new DOMException("denied", "SecurityError"); } });`);
       await bare.goto(`./?relay=${encodeURIComponent("ws://127.0.0.1:" + (await freePort()))}`);
       await expect(bare.locator("#storage-note")).not.toHaveAttribute("hidden");
-      await expect(bare.locator("#main svg.qr").first()).toBeAttached();
+      await expect(bare.locator("#setup svg.qr").first()).toBeAttached();          // a first visit each time: nothing is kept
       await expect(bare.locator("#link-text")).toHaveText("Can't reach the relay");
       await expect(bare.locator("#retry")).not.toHaveAttribute("hidden");
       await expect(bare.locator("#link-wait")).toHaveText(/^Trying again in \d+ s$/);

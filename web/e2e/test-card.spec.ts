@@ -16,6 +16,7 @@ const OWNER = "https://splinelink.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l"
 
 test("with ?debug: the owner's chain card, redrawn as the numbers change", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("splinelink-desktop:setup-closed", "1"));   // past the Setup page
   await page.goto("./?debug");
   const card = page.locator("#card-side");
   await expect(card).toBeVisible();

@@ -8,12 +8,11 @@ import { unpack } from "../relay/files";
 import { dxfText } from "../pipeline/dxf";
 import { chainMarkSvg } from "../drawing/chain-art";
 import { loadSettings, presetKey } from "../phone/settings";
-import { parseLink } from "../pipeline/chainlink";
 import { $ } from "../ui/dom";
 import { html, nothing, ref, render, unsafeSVG, type TemplateResult } from "../ui/html";
 import { coachSteps } from "./coach";
 import { pieces } from "./corners";
-import { copyAs, copyLink, copyPoints } from "./clipboard";
+import { copyAs, copyPoints } from "./clipboard";
 import { remove, reset, swapSide, toggleCorner, undo } from "./curve-edits";
 import { fusionOut } from "./fusion-ui";
 import { addinHelp, intoCad, otherProgramsHelp } from "./help";
@@ -23,8 +22,8 @@ import { qrSvg } from "./qr";
 import { splineSamples } from "./spline";
 import { swappedFiles } from "./swap";
 import {
-  COACH, DEBUG, FUSION, IS_MAC, PHONE_CHAIN_KEY, UNDO, calibrated, current, edits, intoCadDone, intoCadOpen, lastPhone, lookOf,
-  otherSide, page, pairUrl, paired, refresh, shapedOf, store, title,
+  COACH, DEBUG, FUSION, IS_MAC, UNDO, calibrated, current, edits, intoCadDone, intoCadOpen, lastPhone, lookOf,
+  otherSide, page, pairUrl, paired, phoneChain, refresh, shapedOf, store, title,
 } from "./state";
 import { STAR_SVG, SWAP_SVG } from "./svg";
 import { clockTime, exactTime } from "./when";
@@ -41,7 +40,7 @@ export function renderMain(): void {
   const draft = page.showingDraft ? page.draft : null;
   const c = draft ? null : current();
   main.classList.toggle("empty", !draft && !c);
-  render(draft ? draft.root : c ? curveView(c) : paired() ? (COACH ? coachView() : waitingView()) : welcomeView(), main);
+  render(draft ? draft.root : c ? curveView(c) : paired() ? (COACH ? coachView() : waitingView()) : FUSION ? welcomeView() : emptyView(), main);
   if ((draft?.root ?? null) !== draftOnShow) {
     draftOnShow = draft?.root ?? null;
     draft?.shown();
@@ -351,10 +350,10 @@ async function makeDownloads(c: Curve): Promise<Pick<Made, "links" | "notes">> {
 
 // ---- before a curve -----------------------------------------------------------------------
 
+/** In Fusion's palette, before a phone has paired: its pairing code. (On the website the Setup page has it, D37.) */
 function welcomeView(): TemplateResult {
   const link = pairUrl();
-  if (FUSION) {
-    return html`<section class="welcome" aria-labelledby="welcome-title">
+  return html`<section class="welcome" aria-labelledby="welcome-title">
     ${unsafeSVG(qrSvg(link, "QR code: the phone page, paired with Fusion"))}
     <div><h2 id="welcome-title">Pair your phone</h2>
       <ol><li>Scan this code with the phone's Camera app and open the page.</li>
@@ -364,35 +363,23 @@ function welcomeView(): TemplateResult {
       <div class="url" data-pair-link>${link}</div>
     </div>
   </section>`;
-  }
-  return html`<section class="welcome" aria-labelledby="welcome-title">
-    ${unsafeSVG(qrSvg(link, "QR code: the phone page, paired with this computer"))}
-    <div><h2 id="welcome-title">Pair your phone</h2>
-      <ol><li>Scan this code with the phone's Camera app and open the page.</li>
-        <li>Photograph the chain with the phone. It measures the curve and sends it here.</li>
-        <li><b>Copy points</b>, then in Fusion: <b>Insert</b> → <b>Paste from splinelink</b>.</li></ol>
-      <p class="then">Done once per phone. The phone and this computer need not be on the same network.</p>
-      <div class="url" data-pair-link>${link}</div>
-      <button type="button" class="btn small" data-act="copy-link" @click=${() => void copyLink()}>Copy link</button>
-    </div>
+}
+
+/** On the website with no phone and no curve, once the Setup page is closed: the pairing code is beside the list. */
+function emptyView(): TemplateResult {
+  return html`<section class="welcome waiting" aria-labelledby="welcome-title">
+    <div><h2 id="welcome-title">No curves yet</h2>
+      <p>Pair a phone with the code beside the list, then measure the chain with it. Or drop a photo here to measure it on this computer.</p>
+      <p class="then">Settings, at the bottom of the page, has the rest of the setup.</p></div>
   </section>`;
 }
 
 /** Between pairing and the first curve: the steps, ticked from what the phone says (coach.ts). */
 function coachView(): TemplateResult {
   const { chains } = page;
-  const stored = store.get(PHONE_CHAIN_KEY) || null;
-  let chain: { pitch_mm: number } | null | undefined = page.phoneSaidChain ? null : undefined;
-  if (stored && Object.keys(chains).length) {
-    try {
-      chain = { pitch_mm: parseLink(stored, chains).pitch_mm };
-    } catch {
-      chain = undefined;                    // a chain this build cannot read
-    }
-  }
   const steps = coachSteps({
     phone: { device: page.phoneHere?.device || lastPhone()?.device || "", here: page.phoneHere !== null },
-    chain,
+    chain: phoneChain(),
     presetPitch: chains[presetKey(chains, loadSettings(store).chain)]?.pitch_mm ?? 13,
     camera: page.phoneCamera,
   });

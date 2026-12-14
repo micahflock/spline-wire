@@ -12,7 +12,7 @@ import { LocalStore, MemoryStore, readJson, type KeyValueStore } from "../relay/
 import { chainLabel, debugFromQuery } from "../phone/settings";
 import type { ChainLook } from "../drawing/chain-art";
 import type { ChainSpec } from "../core/types";
-import { fmtMm } from "../pipeline/chainlink";
+import { fmtMm, parseLink } from "../pipeline/chainlink";
 import { $ } from "../ui/dom";
 import { toaster } from "../ui/toast";
 import { shape, type Shaped } from "./corners";
@@ -42,6 +42,12 @@ export const PHONE_KEY = "phone";
 export const PHONE_CHAIN_KEY = "phone-chain";
 /** The Into CAD panel is shown until dismissed, or a first Copy points or download (kept). */
 export const INTO_CAD_KEY = "into-cad-done";
+/** The Setup page has been closed once: it no longer opens on load (setup.ts, D37). */
+export const SETUP_CLOSED_KEY = "setup-closed";
+/** The CAD programs picked on the Setup page (cad.ts readPick). */
+export const CAD_KEY = "cad";
+/** "I have a chain" was pressed on the Setup page's Chain card. */
+export const HAVE_CHAIN_KEY = "have-chain";
 
 // Its own prefix: a phone page open in the same browser (testing on one
 // computer) keeps its own pairing apart from this one, and so does the Fusion
@@ -86,6 +92,8 @@ interface PageState {
   fusionStatus: FusionStatus | null;
   /** Why the page can't insert, for the person; null when it can. */
   fusionProblem: string | null;
+  /** The Setup page is open (setup-view.ts): on load for a first visit, then as Settings. */
+  setupOpen: boolean;
 }
 
 export const page: PageState = {
@@ -105,6 +113,7 @@ export const page: PageState = {
   bridge: null,
   fusionStatus: null,
   fusionProblem: null,
+  setupOpen: false,
 };
 
 // ---- drawing again ------------------------------------------------------------
@@ -191,6 +200,19 @@ export function lastPhone(): { device: string; at: string } | null {
 
 export function paired(): boolean {
   return lastPhone() !== null;
+}
+
+/** The paired phone's chain as it last said: its calibrated pitch, null for the design's numbers, undefined
+ * while unknown (no phone, or it hasn't said since this page opened and none is kept, or this build can't read it). */
+export function phoneChain(): { pitch_mm: number } | null | undefined {
+  const stored = store.get(PHONE_CHAIN_KEY) || null;
+  if (!stored) return page.phoneSaidChain ? null : undefined;
+  if (!Object.keys(page.chains).length) return undefined;
+  try {
+    return { pitch_mm: parseLink(stored, page.chains).pitch_mm };
+  } catch {
+    return undefined;                       // a chain this build cannot read
+  }
 }
 
 /** The pairing code's address: with the paired phone's chain (its card's link, kept as PHONE_CHAIN_KEY),
