@@ -61,13 +61,7 @@ import {
   spaceText, visitNote, visitToast, type VisitOnly,
 } from "./wording";
 import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, whole, type Colours } from "./colours";
-
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) => {
-  const e = Object.assign(document.createElement(tag), props);
-  e.append(...kids);
-  return e;
-};
+import { $, el, reducedMotion } from "../ui/dom";
 
 const NO_EDITS: Edits = { add: [], remove: [] };
 const history_ = window.history;
@@ -1122,8 +1116,6 @@ $("more").onclick = () => {
   renderList();
 };
 
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 // ---- the expanded view ----
 
 /** The expanded view: a part of the page, in its flow, shown in place of the page's own content while open
@@ -1727,7 +1719,7 @@ $("setup-rows").onclick = (e) => {
   const act = (e.target as HTMLElement).closest<HTMLElement>("[data-act]")?.dataset.act;
   if (act !== "type-pitch") return;
   const pitch = $<HTMLInputElement>("s-cal-pitch");
-  pitch.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  pitch.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
   pitch.focus({ preventScroll: true });
 };
 

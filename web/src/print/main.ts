@@ -4,7 +4,7 @@
 
 import type { ChainSpec } from "../pipeline/types";
 import { qrSvg } from "../desktop/qr";
-import { esc } from "../desktop/wording";
+import { esc } from "../ui/dom";
 import { calibrate, cardLink, type CalipersText, type Design, type Field } from "./calibrate";
 import { FILAMENTS, coloursFor, coloursText } from "../phone/colours";
 

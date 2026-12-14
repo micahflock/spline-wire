@@ -49,9 +49,8 @@ import { UnseenTitle } from "./title";
 import type { Draft, DraftHost } from "./here";
 import type { ChainSpec } from "../core/types";
 import { clockTime, exactTime } from "./when";
-import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, esc, plural, readNote, readWarning } from "./wording";
-
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, plural, readNote, readWarning } from "./wording";
+import { $, esc } from "../ui/dom";
 
 const APP = `splinelink ${import.meta.env.APP_VERSION}`;
 const BUILD = import.meta.env.BUILD_ID;
