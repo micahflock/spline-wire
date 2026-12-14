@@ -15,13 +15,12 @@ import { analyse } from "../pipeline/live";
 import { GRAY_CHANNELS, specFromDict } from "../pipeline/chain";
 import type { GrayChannel } from "../pipeline/types";
 import heifWasmUrl from "libheif-js/libheif-wasm/libheif.wasm?url";
-import { MAX_OPEN_PHOTOS, type Command, type Commands, type EnginePreviews, type Failure, type Request, type Response } from "./protocol";
+import { MAX_OPEN_PHOTOS, type Commands, type EnginePreviews, type Failure } from "./protocol";
+import { type Handlers, serve } from "./rpc";
 import type { OutputKind } from "./types";
 import type { LibheifFactory } from "../pipeline/heif";
 import { boxDownscale, type Rgba } from "../photo/downscale";
 import { PREVIEW_QUALITY, THUMB_QUALITY, previewSizeOf, thumbSizeOf } from "../photo/preview";
-
-declare const self: DedicatedWorkerGlobalScope;
 
 // session.OUTPUT_NAMES: a download's name after the photo's stem.
 const OUTPUT_NAMES: Record<Exclude<OutputKind, "tsv">, string> = {
@@ -133,9 +132,7 @@ function jpeg(img: Rgba, quality: number): Promise<Blob> {
 
 // ---- the commands ----
 
-type Handlers = { [C in Command]: (args: Commands[C]["args"]) => Promise<Commands[C]["result"]> };
-
-const handlers: Handlers = {
+const handlers: Handlers<Commands> = {
   async load() {
     return { versions: { splinelink: import.meta.env.APP_VERSION ?? "dev", engine: "typescript" } };
   },
@@ -215,19 +212,4 @@ function failure(err: unknown): Failure {
 }
 
 // One request at a time, in order: an `outputs` sent after a `measure` must see it.
-let queue: Promise<void> = Promise.resolve();
-
-self.onmessage = (ev: MessageEvent<Request>) => {
-  const { id, cmd, args } = ev.data;
-  queue = queue.then(async () => {
-    let reply: Response;
-    try {
-      const handler = handlers[cmd] as (a: typeof args) => Promise<unknown>;
-      if (!handler) throw new Failed({ kind: "bug", type: "TypeError", message: `unknown command ${String(cmd)}` });
-      reply = { id, ok: true, result: await handler(args) };
-    } catch (err) {
-      reply = { id, ok: false, error: failure(err) };
-    }
-    self.postMessage(reply);
-  });
-};
+serve<Commands, Failure>(handlers, failure);

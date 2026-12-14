@@ -8,22 +8,11 @@
 // worker's work cannot be interrupted; instead `latest` lets the page skip
 // work that is already out of date.
 
-import {
-  CoreError, type Command, type Commands, type EnginePreviews, type Request, type Response,
-} from "./protocol";
+import { CoreError, type Commands, type EnginePreviews, type Failure } from "./protocol";
+import { RpcClient, type WorkerLike } from "./rpc";
 import type { MeasureOptions, MeasurementDocument } from "./types";
 
-/** The parts of Worker the client uses, so tests can supply a fake. The
- * handlers take the DOM's event types so that a real Worker fits; a fake
- * passes `{ data } as MessageEvent`. */
-export interface WorkerLike {
-  postMessage(message: unknown, transfer?: Transferable[]): void;
-  onmessage: ((ev: MessageEvent) => void) | null;
-  onerror: ((ev: ErrorEvent) => void) | null;
-  /** A reply that could not be read (structured clone failed): its request would wait for ever. */
-  onmessageerror?: ((ev: MessageEvent) => void) | null;
-  terminate(): void;
-}
+export type { WorkerLike };
 
 export interface PhotoSource {
   name: string;
@@ -44,26 +33,26 @@ export class CoreClient {
   /** Set it to have the engine make the previews of photos the browser cannot draw
    * (HEIC outside Safari) when it opens them for measuring: called with each. */
   onPreviews: ((photo: string, previews: EnginePreviews) => void) | null = null;
-  private worker: WorkerLike | null = null;
-  private nextId = 1;
-  private readonly waiting = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
+  private readonly rpc: RpcClient<Commands, Failure>;
   private readonly generation = new Map<string, number>();
 
-  constructor(private readonly make: () => WorkerLike) {}
-
-  call<C extends Command>(cmd: C, args: Commands[C]["args"], transfer: Transferable[] = []): Promise<Commands[C]["result"]> {
-    const worker = this.ensure();
-    const id = this.nextId++;
-    return new Promise((resolve, reject) => {
-      this.waiting.set(id, { resolve: resolve as (v: unknown) => void, reject });
-      try {
-        worker.postMessage({ id, cmd, args } as Request, transfer);
-      } catch (e) {
-        // Not sent (the arguments could not be cloned, or a buffer was transferred already): a bug, not the photo.
-        this.waiting.delete(id);
-        reject(new CoreError({ kind: "bug", type: (e as Error).name || "Error", message: `the request could not be sent: ${(e as Error).message}` }));
-      }
+  constructor(make: () => WorkerLike) {
+    this.rpc = new RpcClient(make, {
+      failed: (failure) => new CoreError(failure),
+      // A worker that dies (out of memory on a phone, most likely) takes its
+      // calls with it; the next call starts a new worker.
+      died: (ev) => new CoreError({
+        kind: "bug", type: "WorkerError",
+        message: ev ? ev.message || "the measuring engine stopped (the browser may be out of memory)"
+          : "a reply from the measuring engine could not be read",
+      }),
+      // Not sent (the arguments could not be cloned, or a buffer was transferred already): a bug, not the photo.
+      unsent: (e) => new CoreError({ kind: "bug", type: e.name || "Error", message: `the request could not be sent: ${e.message}` }),
     });
+  }
+
+  call<C extends keyof Commands>(cmd: C, args: Commands[C]["args"], transfer: Transferable[] = []): Promise<Commands[C]["result"]> {
+    return this.rpc.call(cmd, args, transfer);
   }
 
   /** Start the worker now, e.g. while the person is still taking the photo. */
@@ -111,38 +100,6 @@ export class CoreClient {
 
   /** Throw the worker away and free its memory. The next call starts a new one. */
   restart(): void {
-    this.worker?.terminate();
-    this.worker = null;
-    this.failAll(new CoreError({ kind: "bug", message: "the measuring engine was restarted" }));
-  }
-
-  private ensure(): WorkerLike {
-    if (this.worker) return this.worker;
-    const w = this.make();
-    w.onmessage = (ev) => this.receive(ev.data as Response);
-    // A worker that dies (out of memory on a phone, most likely) takes its
-    // requests with it: fail them, and let the next call start a new worker.
-    const died = (message: string) => {
-      if (this.worker === w) this.worker = null;
-      w.terminate();
-      this.failAll(new CoreError({ kind: "bug", type: "WorkerError", message }));
-    };
-    w.onerror = (ev) => died(ev.message || "the measuring engine stopped (the browser may be out of memory)");
-    // A reply that cannot be read is lost, and with it which request it answered: start again.
-    w.onmessageerror = () => died("a reply from the measuring engine could not be read");
-    return (this.worker = w);
-  }
-
-  private receive(msg: Response): void {
-    const w = this.waiting.get(msg.id);
-    if (!w) return;
-    this.waiting.delete(msg.id);
-    if (msg.ok) w.resolve(msg.result);
-    else w.reject(new CoreError(msg.error));
-  }
-
-  private failAll(err: Error): void {
-    for (const w of this.waiting.values()) w.reject(err);
-    this.waiting.clear();
+    this.rpc.close(new CoreError({ kind: "bug", message: "the measuring engine was restarted" }));
   }
 }

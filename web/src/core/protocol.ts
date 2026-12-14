@@ -1,7 +1,7 @@
 // The messages between a page and the core worker (src/core/engine.ts), which
 // runs the TypeScript pipeline (decision D18).
 //
-// One request, one response, matched by id. Photos are named by an id the page chooses (its IndexedDB key), so
+// One request, one response, matched by id (core/rpc.ts). Photos are named by an id the page chooses (its IndexedDB key), so
 // the worker can drop a photo to save memory and the page can open it again.
 //
 // Memory is the constraint this protocol is shaped by (S1: a 12-megapixel
@@ -11,6 +11,7 @@
 //     and CoreClient opens it again from the page's copy and retries;
 //   - photo bytes are transferred, not copied.
 
+import type { RpcReply, RpcRequest } from "./rpc";
 import type { MeasureOptions, MeasurementDocument, OutputKind, PhotoInfo, Point } from "./types";
 
 export const MAX_OPEN_PHOTOS = 2;
@@ -49,7 +50,8 @@ export interface EnginePreviews {
 
 export type Command = keyof Commands;
 
-export type Request = { [C in Command]: { id: number; cmd: C; args: Commands[C]["args"] } }[Command];
+/** What goes to the worker and back (core/rpc.ts). */
+export type Request = RpcRequest<Commands>;
 
 export interface Failure {
   /** person: the message is for the person, shown as is (a Python ValueError).
@@ -61,9 +63,7 @@ export interface Failure {
   type?: string;
 }
 
-export type Response =
-  | { id: number; ok: true; result: unknown }
-  | { id: number; ok: false; error: Failure };
+export type Response = RpcReply<Failure>;
 
 /** Fiducial candidates a frame detector found, in frame pixels. */
 export interface FramePoints {
