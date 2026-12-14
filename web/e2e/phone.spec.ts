@@ -1240,30 +1240,59 @@ test("photos shown grey while the live camera is (the default), in colour when i
   await ctx.close();
 });
 
-test("before the first photo the setup card says what is missing; a chain card ticks the chain; a photo ends it", async ({ browser }) => {
+test("before the first photo the setup card says what is missing; Choose photo ticks the focal length, a chain card the chain; a photo ends it", async ({ browser }) => {
   const ctx = await browser.newContext({ ...PHONE });
   const p = await ctx.newPage();
   await p.goto("phone/");
   await expect(p.locator("#s-chain option").first()).toBeAttached();     // the presets are in
   const setup = p.locator("#setup");
-  const chain = setup.locator('[data-row="chain"]'), computer = setup.locator('[data-row="computer"]');
+  const row = (key: string) => setup.locator(`[data-row="${key}"]`);
+  const [computer, chain, focal] = [row("computer"), row("chain"), row("focal")];
   await expect(setup).toBeVisible();
-  await expect(chain).toHaveClass("todo");
-  await expect(chain.locator(".tx")).toContainText("the design's 13 mm pitch");
+  await expect(setup.locator("li")).toHaveCount(3);
+  expect(await setup.locator("li").evaluateAll((li) => li.map((x) => (x as HTMLElement).dataset.row))).toEqual(["computer", "chain", "focal"]);
   await expect(computer).toHaveClass("opt");                              // optional: the phone measures alone
   await expect(computer.locator(".mk")).toHaveText("OPTIONAL");
+  await expect(computer.locator(".tx")).toHaveText("Open splinelink.com on a computer and point Scan at its code. Curves then appear there.");
+  await expect(chain).toHaveClass("todo");
+  await expect(chain.locator(".tx")).toHaveText("Scan your chain's card, or measure a printed chain with calipers.");
+  // Measure my chain: the wizard (built in phase 4), inside the phone page's scope.
+  await expect(chain.getByRole("link", { name: "Measure my chain" })).toHaveAttribute("href", "calibrate/");
+  await expect(chain.getByRole("button")).toHaveCount(0);                 // Type a pitch is in Settings only
+  await expect(focal).toHaveClass("todo");                                // not optional
+  await expect(focal.locator(".lg")).toHaveText("Focal length");
+  await expect(focal.locator(".tx")).toHaveText(
+    "Take one photo with your phone's own camera app, then choose it here. It tells splinelink your camera's focal length.");
   await p.screenshot({ path: path.join(SHOTS, "setup-card.png") });
   await p.emulateMedia({ colorScheme: "dark" });
   await p.screenshot({ path: path.join(SHOTS, "setup-card-dark.png") });
   await p.emulateMedia({ colorScheme: "light" });
-  await chain.getByRole("button", { name: "Type a pitch" }).tap();
-  await expect(p.locator("#s-cal-pitch")).toBeFocused();
+  // The hint: Settings' Colours, scrolled to and focused.
+  await expect(p.locator("#s-colours")).not.toBeInViewport();
+  await chain.getByRole("link", { name: "Not white rims on black links? Set its colours." }).tap();
+  await expect(p.locator("#s-colours")).toBeFocused();
+  await expect(p.locator("#s-colours")).toBeInViewport();
+  await focal.scrollIntoViewIfNeeded();
+  // Choose photo is Settings' Teach from a photo: one with no focal length in it leaves the row as it was, and says so.
+  const choose = async (file: string) => {
+    const [chooser] = await Promise.all([p.waitForEvent("filechooser"), focal.getByRole("button", { name: "Choose photo" }).tap()]);
+    await chooser.setFiles(file);
+  };
+  await choose(broken);
+  await expect(p.locator("#toast")).toContainText("That photo has no focal length in it.");
+  await expect(focal).toHaveClass("todo");
+  await choose(lensPhoto);
+  await expect(p.locator("#toast")).toContainText("Learned 26mm (4.25mm f/1.8) for Phone back camera.");
+  await expect(focal).toHaveClass("done");
+  await expect(focal.locator(".tx")).toHaveText("26mm (4.25mm f/1.8) · Phone back camera");
+  await expect(focal.getByRole("button")).toHaveCount(0);
   // A chain card scanned with the Camera app opens the page with its link.
   await p.goto("about:blank");
   await p.goto(`phone/?debug${offPitch.card}`);
   await expect(chain).toHaveClass("done");
   await expect(chain.locator(".tx")).toHaveText("Set from its card · pitch 13.2 mm");
-  await expect(chain.getByRole("button")).toHaveCount(0);
+  await expect(chain.getByRole("link")).toHaveCount(0);
+  await expect(focal).toHaveClass("done");                                // kept
   await p.screenshot({ path: path.join(SHOTS, "setup-card-chain-set.png") });
   await p.setInputFiles("#take", pipe.photo);
   // The card goes once the photo is read and stored: on a loaded runner over 5 s (see addPhoto).

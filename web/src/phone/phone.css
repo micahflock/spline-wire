@@ -99,6 +99,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .setup-rows .done .mk { background: var(--link); border-color: var(--link); color: #fff; }
 .setup-rows .opt .mk { width: auto; height: auto; border: 0; font: 500 9.5px/1 var(--f-data); letter-spacing: .08em; color: var(--muted); }
 .setup-rows .btn { grid-column: 2 / 4; justify-self: start; min-height: 40px; }
+.setup-rows .setup-hint { grid-column: 2 / 4; justify-self: start; font-size: 13px; color: var(--muted); text-decoration: underline; padding: 6px 0; }
 .setup-next { margin: 0; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); }
 .pill { margin-top: 10px; width: 100%; display: flex; align-items: center; gap: 9px; min-height: 44px; border: 1px solid var(--rule-2); border-radius: var(--radius-pill);
   background: var(--card); padding: 6px 14px; text-align: left; }
