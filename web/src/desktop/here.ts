@@ -34,7 +34,8 @@ import { PhotoEditor } from "../photo/view";
 import { pack } from "../relay/files";
 import type { Curve } from "../relay/messages";
 import type { KeyValueStore } from "../relay/store";
-import { esc } from "../ui/dom";
+import { html, live, noChange, nothing, render, unsafeSVG, type TemplateResult } from "../ui/html";
+import { SWAP_SVG } from "./svg";
 
 // ---- the engine: one per page, loaded on the first photo ----------------
 
@@ -154,6 +155,8 @@ export class Draft {
   private otherOpen = false;
   /** Find colours under way: how far it has got. */
   private finding: string | null = null;
+  /** The focal length typed is not one. */
+  private focalError = false;
 
   constructor(private readonly file: File, private readonly host: DraftHost) {
     this.name = file.name || "photo.jpg";
@@ -164,18 +167,17 @@ export class Draft {
     this.side = this.settings.side;
     this.root = document.createElement("div");
     this.root.className = "here";
-    this.root.innerHTML = layout(this.name);
     this.engine = engine(host.siteRoot);
-    this.editor = new PhotoEditor(this.q<SVGSVGElement>(".photo-svg"), (p, slack) => this.tap(p, slack));
     this.measurer = new Measurer({
       core: this.engine.core,
       options: () => (this.closed ? null : this.options()),
       source: () => ({ name: this.name, bytes: () => this.file.arrayBuffer() }),
       update: (_id, u) => this.onUpdate(u),
     });
+    render(this.view(), this.root);
+    this.editor = new PhotoEditor(this.root.querySelector<SVGSVGElement>(".photo-svg")!, (p, slack) => this.tap(p, slack));
     // Before the first measurement opens the photo, so a HEIC this browser cannot draw is drawn from the engine's copy.
     this.unlistenPreviews = this.engine.onPreviews(this.id, (p) => void this.showEnginePhoto(p));
-    this.wire();
     this.render();
     void this.showPhoto();
     this.measurer.request(this.id);
@@ -414,95 +416,71 @@ export class Draft {
 
   // ---- the page ----
 
-  private q<T extends Element = HTMLElement>(sel: string): T {
-    return this.root.querySelector(sel) as T;
+  private undo(): void {
+    if (this.measurer.busy(this.id)) return;
+    const e = this.history.undo();
+    if (!e) return;
+    this.undoing = e;
+    this.edits = e;
+    this.remeasure();
   }
 
-  private wire(): void {
-    this.root.addEventListener("click", (ev) => {
-      const b = (ev.target as Element).closest<HTMLElement>("[data-here]");
-      if (!b || (b as HTMLButtonElement).disabled) return;
-      const act = b.dataset.here!;
-      if (act === "discard") {
-        this.close();
-        this.host.discard();
-      } else if (act === "add") {
-        void this.add();
-      } else if (act === "retry") {
-        void this.startEngine();
-      } else if (act === "fit") {
-        this.editor.frame();
-      } else if (act === "undo") {
-        if (this.measurer.busy(this.id)) return;
-        const e = this.history.undo();
-        if (!e) return;
-        this.undoing = e;
-        this.edits = e;
-        this.remeasure();
-      } else if (act === "reset") {
-        if (this.measurer.busy(this.id) || !hasEdits(this.edits)) return;
-        this.history.commit(this.edits);
-        this.editing = true;
-        this.edits = NO_EDITS;
-        this.remeasure();
-      } else if (act === "swap") {
-        // The phone's Swap side: the curve to the other side of the chain from where it is now.
-        if (this.measurer.busy(this.id)) return;
-        const now = this.doc?.result?.object_side ?? this.side;
-        this.side = now === "inside" ? "outside" : "inside";
-        this.saveSettings({ side: this.side });
-        this.remeasure();
-      } else if (act === "find") {
-        void this.findColours();
-      } else if (act === "fewer" || act === "more") {
-        this.setPins(this.pins + (act === "more" ? 1 : -1));
-      }
-    });
-    this.q<HTMLSelectElement>("[data-field=chain]").addEventListener("change", (ev) => {
-      const value = (ev.target as HTMLSelectElement).value;
-      const c = value.startsWith("cal:") ? findChain(this.settings.chains, value.slice(4), this.chains) : undefined;
-      if (c) {
-        // A calibrated chain (the phone's, a card's or one typed there): its numbers, and the colours it gives.
-        this.settings = useChain(this.settings, c, this.chains);
-        saveSettings(this.host.store, this.settings);
-        this.host.chainChanged?.();
-        this.chain = c.base;
-        this.cal = photoCalibration(c, this.chains);
-        if (c.gray_channel) this.channel = c.gray_channel;
-      } else {
-        this.chain = value;
-        this.cal = null;
-        this.saveSettings({ chain: this.chain, cal: null, pins: null });
-      }
-      this.pins = this.settings.pins ?? this.chains[this.chain]?.n_pins ?? this.pins;    // a new chain brings its own pin count
-      this.chainSet = true;
-      this.remeasure();
-    });
-    this.q<HTMLSelectElement>("[data-field=colours]").addEventListener("change", (ev) => {
-      const n = named((ev.target as HTMLSelectElement).value);
-      this.otherOpen = !n;
-      if (!n) return this.render();
-      this.setColours(n);
-    });
-    this.q<HTMLSelectElement>("[data-field=shade]").addEventListener("change", (ev) => {
-      this.saveSettings({ shade: (ev.target as HTMLSelectElement).value as Shade });
-      this.remeasure();
-    });
-    this.q<HTMLSelectElement>("[data-field=channel]").addEventListener("change", (ev) => {
-      this.channel = (ev.target as HTMLSelectElement).value as GrayChannel;
-      this.saveSettings({ channel: this.channel });                       // and for the next photo
-      this.remeasure();
-    });
-    this.q<HTMLInputElement>("[data-field=pins]").addEventListener("change", (ev) => this.setPins(Number((ev.target as HTMLInputElement).value)));
-    this.q<HTMLInputElement>("[data-field=focal]").addEventListener("change", (ev) => {
-      const input = ev.target as HTMLInputElement;
-      const v = parseFocal(input.value);
-      this.q("[data-out=focal-error]").textContent = v === "invalid"
-        ? "A focal length is a number of millimetres between 5 and 500 (35 mm equivalent), or empty." : "";
-      if (v === "invalid") return;
-      this.saveSettings({ savedFocal35: v });
-      this.remeasure();
-    });
+  private reset(): void {
+    if (this.measurer.busy(this.id) || !hasEdits(this.edits)) return;
+    this.history.commit(this.edits);
+    this.editing = true;
+    this.edits = NO_EDITS;
+    this.remeasure();
+  }
+
+  /** The phone's Swap side: the curve to the other side of the chain from where it is now. */
+  private swap(): void {
+    if (this.measurer.busy(this.id)) return;
+    const now = this.doc?.result?.object_side ?? this.side;
+    this.side = now === "inside" ? "outside" : "inside";
+    this.saveSettings({ side: this.side });
+    this.remeasure();
+  }
+
+  private pickChain(value: string): void {
+    const c = value.startsWith("cal:") ? findChain(this.settings.chains, value.slice(4), this.chains) : undefined;
+    if (c) {
+      // A calibrated chain (the phone's, a card's or one typed there): its numbers, and the colours it gives.
+      this.settings = useChain(this.settings, c, this.chains);
+      saveSettings(this.host.store, this.settings);
+      this.host.chainChanged?.();
+      this.chain = c.base;
+      this.cal = photoCalibration(c, this.chains);
+      if (c.gray_channel) this.channel = c.gray_channel;
+    } else {
+      this.chain = value;
+      this.cal = null;
+      this.saveSettings({ chain: this.chain, cal: null, pins: null });
+    }
+    this.pins = this.settings.pins ?? this.chains[this.chain]?.n_pins ?? this.pins;    // a new chain brings its own pin count
+    this.chainSet = true;
+    this.remeasure();
+  }
+
+  private pickColours(value: string): void {
+    const n = named(value);
+    this.otherOpen = !n;
+    if (!n) {
+      this.render();
+      return;
+    }
+    this.setColours(n);
+  }
+
+  private setFocal(text: string): void {
+    const v = parseFocal(text);
+    this.focalError = v === "invalid";
+    if (v === "invalid") {
+      this.render();
+      return;
+    }
+    this.saveSettings({ savedFocal35: v });
+    this.remeasure();
   }
 
   private setPins(n: number): void {
@@ -519,149 +497,127 @@ export class Draft {
 
   private render(): void {
     if (this.closed) return;
+    render(this.view(), this.root);
+    this.editor.show(this.doc?.view ?? null, { pending: this.pending });
+  }
+
+  /** The draft drawn from its state. The photo's SVG is the editor's (src/photo/view.ts): drawn here once, its
+   * contents left to the editor. */
+  private view(): TemplateResult {
     const doc = this.doc;
     const res = doc?.result ?? null;
+    const v = doc?.view ?? null;
     const busy = this.measurer.busy(this.id);
     const ok = this.status === "done" && !!doc?.ok;
     const loadingEngine = this.status === "loading" || !!this.engineError;
-
-    const engineBox = this.q("[data-out=engine]");
-    engineBox.hidden = !loadingEngine;
-    engineBox.classList.toggle("bad", !!this.engineError);
-    this.q("[data-here=retry]").hidden = !this.engineError;
-    if (this.engineError) {
-      this.q("[data-out=stage]").textContent = "Couldn't load the measuring engine.";
-      this.q("[data-out=engine-note]").textContent = `${this.engineError}. Check the connection and try again.`;
-    } else {
-      this.q("[data-out=stage]").textContent = "Getting the measuring engine ready…";
-      this.q("[data-out=engine-note]").textContent =
-        "The photo is measured in this browser: it is not uploaded anywhere.";
-    }
-
-    this.q("[data-out=status]").textContent = {
-      loading: "Waiting for the measuring engine…", queued: "Waiting…", measuring: "Measuring…",
-      done: ok ? `Measured: ${res!.curve_points} points.` : "", error: "",
-    }[this.status];
-
-    // What went wrong: a person's error as is, under a plain heading; a bug with its type.
-    const problem = this.q("[data-out=problem]");
-    if (this.failure) {
-      const f = failureText(this.failure);
-      problem.innerHTML = `<b>${esc(f.title)}</b><div class="raw">${esc(f.text)}</div>` +
-        (f.bug ? `<div class="advice">Please report it with this text. Try the photo again.</div>` : "");
-    } else if (doc && !doc.ok && doc.error) {
-      const fixable = !!doc.view && (doc.view.pins.length + doc.view.unused.length) > 0;
-      const advice = errorAdvice(doc.error, fixable, "mouse");
-      problem.innerHTML = `<b>${esc(errorTitle(doc.error))}</b><div class="raw">${esc(doc.error)}</div>` +
-        (advice ? `<div class="advice">${esc(advice)}</div>` : "") +
-        `<div class="acts"><button type="button" class="btn small" data-here="find"${this.finding ? " disabled" : ""}>${esc(this.finding ?? "Try other colours")}</button></div>`;
-    } else {
-      problem.innerHTML = "";
-    }
-    problem.hidden = !problem.innerHTML;
-
-    const v = doc?.view ?? null;
-    const svg = this.q<SVGSVGElement>(".photo-svg");
-    svg.classList.toggle("wait", busy);
-    this.editor.show(v, { pending: this.pending });
-    this.q<HTMLButtonElement>("[data-here=undo]").disabled = busy || !this.history.canUndo;
-    this.q<HTMLButtonElement>("[data-here=reset]").disabled = busy || !v || !hasEdits(v.edits);
-    this.q("[data-out=hint]").textContent = v ? "Click a pin to remove it, a dot to add one. Drag to move, wheel to zoom." : "";
-
-    const swap = this.q<HTMLButtonElement>("[data-here=swap]");
-    swap.hidden = !res;                                    // as on the phone: no Swap side without a curve
-    swap.disabled = busy;
-
-    const chainSel = this.q<HTMLSelectElement>("[data-field=chain]");
-    const choices = this.chainChoices();
-    if ([...chainSel.options].map((o) => `${o.value}=${o.text}`).join("\n") !== choices.map(([v, t]) => `${v}=${t}`).join("\n")) {
-      chainSel.replaceChildren(...choices.map(([v, t]) => new Option(t, v)));
-    }
-    chainSel.value = this.cal ? `cal:${this.cal.key}` : this.chain;
     const other = this.otherOpen || namedKey(this.colours()) === OTHER;
-    const coloursSel = this.q<HTMLSelectElement>("[data-field=colours]");
-    coloursSel.value = other ? OTHER : namedKey(this.colours());
-    coloursSel.disabled = !!this.finding;
-    this.q("[data-out=colours-other]").hidden = !other;
-    const find = this.q<HTMLButtonElement>(".read [data-here=find]");
-    find.disabled = !!this.finding || busy;
-    find.textContent = this.finding ? "Finding…" : "Find colours";
-    this.q<HTMLSelectElement>("[data-field=shade]").value = this.settings.shade;
-    this.q<HTMLSelectElement>("[data-field=channel]").value = this.channel;
-    const pinsInput = this.q<HTMLInputElement>("[data-field=pins]");
-    if (document.activeElement !== pinsInput) pinsInput.value = String(this.pins);
-    const focal = this.q<HTMLInputElement>("[data-field=focal]");
-    if (document.activeElement !== focal) focal.value = this.settings.savedFocal35?.toString() ?? "";
-
-    this.q("[data-out=nums]").innerHTML = (res ? numbers(res, this.pins) : []).map(([k, val, s, warn]) =>
-      `<div class="cell${warn ? " warn" : ""}"><div class="k">${esc(k)}</div><div class="v">${esc(val)}</div><div class="s">${esc(s)}</div></div>`).join("");
+    const colours = other ? OTHER : namedKey(this.colours());
+    const chain = this.cal ? `cal:${this.cal.key}` : this.chain;
+    const option = (value: string, label: string, chosen: string) => html`<option value=${value} .selected=${live(value === chosen)}>${label}</option>`;
     const notes = [...(res?.warnings ?? []).map((w) => ({ level: "warn", ...readWarning(w, "mouse") })),
       ...(res?.notes ?? []).map((n) => ({ level: "info", ...readNote(n, "mouse") }))];
-    this.q("[data-out=notes]").innerHTML = notes.map((r) => `<div class="note ${r.level}"><b>${esc(r.title)}</b>${esc(r.text)}</div>`).join("");
-
-    const add = this.q<HTMLButtonElement>("[data-here=add]");
-    add.disabled = !ok || busy || this.adding;
-  }
-}
-
-const hasEdits = (e: Edits) => e.add.length > 0 || e.remove.length > 0;
-
-function layout(name: string): string {
-  return `<section class="view" aria-labelledby="here-title">
-    <div class="head"><h2 id="here-title">${esc(name)}</h2>
+    const act = (fn: () => void) => () => fn.call(this);
+    const value = (fn: (v: string) => void) => (ev: Event) => fn.call(this, (ev.target as HTMLInputElement | HTMLSelectElement).value);
+    return html`<section class="view" aria-labelledby="here-title">
+    <div class="head"><h2 id="here-title">${this.name}</h2>
       <span class="meta">not added yet</span>
       <span class="spacer"></span>
-      <button type="button" class="btn plain small" data-here="discard">Discard</button></div>
-    <div class="engine" data-out="engine" role="status" aria-live="polite" hidden>
-      <div class="engine-text"><span data-out="stage">Getting the measuring engine ready…</span></div>
+      <button type="button" class="btn plain small" data-here="discard" @click=${act(() => { this.close(); this.host.discard(); })}>Discard</button></div>
+    <div class=${this.engineError ? "engine bad" : "engine"} data-out="engine" role="status" aria-live="polite" ?hidden=${!loadingEngine}>
+      <div class="engine-text"><span data-out="stage">${this.engineError ? "Couldn't load the measuring engine." : "Getting the measuring engine ready…"}</span></div>
       <div class="bar"></div>
-      <p data-out="engine-note"></p>
-      <button type="button" class="btn small" data-here="retry" hidden>Try again</button>
+      <p data-out="engine-note">${this.engineError ? `${this.engineError}. Check the connection and try again.`
+        : "The photo is measured in this browser: it is not uploaded anywhere."}</p>
+      <button type="button" class="btn small" data-here="retry" ?hidden=${!this.engineError} @click=${act(() => void this.startEngine())}>Try again</button>
     </div>
-    <div class="problem" data-out="problem" role="alert" hidden></div>
+    ${this.problemView()}
     <div class="stage">
-      <svg class="photo-svg" role="img" aria-label="The photo with the measured chain"><image x="-0.5" y="-0.5" preserveAspectRatio="none"/><g class="ov-layer"></g></svg>
-      <button type="button" class="swap" data-here="swap" aria-label="Swap the curve to the other side of the chain" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9c4-5 12-5 16 0M4 15c4 5 12 5 16 0"/><path d="M17 5l3 4-4 1M7 19l-3-4 4-1"/></svg>
+      <svg class=${busy ? "photo-svg wait" : "photo-svg"} role="img" aria-label="The photo with the measured chain"><image x="-0.5" y="-0.5" preserveAspectRatio="none"/><g class="ov-layer"></g></svg>
+      <button type="button" class="swap" data-here="swap" aria-label="Swap the curve to the other side of the chain" ?hidden=${!res} ?disabled=${busy}
+        @click=${act(this.swap)}>${unsafeSVG(SWAP_SVG)}
         Swap side
       </button>
     </div>
     <div class="tools">
-      <button type="button" class="btn small" data-here="undo" aria-label="Undo the last pin change">Undo</button>
-      <button type="button" class="btn small" data-here="reset" aria-label="Remove all pin changes">Reset</button>
-      <span class="hint" data-out="hint"></span>
+      <button type="button" class="btn small" data-here="undo" aria-label="Undo the last pin change" ?disabled=${busy || !this.history.canUndo}
+        @click=${act(this.undo)}>Undo</button>
+      <button type="button" class="btn small" data-here="reset" aria-label="Remove all pin changes" ?disabled=${busy || !v || !hasEdits(v.edits)}
+        @click=${act(this.reset)}>Reset</button>
+      <span class="hint" data-out="hint">${v ? "Click a pin to remove it, a dot to add one. Drag to move, wheel to zoom." : ""}</span>
       <span class="spacer"></span>
-      <button type="button" class="btn small" data-here="fit" aria-label="Fit the chain to the view">Fit</button>
+      <button type="button" class="btn small" data-here="fit" aria-label="Fit the chain to the view" @click=${() => this.editor.frame()}>Fit</button>
     </div>
   </section>
   <aside class="read" aria-label="Measurement">
-    <div class="sec"><span>Measure a photo</span><span class="mono" data-out="status" role="status" aria-live="polite"></span></div>
+    <div class="sec"><span>Measure a photo</span><span class="mono" data-out="status" role="status" aria-live="polite">${{
+      loading: "Waiting for the measuring engine…", queued: "Waiting…", measuring: "Measuring…",
+      done: ok ? `Measured: ${res!.curve_points} points.` : "", error: "",
+    }[this.status]}</span></div>
     <div class="scroll">
-      <label class="field"><span>Chain style</span><select data-field="chain"></select></label>
-      <label class="field"><span>Colours</span><select data-field="colours">
-        ${NAMED.map((n) => `<option value="${n.key}">${n.label}</option>`).join("")}<option value="${OTHER}">${OTHER_LABEL}</option></select></label>
-      <div class="field"><button type="button" class="btn small" data-here="find">Find colours</button></div>
-      <div data-out="colours-other" hidden>
-      <label class="field"><span>Colors</span><select data-field="shade">
-        <option value="light">${SHADE_TEXT.light}</option><option value="dark">${SHADE_TEXT.dark}</option></select></label>
-      <label class="field" data-out="channel"><span>Channel</span><select data-field="channel">
-        ${GRAY_CHANNELS.map((c) => `<option value="${c}">${CHANNEL_TEXT[c]}</option>`).join("")}</select></label>
+      <label class="field"><span>Chain style</span><select data-field="chain" @change=${value(this.pickChain)}>${
+        this.chainChoices().map(([v, t]) => option(v, t, chain))}</select></label>
+      <label class="field"><span>Colours</span><select data-field="colours" ?disabled=${!!this.finding} @change=${value(this.pickColours)}>${
+        NAMED.map((n) => option(n.key, n.label, colours))}${option(OTHER, OTHER_LABEL, colours)}</select></label>
+      <div class="field"><button type="button" class="btn small" data-here="find" ?disabled=${!!this.finding || busy}
+        @click=${act(() => void this.findColours())}>${this.finding ? "Finding…" : "Find colours"}</button></div>
+      <div data-out="colours-other" ?hidden=${!other}>
+      <label class="field"><span>Colors</span><select data-field="shade" @change=${value((s) => {
+        this.saveSettings({ shade: s as Shade });
+        this.remeasure();
+      })}>${option("light", SHADE_TEXT.light, this.settings.shade)}${option("dark", SHADE_TEXT.dark, this.settings.shade)}</select></label>
+      <label class="field" data-out="channel"><span>Channel</span><select data-field="channel" @change=${value((c) => {
+        this.channel = c as GrayChannel;
+        this.saveSettings({ channel: this.channel });                       // and for the next photo
+        this.remeasure();
+      })}>${GRAY_CHANNELS.map((c) => option(c, CHANNEL_TEXT[c], this.channel))}</select></label>
       </div>
       <div class="field"><span>Pins in the chain</span>
-        <span class="stepper"><input type="number" data-field="pins" min="3" max="999" aria-label="Pins in the chain"><button
-          type="button" data-here="more" aria-label="One pin more">+</button><button type="button" data-here="fewer" aria-label="One pin fewer">−</button></span></div>
+        <span class="stepper"><input type="number" data-field="pins" min="3" max="999" aria-label="Pins in the chain"
+          .value=${typing("pins") ? noChange : live(String(this.pins))} @change=${value((p) => this.setPins(Number(p)))}><button
+          type="button" data-here="more" aria-label="One pin more" @click=${act(() => this.setPins(this.pins + 1))}>+</button><button
+          type="button" data-here="fewer" aria-label="One pin fewer" @click=${act(() => this.setPins(this.pins - 1))}>−</button></span></div>
       <label class="field"><span>Focal length if the photo has none, mm (35 mm equiv.)</span>
-        <input class="num" data-field="focal" inputmode="decimal" placeholder="none"></label>
-      <p class="bad-text" data-out="focal-error" role="alert"></p>
-      <div class="nums" data-out="nums"></div>
-      <div class="notes" data-out="notes"></div>
+        <input class="num" data-field="focal" inputmode="decimal" placeholder="none"
+          .value=${typing("focal") ? noChange : live(this.settings.savedFocal35?.toString() ?? "")} @change=${value(this.setFocal)}></label>
+      <p class="bad-text" data-out="focal-error" role="alert">${this.focalError
+        ? "A focal length is a number of millimetres between 5 and 500 (35 mm equivalent), or empty." : ""}</p>
+      <div class="nums" data-out="nums">${(res ? numbers(res, this.pins) : []).map(([k, val, s, warn]) =>
+        html`<div class=${warn ? "cell warn" : "cell"}><div class="k">${k}</div><div class="v">${val}</div><div class="s">${s}</div></div>`)}</div>
+      <div class="notes" data-out="notes">${notes.map((r) => html`<div class="note ${r.level}"><b>${r.title}</b>${r.text}</div>`)}</div>
     </div>
     <div class="out">
-      <button type="button" class="copy" data-here="add"><span>Add to the list</span></button>
+      <button type="button" class="copy" data-here="add" ?disabled=${!ok || busy || this.adding} @click=${act(() => void this.add())}><span>Add to the list</span></button>
       <div class="then">then <b>Copy points</b>, and in Fusion: <b>Insert</b> → <b>Paste from splinelink</b></div>
     </div>
   </aside>`;
+  }
+
+  /** What went wrong: a person's error as is, under a plain heading; a bug with its type. */
+  private problemView(): TemplateResult {
+    const doc = this.doc;
+    let body: TemplateResult | typeof nothing = nothing;
+    if (this.failure) {
+      const f = failureText(this.failure);
+      body = html`<b>${f.title}</b><div class="raw">${f.text}</div>${
+        f.bug ? html`<div class="advice">Please report it with this text. Try the photo again.</div>` : nothing}`;
+    } else if (doc && !doc.ok && doc.error) {
+      const fixable = !!doc.view && (doc.view.pins.length + doc.view.unused.length) > 0;
+      const advice = errorAdvice(doc.error, fixable, "mouse");
+      body = html`<b>${errorTitle(doc.error)}</b><div class="raw">${doc.error}</div>${
+        advice ? html`<div class="advice">${advice}</div>` : nothing}<div class="acts"><button type="button" class="btn small" data-here="find"
+        ?disabled=${!!this.finding} @click=${() => void this.findColours()}>${this.finding ?? "Try other colours"}</button></div>`;
+    }
+    return html`<div class="problem" data-out="problem" role="alert" ?hidden=${body === nothing}>${body}</div>`;
+  }
 }
+
+/** Whether the person is typing in this field of the draft: what they type is not drawn over. */
+function typing(field: string): boolean {
+  const el = document.activeElement;
+  return el instanceof HTMLInputElement && el.dataset.field === field;
+}
+
+const hasEdits = (e: Edits) => e.add.length > 0 || e.remove.length > 0;
 
 /** Thrown inside a task on a photo whose view was closed meanwhile: the task ends without a word. */
 class Closed extends Error {}
