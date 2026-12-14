@@ -12,7 +12,7 @@
 // A private tab keeps nothing past the tab, and in Safari's (on the owner's
 // iPhone, 2026-12-09) photo writes stalled after the first. The ordinary page
 // asks whether this looks like a private tab (lookPrivate), and if so keeps
-// photos in memory for the visit and says so (main.ts, "Kept").
+// photos in memory for the visit and says so (library.ts; settings-view.ts, "Kept").
 //
 // The StorageManager is passed in, so the tests run in Node with a fake.
 

@@ -1,0 +1,357 @@
+// Pairing with the computers and keeping their curves in step (send.ts, D26): the links through the relay, the
+// outboxes, each measurement's curve sent once measured, stars, names and deletions both ways, the chain new
+// photos are measured with, and codes the camera or the address brings. What it changes it says with
+// refresh("pairing") (and "photos" for the records).
+
+import { codeMeaning, debugMeaning } from "../camera/qr";
+import type { MeasurementDocument } from "../core/types";
+import { hasLink } from "../pipeline/chainlink";
+import { pageRelaySetting, relayAddress, relayOverride, warnOtherRelay } from "../relay/config";
+import { deriveKeys } from "../relay/crypto";
+import { deviceName } from "../relay/device";
+import { pack } from "../relay/files";
+import { RelayLink } from "../relay/link";
+import type { Message } from "../relay/messages";
+import { Outbox } from "../relay/outbox";
+import { chainFromHash, hashWithout, secretFromHash } from "../relay/pairing";
+import { DeletedIds } from "../relay/sync";
+import { linkText } from "./calibration";
+import { curveFrom } from "./curve";
+import { titleOf } from "./labels";
+import { outputsOf, persist, removePhoto } from "./library";
+import { addPairing, forget as forgetPairingEntry, learnComputer, savePairings, type Change } from "./pairings";
+import type { PhotoRecord } from "./photos";
+import {
+  applyState, curveIdOf, curveKey, delivery, deliveryText, displayName, nextRevision, phoneState, sendOffer, setSync, syncOf, syncsOf,
+  type CurveSync,
+} from "./send";
+import { activeChain, chainLabel } from "./settings";
+import { readCard, restoreChain, scannedDebug } from "./settings-view";
+import { debug, paired, presetsIn, refresh, selectedRecord, specOf, state, store, toast, type Pairing } from "./state";
+
+export const relayUrl = relayAddress(pageRelaySetting());
+/** Curves deleted on this phone or on a computer (relay/sync.ts). */
+export const deletedIds = new DeletedIds(store, "deleted");
+
+/** A computer's name, as its page says in its hello ("" until it has). */
+export const nameOfPairing = (p: Pairing): string => state.pairings.find((e) => e.secret === p.secret)?.name ?? "";
+export const linked = (p: Pairing): boolean => p.status.state === "open" && p.status.peers > 0;
+
+/** Keep a change to the pairings: stop the links of those dropped, and drop their queued curves unless a
+ * pairing still uses their outbox (a new code of a kind already paired takes over that one's). */
+function applyPairings(change: Change): void {
+  state.pairings = change.list;
+  savePairings(store, state.pairings);
+  for (const gone of change.dropped) {
+    const p = state.computers.find((x) => x.secret === gone.secret);
+    p?.link.stop();
+    state.computers = state.computers.filter((x) => x !== p);
+    if (!state.pairings.some((e) => e.outbox === gone.outbox)) store.remove(gone.outbox);
+  }
+}
+
+/** Pair from `hash` (#pair=<secret>): the page's address, or a code the camera saw (which is not in the
+ * address); then start the link of each pairing that has none. A new code joins the pairings (one
+ * website and one Fusion palette, pairings.ts). A code that came in the address is asked about first: a
+ * link anyone sent would otherwise pair this phone with their computer, which would then receive every
+ * curve measured here. The code's chain (`chain`) is taken only with the pairing. */
+export async function startPairing(hash = location.hash, chain: string | null = null): Promise<void> {
+  const scanned = secretFromHash(hash);
+  if (scanned) {
+    const fromAddress = hash === location.hash;
+    if (fromAddress) history.replaceState(null, "", location.pathname + location.search + hashWithout(hashWithout(hash, "pair"), "chain"));
+    const known = state.pairings.some((e) => e.secret === scanned);
+    if (!known && fromAddress && !confirm(pairQuestion())) {
+      state.arrivedChain = null;
+      toast("Not paired.");
+    } else {
+      applyPairings(addPairing(state.pairings, scanned));
+      if (chain) void restoreChain(chain);
+      if (!known) {
+        toast("Paired with the computer. It receives the curves measured here.", 10000, {
+          label: "Undo",
+          run: () => {
+            applyPairings(forgetPairingEntry(state.pairings, scanned));
+            refresh("pairing");
+            toast("Unpaired from that computer.");
+          },
+        });
+      }
+    }
+  }
+  refresh("pairing");
+  if (!relayUrl) return;
+  await Promise.all(state.pairings.filter((e) => !state.computers.some((p) => p.secret === e.secret)).map((e) => connect(e.secret)));
+}
+
+/** Start one pairing's link. Two quick scans may start the same one: the second finds it computers and stops. */
+async function connect(secret: string): Promise<void> {
+  const keys = await deriveKeys(secret);
+  const entry = state.pairings.find((e) => e.secret === secret);
+  if (!entry || state.computers.some((p) => p.secret === secret) || !relayUrl) return;
+  const p = { secret, room: keys.room, status: { state: "off", peers: 0 }, lastSent: null, deliveredSeen: 0 } as Pairing;
+  const hello = () => void p.link.send({ type: "hello", role: "phone", device: deviceName(navigator.userAgent), app: import.meta.env.APP_VERSION });
+  p.link = new RelayLink({
+    relayUrl, keys, role: "phone",
+    events: {
+      status: (s) => {
+        const before = p.status;
+        p.status = s;
+        debug.link.push({ ...s, t: Math.round(performance.now()) });
+        p.outbox.onStatus(s, before);
+        if (s.state === "open" && (before.state !== "open" || s.peers > before.peers)) {
+          hello();
+          sendFullState(p);
+          sendChain(p);
+          sendActivity(p);
+        }
+        refresh("pairing");
+      },
+      message: (m) => {
+        p.outbox.onMessage(m);
+        if (m.type === "hello" && m.role === "desktop") {
+          sendFullState(p);
+          sendChain(p);
+          sendActivity(p);
+          const change = learnComputer(state.pairings, p.secret, m.device);
+          if (JSON.stringify(change.list) !== JSON.stringify(state.pairings)) {
+            applyPairings(change);
+            refresh("pairing");
+          }
+        }
+        if (m.type === "state") onState(m, p);
+      },
+    },
+  });
+  p.outbox = new Outbox(store, p.link, () => outboxChanged(p), entry.outbox);
+  const at = (x: Pairing) => state.pairings.findIndex((e) => e.secret === x.secret);
+  state.computers = [...state.computers, p].sort((a, b) => at(a) - at(b));
+  p.link.start();
+  refresh("pairing");
+}
+
+/** The chain new photos are measured with, for the computer's Measure a photo (item 14): a calibrated
+ * chain as its card link, or null for a preset's numbers. To one computer, or to all. */
+export function sendChain(only?: Pairing): void {
+  if (!presetsIn()) return;
+  const c = activeChain(state.settings, state.chains);
+  for (const p of only ? [only] : state.computers) void p.link.send({ type: "chain", link: c ? linkText(c, state.chains) : null });
+}
+
+/** Whether the camera view is open, for the computer's coach. To one computer, or to all. */
+export function sendActivity(only?: Pairing): void {
+  for (const p of only ? [only] : state.computers) void p.link.send({ type: "activity", camera: state.cameraOpen ? "open" : "closed" });
+}
+
+/** Everything this phone holds of its curves on that pairing: the computer answers with all it holds. */
+export function sendFullState(p: Pairing): void {
+  if (!state.recordsLoaded) return;
+  void p.link.send(phoneState(state.records.values(), deletedIds.recent(), p.room, true));
+}
+
+/** A change to some curves (a star, a deletion), at once, to every computer; the next meeting repeats it if it is lost. */
+export function sendChange(ids: string[], deleted: string[] = []): void {
+  for (const p of state.computers) void p.link.send(phoneState(state.records.values(), deleted, p.room, false, ids));
+}
+
+/** What a computer holds: revisions it has, stars set there, curves deleted there. A deletion there
+ * deletes the photo here, and so on the other computer too (the same curve id). */
+function onState(m: Extract<Message, { type: "state" }>, p: Pairing): void {
+  const { records, computers } = state;
+  const { changed, deleted, behind } = applyState(records.values(), m, p.room);
+  for (const r of changed) persist(r);
+  // The other computer hears of a star or name set on this one.
+  const elsewhere = changed.map(curveIdOf).filter((id): id is string => id !== null);
+  if (behind.length) void p.link.send(phoneState(records.values(), [], p.room, false, behind));
+  for (const other of computers) if (other !== p && elsewhere.length) void other.link.send(phoneState(records.values(), [], other.room, false, elsewhere));
+  for (const r of deleted) {
+    const id = curveIdOf(r)!;
+    deletedIds.add([id]);
+    for (const x of computers) x.outbox.forget(id);
+    for (const other of computers) if (other !== p) void other.link.send(phoneState(records.values(), [id], other.room, false, []));
+    void removePhoto(r.id);
+    toast(`Deleted on ${computers.length > 1 && nameOfPairing(p) ? nameOfPairing(p) : "the computer"}: ${displayName(r)}`);
+  }
+  if (changed.length || deleted.length) refresh("photos");
+}
+
+/** A photo's sync under way, and the measurement it sends: a second call for the same measurement
+ * (Send tapped as the measurement's own sync starts) joins it rather than take a second revision. */
+const syncing = new Map<string, { doc: MeasurementDocument | null; done: Promise<SyncResult> }>();
+
+/** What a sync did: queued the curve for at least one computer, had nothing to send (none paired, sent
+ * already, or measured again meanwhile, which sends its own), or failed (and said why). */
+type SyncResult = "sent" | "nothing" | "failed";
+
+/** After a measurement: the photo's curve to each computer it goes to (send.ts), with one id on all.
+ * One at a time for a photo: a later measurement's sync waits for the one under way. */
+export function syncCurve(r: PhotoRecord): Promise<SyncResult> {
+  const now = syncing.get(r.id);
+  if (now && now.doc === (r.doc ?? null)) return now.done;
+  const done = (now ? now.done.catch((): SyncResult => "failed") : Promise.resolve<SyncResult>("nothing")).then(() => syncCurveNow(r));
+  const entry = { doc: r.doc ?? null, done };
+  syncing.set(r.id, entry);
+  void done.finally(() => {
+    if (syncing.get(r.id) === entry) syncing.delete(r.id);
+  });
+  return done;
+}
+
+async function syncCurveNow(r: PhotoRecord): Promise<SyncResult> {
+  const doc = r.doc;
+  if (!state.computers.length || !doc?.ok) return "nothing";
+  const todo = state.computers.map((p) => ({ p, next: nextRevision(r, p.room) })).filter((t): t is { p: Pairing; next: CurveSync } => t.next !== null);
+  if (!todo.length) return "nothing";
+  const id = curveIdOf(r) ?? todo[0]!.next.id;
+  try {
+    const out = await outputsOf(r.id);
+    // Measured again meanwhile (another tap): that measurement sends its own.
+    if (r.doc !== doc || !state.records.has(r.id)) return "nothing";
+    const spec = specOf(r);
+    const curve = curveFrom(doc, { chainName: chainLabel(r.chain), pitch_mm: spec.pitch_mm, half_width_mm: spec.half_width_mm, n_pins: r.pins },
+      await pack(out.files));
+    if (!curve || r.doc !== doc) return "nothing";
+    const going = todo.filter((t) => state.computers.includes(t.p));
+    if (!going.length) return "nothing";               // unpaired meanwhile
+    for (const { p, next } of going) setSync(r, p.room, { ...next, id, remoteRev: syncOf(r, p.room)?.remoteRev ?? 0 });
+    r.autoSend = true;
+    persist(r);
+    for (const { p, next } of going) await p.outbox.put({ ...curve, id, rev: next.rev });
+    return "sent";
+  } catch (e) {
+    toast(`Couldn't send: ${(e as Error).message}`);
+    return "failed";
+  } finally {
+    refresh("pairing");
+  }
+}
+
+function outboxChanged(p: Pairing): void {
+  if (p.outbox.delivered.length > p.deliveredSeen) p.lastSent = Date.now();
+  p.deliveredSeen = p.outbox.delivered.length;
+  refresh("pairing");
+}
+
+/** A curve a paired computer hasn't got: one from before that pairing, waiting for Send to computer. */
+export function unsent(r: PhotoRecord): boolean {
+  return state.computers.some((p) => sendOffer(p.room, r).kind === "send");
+}
+
+/** Send to computer (a key on the photo, next to Swap side; an icon on the card, with its words in the expanded
+ * view), shown while the curve is unsent to a paired computer; and the sheet's line on where the curve is. */
+export function sendState(r: PhotoRecord): { shown: boolean; note: string } {
+  const offers = state.computers.map((p) => ({ p, offer: sendOffer(p.room, r) }));
+  const toSend = offers.filter((o) => o.offer.kind === "send");
+  const now = r.doc && curveKey(r.doc);
+  const said = (p: Pairing, s: CurveSync): string =>
+    now && now !== s.key && (r.status === "done" || r.status === "error")
+      ? "The computer has the last curve this photo gave."
+      : deliveryText(delivery(s, p.outbox.items, p.status), s.rev);
+  const synced = (o: (typeof offers)[number]) => (o.offer as { sync: CurveSync }).sync;
+  const note = toSend.length
+    ? toSend.length === offers.length
+      ? "Taken before this phone was paired: send it, and the computer follows your changes from then on."
+      : `Not sent to ${toSend.map((o) => nameOfPairing(o.p) || "the other computer").join(" or ")} yet (taken before it was paired): send it, and it follows your changes from then on.`
+    : offers.length === 1 && offers[0]!.offer.kind === "synced" ? said(offers[0]!.p, synced(offers[0]!))
+    : offers.length > 1 ? offers.filter((o) => o.offer.kind === "synced").map((o) => `${nameOfPairing(o.p) || "Computer"}: ${said(o.p, synced(o))}`).join(" ")
+    : !paired() && r.status === "done" ? "No computer paired"
+    : "";
+  return { shown: toSend.length > 0, note };
+}
+
+/** Send to computer pressed. */
+export async function sendNow(): Promise<void> {
+  const r = selectedRecord();
+  if (!r?.doc?.ok || !state.computers.length || state.sending) return;
+  state.sending = r.id;
+  r.autoSend = true;
+  refresh("photo");
+  try {
+    // Said only when it went: a failure has said why (syncCurve), and nothing to send says nothing.
+    if ((await syncCurve(r)) === "sent") toast("Sent to the computer. Changes you make to it here follow.");
+  } finally {
+    state.sending = null;
+    refresh("photo");                                     // the keys as they now are
+  }
+}
+
+/** Don't send: a curve the computer has never had, held back. */
+export function dontSend(p: Pairing, curveId: string): void {
+  p.outbox.forget(curveId);
+  const r = recordOfCurve(curveId);
+  if (r) {
+    setSync(r, p.room, null);
+    if (!syncsOf(r).length) r.autoSend = false;
+    persist(r);
+  }
+  refresh("pairing");
+}
+
+export function recordOfCurve(id: string): PhotoRecord | undefined {
+  for (const r of state.records.values()) if (syncsOf(r).some((s) => s.id === id) || r.sent?.some((s) => s.id === id)) return r;
+  return undefined;
+}
+
+/** What the outbox calls a curve: as the page does (its name, else "Curve 18:42"), or the photo's file name once it is gone from the phone. */
+export function nameOfSent(id: string, photo = "a curve"): string {
+  const r = recordOfCurve(id);
+  return r ? titleOf(r) : photo;
+}
+
+/** Forget one computer: its link stops and its queued curves are dropped. */
+export function forgetComputer(secret: string): void {
+  if (!confirm("Forget this computer? Curves not yet delivered are dropped. To pair again, scan the computer's code.")) return;
+  applyPairings(forgetPairingEntry(state.pairings, secret));
+  refresh("pairing");
+}
+
+/** Pair with the computer whose code this is: beside the current pairing, or in place of one of the same kind (pairings.ts). */
+function pairAgain(hash: string, chain: string | null = null): void {
+  const scanned = secretFromHash(hash);
+  if (scanned && state.computers.some((p) => p.secret === scanned)) {
+    toast("Already paired with this computer.");
+    if (hash === location.hash) history.replaceState(history.state, "", location.pathname + location.search + hashWithout(hashWithout(hash, "pair"), "chain"));
+    if (chain) void restoreChain(chain);
+    return;
+  }
+  void startPairing(hash, chain).catch((e: Error) => toast(`Pairing: ${e.message}`));
+}
+
+/** What a pairing code in the address asks the person (startPairing). */
+function pairQuestion(): string {
+  const names = state.pairings.map((e) => e.name || "a computer");
+  return paired()
+    ? `Pair this phone with another computer too?\n\nIt is paired with ${names.join(" and ")}. The computer whose code you `
+      + "opened will receive the curves you measure here as well (or in place of one of the same kind). Pair only with a code "
+      + "from your own computer's screen."
+    : "Pair this phone with the computer whose code you scanned?\n\nThat computer will receive the curves you measure here. "
+      + "Pair only with a code from your own computer's screen.";
+}
+
+/** A QR code the camera saw: the desktop page's pairing code pairs here, without leaving the camera
+ * (the address is not changed: that would close it). A debug link (this page's address with ?debug)
+ * turns debug mode on in place; one with a pairing code or a card in it does both, as opening it would. */
+export function cameraCode(text: string): void {
+  const m = codeMeaning(text, location.href);
+  const debugAsked = debugMeaning(text, location.href);
+  if (debugAsked !== null) scannedDebug(debugAsked, m.kind === "pair" || m.kind === "card");
+  if (m.kind === "pair") pairAgain(`#pair=${m.secret}`, m.chain);
+  else if (m.kind === "card") void readCard(m.hash);
+  else if (m.kind === "elsewhere") toast(`That pairing code is for another copy of the site (${m.where}). Open the site at ${location.host} on the computer.`, 6000);
+}
+
+export function mountLink(): void {
+  if (relayOverride(pageRelaySetting())?.warn) warnOtherRelay(relayUrl!);
+  // A code scanned while this page is already open in the browser: the address
+  // differs from the open one only in its #fragment, so the browser does not load
+  // the page again, it only changes location.hash. Pair here instead.
+  addEventListener("hashchange", () => {
+    const hash = location.hash;
+    if (secretFromHash(hash)) pairAgain(hash, chainFromHash(hash));       // its chain comes with the pairing
+    if (hasLink(hash)) void readCard(hash);
+  });
+  addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") for (const p of state.computers) p.link.retryNow();
+  });
+  addEventListener("online", () => { for (const p of state.computers) p.link.retryNow(); });
+}

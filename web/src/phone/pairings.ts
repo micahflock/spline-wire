@@ -3,14 +3,14 @@
 // A phone pairs by scanning a computer's code (relay/pairing.ts). Until 2026-12-11 it held one
 // pairing, and a new code replaced it. Now it can hold two, at most one of each kind: the
 // splinelink website and the Fusion add-in's palette. They are two browsers with two secrets, so
-// two rooms on the relay; each pairing has its own link and outbox (main.ts), and a photo's curve
+// two rooms on the relay; each pairing has its own link and outbox (link.ts), and a photo's curve
 // goes to both with one id (send.ts). On the ordinary pages since 2026-12-11 (D34).
 //
 // The kind is learned from the computer's hello (the palette says "Fusion"); a pairing of a kind
 // the phone already has replaces that one. The first pairing is mirrored in the one-pairing keys
 // ("pairing", "computer"), which older open tabs of the page still read.
 //
-// Pure, apart from the store: main.ts starts and stops the links.
+// Pure, apart from the store: link.ts starts and stops the links.
 
 import { isSecret } from "../relay/crypto";
 import { readJson, type KeyValueStore } from "../relay/store";

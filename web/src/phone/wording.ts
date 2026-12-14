@@ -107,7 +107,7 @@ export const FOCAL_SOURCE: Record<FocalSource, string> = {
   estimated: "estimated from the chain",
 };
 
-/** Where a photo's focal length came from when the page supplied it (main.ts,
+/** Where a photo's focal length came from when the page supplied it (library.ts,
  * PhotoRecord.focal): the core only sees an override. */
 export function photoFocalText(f: { why: "lens" | "frame"; lens: string | null }): string {
   if (f.why === "lens") return `remembered for ${f.lens ?? "this lens"} (the photo had no 35 mm focal length)`;

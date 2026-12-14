@@ -75,7 +75,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .ck .leg { position: absolute; top: 10px; left: 12px; font: 500 10px/1 var(--f-data); opacity: .7; }
 /* Pressed: the key sinks onto its bottom edge and darkens a little, animated. Held down while what it opened is on
    its way: Scan until the camera view shows (html.cam-starting), Upload while the phone's photo menu is open
-   (main.ts, .held). */
+   (capture.ts, .held). */
 .ck { transition: transform .12s ease-out, box-shadow .12s ease-out, filter .12s ease-out; }
 .ck:active, .ck.held, html.cam-starting #take-camera { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--key-2); filter: brightness(.9); }
 .ck.scan { background: var(--cap); color: var(--cap-ink); border-color: var(--cap-edge); box-shadow: inset 0 -4px 0 var(--cap-edge); }
@@ -251,7 +251,7 @@ input.num { width: 84px; text-align: right; font-family: var(--f-data); flex: no
 .tips ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; color: var(--muted); } .tips li { margin: 3px 0; }
 .foot { margin-top: 18px; padding-bottom: 12px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 
-/* The expanded view: part of the page, shown in its place while open (main.ts); the page scrolls as usual.
+/* The expanded view: part of the page, shown in its place while open (expanded.ts); the page scrolls as usual.
    In debug mode the photo's details sit above the photo. */
 .xv { max-width: 720px; margin: 0 auto; padding-top: max(8px, env(safe-area-inset-top)); }
 .xbar { padding: 0 var(--gutter-r) 6px var(--gutter-l); }
@@ -266,11 +266,11 @@ input.num { width: 84px; text-align: right; font-family: var(--f-data); flex: no
 .vp .ov-side { fill: var(--curve); stroke: #fff; }
 .vp .drawing, .vp .drawing > svg { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--card); border-radius: var(--radius-2); }
 .sheet { padding: 8px var(--gutter-r) max(16px, env(safe-area-inset-bottom)) var(--gutter-l); }
-/* Opening and closing the view (main.ts, switchView): the browser's view transition morphs the card's photo box
+/* Opening and closing the view (expanded.ts, switchView): the browser's view transition morphs the card's photo box
    into the view's and back, with the keys in its corners, and crossfades the rest. Only one of each pair is ever
    shown, so they can share a name. The two pictures keep their own size inside the box (not stretched to it as it
-   changes shape, which made them grow past both ends), clipped to it; main.ts moves and scales them in step
-   (animatePictures) over the box's background. Length and easing: VT_MS and VT_EASE in main.ts. */
+   changes shape, which made them grow past both ends), clipped to it; expanded.ts moves and scales them in step
+   (animatePictures) over the box's background. Length and easing: VT_MS and VT_EASE in expanded.ts. */
 #card-pic, .vp { view-transition-name: x-photo; }
 #result .fl.tl, .vp .fl.tl { view-transition-name: x-tl; }
 #result .fl.tr, .vp .fl.tr { view-transition-name: x-tr; }
@@ -278,25 +278,25 @@ input.num { width: 84px; text-align: right; font-family: var(--f-data); flex: no
 #result .fl.br, .vp .fl.br { view-transition-name: x-br; }
 /* The page itself is not snapshotted (no "root" group): Safari snapshots the screen only above its bottom toolbar,
    which left the strip under the toolbar black until the end (owner's iPhone recording). So the real page is drawn
-   all the time, behind the toolbar too, and only the named pieces above are animated over it; main.ts fades the
+   all the time, behind the toolbar too, and only the named pieces above are animated over it; expanded.ts fades the
    page that is shown in. */
 :root { view-transition-name: none; }
 ::view-transition-group(*) { animation-duration: 280ms; animation-timing-function: cubic-bezier(.3, 0, 0, 1); }
 ::view-transition-image-pair(x-photo) { overflow: clip; }
 ::view-transition-old(x-photo), ::view-transition-new(x-photo) { width: 100%; height: 100%; object-fit: none;
-  animation: none; mix-blend-mode: normal; }                 /* main.ts fades one over the other */
+  animation: none; mix-blend-mode: normal; }                 /* expanded.ts fades one over the other */
 .vt-old-over::view-transition-old(x-photo) { z-index: 1; }
 ::view-transition-group(x-photo) { background: var(--photo-bg); }
 .vt-drawing::view-transition-group(x-photo) { background: var(--card); }
 /* The view's settings (the sheet, only in the view) slide down 240 px from under the photo as it opens (not their
    whole height, which streamed their rows past), and back up under it as it closes, fading in and out (else they
-   stand over the page fading out, or back in, until the end): main.ts (slideSheet) animates them, as CSS keyframes
+   stand over the page fading out, or back in, until the end): expanded.ts (slideSheet) animates them, as CSS keyframes
    here ran only on the first transition in Safari. Clipped to their own place, so they come out of the photo's
    bottom edge, with the photo and its keys drawn over them. */
 .sheet { view-transition-name: x-sheet; }
 /* The frame morphs with the box: the browser's group for it moves and resizes from the card's frame to the view's,
    and draws the border itself (a snapshot of a 1 px border would be stretched), in the photo's Check or Failed colour
-   (html.vt-chk, vt-bad, set by main.ts while it runs); its snapshots are not shown. Over the picture, under the keys. */
+   (html.vt-chk, vt-bad, set by expanded.ts while it runs); its snapshots are not shown. Over the picture, under the keys. */
 #result .frame, .vp .frame { view-transition-name: x-frame; }
 ::view-transition-group(x-frame) { box-sizing: border-box; border: 1px solid var(--rule-2); border-radius: var(--radius-2); z-index: 1; }
 html.vt-chk::view-transition-group(x-frame) { border: 2px solid var(--chk); }
