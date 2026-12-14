@@ -22,7 +22,7 @@ select { appearance: none; -webkit-appearance: none; padding-right: 30px !import
 
 /* Keys: flat grey on a hairline; the heavy ones (Copy points, Measure a photo) have a darker bottom edge and, pressed,
    sink onto it and darken a little, as the phone's capture keys do. */
-.btn { border: 1px solid var(--rule-2); background: var(--key); padding: 6px 11px; border-radius: 2px; display: inline-flex;
+.btn { border: 1px solid var(--rule-2); background: var(--key); padding: 6px 11px; border-radius: var(--radius); display: inline-flex;
   gap: 8px; align-items: center; white-space: nowrap; text-decoration: none; color: inherit; min-height: 32px; }
 .btn:hover { background: var(--key-2); }
 .btn.small { padding: 3px 9px; font-size: 12.5px; min-height: 28px; }
@@ -40,7 +40,7 @@ select { appearance: none; -webkit-appearance: none; padding-right: 30px !import
 .btn.cap:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--cap-edge); filter: brightness(.9); }
 @media (prefers-reduced-motion: reduce) { .btn.cap, .copy { transition: none; } }
 .btn.cap svg { width: 15px; height: 15px; flex: none; }
-kbd { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 10.5px; line-height: 1; padding: 3px 4px; border: 1px solid var(--rule-2); border-bottom-width: 2px; border-radius: 2px; color: var(--muted); }
+kbd { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 10.5px; line-height: 1; padding: 3px 4px; border: 1px solid var(--rule-2); border-bottom-width: 2px; border-radius: var(--radius); color: var(--muted); }
 
 /* A small uppercase mono legend, as the phone's groups have. */
 .lg, .sec { font: 600 10.5px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -51,7 +51,7 @@ h1.mark { font: 500 19px/1 var(--f-data); letter-spacing: -.02em; text-transform
 h1.mark span { color: var(--muted); font-weight: 400; }
 #chain-mark { flex: 1 1 160px; min-width: 120px; align-self: center; }
 #chain-mark .strip { display: block; width: 100%; overflow: visible; }
-.link-state { display: inline-flex; align-items: center; gap: 9px; padding: 5px 14px; min-height: 32px; border: 1px solid var(--rule-2); border-radius: 999px;
+.link-state { display: inline-flex; align-items: center; gap: 9px; padding: 5px 14px; min-height: 32px; border: 1px solid var(--rule-2); border-radius: var(--radius-pill);
   font-size: 13px; background: var(--card); max-width: 100%; }
 .link-state #link-wait { color: var(--muted); font-size: 11.5px; }
 .link-state #link-wait:empty { display: none; }
@@ -80,7 +80,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .list:empty { flex: 0 0 auto; min-height: 0; padding: 0; }
 .list li { min-width: 0; }
 .tile { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--rule);
-  border-radius: 2px; background: var(--card); color: inherit; }
+  border-radius: var(--radius); background: var(--card); color: inherit; }
 .tile > svg { display: block; width: 100%; height: 100%; }
 .tile:hover { border-color: var(--rule-2); background: var(--well); }
 .tile[aria-current="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
@@ -99,7 +99,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .tile .dot { position: absolute; right: 5px; bottom: 5px; width: 7px; height: 7px; border-radius: 50%; }
 .tile .dot.chk { background: var(--chk); }
 .tile .badge { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 600 9.5px/1 var(--f-data); letter-spacing: .04em; border-radius: 2px; padding: 3px 4px 2px; }
+  font: 600 9.5px/1 var(--f-data); letter-spacing: .04em; border-radius: var(--radius); padding: 3px 4px 2px; }
 .tile .badge.unadded { color: var(--muted); border: 1px solid var(--rule-2); background: var(--card); padding: 2px 4px 1px; }
 .tile.draft { border-style: dashed; }
 .tile .wait { position: absolute; inset: 0; display: grid; place-items: center; font: 500 16px/1 var(--f-data); color: var(--muted); }
@@ -116,7 +116,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .pair svg.qr { width: 150px; height: 150px; display: block; border: 1px solid var(--rule-2); background: #fff; padding: 4px; }
 /* The test chain card (debug mode): larger, as it is scanned off the screen. */
 #card-side svg.qr { width: 220px; height: 220px; }
-#card-side .card-nums input { width: 6em; font: inherit; padding: 3px 6px; border: 1px solid var(--rule-2); border-radius: 2px; background: var(--card); color: var(--ink); }
+#card-side .card-nums input { width: 6em; font: inherit; padding: 3px 6px; border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--card); color: var(--ink); }
 #card-side .card-error { color: var(--bad-text); }
 #card-side [data-debug-code] { display: grid; gap: 8px; margin-top: 10px; }
 .pair h3 { font: 600 13px/1.2 var(--f-ui); color: var(--ink); }
@@ -138,7 +138,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .welcome.coach { grid-template-columns: 1fr; max-width: 560px; }
 .welcome.coach ol li { display: grid; grid-template-columns: 22px 64px 1fr; gap: 10px; align-items: start; padding: 11px 0; color: var(--muted); }
 .welcome.coach ol li::before { content: none; }
-.welcome.coach .mk { width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid var(--rule-2); border-radius: 2px; display: grid; place-items: center;
+.welcome.coach .mk { width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid var(--rule-2); border-radius: var(--radius); display: grid; place-items: center;
   font: 600 11px/1 var(--f-data); color: #fff; }
 .welcome.coach .lg { font: 500 10px/1.9 var(--f-data); letter-spacing: .1em; text-transform: uppercase; }
 .welcome.coach li.done .mk { background: var(--link); border-color: var(--link); }
@@ -157,7 +157,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 
 /* the curve */
 .view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.tag { font: 600 10.5px/1 var(--f-data); letter-spacing: .06em; padding: 5px 6px 4px; border-radius: 2px; color: #fff; background: #3a3a3a; white-space: nowrap; flex: none; }
+.tag { font: 600 10.5px/1 var(--f-data); letter-spacing: .06em; padding: 5px 6px 4px; border-radius: var(--radius); color: #fff; background: #3a3a3a; white-space: nowrap; flex: none; }
 .tag.ok { background: var(--link); } .tag.chk { background: var(--chk); color: #151515; } .tag.bad { background: var(--bad); }
 @media (prefers-color-scheme: dark) { .tag.ok { color: #111; } }
 /* The drawing's corners, as the phone's expanded view: the star and the name top left, the time and the tag top
@@ -171,13 +171,13 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .plot .star path { fill: color-mix(in srgb, var(--ink) 10%, transparent); stroke: var(--muted); stroke-width: 1.6; }
 .plot .star:hover path { stroke: var(--ink); }
 .plot .star[aria-pressed="true"] path { fill: var(--fav); stroke: var(--fav); }
-.plot .nm { font: 600 13px/1 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule-2); padding: 5px 7px; border-radius: 2px;
+.plot .nm { font: 600 13px/1 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule-2); padding: 5px 7px; border-radius: var(--radius);
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .plot .nm:hover { border-color: var(--ink); }
-.plot input.rename { font: 500 13px/1 var(--f-data); background: var(--card); color: var(--ink); border: 1px solid var(--ink); border-radius: 2px;
+.plot input.rename { font: 500 13px/1 var(--f-data); background: var(--card); color: var(--ink); border: 1px solid var(--ink); border-radius: var(--radius);
   padding: 6px 8px; width: 100%; min-width: 0; max-width: 300px; }
-.plot .time { font: 500 11.5px/1 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); padding: 4px 5px; border-radius: 2px; }
-.swap { min-height: 34px; border: 1.5px solid var(--ink); background: var(--card); color: var(--ink); border-radius: 2px; padding: 4px 10px 4px 8px;
+.plot .time { font: 500 11.5px/1 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); padding: 4px 5px; border-radius: var(--radius); }
+.swap { min-height: 34px; border: 1.5px solid var(--ink); background: var(--card); color: var(--ink); border-radius: var(--radius); padding: 4px 10px 4px 8px;
   font: 600 13px/1 var(--f-ui); display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 0 var(--ink); }
 .swap svg { width: 18px; height: 18px; }
 .swap:hover { background: var(--key); }
@@ -187,7 +187,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .tools { display: flex; gap: 6px; padding: 10px 16px 0; align-items: center; }
 .tools .btn:disabled { opacity: .45; cursor: default; }
 .tools .btn:disabled:hover { background: var(--key); }
-.plot { position: relative; flex: 1; min-height: 320px; margin: 14px 16px 0; background: var(--card); border: 1px solid var(--rule-2); border-radius: 3px; overflow: hidden; }
+.plot { position: relative; flex: 1; min-height: 320px; margin: 14px 16px 0; background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius-2); overflow: hidden; }
 .plot.chk { border: 2px solid var(--chk); }   /* Check: the phone card's 2 px amber frame */
 .plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .plot .grat, .plot .grat-2 { stroke-width: 1px; vector-effect: non-scaling-stroke; }
@@ -228,7 +228,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .out { padding: 14px 16px 16px; display: grid; gap: 8px; border-top: 1px solid var(--rule-2); }
 /* Copy points (Insert in Fusion, Add to the list): the phone's big grey key, bold, with the 4 px bottom edge. */
 .copy { background: var(--key); color: var(--ink); border: 1px solid var(--rule-2); box-shadow: inset 0 -4px 0 var(--key-2); padding: 14px 14px 17px;
-  font: 700 17px/1 var(--f-ui); letter-spacing: .03em; display: flex; justify-content: space-between; align-items: center; border-radius: 2px; min-height: 50px; }
+  font: 700 17px/1 var(--f-ui); letter-spacing: .03em; display: flex; justify-content: space-between; align-items: center; border-radius: var(--radius); min-height: 50px; }
 .copy > span:only-child { margin-inline: auto; }   /* a key with no shortcut: its words centred */
 .copy:hover { background: var(--key-2); box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--key-2) 80%, var(--ink)); }
 .copy:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--key-2); filter: brightness(.9); }
@@ -241,7 +241,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .addin li, .others li { margin: 3px 0; }
 .addin b, .others b { color: var(--ink); font-weight: 600; }
 .addin .path, .others .path { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
-.addin code, .others code { font: 11.5px/1.3 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: 2px;
+.addin code, .others code { font: 11.5px/1.3 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: var(--radius);
   padding: 3px 5px; overflow-wrap: anywhere; user-select: all; }
 .addin .path code, .others .path code { flex: 1; min-width: 0; }
 .addin p, .others p { margin: 6px 0; }
@@ -256,7 +256,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .foot a { color: var(--muted); }
 .foot a:hover { color: var(--ink); }
 
-dialog { border: 1px solid var(--rule-2); border-top: 2px solid var(--ink); border-radius: 3px; background: var(--card); color: var(--ink); padding: 0; width: min(480px, 94vw);
+dialog { border: 1px solid var(--rule-2); border-top: 2px solid var(--ink); border-radius: var(--radius-2); background: var(--card); color: var(--ink); padding: 0; width: min(480px, 94vw);
   box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
 dialog::backdrop { background: rgba(14, 13, 11, .42); }
 .dbody { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; margin: 0; }
@@ -267,11 +267,11 @@ dialog::backdrop { background: rgba(14, 13, 11, .42); }
 /* a photo dragged over the page */
 #drop-hint { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none;
   background: color-mix(in srgb, var(--page) 72%, transparent); }
-#drop-hint span { padding: 24px 32px; border: 2px dashed var(--cap); border-radius: 3px; background: var(--card); font: 700 20px/1.2 var(--f-ui);
+#drop-hint span { padding: 24px 32px; border: 2px dashed var(--cap); border-radius: var(--radius-2); background: var(--card); font: 700 20px/1.2 var(--f-ui);
   text-transform: uppercase; letter-spacing: .01em; }
 
 #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page);
-  padding: 10px 16px; border-radius: 2px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; z-index: 20; }
+  padding: 10px 16px; border-radius: var(--radius); opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; z-index: 20; }
 #toast.show { opacity: 1; }
 
 /* in Fusion's palette (?fusion, about 380 px wide): what the sketch is, where each curve went */

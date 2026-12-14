@@ -1,5 +1,5 @@
 /* The site's shared tokens: the IBM Plex faces (src/fonts/), the palette in light and dark (the phone page's,
-   for UI review/phone/BRIEF.md), the font stacks and the menus' arrow. Each page's own sheet
+   for UI review/phone/BRIEF.md), the font stacks, the corners and the menus' arrow. Each page's own sheet
    @imports this first (phone.css, desktop/style.css, pages/pages.css; Vite inlines it there) and adds or
    overrides its own tokens after it. public/404.css, served as it is, repeats the few it uses: change it too. */
 @font-face { font-family: "Plex Cond"; font-weight: 400; src: url("../fonts/plex-sans-condensed-400.woff2") format("woff2"); font-display: swap; }
@@ -24,6 +24,8 @@
   --screen: #c9c9c9; --line: var(--rule-2);
   --f-ui: "Plex Cond", "IBM Plex Sans Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
   --f-data: "Plex Mono", "IBM Plex Mono", Consolas, ui-monospace, monospace;
+  /* corners: keys, fields and chips; cards, panels and photos; pills */
+  --radius: 2px; --radius-2: 3px; --radius-pill: 999px;
   /* a menu's arrow (the browsers' own sits a few px from the edge, wherever the padding is): a chevron in the ink colour */
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%23151515' stroke-width='2'/%3E%3C/svg%3E");
   color-scheme: light;
