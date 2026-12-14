@@ -108,3 +108,13 @@ describe("the hero's demo", () => {
     expect(still).not.toContain("--hero-obj");
   });
 });
+
+describe("the exports the pick shows", () => {
+  it("Copy points, DXF and SVG always; a Copy as only with the program that pastes it", async () => {
+    const { shownExports } = await import("./cad");
+    expect(shownExports([])).toEqual(["copy-points", "dxf", "svg"]);
+    expect(shownExports(["fusion", "solidworks"])).toEqual(["copy-points", "dxf", "svg"]);
+    expect(shownExports(["openscad", "fusion"])).toEqual(["copy-points", "dxf", "svg", "copy-scad"]);
+    expect(shownExports(["openscad", "inkscape"])).toEqual(["copy-points", "dxf", "svg", "copy-svg", "copy-scad"]);
+  });
+});

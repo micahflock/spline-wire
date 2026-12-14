@@ -56,3 +56,26 @@ export function pickNames(pick: readonly ProgramKey[]): string {
 export function hasAddon(key: ProgramKey): boolean {
   return PROGRAMS.find((p) => p.key === key)!.addon;
 }
+
+// ---- what the tool page shows for the pick (phase 2 of D37) ------------------------------------------------------
+
+/** An export beside a curve: Copy points, a Copy as, or a download (names.ts DOWNLOADS' kinds). */
+export type ExportKey = "copy-points" | "copy-svg" | "copy-scad" | "dxf" | "svg" | "csv" | "json" | "fusion_csv" | "tsv";
+
+/** Always beside the curve, whatever is picked: Copy points (the point table), the DXF and the SVG. */
+export const ALWAYS_SHOWN: readonly ExportKey[] = ["copy-points", "dxf", "svg"];
+
+/** The export each program's hint starts from (help.ts programHint has its words). */
+export const HINT_USES: Record<ProgramKey, ExportKey> = {
+  fusion: "copy-points", onshape: "copy-points", freecad: "copy-points", blender: "copy-points",
+  solidworks: "dxf", autocad: "dxf", nx: "dxf", creo: "dxf",
+  inkscape: "copy-svg", openscad: "copy-scad",
+};
+
+/** The exports shown beside the curve for this pick: the ones always shown, then each other one a picked program
+ * uses (Copy as SVG with Inkscape, Copy as OpenSCAD with OpenSCAD). The rest are only in the More exports fold,
+ * which has every export. */
+export function shownExports(pick: readonly ProgramKey[]): ExportKey[] {
+  const extra = pick.map((k) => HINT_USES[k]).filter((e) => !ALWAYS_SHOWN.includes(e));
+  return [...ALWAYS_SHOWN, ...(["copy-svg", "copy-scad"] as const).filter((e) => extra.includes(e))];
+}
