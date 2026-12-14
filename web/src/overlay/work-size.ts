@@ -82,7 +82,9 @@ export class WorkSizer {
   }
 }
 
-function median(v: readonly number[]): number {
+/** The middle value (the upper of the two middle ones for an even count); 0 for none. */
+export function median(v: readonly number[]): number {
+  if (!v.length) return 0;
   const s = [...v].sort((a, b) => a - b);
   return s[s.length >> 1]!;
 }
