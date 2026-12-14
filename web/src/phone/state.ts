@@ -163,7 +163,7 @@ export const debug = {
 };
 Object.assign(window, { phone: debug });
 
-export const toast = toaster($("toast"), { ms: 3500, shown: "on" });
+export const toast = toaster($("toast"), { ms: 3500 });
 
 // ---- reading it ----
 

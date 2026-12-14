@@ -1,7 +1,7 @@
 // A phone and a desktop kept in step through a relay (sync.ts): revisions of
 // a photo's curve, stars and deletions, with the pages open together or apart.
 // The phone here is a model wired as phone/main.ts wires the page (send.ts and
-// the outbox); the desktop is the real inbox, wired as desktop/main.ts wires it.
+// the outbox); the desktop is the real inbox, wired as desktop/link.ts wires it.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRelay } from "../../relay/memory-relay";
 import type { MeasurementDocument, Point } from "../core/types";

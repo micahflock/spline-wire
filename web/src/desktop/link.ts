@@ -1,0 +1,256 @@
+// The pairing and the relay: joining the pairing's room, what the phone says (hello, its chain, its camera), the
+// curves the inbox receives, changes and deletes (relay/inbox.ts), a chain card's link in the address, Unpair,
+// and another tab of this page changing the same store.
+
+import { deriveKeys } from "../relay/crypto";
+import { deviceName } from "../relay/device";
+import { INBOX_KEYS, Inbox } from "../relay/inbox";
+import { RelayLink, type LinkStatus } from "../relay/link";
+import type { Curve, Message } from "../relay/messages";
+import { forgetPairing, desktopSecret, hashWithout, storedSecret } from "../relay/pairing";
+import { ChainLinkError, hasLink, linkValue, parseLink } from "../pipeline/chainlink";
+import { loadSettings, saveSettings, settingsChainLabel, useChain, withPhoneChain } from "../phone/settings";
+import { $ } from "../ui/dom";
+import { confirmBox } from "./confirm";
+import { AUTO_KEY, autoInsert } from "./fusion";
+import { insertCurve } from "./fusion-ui";
+import { flashTile } from "./list-view";
+import {
+  APP, BUILD, FUSION, INTO_CAD_KEY, PHONE_CHAIN_KEY, PHONE_KEY, PREFIX, edits, ids, lastPhone, loadPresets, marks, page,
+  refresh, relayUrl, selection, store, title, toast, unseen,
+} from "./state";
+
+/** Join the pairing's room (again, after unpairing). */
+export async function connect(): Promise<void> {
+  page.link?.stop();
+  page.link = null;
+  page.phoneHere = null;
+  // The list first: the page shows its curves and measures photos without a relay.
+  loadInbox();
+  let keys;
+  try {
+    keys = await deriveKeys(page.secret);
+  } catch (e) {
+    // No Web Crypto: an address that is not https or localhost (http://192.168.…), where browsers leave
+    // crypto.subtle out. The rest of the page works; pairing can't.
+    console.warn("pairing:", (e as Error).message);
+    const note = $("relay-note");
+    note.textContent = window.isSecureContext
+      ? `Pairing doesn't work in this browser: ${(e as Error).message}.`
+      : "Pairing needs a secure address: open this page at https://… (or http://localhost) to pair a phone. Measuring a photo here still works.";
+    note.hidden = false;
+    return;
+  }
+  // Only the current link speaks: a frame the old one was still opening when it
+  // stopped must not mark the new pairing as paired.
+  const next: RelayLink | null = relayUrl
+    ? new RelayLink({ relayUrl, keys, role: "desktop", events: {
+        status: (s) => void (page.link === next && onStatus(s)),
+        message: (m) => void (page.link === next && onMessage(m)),
+      } })
+    : null;
+  page.link = next;
+  next?.start();
+}
+
+/** The inbox reads its list from the store, so a new one keeps every curve. */
+function loadInbox(): void {
+  page.inbox = new Inbox(store, { send: (m) => page.link?.send(m) ?? Promise.resolve(false) }, {
+    arrived, removed: removedOnPhone, edited: editedOnPhone,
+    unstored: (c) => toast(`This browser's storage for the site is full: ${title(c)} could not be kept. Delete curves you no longer need; the phone sends it again.`, 10000),
+  });
+}
+
+function onStatus(s: LinkStatus): void {
+  const before = page.linkStatus;
+  page.linkStatus = s;
+  if (s.state !== "open" || s.peers < 1) {
+    page.phoneHere = null;
+    page.phoneCamera = false;
+  }
+  if (s.state === "waiting") page.retryAt = Date.now() + (s.retryInMs ?? 0);
+  // Say hello whenever a phone may have appeared: its outbox sends what it holds on hearing it.
+  if (s.state === "open" && (before.state !== "open" || s.peers > before.peers)) {
+    void page.link?.send({ type: "hello", role: "desktop", device: FUSION ? "Fusion" : deviceName(navigator.userAgent), app: `${APP} (${BUILD})` });
+  }
+  refresh();
+}
+
+function onMessage(m: Message): void {
+  if (m.type === "hello" && m.role === "phone") {
+    page.phoneHere = { device: m.device, app: m.app };
+    rememberPhone(m.device);
+    refresh();
+  }
+  page.inbox.onMessage(m);
+  if (m.type === "chain") {
+    page.phoneSaidChain = true;
+    void phoneChainArrived(m.link).then(refresh);
+  }
+  if (m.type === "activity") {
+    page.phoneCamera = m.camera === "open";
+    refresh();
+  }
+  // A phone that says all it holds hears all this computer holds: stars set and curves deleted here while it was away.
+  if (m.type === "state" && m.full) void page.link?.send(page.inbox.fullState());
+}
+
+function arrived(curve: Curve, updated: boolean): void {
+  page.phoneHere ??= { device: "" };
+  rememberPhone(page.phoneHere.device);
+  if (updated) {
+    changedOnPhone(curve);
+    return;
+  }
+  // A photo being measured here is the person's own pick: a curve arriving does not take its place.
+  const shown = !page.showingDraft && selection.arrived(curve.id, Date.now());
+  unseen.arrived(document.hidden);
+  document.title = unseen.title;
+  flashTile(curve.id);
+  marks.keepOnly(ids());
+  refresh();
+  if (FUSION && page.bridge && autoInsert(store)) {
+    void insertCurve(curve, "auto");
+    return;
+  }
+  toast(shown ? `New curve: ${title(curve)}` : `New curve: ${title(curve)}, at the top of the list`);
+}
+
+/** A newer revision of a curve in the list: the person changed it on the phone (a pin, the side). */
+function changedOnPhone(curve: Curve): void {
+  edits.forget(curve.id);                 // a new revision: its side is the phone's again
+  flashTile(curve.id);
+  refresh();
+  if (FUSION) {
+    const mark = marks.get(curve.id);
+    if (mark?.state === "inserted") {
+      // The sketch keeps what was inserted; this revision is not in it.
+      marks.forget(curve.id);
+      refresh();
+      toast(`Changed on the phone: ${title(curve)}. ${mark.sketch} has the earlier curve; Insert puts this one in.`, 6000);
+      return;
+    }
+    if (page.bridge && autoInsert(store) && mark?.state !== "inserting") {
+      void insertCurve(curve, "auto");
+      return;
+    }
+  }
+  toast(`Changed on the phone: ${title(curve)}`);
+}
+
+/** The phone deleted these. */
+function removedOnPhone(curves: Curve[]): void {
+  marks.keepOnly(ids());
+  selection.keepIn(ids());
+  refresh();
+  // Their names went with them (the inbox forgets a deleted curve's name): the photos' names.
+  toast(curves.length === 1 ? `Deleted on the phone: ${curves[0]!.photo}` : `${curves.length} curves deleted on the phone`);
+}
+
+function editedOnPhone(changed: string[]): void {
+  for (const id of changed) edits.forget(id);  // its corners changed there
+  refresh();
+}
+
+function rememberPhone(device: string): void {
+  const had = lastPhone();
+  store.set(PHONE_KEY, JSON.stringify({ device: device || had?.device || "", at: new Date().toISOString() }));
+  if (!had) refresh();
+}
+
+// ---- calibrated chains (work queue item 14) ----------------------------------
+
+/** A chain card's link in this page's address (#cal=…): Measure a photo uses its chain, as the
+ * phone page does. */
+async function readCard(hash: string): Promise<void> {
+  history.replaceState(history.state, "", location.pathname + location.search + hashWithout(hash, "cal"));
+  try {
+    const all = await loadPresets();
+    const next = useChain(loadSettings(store), { ...parseLink(hash, all), via: "card", at: Date.now() }, all);
+    saveSettings(store, next);
+    refresh();
+    toast(`${settingsChainLabel(next, all).replace(" · ", " set up · ")}: Measure a photo uses it.`, 8000);
+  } catch (e) {
+    toast(e instanceof ChainLinkError ? e.message : `Chain card: ${(e as Error).message}`, 8000);
+  }
+}
+
+/** The phone's chain for new photos (its card link, or null): Measure a photo uses it too. Taken
+ * when it changes, so a chain chosen here stays until the phone's changes again. */
+async function phoneChainArrived(link: string | null): Promise<void> {
+  if ((store.get(PHONE_CHAIN_KEY) ?? "") === (link ?? "")) return;
+  try {
+    const all = await loadPresets();
+    const card = link === null ? null : parseLink(link, all);
+    // Kept as this build writes it, not as it came: it goes into the pairing code (pairUrl), and nothing a phone
+    // sends may add parameters there.
+    const value = card ? linkValue(card, all) : "";
+    if ((store.get(PHONE_CHAIN_KEY) ?? "") === value) return;
+    const next = withPhoneChain(loadSettings(store), card, all);
+    store.set(PHONE_CHAIN_KEY, value);
+    saveSettings(store, next);
+    refresh();                      // the header's chain, and the pairing code, which carries the phone's chain
+    if (link !== null) toast(`The phone's chain, ${settingsChainLabel(next, all).replace(" · from the phone", "")}: Measure a photo uses it.`, 6000);
+  } catch (e) {
+    // A chain this build cannot read (a newer phone's preset): Measure a photo keeps its own.
+    console.warn("the phone's chain:", (e as Error).message);
+  }
+}
+
+export async function unpair(): Promise<void> {
+  const sure = await confirmBox("Unpair every phone?",
+    "This computer gets a new pairing code. Phones paired with the old one can't send curves here until they scan the new code. The curves already here stay.",
+    "Unpair");
+  if (!sure) return;
+  forgetPairing(store);
+  store.remove(PHONE_KEY);
+  store.remove(PHONE_CHAIN_KEY);              // the old phone's chain stays out of the new code
+  page.secret = desktopSecret(store);
+  await connect();
+  refresh();
+  toast("Unpaired. Scan the new code with the phone to pair it again.");
+}
+
+/** The page-wide events of the link: a chain card's link, the network and the tab coming back, Retry now, and
+ * another tab of this page. */
+export function wireLink(): void {
+  if (hasLink(location.hash)) void readCard(location.hash);
+  addEventListener("hashchange", () => { if (hasLink(location.hash)) void readCard(location.hash); });
+  // Back on the network or back to the tab: try the relay now, not at the end of a 30 s wait.
+  window.addEventListener("online", () => page.link?.retryNow());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    page.link?.retryNow();
+    unseen.seen();
+    document.title = unseen.title;
+  });
+  $("retry").addEventListener("click", () => page.link?.retryNow());
+  window.addEventListener("storage", otherTab);
+}
+
+/** Another tab of this page unpaired, received or deleted: follow it, so the two never disagree and neither
+ * writes back a list the other has changed. */
+function otherTab(ev: StorageEvent): void {
+  if (!ev.key?.startsWith(PREFIX)) return;
+  const key = ev.key.slice(PREFIX.length);
+  if (key === "pairing") {
+    // Only a new secret: between the other tab's forget and its new one there is none,
+    // and making one here would start a second pairing.
+    const now = storedSecret(store);
+    if (!now || now === page.secret) return;
+    page.secret = now;
+    void connect().then(refresh);
+    return;
+  }
+  // Another tab's settings that this one only draws: drawn again from the store.
+  if (key === PHONE_CHAIN_KEY || key === INTO_CAD_KEY || key === AUTO_KEY) {
+    refresh();
+    return;
+  }
+  // Any of the inbox's keys (its stars, names, corners, swaps and deletions too, not only its list):
+  // otherwise this tab's next save writes its old copy over the other tab's change.
+  if (!INBOX_KEYS.includes(key) && key !== PHONE_KEY) return;
+  loadInbox();
+  selection.keepIn(ids());
+  refresh();
+}
