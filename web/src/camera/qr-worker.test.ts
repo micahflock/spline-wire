@@ -1,7 +1,45 @@
+import qrcode from "qrcode-generator";
 import { describe, expect, it, vi } from "vitest";
+import type { QrReply, QrRequest } from "./qr-worker";
 
-vi.stubGlobal("self", {});
+const scope: { onmessage: ((e: MessageEvent<QrRequest>) => void) | null; postMessage: (r: QrReply) => void } = { onmessage: null, postMessage: () => {} };
+vi.stubGlobal("self", scope);
+// The worker's canvas: what getContext gives (null: none), and what it was asked to draw.
+let context: unknown = null;
+vi.stubGlobal("OffscreenCanvas", class {
+  constructor(public width: number, public height: number) {}
+  getContext() {
+    return context;
+  }
+});
 const { halfSize } = await import("./qr-worker");
+
+/** A pairing-like code, dark on white with its quiet zone, `cell` px a module, as RGBA. */
+function codePixels(text: string, cell: number) {
+  const qr = qrcode(0, "M");
+  qr.addData(text, "Byte");
+  qr.make();
+  const n = qr.getModuleCount(), side = (n + 8) * cell, data = new Uint8ClampedArray(side * side * 4).fill(255);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const r = Math.floor(y / cell) - 4, c = Math.floor(x / cell) - 4;
+      if (r >= 0 && c >= 0 && r < n && c < n && qr.isDark(r, c)) data.fill(30, 4 * (y * side + x), 4 * (y * side + x) + 3);
+    }
+  }
+  return { data, width: side, height: side };
+}
+
+/** The worker's answer to `req`. */
+function ask(req: QrRequest): QrReply {
+  const replies: QrReply[] = [];
+  scope.postMessage = (r) => void replies.push(r);
+  scope.onmessage!({ data: req } as MessageEvent<QrRequest>);
+  expect(replies).toHaveLength(1);
+  return replies[0]!;
+}
+
+const frame = () => ({ displayWidth: 4032, displayHeight: 3024, close: vi.fn() }) as unknown as VideoFrame;
+const TEXT = "https://splinelink.com/phone/#pair=UkypDe-UM7GtIrxg48MQHw";
 
 describe("halfSize", () => {
   it("averages 2×2 pixels, drops an odd last row and column, keeps alpha opaque", () => {
@@ -13,5 +51,42 @@ describe("halfSize", () => {
     expect(Array.from(out.data.slice(0, 4))).toEqual([30, 225, 7, 255]);
     // pixels 2, 3, 7, 8: red 20, 30, 70, 80 -> 50
     expect(out.data[4]).toBe(50);
+  });
+});
+
+describe("the QR worker", () => {
+  it("says why when it cannot draw a VideoFrame, and closes it", () => {
+    const f = frame();
+    const r = ask({ frame: f, width: 2048, height: 1536 });
+    expect(r).toMatchObject({ text: null, error: "Error: no 2D context on an OffscreenCanvas" });
+    expect(f.close).toHaveBeenCalled();
+  });
+
+  it("draws a VideoFrame whole at the size asked, closes it before decoding, and decodes it", () => {
+    const code = codePixels(TEXT, 6);
+    const f = frame();
+    const draws: unknown[][] = [];
+    let closedAtRead = false;
+    context = {
+      drawImage: (...a: unknown[]) => void draws.push(a),
+      getImageData: () => {
+        closedAtRead = (f.close as ReturnType<typeof vi.fn>).mock.calls.length > 0;
+        return { data: code.data };
+      },
+    };
+    const r = ask({ frame: f, width: code.width, height: code.height });
+    expect(draws).toEqual([[f, 0, 0, code.width, code.height]]);       // no source rectangle (grab.ts, transformFor)
+    expect(closedAtRead).toBe(true);                                   // the camera's buffer back first
+    expect(r).toMatchObject({ text: TEXT, scale: "full", canvas: "gpu" });  // the trial's first canvas
+    expect(r.grabMs).toBeGreaterThanOrEqual(0);
+    expect(r.error).toBeUndefined();
+  });
+
+  it("decodes pixels read on the page, with no draw of its own", () => {
+    const code = codePixels(TEXT, 4);
+    const r = ask({ ...code });
+    expect(r).toMatchObject({ text: TEXT, scale: "full" });
+    expect(r.grabMs).toBeUndefined();
+    expect(ask({ data: new Uint8ClampedArray(64 * 64 * 4).fill(200), width: 64, height: 64 })).toMatchObject({ text: null, scale: null });
   });
 });

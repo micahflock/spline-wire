@@ -9,11 +9,34 @@
 // noisy frame needs the averaging: modelled, at 6 grey levels of noise a larger
 // code reads at half size and not at full, where jsQR's local thresholds split
 // the noise (web-build.md Log, 2026-11-30, the Scan key and small codes).
+//
+// Where the live view grabs its frames in a worker (camera/grab.ts), the frame
+// comes as a VideoFrame and is drawn and read back here, as grab-worker.ts does:
+// on the page that draw and read back of 2048×1536 px (12.5 MB) took ~50 ms
+// of the page's thread a read in headless Chromium. Elsewhere the page sends
+// the pixels, as before. The VideoFrame is always closed here.
 
 import jsQR from "jsqr";
+import { type CanvasKind, CanvasTrial } from "./grab";
 
-export interface QrRequest { data: Uint8ClampedArray; width: number; height: number }
-export interface QrReply { text: string | null; ms: number; scale: "full" | "half" | null }
+/** The pixels, read on the page; or the video's frame, to be drawn here at
+ * width × height (the whole frame, as the page draws it: qr-scan.ts), into the
+ * kind of canvas `canvas` asks for or, without it, the faster (CanvasTrial). */
+export type QrRequest =
+  | { data: Uint8ClampedArray; width: number; height: number }
+  | { frame: VideoFrame; width: number; height: number; canvas?: CanvasKind };
+
+export interface QrReply {
+  text: string | null;
+  /** The decode's time (both reads when the first finds nothing), ms. */
+  ms: number;
+  scale: "full" | "half" | null;
+  /** For a VideoFrame: the draw and read back here (ms), and the canvas it was drawn into. */
+  grabMs?: number;
+  canvas?: CanvasKind;
+  /** A VideoFrame that could not be drawn here: why (the page then reads its frames itself). */
+  error?: string;
+}
 
 function decode(data: Uint8ClampedArray, width: number, height: number): string | null {
   try {
@@ -37,16 +60,75 @@ export function halfSize(data: Uint8ClampedArray, width: number, height: number)
   return { data: out, width: w, height: h };
 }
 
-self.onmessage = (e: MessageEvent<QrRequest>) => {
-  const t0 = performance.now();
-  const { data, width, height } = e.data;
-  let scale: QrReply["scale"] = null;
-  let text = decode(data, width, height);
-  if (text) scale = "full";
-  else {
-    const half = halfSize(data, width, height);
-    text = decode(half.data, half.width, half.height);
-    if (text) scale = "half";
+/** The frame read at full size, then at half if that finds nothing. */
+function read(data: Uint8ClampedArray, width: number, height: number): Pick<QrReply, "text" | "scale"> {
+  const text = decode(data, width, height);
+  if (text) return { text, scale: "full" };
+  const half = halfSize(data, width, height);
+  const t = decode(half.data, half.width, half.height);
+  return { text: t, scale: t ? "half" : null };
+}
+
+// One canvas of each kind (grab.ts, CanvasKind), tried in turn, the faster kept, as grab-worker.ts does.
+const canvases: Partial<Record<CanvasKind, { canvas: OffscreenCanvas; g: OffscreenCanvasRenderingContext2D }>> = {};
+let trial: CanvasTrial | null = null;
+
+function workCanvas(kind: CanvasKind, width: number, height: number): OffscreenCanvasRenderingContext2D {
+  let c = canvases[kind];
+  if (!c) {
+    const canvas = new OffscreenCanvas(width, height);
+    const g = canvas.getContext("2d", { willReadFrequently: kind === "cpu" });
+    if (!g) throw new Error("no 2D context on an OffscreenCanvas");
+    c = canvases[kind] = { canvas, g };
+  } else if (c.canvas.width !== width || c.canvas.height !== height) {
+    c.canvas.width = width;                        // another stream size: the whole frame is read, so the canvas is its size
+    c.canvas.height = height;
   }
-  (self as unknown as Worker).postMessage({ text, ms: performance.now() - t0, scale } satisfies QrReply);
+  return c.g;
+}
+
+/** The frame drawn whole at width × height, as the page draws the video (default
+ * smoothing, no source rectangle), and read back. Closes the frame. */
+function grab(frame: VideoFrame, width: number, height: number, forced: CanvasKind | undefined): { data: Uint8ClampedArray; ms: number; kind: CanvasKind } {
+  try {
+    const t0 = performance.now();
+    trial ??= new CanvasTrial(forced ?? null);
+    const kind = trial.next();
+    const g = workCanvas(kind, width, height);
+    g.drawImage(frame, 0, 0, width, height);
+    frame.close();                                 // the camera's buffer back before the decode
+    const { data } = g.getImageData(0, 0, width, height);
+    const ms = performance.now() - t0;
+    trial.record(kind, ms);
+    const other: CanvasKind = kind === "gpu" ? "cpu" : "gpu";
+    if (trial.chosen === kind && canvases[other]) {
+      canvases[other].canvas.width = canvases[other].canvas.height = 0;   // its 12.5 MB back at once
+      delete canvases[other];
+    }
+    return { data, ms, kind };
+  } finally {
+    try {
+      frame.close();
+    } catch {
+      /* closed already */
+    }
+  }
+}
+
+const scope = self as unknown as { onmessage: ((e: MessageEvent<QrRequest>) => void) | null; postMessage(msg: QrReply): void };
+
+scope.onmessage = (e) => {
+  const req = e.data;
+  let data: Uint8ClampedArray, grabMs: number | undefined, canvas: CanvasKind | undefined;
+  if ("frame" in req) {
+    try {
+      ({ data, ms: grabMs, kind: canvas } = grab(req.frame, req.width, req.height, req.canvas));
+    } catch (err) {
+      scope.postMessage({ text: null, ms: 0, scale: null, error: err instanceof Error ? `${err.name}: ${err.message}` : String(err) });
+      return;
+    }
+  } else data = req.data;
+  const t0 = performance.now();
+  const found = read(data, req.width, req.height);
+  scope.postMessage({ ...found, ms: performance.now() - t0, ...(grabMs !== undefined ? { grabMs, canvas } : {}) });
 };
