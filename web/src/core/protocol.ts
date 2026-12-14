@@ -48,8 +48,6 @@ export interface EnginePreviews {
   thumb: Blob;
 }
 
-export type Command = keyof Commands;
-
 /** What goes to the worker and back (core/rpc.ts). */
 export type Request = RpcRequest<Commands>;
 
