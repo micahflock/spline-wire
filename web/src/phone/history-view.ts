@@ -3,7 +3,7 @@
 // lit-html, keyed by photo id, so a refresh changes only the tiles that changed.
 
 import { $, reducedMotion } from "../ui/dom";
-import { html, nothing, render, repeat, unsafeSVG } from "../ui/html";
+import { html, nothing, render, repeat } from "../ui/html";
 import { curveDrawing } from "./drawings";
 import { STAR, send } from "./icons";
 import { tagOf, titleOf } from "./labels";
@@ -19,15 +19,18 @@ export const TILES = 12;
 let fullHistory = false;
 
 
-/** A tile's drawing, made again only when its curve or chain changes: with the full history (up to 200 curves),
- * drawing every tile's SVG on each refresh would cost more than the rest of the page's drawing. */
-const drawings = new WeakMap<PhotoRecord, { curve: Curve; key: string; svg: string }>();
+/** A tile's drawing, made again only when its curve or chain changes. It is kept as the element itself, which the tile
+ * shows as it is: with the full history (up to 200 curves), drawing and parsing every tile's SVG on each refresh, or
+ * each time ••• shows them again, would cost more than the rest of the page's drawing. */
+const drawings = new WeakMap<PhotoRecord, { curve: Curve; key: string; svg: Node }>();
 type Curve = Parameters<typeof curveDrawing>[0];
-function drawingOf(r: PhotoRecord, c: Curve): string {
-  const look = lookOf(r), key = JSON.stringify(look);
+function drawingOf(r: PhotoRecord, c: Curve): Node {
+  const key = JSON.stringify(lookOf(r));
   const was = drawings.get(r);
   if (was && was.curve === c && was.key === key) return was.svg;
-  const svg = curveDrawing(c, 1, { look });
+  const t = document.createElement("template");
+  t.innerHTML = curveDrawing(c, 1, { look: lookOf(r) });     // its values are numbers and the chain's preset
+  const svg = t.content.firstChild!;
   drawings.set(r, { curve: c, key, svg });
   return svg;
 }
@@ -38,7 +41,7 @@ export function tile(r: PhotoRecord, on: boolean, notSent: boolean, open: (e: Ev
   const c = r.doc?.curve;
   return html`<button type="button" class=${`tile${on ? " on" : ""}${notSent ? " unsent" : ""}`} data-id=${r.id} data-status=${r.status}
     data-photo=${r.photoDeleted ? "deleted" : nothing} aria-label=${`Open ${titleOf(r)}, ${label}${notSent ? ", not sent to the computer" : ""}`}
-    @click=${open}>${c && c.pins.length > 1 ? unsafeSVG(drawingOf(r, c)) : html`<span class="wait">${tag === "bad" ? "—" : "…"}</span>`}${
+    @click=${open}>${c && c.pins.length > 1 ? drawingOf(r, c) : html`<span class="wait">${tag === "bad" ? "—" : "…"}</span>`}${
     starOf(r).on ? html`<span class="tl">${STAR}<span>${nameOf(r).text}</span></span>` : nothing}${
     tag === "chk" || tag === "bad" ? html`<span class=${`dot ${tag}`}></span>` : nothing}${
     notSent ? html`<span class="unsent-chip">${send(2.4)}</span>` : nothing}</button>`;
