@@ -1,4 +1,5 @@
-/* The 404 page (404.html): the small pages' look (src/pages/pages.css), without their fonts. */
+/* The 404 page (404.html): the small pages' look (src/pages/pages.css), without their fonts. Served as it is (public/),
+   so it cannot @import src/styles/tokens.css: its colours are copied from there. */
 :root { --page: #f6f6f4; --card: #ffffff; --ink: #151515; --muted: #6a6a64; --rule-2: #bdbdb7; --cap: #ff5a14; --curve: #2456f0; color-scheme: light; }
 @media (prefers-color-scheme: dark) {
   :root { --page: #111111; --card: #191919; --ink: #ededea; --muted: #94948e; --rule-2: #444441; --cap: #ff6a26; --curve: #6f93ff; color-scheme: dark; }

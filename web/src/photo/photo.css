@@ -1,8 +1,9 @@
 /* The photo editor (view.ts) and its markers (draw.ts), on both pages. The look is the
    current app's editor: bright markers that read on any photo, in either theme. The page sets
-   the element's size; --screen, --line and --f-data come from the page's own stylesheet. */
+   the element's size; --screen, --line, --radius-2 and the pulse come from src/styles/ (tokens.css, base.css)
+   through the page's own stylesheet. */
 :root { --ov-pin: #3ddc84; --ov-mine: #58a6ff; --ov-unused: #ff6b6b; --ov-link: #f2cc60; --ov-edge: #ff5fd2; --ov-removed: #e6e6e1; }
-.photo-svg { display: block; width: 100%; background: var(--screen); border: 1px solid var(--line); border-radius: 3px;
+.photo-svg { display: block; width: 100%; background: var(--screen); border: 1px solid var(--line); border-radius: var(--radius-2);
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .photo-svg.wait { opacity: .85; }
 /* Thumbnails grey too where the page shows photos grey (an <img>: a CSS filter works;
@@ -13,8 +14,7 @@ html.photos-grey img.th { filter: grayscale(1); }
 .ov-link { stroke: var(--ov-link); } .ov-gap { stroke: var(--ov-unused); stroke-dasharray: 6 5; }
 .ov-pin { stroke: var(--ov-pin); } .ov-mine { stroke: var(--ov-mine); } .ov-hand { stroke: var(--ov-mine); stroke-dasharray: 5 4; }
 .ov-unused { stroke: var(--ov-unused); stroke-dasharray: 5 3; }
-.ov-pending { stroke: #fff; stroke-dasharray: 3 3; animation: ov-pulse .8s ease-in-out infinite alternate; }
-@keyframes ov-pulse { from { opacity: 1; } to { opacity: .25; } }
+.ov-pending { stroke: #fff; stroke-dasharray: 3 3; animation: pulse .8s ease-in-out infinite alternate; }
 .ov-edge { fill: none; stroke: var(--ov-edge); stroke-width: 3.5px; vector-effect: non-scaling-stroke; }
 .ov-side { fill: var(--ov-edge); stroke: #0b0e11; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .photo-svg g * { pointer-events: none; }

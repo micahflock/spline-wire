@@ -38,7 +38,7 @@ html.hell .vp .ov-link { stroke: var(--hell); opacity: .45; }
 html.hell .vp .ov-side { stroke: #000; }
 html.hell .ck, html.hell .key { border-color: var(--hell); }
 
-/* The menus without their drawn arrow (its colour is baked into phone.css's image). */
+/* The menus without their drawn arrow (its colour is baked into tokens.css's --chevron). */
 html.hell select { background-image: none; padding-right: 8px; }
 
 /* The camera view: no gradient under the words, the chain-only view's flash in the colour. */

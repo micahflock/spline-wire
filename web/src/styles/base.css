@@ -1,0 +1,9 @@
+/* What every page's own sheet starts from (after tokens.css): the box model, the page's colours, hidden
+   meaning hidden, one focus ring, mono figures, and the lamps' breath. Each page sets its own type size. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--curve); outline-offset: 2px; }
+.mono { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+/* Waiting: a smooth breath, opacity only so the compositor runs it (the lamps; photo.css's pending pin). */
+@keyframes pulse { from { opacity: 1; } to { opacity: .25; } }
