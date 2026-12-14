@@ -290,6 +290,9 @@ describe("messages", () => {
     expect(parseMessage({ type: "activity", camera: "open" })).toEqual({ type: "activity", camera: "open" });
     expect(parseMessage({ type: "activity", camera: "closed", extra: 1 })).toEqual({ type: "activity", camera: "closed" });
     for (const camera of [undefined, "", "on", true]) expect(parseMessage({ type: "activity", camera }), String(camera)).toBeNull();
+    expect(parseMessage({ type: "focal", known: true })).toEqual({ type: "focal", known: true });
+    expect(parseMessage({ type: "focal", known: false, extra: 1 })).toEqual({ type: "focal", known: false });
+    for (const known of [undefined, "yes", 1, null]) expect(parseMessage({ type: "focal", known }), String(known)).toBeNull();
   });
 
   it("checks a curve off the network and drops what it does not know", () => {

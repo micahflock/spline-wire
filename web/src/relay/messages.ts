@@ -76,7 +76,11 @@ export type Message =
   | { type: "chain"; link: string | null }
   /** What the phone is doing, for the desktop's coach before the first curve (for UI review/FLOW.md):
    * the camera view open or closed. Sent when it opens or closes and on meeting the computer. */
-  | { type: "activity"; camera: "open" | "closed" };
+  | { type: "activity"; camera: "open" | "closed" }
+  /** Whether the phone knows its camera's focal length (a lens taught from a photo, or one typed in: phone/lenses.ts
+   * savedFocal), for the desktop's Setup page, whose Calibrate card ticks with it (D37). Sent on meeting the
+   * computer and when it changes. */
+  | { type: "focal"; known: boolean };
 
 /** One curve as a page holds it: the revision it has and the star. */
 export interface CurveState {
@@ -177,6 +181,8 @@ export function parseMessage(body: unknown): Message | null {
       return null;
     case "activity":
       return body.camera === "open" || body.camera === "closed" ? { type: "activity", camera: body.camera } : null;
+    case "focal":
+      return typeof body.known === "boolean" ? { type: "focal", known: body.known } : null;
     default:
       return null;
   }
