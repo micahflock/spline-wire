@@ -9,6 +9,7 @@ import type { LinkStatus, RelayLink } from "../relay/link";
 import type { Curve } from "../relay/messages";
 import { desktopSecret, pairingUrl } from "../relay/pairing";
 import { LocalStore, MemoryStore, readJson, type KeyValueStore } from "../relay/store";
+import { DESKTOP_PREFIX } from "../relay/stores";
 import { chainLabel, debugFromQuery } from "../phone/settings";
 import type { ChainLook } from "../drawing/chain-art";
 import type { ChainSpec } from "../core/types";
@@ -51,13 +52,13 @@ export const INTO_CAD_KEY = "into-cad-done";
 export const SETUP_CLOSED_KEY = "setup-closed";
 /** The CAD programs picked on the Setup page (cad.ts readPick). */
 export const CAD_KEY = "cad";
-/** "I have a chain" was pressed on the Setup page's Chain card. */
-export const HAVE_CHAIN_KEY = "have-chain";
+/** "I have a chain" was pressed on the Setup page's Chain card, or a chain was measured in the wizard (relay/stores.ts). */
+export { HAVE_CHAIN_KEY } from "../relay/stores";
 
 // Its own prefix: a phone page open in the same browser (testing on one
 // computer) keeps its own pairing apart from this one, and so does the Fusion
 // mode (its palette is a pairing of its own).
-export const PREFIX = FUSION ? "splinelink-fusion:" : "splinelink-desktop:";
+export const PREFIX = FUSION ? "splinelink-fusion:" : DESKTOP_PREFIX;
 export const persistent = storageWorks();
 export const store: KeyValueStore = persistent ? new LocalStore(PREFIX) : new MemoryStore();
 export const relaySetting = pageRelaySetting();

@@ -59,6 +59,7 @@ function computerRow({ computer }: SetupInput): SetupRow {
 const CHAIN_VIA: Record<Calibration["via"], string> = {
   card: "Set from its card",
   typed: "Typed in",
+  calibrated: "Calibrated",
   phone: "From the phone",
 };
 

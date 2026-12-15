@@ -69,8 +69,8 @@ function headers(): Plugin {
 }
 
 // Two pages, no framework: the desktop page at / and the phone page at /phone/; beside them the small
-// pages /print/ (print your own, the calibration calculator), /buy/ (a calibrated chain), /start/
-// (getting started) and /privacy/.
+// pages /print/ (print your own), /calibrate/ (the calibration wizard; /phone/calibrate/ on a phone, D37),
+// /buy/ (a calibrated chain), /start/ (getting started) and /privacy/.
 // base "./" keeps every URL relative, so the site works under any path.
 export default defineConfig({
   base: "./",
@@ -80,7 +80,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         desktop: "index.html", phone: "phone/index.html",
-        print: "print/index.html", buy: "buy/index.html", start: "start/index.html", privacy: "privacy/index.html",
+        print: "print/index.html", calibrate: "calibrate/index.html", phoneCalibrate: "phone/calibrate/index.html", buy: "buy/index.html", start: "start/index.html", privacy: "privacy/index.html",
         // The S2/S3 test page, for the owner to open on a phone at spikes/phone-capabilities/.
         capabilities: "spikes/phone-capabilities/index.html",
         // The decoding check (spikes/decode-check/README.md): the TypeScript engine on a phone.

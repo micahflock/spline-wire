@@ -1,6 +1,6 @@
-// The small pages beside the tool: /print/ (the model files, the calibration calculator and the card it
-// makes), /buy/ (the run's checkout, or "no run is open"), /start/ (getting started) and /privacy/, their
-// footers' links to each other, and the desktop page's footer links to them (never in Fusion).
+// The small pages beside the tool: /print/ (the model files and the way to the calibration wizard), /calibrate/
+// and /phone/calibrate/ (the wizard, its pairing code and its card), /buy/ (the run's checkout, or "no run is
+// open"), /start/ (getting started) and /privacy/, their footers' links to each other, and the desktop page's footer links to them (never in Fusion).
 //
 //   npm run e2e -- pages      (after npm run assets)
 //
@@ -11,9 +11,8 @@ import { fileURLToPath } from "node:url";
 import { devices, expect, test } from "@playwright/test";
 
 const SHOTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../test-results/pages");
-const OWNER = "https://splinelink.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
 
-test("/print/: the files, the license, and the owner's spans make the owner's card", async ({ page, request }) => {
+test("/print/: the files, the license, and Measure your chain to the wizard; no calculator", async ({ page, request }) => {
   await page.setViewportSize({ width: 1100, height: 1400 });
   await page.goto("./print/");
   const files = page.locator("#file-list a");
@@ -24,58 +23,116 @@ test("/print/: the files, the license, and the owner's spans make the owner's ca
     expect(r.status()).toBe(200);
   }
   expect((await (await request.get("./models/LICENSE.txt")).text())).toContain("CC BY-NC-SA 4.0");
+  await expect(page.locator("input, textarea, select")).toHaveCount(0);   // the calculator is the wizard now
+  const measure = page.getByRole("link", { name: "Measure your chain" });
+  await expect(measure).toHaveCount(1);                                    // a mouse: the computer's wizard only
+  await expect(measure).toHaveAttribute("href", "../calibrate/");
+  await page.screenshot({ path: path.join(SHOTS, "print.png"), fullPage: true });
+  await measure.click();
+  await expect(page).toHaveURL(/\/calibrate\/$/);
+  await expect(page.locator("h1")).toHaveText("Measure your chain");
+});
 
-  await page.fill("#c-outside", "125.16");
-  await page.fill("#c-inside", "107.74");
-  await page.fill("#c-widths", "8.84\n8.86\n8.88\n8.89\n8.90\n8.91\n8.93\n8.90");
-  const out = page.locator("#calc-out");
-  await expect(out.locator("[data-card-link]")).toHaveText(OWNER);
-  await expect(out.locator("svg.qr")).toBeVisible();
-  await expect(out).toContainText("12.94 mm");
-  await expect(out).toContainText("4.44 mm");
-  await expect(page.locator("#print-btn")).toBeVisible();
-  await expect(page.locator("#use-chain")).toBeHidden();         // a mouse: scan the screen instead
+test("/calibrate/: one measurement a step, a miscount sent back to its step, and a code that pairs and sends the chain", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.goto("./calibrate/");
+  const wiz = page.locator("section.wizard");
+  const next = wiz.locator('[data-act="next"]'), field = wiz.locator("[data-field]");
+  await expect(wiz).toHaveAttribute("data-step", "1");
+  await expect(wiz.locator(".count")).toHaveText("Step 1 of 4");
+  await expect(field).toHaveValue("10");
+  await expect(wiz.locator("svg")).toBeVisible();
+  await expect(wiz.locator('[data-act="back"], [data-act="skip"]')).toHaveCount(0);
+  await page.screenshot({ path: path.join(SHOTS, "calibrate-1.png") });
+  await next.click();
+  await expect(wiz).toHaveAttribute("data-step", "2");
+  await expect(field).toBeFocused();
+  // Next with nothing typed: the step says so and stays.
+  await next.click();
+  await expect(wiz).toHaveAttribute("data-step", "2");
+  await expect(wiz.locator('[role="alert"]')).toBeVisible();
+  await field.fill("125.16");
+  await field.press("Enter");
+  await expect(wiz).toHaveAttribute("data-step", "3");
+  await expect(wiz.locator(".opt")).toHaveText("recommended");
+  await field.fill("107.74");
+  await next.click();
+  await expect(wiz).toHaveAttribute("data-step", "4");
+  await field.fill("8.84\n8.86\n8.88\n8.89\n8.90\n8.91\n8.93\n8.90");
+  await page.screenshot({ path: path.join(SHOTS, "calibrate-4.png") });
+  await next.click();
+  const result = page.locator("section.wizard[data-result]");
+  await expect(result.locator("h2")).toHaveText(
+    "Your chain: pitch 12.94 mm. Scan this code with your phone to pair it and send it this chain.");
+  await expect(result).toContainText("4.44 mm");
+  await expect(result.locator("svg.qr")).toBeVisible();
+  // The code pairs with this computer's tool page and carries the chain as use=, not chain=.
+  const pair = await result.locator("[data-pair-link]").textContent();
+  expect(pair).toMatch(/\/phone\/#pair=[A-Za-z0-9_-]{22}&use=1;base=snap;p=12\.94;h=4\.44;k=l$/);
+  const stored = await page.evaluate(() => [localStorage.getItem("splinelink-desktop:use-chain"),
+    localStorage.getItem("splinelink-desktop:have-chain"), localStorage.getItem("splinelink-desktop:pairing")]);
+  expect(stored[0]).toBe("1;base=snap;p=12.94;h=4.44;k=l");
+  expect(stored[1]).toBe("1");
+  expect(pair).toContain(`#pair=${stored[2]}&`);
+  // Print a card: the chain card's own code, never the pairing.
   await expect(page.locator("#print-card svg.qr")).toHaveCount(1);
-  await page.locator("#calibrate").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: path.join(SHOTS, "print-calculator.png"), fullPage: true });
+  await expect(page.locator("#print-card")).toContainText("pitch 12.94 mm");
+  await expect(page.locator('[data-act="print"]')).toBeVisible();
+  await page.screenshot({ path: path.join(SHOTS, "calibrate-result.png"), fullPage: true });
   await page.emulateMedia({ media: "print" });
-  await page.screenshot({ path: path.join(SHOTS, "print-card.png") });
+  await page.screenshot({ path: path.join(SHOTS, "calibrate-card.png") });
   await page.emulateMedia({ media: "screen" });
 
-  // The filaments' colours go in the link: orange rims on off-white links are read dark, through blue.
-  await expect(out).toContainText("light rims on dark links");
-  await page.selectOption("#c-rim", "orange");
-  await page.selectOption("#c-link", "natural");
-  await expect(out.locator("[data-card-link]")).toContainText(";shade=dark;ch=b;");
-  await expect(out).toContainText("orange rims on white links");
-  await expect(page.locator("#print-card")).toContainText("orange rims on white links");
-  // Colours too close to tell apart: said, and the card still made.
-  await page.selectOption("#c-rim", "white");
-  await expect(out.locator(".notes")).toContainText("hard to tell apart");
-  await page.selectOption("#c-rim", "white");
-  await page.selectOption("#c-link", "black");
-  await expect(out.locator("[data-card-link]")).toHaveText(OWNER);
-
-  // A miscounted rim: refused, with the count that fits.
-  await page.fill("#c-rims", "11");
-  await expect(out.locator('[role="alert"]')).toContainText("Were there 10 rims?");
-  await expect(out.locator("svg.qr")).toHaveCount(0);
-  await expect(page.locator("#c-rims").locator("xpath=..")).toHaveClass(/bad/);
+  // Back to the steps, then a miscounted rim: Next on the last step sends it back to step 1, with the count that fits.
+  await result.locator('[data-act="back"]').click();
+  await expect(wiz).toHaveAttribute("data-step", "4");
+  for (let i = 0; i < 3; i++) await wiz.locator('[data-act="back"]').click();
+  await expect(wiz).toHaveAttribute("data-step", "1");
+  await field.fill("11");
+  await next.click();
+  await expect(wiz).toHaveAttribute("data-step", "2");
+  await next.click();
+  await next.click();
+  await next.click();
+  await expect(wiz).toHaveAttribute("data-step", "1");
+  await expect(wiz.locator('[role="alert"]')).toContainText("Were there 10 rims?");
+  await expect(wiz.locator(".field")).toHaveClass(/bad/);
+  // Skip clears the step's field and goes on: outside span alone still makes a chain.
+  await field.fill("10");
+  await next.click();
+  await next.click();
+  await wiz.locator('[data-act="skip"]').click();
+  await expect(wiz).toHaveAttribute("data-step", "4");
+  await wiz.locator('[data-act="skip"]').click();
+  await expect(result.locator("h2")).toContainText("pitch 12.");
 });
 
 test.describe("on a phone", () => {
   const { defaultBrowserType: _, ...pixel } = devices["Pixel 7"];
   test.use(pixel);
-  test("/print/: Use this chain opens the phone page set up for the chain", async ({ page }) => {
+  test("/print/'s Measure your chain is the phone's wizard, which makes the chain the phone's own: Calibrated", async ({ page }) => {
     await page.goto("./print/");
-    await page.fill("#c-outside", "125.25");
-    const use = page.locator("#use-chain");
-    await expect(use).toBeVisible();
-    await expect(page.locator("#print-btn")).toBeHidden();
-    expect(await use.getAttribute("href")).toMatch(/\/phone\/#cal=1;base=snap;p=12\.94;k=m$/);
-    await use.click();
-    await expect(page).toHaveURL(/\/phone\//);
-    await expect(page.locator("body")).toContainText("pitch 12.94");
+    const measure = page.getByRole("link", { name: "Measure your chain" });
+    await expect(measure).toHaveCount(1);
+    await expect(measure).toHaveAttribute("href", "../phone/calibrate/");
+    await measure.tap();
+    await expect(page).toHaveURL(/\/phone\/calibrate\/$/);
+    const wiz = page.locator("section.wizard"), next = wiz.locator('[data-act="next"]'), field = wiz.locator("[data-field]");
+    await expect(field).toHaveAttribute("inputmode", "numeric");
+    await next.tap();
+    await expect(field).toHaveAttribute("inputmode", "decimal");
+    await field.fill("125.25");
+    await next.tap();
+    await wiz.locator('[data-act="skip"]').tap();
+    await wiz.locator('[data-act="skip"]').tap();
+    const result = page.locator("section.wizard[data-result]");
+    await expect(result.locator("h2")).toHaveText("Saved. splinelink now measures with this chain.");
+    await page.screenshot({ path: path.join(SHOTS, "calibrate-phone.png"), fullPage: true });
+    await result.getByRole("link", { name: "Done" }).tap();
+    await expect(page).toHaveURL(/\/phone\/$/);
+    const chain = page.locator('#setup [data-row="chain"]');
+    await expect(chain).toHaveClass("done");
+    await expect(chain.locator(".tx")).toHaveText("Calibrated · pitch 12.94 mm");
   });
 });
 
@@ -145,7 +202,7 @@ test("the desktop page's footer links: on the page, never in ?fusion", async ({ 
 
 test("every page links the logo's icons (brand/, npm run icons), and each is served", async ({ request, baseURL }) => {
   const TYPES: Record<string, RegExp> = { ico: /image\/(x-icon|vnd\.microsoft\.icon)/, svg: /image\/svg\+xml/, png: /image\/png/ };
-  for (const at of ["", "phone/", "print/", "buy/", "start/", "privacy/"]) {
+  for (const at of ["", "phone/", "print/", "calibrate/", "phone/calibrate/", "buy/", "start/", "privacy/"]) {
     const url = new URL(at, baseURL).href;
     const html = await (await request.get(url)).text();
     const links = [...html.matchAll(/<link rel="(icon|apple-touch-icon)" href="([^"]+)"/g)].map((m): [string, string] => [m[1]!, m[2]!]);

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Measure your chain · splinelink</title>
+<meta name="robots" content="noindex">
+<!-- The calibration wizard on a phone (/phone/calibrate/, D37; src/calibrate/phone.ts), opened from the phone
+     page's setup card: the same steps as /calibrate/, ending with the chain saved in the phone page's settings
+     and made the active chain. Inside the phone page's scope (phone/manifest.webmanifest), so a Home Screen app
+     opens it in its own window and storage. -->
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="stylesheet" href="../../src/pages/pages.css">
+<link rel="stylesheet" href="../../src/calibrate/calibrate.css">
+<script type="module" src="../../src/calibrate/phone.ts"></script>
+</head>
+<body class="on-phone">
+<header class="top">
+  <a class="mark" href="../" aria-label="splinelink, back to the phone page">spline<span>·</span>link</a>
+</header>
+<main class="doc" id="wizard"></main>
+</body>
+</html>

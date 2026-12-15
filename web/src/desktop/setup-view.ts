@@ -155,7 +155,8 @@ function haveChain(): void {
 
 function groupChain(): TemplateResult {
   return html`<section class="grp" data-grp="chain" aria-labelledby="grp-chain"><h3 id="grp-chain">Chain</h3>
-    <ul class="links"><li><a href="buy/">Buy a calibrated chain</a></li><li><a href="print/">Print your own</a></li></ul>
+    <ul class="links"><li><a href="buy/">Buy a calibrated chain</a></li><li><a href="print/">Print your own</a></li>
+      <li><a href="calibrate/">Measure your chain</a></li></ul>
   </section>`;
 }
 

@@ -200,6 +200,12 @@ describe("pairing", () => {
       .toBe("https://example.org/phone/#pair=AAAAAAAAAAAAAAAAAAAAAA&chain=1;base=snap;p=13.2");
   });
 
+  it("carries a chain measured on the computer as use=, in place of the phone's own chain", () => {
+    const url = pairingUrl("https://example.org/phone/", "AAAAAAAAAAAAAAAAAAAAAA", "1;base=snap;p=13.2", "1;base=snap;p=12.94");
+    expect(url).toBe("https://example.org/phone/#pair=AAAAAAAAAAAAAAAAAAAAAA&use=1;base=snap;p=12.94");
+    expect(chainFromHash(new URL(url).hash)).toBeNull();
+  });
+
   it("goes from the desktop to the phone through the QR link's fragment", () => {
     const desk = new MemoryStore(), phone = new MemoryStore();
     const secret = desktopSecret(desk);

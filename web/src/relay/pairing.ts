@@ -18,6 +18,9 @@ const PARAM = "pair";
  * app) gets it back by pairing again. Its own name, not `cal`: a phone that has chains of its own
  * keeps them, where a card's `cal` would replace them (docs/storage.md, mitigation 2). */
 const CHAIN_PARAM = "chain";
+/** A chain measured on the computer with the calibration wizard (D37), in its pairing code: unlike `chain`, the
+ * phone always makes it the active chain, whatever chains it holds. One or the other, never both. */
+const USE_PARAM = "use";
 
 export function storedSecret(store: KeyValueStore): string | null {
   const s = store.get(KEY);
@@ -38,9 +41,11 @@ export function forgetPairing(store: KeyValueStore): void {
 }
 
 /** The address the QR code holds. `phonePage` is the phone page's URL without a fragment;
- * `chain`, the paired phone's chain card value, if the computer has one. */
-export function pairingUrl(phonePage: string, secret: string, chain: string | null = null): string {
-  return `${phonePage.split("#")[0]}#${PARAM}=${secret}${chain ? `&${CHAIN_PARAM}=${hashValue(chain)}` : ""}`;
+ * `chain`, the paired phone's chain card value, if the computer has one; `use`, a chain measured on this computer
+ * that the phone is to use (in place of `chain`). */
+export function pairingUrl(phonePage: string, secret: string, chain: string | null = null, use: string | null = null): string {
+  const extra = use ? `&${USE_PARAM}=${hashValue(use)}` : chain ? `&${CHAIN_PARAM}=${hashValue(chain)}` : "";
+  return `${phonePage.split("#")[0]}#${PARAM}=${secret}${extra}`;
 }
 
 /** A value for the fragment: a card's link value as written (its `;` and `=` read on), anything that would end it
@@ -51,10 +56,14 @@ function hashValue(value: string): string {
 
 /** The chain a pairing code carries (its card link value), if any. */
 export function chainFromHash(hash: string): string | null {
-  const part = hashParam(hash, CHAIN_PARAM);
+  return valueFromHash(hash, CHAIN_PARAM);
+}
+
+function valueFromHash(hash: string, key: string): string | null {
+  const part = hashParam(hash, key);
   if (!part) return null;
   try {
-    return decodeURIComponent(part.slice(CHAIN_PARAM.length + 1)).trim() || null;
+    return decodeURIComponent(part.slice(key.length + 1)).trim() || null;
   } catch {
     return null;
   }

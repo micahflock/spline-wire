@@ -1,0 +1,42 @@
+/* The calibration wizard (/calibrate/ and /phone/calibrate/, D37), on the small pages' look (pages.css), and the
+   card Print a card prints. */
+.wizard { border: 1px solid var(--rule-2); background: var(--card); border-radius: var(--radius-2); padding: 16px 18px 18px; margin: 20px 0; }
+.wizard .count { margin: 0 0 8px; font: 600 11px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.wizard svg.jaws { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto 12px; color: var(--muted);
+  background: var(--well); border-radius: var(--radius); }
+.field label { display: block; font-weight: 600; font-size: 17px; }
+.field .opt { font-weight: 400; color: var(--muted); font-size: 14px; }
+.field input, .field textarea { width: 100%; font: 18px/1.3 var(--f-data); padding: 9px 10px; border: 1px solid var(--rule-2); border-radius: var(--radius);
+  background: var(--page); color: var(--ink); margin-top: 6px; }
+.field textarea { resize: vertical; }
+.field .hint { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.field.bad input, .field.bad textarea { border-color: var(--bad); }
+.wizard .error, .doc > .error { color: var(--bad-text); margin: 8px 0 0; }
+.wizard .nav { display: flex; gap: 8px; margin-top: 16px; }
+.wizard .nav .spacer { flex: 1; }
+.doc .wizard h2 { font-size: 19px; margin: 0 0 14px; padding: 0; border: 0; line-height: 1.3; outline: none; }
+.wizard ul.notes { color: var(--chk-text); padding-left: 1.2em; font-size: 15px; }
+.result { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+.result .numbers { flex: 1 1 16rem; }
+.result .code { flex: 0 0 auto; text-align: center; }
+.result svg.qr { width: 188px; height: 188px; display: block; background: #fff; padding: 6px; border: 1px solid var(--rule-2); }
+.result .url { font: 11px/1.3 var(--f-data); color: var(--muted); word-break: break-all; max-width: 200px; margin-top: 8px; }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+/* On the phone: the page's own narrow column, its keys full size. */
+body.on-phone .doc { padding: 4px 16px 40px; }
+body.on-phone .doc h1 { font-size: 28px; margin-top: 18px; }
+body.on-phone .lede { font-size: 16px; }
+body.on-phone .wizard { padding: 14px; }
+
+/* The card: 85 x 55 mm, a cut line round it, the code on the left, the numbers on the right. */
+.print-card { display: none; }
+@media print {
+  @page { margin: 15mm; }
+  body { background: #fff; }
+  body > :not(.print-card) { display: none !important; }
+  .print-card { display: flex; gap: 4mm; align-items: center; width: 85mm; height: 55mm; padding: 4mm; border: 0.2mm dashed #888;
+    color: #000; background: #fff; font: 9pt/1.3 var(--f-ui); }
+  .print-card svg.qr { width: 34mm; height: 34mm; flex: none; }
+  .print-card .num { font: 10pt/1.4 var(--f-data); }
+  .print-card .title { font-weight: 700; font-size: 10pt; }
+}

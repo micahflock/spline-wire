@@ -16,6 +16,7 @@ import type { LinkStatus, RelayLink } from "../relay/link";
 import type { Outbox } from "../relay/outbox";
 import { chainFromHash, secretFromHash } from "../relay/pairing";
 import { LocalStore } from "../relay/store";
+import { PHONE_PREFIX } from "../relay/stores";
 import { $ } from "../ui/dom";
 import { toaster } from "../ui/toast";
 import { calLabel } from "./calibration";
@@ -86,7 +87,7 @@ export interface Pairing {
   deliveredSeen: number;
 }
 
-export const store = new LocalStore("splinelink-phone:");
+export const store = new LocalStore(PHONE_PREFIX);
 
 function startSettings(): Settings {
   const s = loadSettings(store);

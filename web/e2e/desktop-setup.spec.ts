@@ -21,6 +21,8 @@ test("a first visit: the Setup page, its cards ticked as they are done, closed t
 
   await expect(card("chain").getByRole("link", { name: "Buy a chain" })).toHaveAttribute("href", "buy/");
   await expect(card("chain").getByRole("link", { name: "Print your own" })).toHaveAttribute("href", "print/");
+  // The settings below: a printed chain is measured with the wizard (phase 4).
+  await expect(setup.locator('[data-grp="chain"]').getByRole("link", { name: "Measure your chain" })).toHaveAttribute("href", "calibrate/");
   await card("chain").getByRole("button", { name: "I have a chain" }).click();
   await expect(card("chain")).toHaveClass(/done/);
   await expect(card("chain").locator(".tx")).toHaveText("You have a chain. Calibrate it on your phone.");

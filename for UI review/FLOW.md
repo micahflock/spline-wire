@@ -118,7 +118,7 @@ line is the CAD card's.
 | 1 | The Setup page and Settings sheet, the CAD pick stored | Built 2026-12-14 (`src/desktop/setup.ts`, `setup-view.ts`, `hero.ts`, `cad.ts`) |
 | 2 | The export area filtered by the pick, More exports, Into CAD only with nothing picked | Built 2026-12-14 (`cad.ts` shownExports, `help.ts` programHint, `cad-pick.ts`, `curve-view.ts`) |
 | 3 | The phone's setup rows, the focal length reported | Built 2026-12-14 (`src/phone/setup.ts`, `setup-view.ts`, `link.ts`; the `focal` message; the desktop's `PHONE_FOCAL_KEY`) |
-| 4 | The calibration wizard | Not built |
+| 4 | The calibration wizard | Built 2026-12-14 (`src/calibrate/`: `wizard.ts` the steps, `view.ts`, `jaws.ts` the drawings; `/calibrate/` ends in a pairing QR whose `use=` carries the chain, read by phase 5; `/phone/calibrate/` saves it as Calibrated; the calculator came off `/print/`) |
 | 5 | One QR pairs and sends the chain | Not built |
 
 ## Principles (agreed with m, 2026-12-07)
