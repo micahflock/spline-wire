@@ -44,6 +44,7 @@ export function mountCapture(): void {
       sendActivity();
     },
     code: cameraCode,
+    toast,
     fullStream: (label) => {
       const s = state.settings;
       if (!s.fullStreamCameras.includes(label)) setSettings({ ...s, fullStreamCameras: [...s.fullStreamCameras, label] });

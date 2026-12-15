@@ -9,7 +9,7 @@ import { ChainLinkError, parseLink } from "../pipeline/chainlink";
 import { hashParam, hashWithout } from "../relay/pairing";
 import { $ } from "../ui/dom";
 import { html, render, unsafeSVG } from "../ui/html";
-import { calLabel, findChain, forgetChain, typedChain } from "./calibration";
+import { calKey, calLabel, findChain, forgetChain, typedChain } from "./calibration";
 import { cameras } from "./camera-view";
 import { cameraView } from "./capture";
 import { NAMED, OTHER, OTHER_LABEL, coloursText, named, namedKey } from "./colours";
@@ -26,6 +26,7 @@ import {
 } from "./settings";
 import { allRecords, core, focalKey, onRefresh, photosGrey, presetsIn, refresh, state, store, toast } from "./state";
 import { askPersist, isStandalone, persistText, readStorage, storageText } from "./storage";
+import type { Toast } from "../ui/toast";
 import { focalStatus, keptText, spaceText } from "./wording";
 
 // ---- changing them ----
@@ -43,8 +44,9 @@ export function setSettings(next: Settings, measureAgain = false): void {
 }
 
 /** A chain card's link (#cal=…, pipeline/chainlink.ts): its chain becomes the one new photos are
- * measured with, said in a toast with Undo, so a link cannot change the chain unnoticed. */
-export async function readCard(hash: string): Promise<void> {
+ * measured with, said in a toast with Undo (`say`: the camera's note, for a card it read), so a link cannot change
+ * the chain unnoticed. The chain in use already is left as it is, and said so. */
+export async function readCard(hash: string, say: Toast = toast): Promise<void> {
   try {
     await state.chainsLoaded;
   } catch {
@@ -59,29 +61,33 @@ export async function readCard(hash: string): Promise<void> {
     link = parseLink(hash, state.chains);
   } catch (err) {
     if (!(err instanceof ChainLinkError)) throw err;
-    toast(err.message, 8000);
+    say(err.message, 8000);
     return;
   }
   const before = state.settings;
+  if (before.cal !== null && before.cal === calKey(link, state.chains)) {
+    say(`${settingsChainLabel(before, state.chains)}: already the chain in use.`);
+    return;
+  }
   setSettings(useChain(before, { ...link, via: "card", at: Date.now() }, state.chains));
-  toast(`${settingsChainLabel(state.settings, state.chains).replace(" · ", " set up · ")}`, 10000,
-    { label: "Undo", run: () => { setSettings(before); toast("Chain card undone: new photos are measured as before."); } });
+  say(`${settingsChainLabel(state.settings, state.chains).replace(" · ", " set up · ")}`, 10000,
+    { label: "Undo", run: () => { setSettings(before); say("Chain card undone: new photos are measured as before."); } });
 }
 
 /** The chain the computer's pairing code carried (relay/pairing.ts): used only by a phone that has
  * no chain of its own (a private tab, a wiped Safari, a new Home Screen app), so that pairing again
  * brings it back; a phone with its own chains keeps them. Quiet if it can't be read. */
-export async function restoreChain(value: string): Promise<void> {
+export async function restoreChain(value: string, say: Toast = toast): Promise<void> {
   try {
     await state.chainsLoaded;
   } catch {
     return;
   }
-  restoreChainNow(value);
+  restoreChainNow(value, say);
 }
 
 /** restoreChain once the presets are in: at once, so that the chain is sent before the preset's would be. */
-export function restoreChainNow(value: string): void {
+export function restoreChainNow(value: string, say: Toast = toast): void {
   if (state.settings.chains.length) return;
   let card;
   try {
@@ -92,25 +98,25 @@ export function restoreChainNow(value: string): void {
   }
   const before = state.settings;
   setSettings(useChain(before, { ...card, via: "card", at: Date.now() }, state.chains));
-  toast(`${settingsChainLabel(state.settings, state.chains)}: back from the computer.`, 10000,
-    { label: "Undo", run: () => { setSettings(before); toast("Undone: new photos are measured as before."); } });
+  say(`${settingsChainLabel(state.settings, state.chains)}: back from the computer.`, 10000,
+    { label: "Undo", run: () => { setSettings(before); say("Undone: new photos are measured as before."); } });
 }
 
 /** The chain the computer's calibration wizard put in its pairing code (`use=`, relay/pairing.ts, D37): made the one
  * new photos are measured with, whatever chains the phone holds, said in a toast with Undo. Taken with the pairing
  * only (link.ts startPairing), and also when the code's computer is paired already. Quiet if it can't be read, or
  * if it is already the chain in use. */
-export async function useComputerChain(value: string): Promise<void> {
+export async function useComputerChain(value: string, say: Toast = toast): Promise<void> {
   try {
     await state.chainsLoaded;
   } catch {
     return;
   }
-  useComputerChainNow(value);
+  useComputerChainNow(value, say);
 }
 
 /** useComputerChain once the presets are in: at once, so that the chain is sent before the preset's would be. */
-export function useComputerChainNow(value: string): void {
+export function useComputerChainNow(value: string, say: Toast = toast): void {
   let link;
   try {
     link = parseLink(value, state.chains);
@@ -122,8 +128,8 @@ export function useComputerChainNow(value: string): void {
   const next = withComputerChain(before, link, state.chains);
   if (!next) return;
   setSettings(next);
-  toast(`${settingsChainLabel(state.settings, state.chains)}: from the computer's calibration.`, 10000,
-    { label: "Undo", run: () => { setSettings(before); toast("Undone: new photos are measured as before."); } });
+  say(`${settingsChainLabel(state.settings, state.chains)}: from the computer's calibration.`, 10000,
+    { label: "Undo", run: () => { setSettings(before); say("Undone: new photos are measured as before."); } });
 }
 
 /** HELL MODE in this colour, or off (hell.ts). */
@@ -147,19 +153,18 @@ function setDebug(on: boolean): void {
 }
 
 /** A debug link read by the Scan key (camera/qr.ts debugMeaning): the Home Screen app's way into
- * debug mode, which opens with nothing in its address. Said with Undo, as a chain card is; `quiet`
- * when the code also pairs or carries a card, whose own toast is shown (as opening it would). */
-export function scannedDebug(on: boolean, quiet: boolean): void {
+ * debug mode, which opens with nothing in its address. Said with Undo, as a chain card is, into the camera's note
+ * (`say`), beside what a pairing code or card in the same link did (each its own line there since 2026-12-15). */
+export function scannedDebug(on: boolean, say: Toast = toast): void {
   const before = state.settings.debug;
   if (on === before) {
-    if (!quiet) toast(on ? "Debug mode is already on (Settings, Debug)." : "Debug mode is already off.");
+    say(on ? "Debug mode is already on (Settings, Debug)." : "Debug mode is already off.");
     return;
   }
   setDebug(on);
-  if (quiet) return;
-  toast(on ? "Debug mode is on (Settings, Debug)." : "Debug mode is off.", 10000, {
+  say(on ? "Debug mode is on (Settings, Debug)." : "Debug mode is off.", 10000, {
     label: "Undo",
-    run: () => { setDebug(before); toast(before ? "Undone: debug mode is on as before." : "Undone: debug mode is off as before."); },
+    run: () => { setDebug(before); say(before ? "Undone: debug mode is on as before." : "Undone: debug mode is off as before."); },
   });
 }
 

@@ -1026,7 +1026,7 @@ test.describe("paired with a computer", () => {
       const before = await phoneChains();
       await p.goto(`phone/?${relay}`);
       await p.goto(`phone/?${relay}${code}`);
-      await expect(p.locator("#toast")).toContainText("Already paired with this computer.");
+      await expect(p.locator("#toast")).toContainText(/Already paired with [^.]+\./);       // its name, from its hello ("Linux, Chrome")
       await p.waitForTimeout(500);
       await expect(p.locator("#toast")).not.toContainText("from the computer's calibration");
       expect(await phoneChains()).toEqual(before);

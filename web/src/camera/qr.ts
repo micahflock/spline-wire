@@ -52,3 +52,21 @@ export function debugMeaning(text: string, here: string): boolean | null {
   if (url.origin !== page.origin || url.pathname !== page.pathname) return null;
   return debugFromQuery(url.search);
 }
+
+/** The longest part of a code's text the camera's note quotes. */
+const QUOTE_CHARS = 60;
+
+/** Why the camera did nothing with a code that is none of the above (codeMeaning "other", and no debug link): a link
+ * to this site with nothing in it for the phone, or not one of the site's codes at all, quoted (cut short) so the
+ * person sees what was read. */
+export function unusedCodeText(text: string, here: string): string {
+  try {
+    const url = new URL(text), page = new URL(here);
+    if (url.origin === page.origin) return `A link to this site (${url.host}${url.pathname}) with no pairing, chain or debug setting in it: nothing to do.`;
+  } catch {
+    /* not a link: quoted below */
+  }
+  const flat = text.replace(/\s+/g, " ").trim();
+  const quote = flat.length > QUOTE_CHARS ? `${flat.slice(0, QUOTE_CHARS - 1)}…` : flat;
+  return `Not a splinelink code, so nothing was done. It reads “${quote}”.`;
+}

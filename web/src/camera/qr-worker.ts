@@ -28,6 +28,10 @@ export type QrRequest =
 
 export interface QrReply {
   text: string | null;
+  /** Where the code is, for the camera view's mark: its four corners (jsQR's finder-pattern corners: top left, top
+   * right, bottom right, bottom left of the code as printed) as x, y pairs in pixels of the frame read (width ×
+   * height, whichever scale found it). Only with a text. */
+  corners?: number[];
   /** The decode's time (both reads when the first finds nothing), ms. */
   ms: number;
   scale: "full" | "half" | null;
@@ -38,9 +42,12 @@ export interface QrReply {
   error?: string;
 }
 
-function decode(data: Uint8ClampedArray, width: number, height: number): string | null {
+function decode(data: Uint8ClampedArray, width: number, height: number): { text: string; corners: number[] } | null {
   try {
-    return jsQR(data, width, height, { inversionAttempts: "dontInvert" })?.data || null;
+    const code = jsQR(data, width, height, { inversionAttempts: "dontInvert" });
+    if (!code?.data) return null;
+    const { topLeftCorner: a, topRightCorner: b, bottomRightCorner: c, bottomLeftCorner: d } = code.location;
+    return { text: code.data, corners: [a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y] };
   } catch {
     return null;
   }
@@ -60,13 +67,13 @@ export function halfSize(data: Uint8ClampedArray, width: number, height: number)
   return { data: out, width: w, height: h };
 }
 
-/** The frame read at full size, then at half if that finds nothing. */
-function read(data: Uint8ClampedArray, width: number, height: number): Pick<QrReply, "text" | "scale"> {
-  const text = decode(data, width, height);
-  if (text) return { text, scale: "full" };
+/** The frame read at full size, then at half if that finds nothing; the corners in the full frame's pixels. */
+function read(data: Uint8ClampedArray, width: number, height: number): Pick<QrReply, "text" | "scale" | "corners"> {
+  const full = decode(data, width, height);
+  if (full) return { ...full, scale: "full" };
   const half = halfSize(data, width, height);
-  const t = decode(half.data, half.width, half.height);
-  return { text: t, scale: t ? "half" : null };
+  const h = decode(half.data, half.width, half.height);
+  return h ? { text: h.text, corners: h.corners.map((v) => v * 2), scale: "half" } : { text: null, scale: null };
 }
 
 // One canvas of each kind (grab.ts, CanvasKind), tried in turn, the faster kept, as grab-worker.ts does.

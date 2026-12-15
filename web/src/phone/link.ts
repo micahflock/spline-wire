@@ -3,7 +3,7 @@
 // photos are measured with, and codes the camera or the address brings. What it changes it says with
 // refresh("pairing") (and "photos" for the records).
 
-import { codeMeaning, debugMeaning } from "../camera/qr";
+import { codeMeaning, debugMeaning, unusedCodeText } from "../camera/qr";
 import type { MeasurementDocument } from "../core/types";
 import { hasLink } from "../pipeline/chainlink";
 import { pageRelaySetting, relayAddress, relayOverride, warnOtherRelay } from "../relay/config";
@@ -15,6 +15,7 @@ import type { Message } from "../relay/messages";
 import { Outbox } from "../relay/outbox";
 import { chainFromHash, hashWithoutPairing, secretFromHash, useFromHash } from "../relay/pairing";
 import { DeletedIds } from "../relay/sync";
+import type { Toast } from "../ui/toast";
 import { linkText } from "./calibration";
 import { curveFrom } from "./curve";
 import { titleOf } from "./labels";
@@ -52,12 +53,13 @@ function applyPairings(change: Change): void {
 }
 
 /** Pair from `hash` (#pair=<secret>): the page's address, or a code the camera saw (which is not in the
- * address); then start the link of each pairing that has none. A new code joins the pairings (one
+ * address; what it did is said with `say`, into the camera's note); then start the link of each pairing that has none. A new code joins the pairings (one
  * website and one Fusion palette, pairings.ts). A code that came in the address is asked about first: a
  * link anyone sent would otherwise pair this phone with their computer, which would then receive every
  * curve measured here. The code's chain (`chain`, or `use`: the computer's calibration) is taken only with the
  * pairing; one in the address at page load is state.arrivedChain or arrivedUse, taken by main.ts. */
-export async function startPairing(hash = location.hash, chain: string | null = null, use: string | null = null): Promise<void> {
+export async function startPairing(hash = location.hash, chain: string | null = null, use: string | null = null,
+  say: Toast = toast): Promise<void> {
   const scanned = secretFromHash(hash);
   if (scanned) {
     const fromAddress = hash === location.hash;
@@ -68,18 +70,18 @@ export async function startPairing(hash = location.hash, chain: string | null = 
       state.arrivedUse = null;
       toast("Not paired.");
     } else {
-      applyPairings(addPairing(state.pairings, scanned));
-      takeCodeChain(chain, use);
       if (!known) {
-        toast("Paired with the computer. It receives the curves measured here.", 10000, {
+        say("Paired with the computer. It receives the curves measured here.", 10000, {
           label: "Undo",
           run: () => {
             applyPairings(forgetPairingEntry(state.pairings, scanned));
             refresh("pairing");
-            toast("Unpaired from that computer.");
+            say("Unpaired from that computer.");
           },
         });
-      }
+      } else if (!fromAddress) say(`Already paired with ${pairingName(scanned)}.`);
+      applyPairings(addPairing(state.pairings, scanned));
+      takeCodeChain(chain, use, say);
     }
   }
   refresh("pairing");
@@ -123,6 +125,7 @@ async function connect(secret: string): Promise<void> {
             applyPairings(change);
             refresh("pairing");
           }
+          if (m.device) nameWaits.get(p.secret)?.(m.device);
         }
         if (m.type === "state") onState(m, p);
       },
@@ -319,23 +322,44 @@ export function forgetComputer(secret: string): void {
 }
 
 /** Pair with the computer whose code this is: beside the current pairing, or in place of one of the same kind (pairings.ts). */
-function pairAgain(hash: string, chain: string | null = null, use: string | null = null): void {
+function pairAgain(hash: string, chain: string | null = null, use: string | null = null, say: Toast = toast): void {
   const scanned = secretFromHash(hash);
   if (scanned && state.computers.some((p) => p.secret === scanned)) {
-    toast("Already paired with this computer.");
+    say(`Already paired with ${pairingName(scanned)}.`);
     if (hash === location.hash) history.replaceState(history.state, "", location.pathname + location.search + hashWithoutPairing(hash));
-    takeCodeChain(chain, use);
+    takeCodeChain(chain, use, say);
     return;
   }
-  void startPairing(hash, chain, use).catch((e: Error) => toast(`Pairing: ${e.message}`));
+  void startPairing(hash, chain, use, say).catch((e: Error) => say(`Pairing: ${e.message}`));
+}
+
+/** A paired computer as the phone calls it: its name, once its page has said it in a hello. */
+function pairingName(secret: string): string {
+  return state.pairings.find((e) => e.secret === secret)?.name || "this computer";
+}
+
+/** Pairings the camera's note waits to name (a code just read pairs with a computer not met yet): called with the
+ * computer's name from its hello. */
+const nameWaits = new Map<string, (name: string) => void>();
+/** How long the camera's note waits for a new computer's name, ms. */
+const NAME_WAIT_MS = 10_000;
+
+/** Say which computer this is, once its page says its name in its hello (within NAME_WAIT_MS). */
+function sayNameWhenKnown(secret: string, say: Toast): void {
+  const timer = setTimeout(() => nameWaits.delete(secret), NAME_WAIT_MS);
+  nameWaits.set(secret, (name) => {
+    clearTimeout(timer);
+    nameWaits.delete(secret);
+    say(`The computer is ${name}.`);
+  });
 }
 
 /** The chain a pairing code carried, taken with its pairing: `chain` brought back only to a phone that has none of its
  * own; `use`, measured with the computer's calibration wizard, made the active chain whatever the phone holds (D37).
  * Before the new pairing's link starts (connect waits for its keys), so it meets the computer with this chain. */
-function takeCodeChain(chain: string | null, use: string | null): void {
-  if (chain) void restoreChain(chain);
-  if (use) void useComputerChain(use);
+function takeCodeChain(chain: string | null, use: string | null, say: Toast = toast): void {
+  if (chain) void restoreChain(chain, say);
+  if (use) void useComputerChain(use, say);
 }
 
 /** What a pairing code in the address asks the person (startPairing). */
@@ -349,16 +373,21 @@ function pairQuestion(): string {
       + "Pair only with a code from your own computer's screen.";
 }
 
-/** A QR code the camera saw: the desktop page's pairing code pairs here, without leaving the camera
+/** A QR code the camera read: the desktop page's pairing code pairs here, without leaving the camera
  * (the address is not changed: that would close it). A debug link (this page's address with ?debug)
- * turns debug mode on in place; one with a pairing code or a card in it does both, as opening it would. */
-export function cameraCode(text: string): void {
+ * turns debug mode on in place; one with a pairing code or a card in it does both, as opening it would.
+ * Whatever it did, or why it did nothing, is said with `say`, into the camera's note (code-note.ts). */
+export function cameraCode(text: string, say: Toast = toast): void {
   const m = codeMeaning(text, location.href);
   const debugAsked = debugMeaning(text, location.href);
-  if (debugAsked !== null) scannedDebug(debugAsked, m.kind === "pair" || m.kind === "card");
-  if (m.kind === "pair") pairAgain(`#pair=${m.secret}`, m.chain, m.use);
-  else if (m.kind === "card") void readCard(m.hash);
-  else if (m.kind === "elsewhere") toast(`That pairing code is for another copy of the site (${m.where}). Open the site at ${location.host} on the computer.`, 6000);
+  if (debugAsked !== null) scannedDebug(debugAsked, say);
+  if (m.kind === "pair") {
+    const known = state.pairings.some((e) => e.secret === m.secret);
+    pairAgain(`#pair=${m.secret}`, m.chain, m.use, say);
+    if (!known) sayNameWhenKnown(m.secret, say);
+  } else if (m.kind === "card") void readCard(m.hash, say);
+  else if (m.kind === "elsewhere") say(`That pairing code is for another copy of the site (${m.where}). Open the site at ${location.host} on the computer.`, 6000);
+  else if (debugAsked === null) say(unusedCodeText(text, location.href));
 }
 
 export function mountLink(): void {

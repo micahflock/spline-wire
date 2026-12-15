@@ -10,11 +10,13 @@
 // src/overlay/ (blobs, coach, the loop) and lenses.ts. This file is the view: opening and closing it,
 // the page's events, and what it says. Its parts: the stream, its size, the torch and the light
 // (camera/stream-control.ts), the frames (camera/frame-loop.ts), the still (camera/still.ts), the
-// overlay's drawing (overlay/draw.ts) and the figures and debug info (camera/info.ts).
+// overlay's drawing (overlay/draw.ts), a QR code read (its outline and note: code-note.ts) and the figures and debug
+// info (camera/info.ts).
 
 import { chooseCamera, labelled, rearCameras, type CameraInfo } from "../camera/choose";
 import { estimatingIntervalMs } from "../camera/focal";
 import { FrameLoop, type VideoWithCallback } from "../camera/frame-loop";
+import type { QrRead } from "../camera/qr-scan";
 import { blankStats, breaksText, type CameraStats, focalText, infoLines } from "../camera/info";
 import { PartialLock } from "../camera/nudge";
 import { stillStepsText, takeStill, type Still, type StillSource } from "../camera/still";
@@ -26,7 +28,9 @@ import { OverlaySession, type OverlayView } from "../overlay/session";
 import type { CoachState } from "../overlay/types";
 import { median } from "../overlay/work-size";
 import { pinsText, sayFor } from "../overlay/words";
+import type { Toast } from "../ui/toast";
 import { browserInfo, uaData, type UAData } from "./browser";
+import { CodeNote } from "./code-note";
 import { frameFocal, ultraWides, type FrameFocal } from "./lenses";
 import { liveWorkSize, type Settings } from "./settings";
 
@@ -54,8 +58,11 @@ export interface CameraDeps {
   closedBy?(why: string): void;
   /** The view opened (true) or closed (false), whatever closed it: the computer's coach is told. */
   opened?(open: boolean): void;
-  /** A QR code seen in the frames (once per code while the view is open): the desktop page's pairing code. */
-  code?(text: string): void;
+  /** A QR code read in the frames, to act on (a fresh read, code-note.ts): the desktop page's pairing code, a chain
+   * card, a debug link. What it did is said with `say`, into the view's note (a toast once the note has gone). */
+  code?(text: string, say: Toast): void;
+  /** The page's toast: a line about a code that came once its note had gone. */
+  toast?: Toast;
   /** This camera's still came back small with the fast stream (camera/stream.ts): open it at full size from now on. */
   fullStream?(cameraLabel: string): void;
 }
@@ -91,6 +98,8 @@ export class CameraView {
   private readonly stream: StreamControl;
   private readonly frames: FrameLoop;
   private readonly overlay: ChainOverlay;
+  /** A QR code read: its outline and the note saying what it did. */
+  private readonly codes: CodeNote;
   private readonly source: StillSource;
   private session: OverlaySession | null = null;
   private latest: OverlayView | null = null;
@@ -120,7 +129,12 @@ export class CameraView {
     this.video = $("cam-video") as VideoWithCallback;
     this.stream = new StreamControl(this.video, this.stats, this.live, () => deps.settings(),
       { torch: $("cam-torch"), dim: $("cam-dim"), live: this.el["cam-live"]! }, () => this.closeBy("the camera stopped"));
-    this.frames = new FrameLoop(this.video, this.stats, this.live, this.stream, (text) => deps.code?.(text));
+    this.frames = new FrameLoop(this.video, this.stats, this.live, this.stream, (r) => this.codeRead(r));
+    this.codes = new CodeNote({
+      mark: document.getElementById("cam-mark") as unknown as SVGSVGElement,
+      shape: document.getElementById("cam-mark-shape") as unknown as SVGPolygonElement,
+      note: $("cam-note"), title: $("cam-note-title"), lines: $("cam-note-lines"),
+    }, (text, ms, action) => deps.toast?.(text, ms, action));
     this.overlay = new ChainOverlay($("cam-overlay") as HTMLCanvasElement);
     this.source = { video: this.video, stream: this.stream, stats: this.stats, view: this.live, focal: () => this.focal(),
       fullStream: (camera) => deps.fullStream?.(camera) };
@@ -195,6 +209,7 @@ export class CameraView {
     this.stream.begin();
     this.lock.reset();
     this.showNudge(false);
+    this.codes.reset();
     this.focalWasKnown = null;
     // What the last opening left on the view goes with it: say() and render() write only what changed
     // from `shown`, so an empty detail or count left the last one showing.
@@ -381,6 +396,7 @@ export class CameraView {
     this.latest = null;
     this.video.srcObject = null;
     this.overlay.release();
+    this.codes.reset();
     this.el["cam"]!.hidden = true;
     this.el["cam-live"]!.classList.remove("covered");
     document.documentElement.classList.remove("cam-on", "cam-starting");
@@ -398,6 +414,13 @@ export class CameraView {
   private listed(devices: CameraInfo[]): void {
     this.rearCount = rearCameras(devices).filter((d) => d.deviceId).length;
     this.deps.camerasListed?.(devices);
+  }
+
+  /** A QR code read: outlined, and acted on when the note asks (a fresh read, or another code than the note's). */
+  private codeRead(r: QrRead): void {
+    if (!this.open) return;
+    const say = this.codes.read(r);
+    if (say) this.deps.code?.(r.text, say);
   }
 
   /** The overlay session's frame: drawn, and what it says. */

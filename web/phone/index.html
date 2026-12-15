@@ -270,6 +270,8 @@
   <div class="cam-live" id="cam-live">
     <video id="cam-video" playsinline muted autoplay></video>
     <canvas id="cam-overlay" aria-hidden="true"></canvas>
+    <!-- A QR code read (phone/code-note.ts): outlined where it is, and what reading it did, in the note. -->
+    <svg class="cam-mark" id="cam-mark" aria-hidden="true" preserveAspectRatio="xMidYMid meet"><polygon id="cam-mark-shape"></polygon></svg>
     <div class="cam-cover" aria-hidden="true"></div>
     <div class="cam-count mono" id="cam-count" aria-label="Pins found"></div>
     <!-- The torch and the low-light note (camera/light.ts): the key where the camera has a torch, the note in low light. -->
@@ -281,6 +283,7 @@
       <div class="cam-say" role="status" aria-live="polite"><b id="cam-say-title"></b><span id="cam-say-detail"></span></div>
       <button type="button" class="cam-teach" id="cam-teach" hidden>Focal length unknown: teach it from a photo</button>
     </div>
+    <div class="cam-note" id="cam-note" role="status" aria-live="polite" hidden><b id="cam-note-title"></b><ul id="cam-note-lines"></ul></div>
     <!-- Offered when the live view half-locks with the focal length unknown (camera/nudge.ts). -->
     <div class="cam-nudge" id="cam-nudge" role="alertdialog" aria-labelledby="cam-nudge-title" aria-describedby="cam-nudge-text" hidden>
       <b id="cam-nudge-title">Can't lock on? Teach the focal length</b>

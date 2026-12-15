@@ -12,7 +12,7 @@ import { median } from "../overlay/work-size";
 import { canvasAsked, compareGrays, FrameGrab, grayCorrelation, grayDifference, turnsFor, whyNotWorker, type GrabWorkerLike } from "./grab";
 import { type CameraStats, push } from "./info";
 import { frameLight } from "./light";
-import { QrScan } from "./qr-scan";
+import { type QrRead, QrScan } from "./qr-scan";
 import type { StreamControl, ViewState } from "./stream-control";
 
 export type VideoWithCallback = HTMLVideoElement & {
@@ -56,9 +56,9 @@ export class FrameLoop {
   /** The one VFC_STALL_MS timer of the loop: cleared at each frame and on stop, so they do not pile up. */
   private stallTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** `code`: a QR code seen in the frames. */
+  /** `code`: each read of a QR code in the frames. */
   constructor(private readonly video: VideoWithCallback, private readonly stats: CameraStats, private readonly view: ViewState,
-    private readonly stream: StreamControl, private readonly code: (text: string) => void) {}
+    private readonly stream: StreamControl, private readonly code: (read: QrRead) => void) {}
 
   /** Run for this opening, feeding `session`, until stop() or the view's gen moves on. */
   start(session: OverlaySession): void {
@@ -147,7 +147,8 @@ export class FrameLoop {
     // A frame it takes is the overlay's frame skipped, under the same budget;
     // asked before the region, so that it does not use up a step of the scan.
     // Drawn in a worker, from a VideoFrame, where the live view grabs in one (camera/qr-scan.ts).
-    if (this.qr?.frame(v, !!this.grab && this.grab.mode !== "main")) {
+    // Its turn once the grab's check has found it, so that a code's corners can be turned back (camera/qr-scan.ts).
+    if (this.qr?.frame(v, !!this.grab && this.grab.mode !== "main", this.grab?.mode === "worker" ? this.grab.turn : null)) {
       const cost = this.qr.grabMs;
       this.stats.qr = this.qr.describe() + (this.qr.why ? ` · on the page: ${this.qr.why}` : "");
       this.lastWork = now;

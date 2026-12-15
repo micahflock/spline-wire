@@ -89,4 +89,27 @@ describe("the QR worker", () => {
     expect(r.grabMs).toBeUndefined();
     expect(ask({ data: new Uint8ClampedArray(64 * 64 * 4).fill(200), width: 64, height: 64 })).toMatchObject({ text: null, scale: null });
   });
+
+  it("says where the code is: its four corners, in the pixels of the frame read, at half size too", () => {
+    const cell = 4, code = codePixels(TEXT, cell), n = code.width / cell - 8;
+    // The code's own corners (inside the quiet zone): top left, top right, bottom right, bottom left.
+    const lo = 4 * cell, hi = (4 + n) * cell;
+    const want = [lo, lo, hi, lo, hi, hi, lo, hi];
+    const near = (got: number[] | undefined) => {
+      expect(got).toHaveLength(8);
+      got!.forEach((v, i) => expect(Math.abs(v - want[i]!)).toBeLessThan(1.5 * cell));
+    };
+    near(ask({ ...code }).corners);
+    // Every other pixel crossed over (dark modules 30 and 160, light ones 255 and 100): no code at full size, the
+    // code at half (each 2×2 averaged: 95 and 178). The corners come back in the full frame's pixels.
+    const crossed = new Uint8ClampedArray(code.data);
+    for (let i = 0; i < crossed.length; i += 4) {
+      const x = (i / 4) % code.width, y = Math.floor(i / 4 / code.width);
+      if ((x + y) % 2) for (let c = 0; c < 3; c++) crossed[i + c] = crossed[i + c]! > 128 ? 100 : 160;
+    }
+    const r = ask({ data: crossed, width: code.width, height: code.height });
+    expect(r).toMatchObject({ text: TEXT, scale: "half" });
+    near(r.corners);
+    expect(ask({ data: new Uint8ClampedArray(64 * 64 * 4).fill(200), width: 64, height: 64 }).corners).toBeUndefined();
+  });
 });

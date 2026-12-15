@@ -20,14 +20,48 @@
 // draw one, the page reads the frame itself, as before. The decoder reads the
 // frame the way it comes: Safari on iPhone gives a portrait video's frames in
 // the sensor's landscape (grab.ts, Turn), and a code reads any way round.
+//
+// Every read is reported, with where the code is in the video (its corners, for
+// the camera view's mark: the person sees the moment it is read), and whether it
+// is fresh: a code not read in the last QR_AGAIN_MS, which the page acts on.
+// Until 2026-12-15 each code was reported once while the view lived, and a code
+// seen again said nothing. A frame turned from the video (Safari on iPhone) is
+// sent to the worker only once the grab's check has found its turn, so the
+// corners can be turned back; until then the page reads it, upright.
 
-import type { CanvasKind } from "./grab";
+import type { CanvasKind, Turn } from "./grab";
 import type { QrReply, QrRequest } from "./qr-worker";
 
 /** The longer side of the frame the decoder reads. */
 export const QR_SIZE = 2048;
 /** Video frames from one frame handed to the decoder to the next (at least: not while it decodes). */
 export const QR_EVERY_FRAMES = 30;
+/** A code not read for this long is fresh when read again (ms): taken away and brought back, as a second scan. A
+ * code held in view is read about every 1-1.5 s on a phone (QR_EVERY_FRAMES and the decode), and some reads miss. */
+export const QR_AGAIN_MS = 5000;
+
+/** A code read: its text, its corners in the video's pixels (x, y pairs: top left, top right, bottom right and bottom
+ * left of the code as printed) and the video's size then, and whether it is fresh (QR_AGAIN_MS). */
+export interface QrRead {
+  text: string;
+  corners: number[] | null;
+  width: number;
+  height: number;
+  fresh: boolean;
+}
+
+/** Corners found in a frame read at read.width × read.height, of a frame frameW × frameH that the video shows turned
+ * by `turn` (grab.ts, transformFor): the same corners in the video's pixels. */
+export function cornersInVideo(corners: readonly number[], read: { width: number; height: number }, frameW: number, frameH: number,
+  turn: Turn): number[] {
+  const kx = frameW / read.width, ky = frameH / read.height, out: number[] = [];
+  for (let i = 0; i + 1 < corners.length; i += 2) {
+    const u = corners[i]! * kx, v = corners[i + 1]! * ky;
+    const [x, y] = turn === 90 ? [frameH - v, u] : turn === 180 ? [frameW - u, frameH - v] : turn === 270 ? [v, frameW - u] : [u, v];
+    out.push(x, y);
+  }
+  return out;
+}
 
 /** The size a frame of width × height is read at: its own, or smaller to QR_SIZE on its longer side. */
 export function qrFrameSize(width: number, height: number): { width: number; height: number } {
@@ -66,14 +100,17 @@ export class QrScan {
   private busy = false;
   /** Video frames since the last taken (tick): the first is taken at once. */
   private since = QR_EVERY_FRAMES;
-  private readonly seen = new Set<string>();
+  /** Each code read, and when it was last read. */
+  private readonly seen = new Map<string, number>();
+  /** The frame with the decoder: its size, the video's size, and the turn from one to the other. */
+  private pending: { frameW: number; frameH: number; read: { width: number; height: number }; videoW: number; videoH: number; turn: Turn } | null = null;
   /** The page's canvas, made only when the page reads a frame. */
   private page: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D | null } | null = null;
 
-  /** `found` is called once per distinct code while this scan lives. `canvas`:
-   * the worker draws into this kind of canvas only (?canvas=, grab.ts), not the faster. */
-  constructor(private readonly found: (text: string) => void, private readonly make: () => QrWorkerLike = makeWorker,
-    private readonly canvasKind: CanvasKind | null = null) {}
+  /** `found` is called for every read. `canvas`: the worker draws into this
+   * kind of canvas only (?canvas=, grab.ts), not the faster. */
+  constructor(private readonly found: (read: QrRead) => void, private readonly make: () => QrWorkerLike = makeWorker,
+    private readonly canvasKind: CanvasKind | null = null, private readonly now: () => number = () => performance.now()) {}
 
   /** Called for every video frame, the live view's skipped ones too. */
   tick(): void {
@@ -83,19 +120,21 @@ export class QrScan {
   /** Called for each video frame the live view works on; does nothing most of
    * the time. Returns whether it took this frame (the page's time it spent is grabMs).
    * `inWorker`: the live view grabs its frames in a worker (FrameGrab's mode is
-   * not "main"), so a VideoFrame of the video can be drawn in one. */
-  frame(video: HTMLVideoElement, inWorker = false): boolean {
+   * not "main"), so a VideoFrame of the video can be drawn in one; `turn`: how
+   * the video is turned from its VideoFrames, once the grab's check has found it. */
+  frame(video: HTMLVideoElement, inWorker = false, turn: Turn | null = null): boolean {
     if (this.busy || this.since < QR_EVERY_FRAMES || !video.videoWidth) return false;
     const w = this.worker ?? this.start();
     const t0 = performance.now();
-    if (!(inWorker && !this.why && this.toWorker(w, video)) && !this.onPage(w, video)) return false;
+    if (!(inWorker && !this.why && this.toWorker(w, video, turn)) && !this.onPage(w, video)) return false;
     this.since = 0;
     this.grabMs = performance.now() - t0;
     return true;
   }
 
-  /** The video's frame to the worker, to be drawn there; false (and the page reads from now on) if it cannot go. */
-  private toWorker(w: QrWorkerLike, video: HTMLVideoElement): boolean {
+  /** The video's frame to the worker, to be drawn there; false if it cannot go (and the page reads from now on, unless
+   * it is only that the frame is turned from the video and the turn is not known yet: then the page reads this one). */
+  private toWorker(w: QrWorkerLike, video: HTMLVideoElement, known: Turn | null): boolean {
     let frame: VideoFrame;
     try {
       frame = new VideoFrame(video, { timestamp: Math.round(performance.now() * 1000) });
@@ -103,7 +142,13 @@ export class QrScan {
       this.why = `VideoFrame failed (${(e as Error).name})`;
       return false;
     }
-    const size = qrFrameSize(frame.displayWidth, frame.displayHeight);
+    const fw = frame.displayWidth, fh = frame.displayHeight, vw = video.videoWidth, vh = video.videoHeight;
+    const turn = known ?? (fw === vw && fh === vh ? 0 : null);
+    if (turn === null || (turn % 180 === 0 ? fw !== vw || fh !== vh : fw !== vh || fh !== vw)) {
+      frame.close();                                 // turned (or another size, the stream changing): read upright on the page
+      return false;
+    }
+    const size = qrFrameSize(fw, fh);
     try {
       this.busy = true;
       w.postMessage({ frame, ...size, ...(this.canvasKind ? { canvas: this.canvasKind } : {}) }, [frame as unknown as Transferable]);
@@ -118,6 +163,7 @@ export class QrScan {
       return false;
     }
     this.where = "worker";
+    this.pending = { frameW: fw, frameH: fh, read: size, videoW: vw, videoH: vh, turn };
     return true;
   }
 
@@ -138,6 +184,8 @@ export class QrScan {
     const { data } = g.getImageData(0, 0, width, height);
     this.busy = true;
     this.where = "page";
+    const vw = video.videoWidth, vh = video.videoHeight;
+    this.pending = { frameW: vw, frameH: vh, read: { width, height }, videoW: vw, videoH: vh, turn: 0 };
     try {
       w.postMessage({ data, width, height }, [data.buffer]);
     } catch {
@@ -153,6 +201,7 @@ export class QrScan {
       const r = e.data;
       if (r.error !== undefined) {
         this.why = `worker: ${r.error}`;             // this frame lost; the page reads the next
+        this.pending = null;
         return;
       }
       this.frames++;
@@ -161,12 +210,14 @@ export class QrScan {
         this.drawMs = r.grabMs;
         this.canvas = r.canvas ?? null;
       }
-      const text = r.text;
-      if (text) this.lastScale = r.scale;
-      if (text && !this.seen.has(text)) {
-        this.seen.add(text);
-        this.found(text);
-      }
+      const text = r.text, p = this.pending;
+      this.pending = null;
+      if (!text || !p) return;
+      this.lastScale = r.scale;
+      const now = this.now(), last = this.seen.get(text);
+      this.seen.set(text, now);
+      const corners = r.corners?.length === 8 ? cornersInVideo(r.corners, p.read, p.frameW, p.frameH, p.turn) : null;
+      this.found({ text, corners, width: p.videoW, height: p.videoH, fresh: last === undefined || now - last > QR_AGAIN_MS });
     };
     w.onerror = () => this.close();                  // no worker: no scanning, the camera goes on
     w.onmessageerror = () => this.close();

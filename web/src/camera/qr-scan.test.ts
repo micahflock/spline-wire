@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { QrReply, QrRequest } from "./qr-worker";
-import { QR_EVERY_FRAMES, QrScan, type QrWorkerLike, qrFrameSize } from "./qr-scan";
+import { QR_AGAIN_MS, QR_EVERY_FRAMES, QrScan, type QrWorkerLike, cornersInVideo, qrFrameSize } from "./qr-scan";
 
 /** A worker that keeps what it is sent; reply() answers the last request. */
 function fakeWorker() {
@@ -60,13 +60,24 @@ describe("qrFrameSize", () => {
   });
 });
 
+describe("cornersInVideo", () => {
+  // A 4032×3024 frame of a 3024×4032 video, read at 2048×1536: a point a quarter across and a third down the frame.
+  const read = { width: 2048, height: 1536 }, at = [512, 512];
+  it("scales a frame read smaller back to the frame, and turns it as the video shows it (grab.ts, transformFor)", () => {
+    expect(cornersInVideo(at, read, 4032, 3024, 0)).toEqual([1008, 1008]);
+    expect(cornersInVideo(at, read, 4032, 3024, 90)).toEqual([3024 - 1008, 1008]);     // shown (frameH - v, u)
+    expect(cornersInVideo(at, read, 4032, 3024, 180)).toEqual([4032 - 1008, 3024 - 1008]);
+    expect(cornersInVideo(at, read, 4032, 3024, 270)).toEqual([1008, 4032 - 1008]);   // shown (v, frameW - u)
+  });
+});
+
 describe("the QR scan", () => {
   it("hands the worker a VideoFrame where the grab is in a worker: the page draws nothing", () => {
     vi.stubGlobal("VideoFrame", FakeFrame);
     const found = vi.fn();
     const { w, sent, reply } = fakeWorker();
     const scan = new QrScan(found, () => w);
-    expect(scan.frame(video, true)).toBe(true);
+    expect(scan.frame(video, true, 90)).toBe(true);
     expect(sent).toHaveLength(1);
     const { msg, transfer } = sent[0]!;
     expect(msg).toMatchObject({ width: 2048, height: 1536 });        // the frame the way it comes, at QR_SIZE
@@ -77,20 +88,21 @@ describe("the QR scan", () => {
     expect(scan.describe()).toMatch(/^1 × page \d+\.\d ms, worker –$/);
     // Every QR_EVERY_FRAMES frames, and not while the worker has a frame.
     ticks(scan, QR_EVERY_FRAMES - 1);
-    expect(scan.frame(video, true)).toBe(false);
+    expect(scan.frame(video, true, 90)).toBe(false);
     ticks(scan, 1);
-    expect(scan.frame(video, true)).toBe(false);
+    expect(scan.frame(video, true, 90)).toBe(false);
     reply({ text: "code", ms: 412.3, scale: "half", grabMs: 52.6, canvas: "gpu" });
-    expect(found).toHaveBeenCalledWith("code");
+    expect(found).toHaveBeenCalledWith(expect.objectContaining({ text: "code", fresh: true }));
     expect(scan.describe()).toMatch(/^1 × page \d+\.\d ms, worker 53\+412 ms gpu, read half$/);
-    expect(scan.frame(video, true)).toBe(true);                        // due while the worker had a frame
+    expect(scan.frame(video, true, 90)).toBe(true);                        // due while the worker had a frame
     reply({ text: null, ms: 400, scale: null, grabMs: 50, canvas: "gpu" });
     ticks(scan, QR_EVERY_FRAMES - 1);
-    expect(scan.frame(video, true)).toBe(false);
+    expect(scan.frame(video, true, 90)).toBe(false);
     ticks(scan, 1);
-    expect(scan.frame(video, true)).toBe(true);
+    expect(scan.frame(video, true, 90)).toBe(true);
     reply({ text: "code", ms: 400, scale: "full", grabMs: 50, canvas: "gpu" });
-    expect(found).toHaveBeenCalledTimes(1);                            // once per distinct code
+    expect(found).toHaveBeenCalledTimes(2);                            // every read, the code read again not fresh
+    expect(found).toHaveBeenLastCalledWith(expect.objectContaining({ text: "code", fresh: false }));
     expect(FakeFrame.made).toBe(3);
   });
 
@@ -119,12 +131,12 @@ describe("the QR scan", () => {
     const draws = fakeDocument();
     const { w, sent, reply } = fakeWorker();
     const scan = new QrScan(() => {}, () => w);
-    expect(scan.frame(video, true)).toBe(true);
+    expect(scan.frame(video, true, 90)).toBe(true);
     expect(scan.why).toBe("VideoFrame failed (TypeError)");
     expect("data" in sent[0]!.msg).toBe(true);
     reply({ text: null, ms: 1, scale: null });
     FakeFrame.fail = null;
-    expect((ticks(scan, QR_EVERY_FRAMES), scan.frame(video, true))).toBe(true);
+    expect((ticks(scan, QR_EVERY_FRAMES), scan.frame(video, true, 90))).toBe(true);
     expect(FakeFrame.made).toBe(0);                                    // not tried again
     expect(draws).toHaveLength(2);
   });
@@ -135,15 +147,15 @@ describe("the QR scan", () => {
     const found = vi.fn();
     const { w, sent, reply } = fakeWorker();
     const scan = new QrScan(found, () => w);
-    expect(scan.frame(video, true)).toBe(true);
+    expect(scan.frame(video, true, 90)).toBe(true);
     reply({ text: null, ms: 0, scale: null, error: "Error: no 2D context on an OffscreenCanvas" });
     expect(scan.why).toBe("worker: Error: no 2D context on an OffscreenCanvas");
     expect(scan.frames).toBe(0);                                       // nothing decoded
-    expect((ticks(scan, QR_EVERY_FRAMES), scan.frame(video, true))).toBe(true);
+    expect((ticks(scan, QR_EVERY_FRAMES), scan.frame(video, true, 90))).toBe(true);
     expect("data" in sent[1]!.msg).toBe(true);
     expect(draws).toHaveLength(1);
     reply({ text: "code", ms: 1, scale: "full" });
-    expect(found).toHaveBeenCalledWith("code");
+    expect(found).toHaveBeenCalledWith(expect.objectContaining({ text: "code", fresh: true }));
   });
 
   it("reads on the page when a VideoFrame cannot be sent, and gives the frame back", () => {
@@ -159,7 +171,7 @@ describe("the QR scan", () => {
       sent.push({ msg, transfer });
     };
     const scan = new QrScan(() => {}, () => w);
-    expect(scan.frame(video, true)).toBe(true);
+    expect(scan.frame(video, true, 90)).toBe(true);
     expect(frames[0]!.close).toHaveBeenCalled();
     expect(scan.why).toBe("VideoFrame not sent (DataCloneError)");
     expect("data" in sent[0]!.msg).toBe(true);
@@ -169,10 +181,41 @@ describe("the QR scan", () => {
     vi.stubGlobal("VideoFrame", FakeFrame);
     const { w, sent, terminated } = fakeWorker();
     const scan = new QrScan(() => {}, () => w, "cpu");
-    scan.frame(video, true);
+    scan.frame(video, true, 90);
     expect(sent[0]!.msg).toMatchObject({ canvas: "cpu" });
     w.onerror?.({} as ErrorEvent);
     expect(terminated()).toBe(1);
-    expect((ticks(scan, 10 * QR_EVERY_FRAMES), scan.frame(video, true))).toBe(false);
+    expect((ticks(scan, 10 * QR_EVERY_FRAMES), scan.frame(video, true, 90))).toBe(false);
+  });
+
+  it("says where the code is in the video, turned back from a turned frame; a frame turned an unknown way is read on the page", () => {
+    vi.stubGlobal("VideoFrame", FakeFrame);
+    const draws = fakeDocument();
+    const found = vi.fn();
+    const { w, sent, reply } = fakeWorker();
+    let now = 0;
+    const scan = new QrScan(found, () => w, null, () => now);
+    // The grab's check has not found the turn: this frame is read upright, on the page, and the worker is kept.
+    expect(scan.frame(video, true, null)).toBe(true);
+    expect(FakeFrame.made).toBe(1);
+    expect(draws).toHaveLength(1);
+    expect(scan.where).toBe("page");
+    expect(scan.why).toBe("");
+    // Corners of the 1536×2048 read: back in the 3024×4032 video's pixels.
+    reply({ text: "code", ms: 1, scale: "full", corners: [100, 200, 300, 200, 300, 400, 100, 400] });
+    expect(found).toHaveBeenLastCalledWith({ text: "code", corners: [196.875, 393.75, 590.625, 393.75, 590.625, 787.5, 196.875, 787.5],
+      width: 3024, height: 4032, fresh: true });
+    // Turned 90° (found by the check): drawn in the worker the sensor's way round, the corners turned back.
+    now = QR_AGAIN_MS;
+    expect((ticks(scan, QR_EVERY_FRAMES), scan.frame(video, true, 90))).toBe(true);
+    expect("frame" in sent[1]!.msg).toBe(true);
+    reply({ text: "code", ms: 1, scale: "full", corners: [512, 512, 512, 512, 512, 512, 512, 512] });
+    expect(found).toHaveBeenLastCalledWith(expect.objectContaining({ corners: [2016, 1008, 2016, 1008, 2016, 1008, 2016, 1008], fresh: false }));
+    // Not read for longer than QR_AGAIN_MS: fresh again, as a second scan.
+    now += QR_AGAIN_MS + 1;
+    expect((ticks(scan, QR_EVERY_FRAMES), scan.frame(video, true, 90))).toBe(true);
+    reply({ text: "code", ms: 1, scale: "half" });
+    expect(found).toHaveBeenLastCalledWith(expect.objectContaining({ corners: null, fresh: true }));
+    expect(found).toHaveBeenCalledTimes(3);
   });
 });

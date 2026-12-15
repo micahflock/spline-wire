@@ -334,7 +334,7 @@ html.vt-bad::view-transition-group(x-frame) { border: 2px solid var(--bad); }
 #toast button { margin-left: 8px; background: none; border: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; padding: 6px 2px; cursor: pointer; }
 .cal-type { display: flex; gap: 6px; align-items: center; }
 .cal-type input.num { width: 72px; }
-/* Over the camera view (a pairing code it saw), above the coach's words. */
+/* Over the camera view (a line about a code that came after its note had gone), above the coach's words. */
 html.cam-on #toast { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 90px); }
 
 /* The camera view: a square-cornered card floating over the page (dimmed round it, so the page is seen to be
@@ -371,7 +371,7 @@ html.cam-on, html.cam-on body { overflow: hidden; }
 html.cam-starting .cam { background-color: transparent; }
 html.cam-starting .cam-live { opacity: .01; animation: none; transition: none; }
 html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Chromium still drew the white words */
-.cam video, .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cam video, .cam canvas, .cam-mark { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .cam canvas { pointer-events: none; }
 .cam.flash video { opacity: .6; transition: opacity .1s; }
 /* Settings, Live camera shows: grey and dimmed (the default), so the trace and the arrow stand out.
@@ -402,6 +402,24 @@ html.cam-starting .cam-live > :not(video) { visibility: hidden; }   /* at .01 Ch
 .cam-say > span { display: block; font-size: 13px; margin-top: 2px; opacity: .9; }
 .cam-say > :empty { display: none; }
 .cam-teach { border: none; background: rgba(239, 138, 0, .9); color: #111; font-size: 14px; padding: 8px 14px; border-radius: var(--radius); min-height: 40px; margin-left: auto; }
+/* A QR code read (phone/code-note.ts): outlined in the Scan key's colour over the picture (the SVG's viewBox is the
+   video's pixels, fitted as the video is), popping in when fresh and fading a moment after the last read; and a note
+   under the top row saying what reading it did, with Undo where a toast had it. */
+.cam-mark { pointer-events: none; overflow: visible; opacity: 0; transition: opacity .35s; }
+.cam-mark.on { opacity: 1; transition: opacity .08s; }
+.cam-mark polygon { fill: rgba(255, 255, 255, .12); stroke: var(--cap); stroke-width: 4px; stroke-linejoin: round; vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, .8)); transform-box: fill-box; transform-origin: center; }
+.cam-mark.pop polygon { animation: cam-mark-pop .35s cubic-bezier(.2, .8, .2, 1); }
+@keyframes cam-mark-pop { from { transform: scale(1.25); stroke-width: 8px; } }
+.cam-note { position: absolute; top: calc(var(--cam-pad) + 44px); left: var(--cam-pad); right: var(--cam-pad); z-index: 2;
+  background: rgba(17, 17, 17, .88); color: #fff; border: 1px solid var(--cap); border-left-width: 4px; border-radius: var(--radius);
+  padding: 10px 12px; text-align: left; animation: cam-in .2s cubic-bezier(.2, .8, .2, 1); }
+.cam-note > b { display: block; font: 700 14px/1.2 var(--f-ui); text-transform: uppercase; letter-spacing: .02em; color: var(--cap); }
+.cam-note ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.cam-note li + li { margin-top: 4px; }
+.cam-note button { margin-left: 4px; min-height: 32px; padding: 4px 10px; border-radius: var(--radius); font: 700 14px/1 var(--f-ui);
+  border: 1px solid rgba(255, 255, 255, .6); background: transparent; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .cam-mark.pop polygon, .cam-note { animation: none; } }
 /* Can't lock on? (camera/nudge.ts): a card over the picture's middle, the coach's words still under it. */
 .cam-nudge { position: absolute; left: var(--cam-pad); right: var(--cam-pad); top: 50%; transform: translateY(-50%); z-index: 2;
   background: rgba(17, 17, 17, .92); color: #fff; border: 1px solid rgba(239, 138, 0, .9); border-radius: var(--radius); padding: 14px;
