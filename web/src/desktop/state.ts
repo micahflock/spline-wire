@@ -9,7 +9,7 @@ import type { LinkStatus, RelayLink } from "../relay/link";
 import type { Curve } from "../relay/messages";
 import { desktopSecret, pairingUrl } from "../relay/pairing";
 import { LocalStore, MemoryStore, readJson, type KeyValueStore } from "../relay/store";
-import { DESKTOP_PREFIX } from "../relay/stores";
+import { DESKTOP_PREFIX, USE_CHAIN_KEY } from "../relay/stores";
 import { chainLabel, debugFromQuery } from "../phone/settings";
 import type { ChainLook } from "../drawing/chain-art";
 import type { ChainSpec } from "../core/types";
@@ -52,8 +52,9 @@ export const INTO_CAD_KEY = "into-cad-done";
 export const SETUP_CLOSED_KEY = "setup-closed";
 /** The CAD programs picked on the Setup page (cad.ts readPick). */
 export const CAD_KEY = "cad";
-/** "I have a chain" was pressed on the Setup page's Chain card, or a chain was measured in the wizard (relay/stores.ts). */
-export { HAVE_CHAIN_KEY } from "../relay/stores";
+/** HAVE_CHAIN_KEY: "I have a chain" was pressed on the Setup page's Chain card, or a chain was measured in the wizard;
+ * USE_CHAIN_KEY: the chain the wizard measured, carried by the pairing code until the phone reports it (relay/stores.ts). */
+export { HAVE_CHAIN_KEY, USE_CHAIN_KEY } from "../relay/stores";
 
 // Its own prefix: a phone page open in the same browser (testing on one
 // computer) keeps its own pairing apart from this one, and so does the Fusion
@@ -227,10 +228,13 @@ export function phoneFocal(): boolean | undefined {
   return said === "1" ? true : said === "0" ? false : undefined;
 }
 
-/** The pairing code's address: with the paired phone's chain (its card's link, kept as PHONE_CHAIN_KEY),
- * so a phone that has lost its chains (a private tab, a wiped Safari) gets it back by pairing again. */
+/** The pairing code's address: with the chain measured here with the calibration wizard (USE_CHAIN_KEY, as `use=`,
+ * which the phone makes its active chain) until the phone reports it back (link.ts phoneChainArrived), else with the
+ * paired phone's chain (its card's link, kept as PHONE_CHAIN_KEY, as `chain=`), so a phone that has lost its chains
+ * (a private tab, a wiped Safari) gets it back by pairing again. Every code this page shows or copies is this one. */
 export function pairUrl(): string {
-  return pairingUrl(phonePageUrl(SITE_ROOT, location.search, relaySetting), page.secret, store.get(PHONE_CHAIN_KEY) || null);
+  return pairingUrl(phonePageUrl(SITE_ROOT, location.search, relaySetting), page.secret,
+    store.get(PHONE_CHAIN_KEY) || null, store.get(USE_CHAIN_KEY) || null);
 }
 
 /** The Into CAD panel above Copy points, until it is done with, and only while no CAD program is picked (it offers

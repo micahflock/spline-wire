@@ -27,7 +27,7 @@ import { mountOutputs } from "./outputs";
 import { mountPairing } from "./pairing-view";
 import { mountPhotoEdit, select } from "./photo-edit";
 import { mountResult } from "./result-view";
-import { mountSettings, readCard, restoreChainNow } from "./settings-view";
+import { mountSettings, readCard, restoreChainNow, useComputerChainNow } from "./settings-view";
 import { mountSetup } from "./setup-view";
 import { refresh, state, toast } from "./state";
 
@@ -52,6 +52,7 @@ async function main(): Promise<void> {
     state.chains = (await r.json()) as Record<string, ChainSpec>;
     refresh("settings");
     if (state.arrivedChain) restoreChainNow(state.arrivedChain);
+    if (state.arrivedUse) useComputerChainNow(state.arrivedUse);
     if (hasLink(location.hash)) void readCard(location.hash);
     sendChain();                      // a link that opened before the presets were in
     refresh("photos");                // the drawings, now with their chains

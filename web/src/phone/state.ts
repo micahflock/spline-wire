@@ -14,7 +14,7 @@ import { EditHistory } from "../editor/edits";
 import type { Pt } from "../editor/viewport";
 import type { LinkStatus, RelayLink } from "../relay/link";
 import type { Outbox } from "../relay/outbox";
-import { chainFromHash, secretFromHash } from "../relay/pairing";
+import { chainFromHash, secretFromHash, useFromHash } from "../relay/pairing";
 import { LocalStore } from "../relay/store";
 import { PHONE_PREFIX } from "../relay/stores";
 import { $ } from "../ui/dom";
@@ -146,6 +146,9 @@ export const state = {
   /** The chain the computer's pairing code carried, read before pairing strips it from the address (restoreChain);
    * dropped if the person turns the pairing down (startPairing). */
   arrivedChain: secretFromHash(location.hash) ? chainFromHash(location.hash) : null,
+  /** The chain the computer's calibration wizard put in its pairing code (`use=`, D37), read and dropped as
+   * arrivedChain is; made the active chain (useComputerChain). */
+  arrivedUse: secretFromHash(location.hash) ? useFromHash(location.hash) : null,
   /** Whether the camera view is open: the computer's coach says so before the first curve (FLOW.md). */
   cameraOpen: false,
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChainSpec } from "../core/types";
-import { type ChainLinkError, parseLink } from "../pipeline/chainlink";
+import { type ChainLinkError, linkValue, parseLink } from "../pipeline/chainlink";
 import { MemoryStore } from "../relay/store";
 import {
   MAX_CHAINS, calKey, calLabel, findChain, forgetChain, linkText, photoCalibration, rememberChain, storedCalibration, typedChain,
@@ -8,7 +8,7 @@ import {
 } from "./calibration";
 import {
   DEFAULT_SETTINGS, activeChain, chainSpec, debugLeftovers, loadSettings, newPhotoChain, saveSettings, settingsChainLabel, useChain,
-  withPhoneChain,
+  withComputerChain, withPhoneChain,
 } from "./settings";
 
 const chains: Record<string, ChainSpec> = {
@@ -97,6 +97,37 @@ describe("settings with a calibrated chain", () => {
     expect(debugLeftovers(s)).toEqual([]);
     store.set("phone-settings", JSON.stringify({ ...s, chains: [{ base: "snap" }, "x"] }));
     expect(loadSettings(store)).toEqual({ ...s, chains: [], cal: null });
+  });
+});
+
+describe("a chain from the computer's calibration (a pairing code's use=, D37)", () => {
+  // The value the e2e tests put in a pairing code, its check character as the builder writes it.
+  const value = "1;base=snap;p=12.94;h=4.44;k=l";
+  const measured = parseLink(value, chains);
+
+  it("is the e2e tests' link value, check character and all", () => {
+    expect(linkValue({ base: "snap", pitch_mm: 12.94, half_width_mm: 4.44 }, chains)).toBe(value);
+  });
+
+  it("is made the chain in use, marked as calibrated, over a chain of the phone's own", () => {
+    const own = useChain({ ...DEFAULT_SETTINGS, pins: 9 }, A, chains, 1);
+    const s = withComputerChain(own, measured, chains, 5)!;
+    expect(activeChain(s, chains)).toEqual({ ...measured, via: "calibrated", at: 5 });
+    expect(s.chains).toHaveLength(2);                                  // the card's chain stays listed
+    expect(settingsChainLabel(s, chains)).toBe("Calibrated snap-fit chain · pitch 12.94 mm · half width 4.44 mm");
+  });
+
+  it("changes nothing when it is the chain in use already, as calibrated; the same numbers from a card become calibrated", () => {
+    const s = withComputerChain(DEFAULT_SETTINGS, measured, chains, 5)!;
+    expect(withComputerChain({ ...s, pins: 20, shade: "dark" }, parseLink(value, chains), chains, 6)).toBeNull();
+    // In the list but not in use: used again.
+    expect(activeChain(withComputerChain({ ...s, cal: null }, measured, chains, 6)!, chains)?.at).toBe(6);
+    // The same numbers set from a card: now calibrated, the one entry.
+    const fromCard = useChain(DEFAULT_SETTINGS, { ...measured, via: "card", at: 1 }, chains);
+    const again = withComputerChain(fromCard, measured, chains, 7)!;
+    expect(again.chains).toEqual([{ ...measured, via: "calibrated", at: 7 }]);
+    // Other numbers: changed.
+    expect(activeChain(withComputerChain(s, { ...measured, pitch_mm: 12.95 }, chains, 8)!, chains)?.pitch_mm).toBe(12.95);
   });
 });
 

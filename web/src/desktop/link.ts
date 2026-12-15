@@ -16,9 +16,10 @@ import { AUTO_KEY, autoInsert } from "./fusion";
 import { insertCurve } from "./fusion-ui";
 import { flashTile } from "./list-view";
 import {
-  APP, BUILD, CAD_KEY, FUSION, HAVE_CHAIN_KEY, INTO_CAD_KEY, SETUP_CLOSED_KEY, PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, PHONE_KEY, PREFIX, edits, ids, lastPhone, loadPresets, marks, page,
-  refresh, relayUrl, selection, store, title, toast, unseen,
+  APP, BUILD, CAD_KEY, FUSION, HAVE_CHAIN_KEY, INTO_CAD_KEY, SETUP_CLOSED_KEY, PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, PHONE_KEY, PREFIX, USE_CHAIN_KEY, edits, ids, lastPhone,
+  loadPresets, marks, page, refresh, relayUrl, selection, store, title, toast, unseen,
 } from "./state";
+import { reportsUseChain } from "./use-chain";
 
 /** Join the pairing's room (again, after unpairing). */
 export async function connect(): Promise<void> {
@@ -177,11 +178,16 @@ async function readCard(hash: string): Promise<void> {
 }
 
 /** The phone's chain for new photos (its card link, or null): Measure a photo uses it too. Taken
- * when it changes, so a chain chosen here stays until the phone's changes again. */
+ * when it changes, so a chain chosen here stays until the phone's changes again. Once it is the chain measured here
+ * with the wizard (USE_CHAIN_KEY), the pairing code no longer carries that one (`use=`) but the phone's (`chain=`):
+ * checked even when the phone's chain is unchanged (it may have had that chain before the wizard's was stored). */
 async function phoneChainArrived(link: string | null): Promise<void> {
-  if ((store.get(PHONE_CHAIN_KEY) ?? "") === (link ?? "")) return;
+  const unchanged = (store.get(PHONE_CHAIN_KEY) ?? "") === (link ?? "");
+  if (unchanged && !store.get(USE_CHAIN_KEY)) return;
   try {
     const all = await loadPresets();
+    if (reportsUseChain(store.get(USE_CHAIN_KEY), link, all)) store.remove(USE_CHAIN_KEY);   // redrawn by onMessage
+    if (unchanged) return;
     const card = link === null ? null : parseLink(link, all);
     // Kept as this build writes it, not as it came: it goes into the pairing code (pairUrl), and nothing a phone
     // sends may add parameters there.
@@ -215,6 +221,8 @@ export async function unpair(): Promise<void> {
   store.remove(PHONE_KEY);
   store.remove(PHONE_CHAIN_KEY);              // the old phone's chain stays out of the new code
   store.remove(PHONE_FOCAL_KEY);
+  // The wizard's chain (USE_CHAIN_KEY) stays: it is this computer's chain, not the pairing's, so the new code carries
+  // it as the old one did, until a phone reports it.
   page.secret = desktopSecret(store);
   await connect();
   refresh();
@@ -252,8 +260,8 @@ function otherTab(ev: StorageEvent): void {
     void connect().then(refresh);
     return;
   }
-  // Another tab's settings that this one only draws: drawn again from the store.
-  if ([PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, INTO_CAD_KEY, AUTO_KEY, SETUP_CLOSED_KEY, CAD_KEY, HAVE_CHAIN_KEY].includes(key)) {
+  // Another tab's settings that this one only draws (the wizard's chain, /calibrate/, among them): drawn again from the store.
+  if ([PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, INTO_CAD_KEY, AUTO_KEY, SETUP_CLOSED_KEY, CAD_KEY, HAVE_CHAIN_KEY, USE_CHAIN_KEY].includes(key)) {
     refresh();
     return;
   }

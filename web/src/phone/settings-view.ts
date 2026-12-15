@@ -22,7 +22,7 @@ import { sendChain } from "./link";
 import { calKeyOf, chainChoices, optionsOf, reselect, stepper } from "./photo-edit";
 import {
   CHANNEL_TEXT, KEEP_PHOTO_CHOICES, activeChain, chainSpec, debugFromQuery, debugLeftovers, defaultPins, parseFocal, presetKey, saveSettings, settingsChainLabel,
-  useChain, type GrayChannel, type Settings, type Shade,
+  useChain, withComputerChain, type GrayChannel, type Settings, type Shade,
 } from "./settings";
 import { allRecords, core, focalKey, onRefresh, photosGrey, presetsIn, refresh, state, store, toast } from "./state";
 import { askPersist, isStandalone, persistText, readStorage, storageText } from "./storage";
@@ -93,6 +93,36 @@ export function restoreChainNow(value: string): void {
   const before = state.settings;
   setSettings(useChain(before, { ...card, via: "card", at: Date.now() }, state.chains));
   toast(`${settingsChainLabel(state.settings, state.chains)}: back from the computer.`, 10000,
+    { label: "Undo", run: () => { setSettings(before); toast("Undone: new photos are measured as before."); } });
+}
+
+/** The chain the computer's calibration wizard put in its pairing code (`use=`, relay/pairing.ts, D37): made the one
+ * new photos are measured with, whatever chains the phone holds, said in a toast with Undo. Taken with the pairing
+ * only (link.ts startPairing), and also when the code's computer is paired already. Quiet if it can't be read, or
+ * if it is already the chain in use. */
+export async function useComputerChain(value: string): Promise<void> {
+  try {
+    await state.chainsLoaded;
+  } catch {
+    return;
+  }
+  useComputerChainNow(value);
+}
+
+/** useComputerChain once the presets are in: at once, so that the chain is sent before the preset's would be. */
+export function useComputerChainNow(value: string): void {
+  let link;
+  try {
+    link = parseLink(value, state.chains);
+  } catch (err) {
+    console.warn("the computer's calibration:", (err as Error).message);
+    return;
+  }
+  const before = state.settings;
+  const next = withComputerChain(before, link, state.chains);
+  if (!next) return;
+  setSettings(next);
+  toast(`${settingsChainLabel(state.settings, state.chains)}: from the computer's calibration.`, 10000,
     { label: "Undo", run: () => { setSettings(before); toast("Undone: new photos are measured as before."); } });
 }
 

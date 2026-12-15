@@ -102,6 +102,13 @@ page uses (same origin), so its QR pairs with this computer; the phone makes a c
 chain. After one scan the phone's Computer and Chain rows tick, and the computer's Link card; its Calibrate card waits
 for the focal length. A bought chain's printed card keeps its `#cal=` QR, which sets the chain without pairing.
 
+How (m's choice, option A, 2026-12-14): the chain rides in the pairing code as a new parameter, `use=` (in place of
+`chain=`). The phone always makes a `use=` chain its active one, marked Calibrated, whatever chains it holds and also
+when it is paired with that computer already; `chain=` (the paired phone's own chain, for a phone that lost its
+chains) keeps its restore-only rule. The computer stores the wizard's chain and every code it shows carries it until
+the phone reports that chain back; then its code carries the phone's chain again. The wizard's Print a card prints
+the chain card's own `#cal=` code, never the pairing.
+
 ### Words
 
 The spec's Draft copy is used as written. Where it had none, best guesses for m to edit (m, 2026-12-14): the hero's
@@ -118,8 +125,8 @@ line is the CAD card's.
 | 1 | The Setup page and Settings sheet, the CAD pick stored | Built 2026-12-14 (`src/desktop/setup.ts`, `setup-view.ts`, `hero.ts`, `cad.ts`) |
 | 2 | The export area filtered by the pick, More exports, Into CAD only with nothing picked | Built 2026-12-14 (`cad.ts` shownExports, `help.ts` programHint, `cad-pick.ts`, `curve-view.ts`) |
 | 3 | The phone's setup rows, the focal length reported | Built 2026-12-14 (`src/phone/setup.ts`, `setup-view.ts`, `link.ts`; the `focal` message; the desktop's `PHONE_FOCAL_KEY`) |
-| 4 | The calibration wizard | Built 2026-12-14 (`src/calibrate/`: `wizard.ts` the steps, `view.ts`, `jaws.ts` the drawings; `/calibrate/` ends in a pairing QR whose `use=` carries the chain, read by phase 5; `/phone/calibrate/` saves it as Calibrated; the calculator came off `/print/`) |
-| 5 | One QR pairs and sends the chain | Not built |
+| 4 | The calibration wizard | Built 2026-12-14 (`src/calibrate/`: `wizard.ts` the steps, `view.ts`, `jaws.ts` the drawings; `/calibrate/` ends in a pairing QR whose `use=` carries the chain; `/phone/calibrate/` saves it as Calibrated; the calculator came off `/print/`) |
+| 5 | One QR pairs and sends the chain | Built 2026-12-15 (`use=` in the pairing code, `relay/pairing.ts`; the phone makes it active as Calibrated, `phone/settings.ts` withComputerChain, `settings-view.ts` useComputerChain, from the address and Scan; the computer's own code carries it until the phone reports it, `desktop/use-chain.ts`) |
 
 ## Principles (agreed with m, 2026-12-07)
 

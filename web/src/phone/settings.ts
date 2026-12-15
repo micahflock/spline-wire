@@ -254,6 +254,15 @@ export function withPhoneChain(s: Settings, link: ChainLink | null, chains: Reco
   return activeChain(s, chains)?.via === "phone" ? { ...s, cal: null } : s;
 }
 
+/** The phone: a chain measured with the computer's calibration wizard (a pairing code's `use=`, D37) made the one
+ * new photos are measured with, marked as calibrated, whatever chains the phone holds; null when it already is that
+ * one (the computer's code carries it until the phone reports it back, so the same code can come again). */
+export function withComputerChain(s: Settings, link: ChainLink, chains: Record<string, ChainSpec>, now = Date.now()): Settings | null {
+  const active = activeChain(s, chains);
+  if (active?.via === "calibrated" && calKey(active, chains) === calKey(link, chains)) return null;
+  return useChain(s, { ...link, via: "calibrated", at: now }, chains, now);
+}
+
 /** The label of the chain new photos are measured with. */
 export function settingsChainLabel(s: Settings, chains: Record<string, ChainSpec>): string {
   const c = activeChain(s, chains);

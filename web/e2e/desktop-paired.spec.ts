@@ -5,7 +5,8 @@
 // that Copy points and Ctrl+C put Python's table on the clipboard, that every download is byte for
 // byte Python's file (the DXF and SVG the site's own writers' of the points), which curve is shown,
 // that a reload keeps the pairing and the list, warnings, Delete and Unpair, and a page with no
-// storage and no relay. Screenshots, light and dark at 1280×800, are attached to the test (and kept
+// storage and no relay; and that the chain measured with /calibrate/ in another tab goes into the pairing code as
+// use= until the phone reports it back (D37, phase 5). Screenshots, light and dark at 1280×800, are attached to the test (and kept
 // in test-results/).
 
 import { readFileSync } from "node:fs";
@@ -16,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { expect as baseExpect, test, type Page } from "@playwright/test";
 import { startDevRelay, type DevRelay } from "../relay/dev-relay";
+import { linkValue, type ChainLink } from "../src/pipeline/chainlink";
 import { swappedFiles } from "../src/desktop/swap";
 import type { Curve } from "../src/relay/messages";
 
@@ -304,5 +306,107 @@ test("the desktop page paired with a test phone: a Python measurement received, 
     await desktopCtx.close();
     await phoneCtx.close();
     await bareCtx.close();
+  }
+});
+
+test("the chain measured with /calibrate/ in another tab: the pairing code carries it as use= until the phone reports it back; kept by Unpair", async ({ browser }) => {
+  const errors: string[] = [];
+  const chains = { snap: { pitch_mm: 13, half_width_mm: 4.39 } };
+  const value = (l: Omit<ChainLink, "base">) => linkValue({ base: "snap", ...l }, chains);
+  /** The wizard's chain below (pitch 12.94 mm, half width 4.44 mm). */
+  const measured = value({ pitch_mm: 12.94, half_width_mm: 4.44 });
+  const other = value({ pitch_mm: 12.9, half_width_mm: 4.4 });
+  const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const phoneCtx = await browser.newContext();
+  try {
+    const desktop = await desktopCtx.newPage();
+    const wizardTab = await desktopCtx.newPage();
+    const phone = await phoneCtx.newPage();
+    for (const [name, p] of [["desktop", desktop], ["wizard", wizardTab], ["phone", phone]] as const) {
+      p.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
+      p.on("console", (m) => {
+        if (m.type() === "error") errors.push(`${name} console: ${m.text()}`);
+      });
+    }
+    const pairLink = desktop.locator("[data-pair-link]").first();
+    const stored = (key: string) => desktop.evaluate((k) => localStorage.getItem(`splinelink-desktop:${k}`), key);
+    const say = (link: string | null) => phone.evaluate(`say(${JSON.stringify({ type: "chain", link })})`);
+    const esc = (v: string) => v.replace(/[.;]/g, (c) => `\\${c}`);
+    const carries = (param: "chain" | "use", v: string) => new RegExp(`#pair=[A-Za-z0-9_-]{22}&${param}=${esc(v)}$`);
+
+    await test.step("paired, the phone's chain reported: the code carries it as chain=", async () => {
+      await desktop.goto(`./?relay=${encodeURIComponent(relay.url)}`);
+      await expect(pairLink).toHaveText(/#pair=[A-Za-z0-9_-]{22}$/);
+      const pairUrl = new URL((await pairLink.textContent())!);
+      await phone.goto(`${phoneSite}/${pairUrl.search}${pairUrl.hash}`);
+      await expect(desktop.locator("#link-text")).toHaveText("Phone connected · Test phone");
+      await say(measured);
+      await expect(pairLink).toHaveText(carries("chain", measured));
+    });
+
+    await test.step("the wizard in another tab measures that chain: the tool page's code carries it as use=, no chain=", async () => {
+      await wizardTab.goto("./calibrate/");
+      const wiz = wizardTab.locator("section.wizard");
+      const next = wiz.locator('[data-act="next"]'), field = wiz.locator("[data-field]");
+      await expect(wiz).toHaveAttribute("data-step", "1");
+      await next.click();
+      await field.fill("125.16");
+      await next.click();
+      await field.fill("107.74");
+      await next.click();
+      await field.fill("8.84\n8.86\n8.88\n8.89\n8.90\n8.91\n8.93\n8.90");
+      await next.click();
+      await expect(wizardTab.locator("section.wizard[data-result] [data-pair-link]")).toHaveText(carries("use", measured));
+      expect(await stored("use-chain")).toBe(measured);
+      await expect(pairLink).toHaveText(carries("use", measured));
+      expect(await pairLink.textContent()).not.toContain("chain=");
+    });
+
+    await test.step("the phone says the same chain again (its chain unchanged here): use-chain cleared, the code back to chain=", async () => {
+      await say(measured);
+      await expect(pairLink).toHaveText(carries("chain", measured));
+      await expect.poll(() => stored("use-chain")).toBeNull();
+    });
+
+    await test.step("another chain from the wizard: a different chain reported, or the old one, does not clear it", async () => {
+      await wizardTab.evaluate((v) => localStorage.setItem("splinelink-desktop:use-chain", v), other);
+      await expect(pairLink).toHaveText(carries("use", other));
+      const different = value({ pitch_mm: 13.05 });
+      await say(different);
+      await expect.poll(() => stored("phone-chain")).toBe(different);
+      await say(measured);
+      await expect.poll(() => stored("phone-chain")).toBe(measured);
+      await say(null);
+      await expect.poll(() => stored("phone-chain")).toBe("");
+      await expect(pairLink).toHaveText(carries("use", other));
+      expect(await stored("use-chain")).toBe(other);
+    });
+
+    await test.step("Unpair keeps the wizard's chain: the new code carries it", async () => {
+      const before = (await pairLink.textContent())!;
+      await desktop.getByRole("button", { name: "Close setup" }).click();
+      await desktop.click("#pair-side summary");
+      await desktop.click('#pair-side [data-act="unpair"]');
+      await desktop.click("#confirm-yes");
+      await expect(pairLink).not.toHaveText(before);
+      await expect(pairLink).toHaveText(carries("use", other));
+      expect(await stored("use-chain")).toBe(other);
+    });
+
+    await test.step("the phone pairs with the new code and reports that chain with its own colours added: cleared, the code carries the phone's", async () => {
+      const pairUrl = new URL((await pairLink.textContent())!);
+      await phone.goto("about:blank");                    // the same address but its fragment: loaded afresh
+      await phone.goto(`${phoneSite}/${pairUrl.search}${pairUrl.hash}`);
+      await expect(desktop.locator("#link-text")).toHaveText("Phone connected · Test phone");
+      const withColours = value({ pitch_mm: 12.9, half_width_mm: 4.4, fiducial_shade: "dark", gray_channel: "b" });
+      await say(withColours);
+      await expect(pairLink).toHaveText(carries("chain", withColours));
+      await expect.poll(() => stored("use-chain")).toBeNull();
+    });
+
+    expect(errors, "page errors").toEqual([]);
+  } finally {
+    await desktopCtx.close();
+    await phoneCtx.close();
   }
 });

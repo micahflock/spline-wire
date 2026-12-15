@@ -13,7 +13,7 @@ import { pack } from "../relay/files";
 import { RelayLink } from "../relay/link";
 import type { Message } from "../relay/messages";
 import { Outbox } from "../relay/outbox";
-import { chainFromHash, hashWithoutPairing, secretFromHash } from "../relay/pairing";
+import { chainFromHash, hashWithoutPairing, secretFromHash, useFromHash } from "../relay/pairing";
 import { DeletedIds } from "../relay/sync";
 import { linkText } from "./calibration";
 import { curveFrom } from "./curve";
@@ -26,7 +26,7 @@ import {
   type CurveSync,
 } from "./send";
 import { activeChain, chainLabel } from "./settings";
-import { readCard, restoreChain, scannedDebug } from "./settings-view";
+import { readCard, restoreChain, scannedDebug, useComputerChain } from "./settings-view";
 import { focalKnown, focalReporter } from "./setup";
 import { debug, onRefresh, paired, presetsIn, refresh, selectedRecord, specOf, state, store, toast, type Pairing } from "./state";
 
@@ -55,8 +55,9 @@ function applyPairings(change: Change): void {
  * address); then start the link of each pairing that has none. A new code joins the pairings (one
  * website and one Fusion palette, pairings.ts). A code that came in the address is asked about first: a
  * link anyone sent would otherwise pair this phone with their computer, which would then receive every
- * curve measured here. The code's chain (`chain`) is taken only with the pairing. */
-export async function startPairing(hash = location.hash, chain: string | null = null): Promise<void> {
+ * curve measured here. The code's chain (`chain`, or `use`: the computer's calibration) is taken only with the
+ * pairing; one in the address at page load is state.arrivedChain or arrivedUse, taken by main.ts. */
+export async function startPairing(hash = location.hash, chain: string | null = null, use: string | null = null): Promise<void> {
   const scanned = secretFromHash(hash);
   if (scanned) {
     const fromAddress = hash === location.hash;
@@ -64,10 +65,11 @@ export async function startPairing(hash = location.hash, chain: string | null = 
     const known = state.pairings.some((e) => e.secret === scanned);
     if (!known && fromAddress && !confirm(pairQuestion())) {
       state.arrivedChain = null;
+      state.arrivedUse = null;
       toast("Not paired.");
     } else {
       applyPairings(addPairing(state.pairings, scanned));
-      if (chain) void restoreChain(chain);
+      takeCodeChain(chain, use);
       if (!known) {
         toast("Paired with the computer. It receives the curves measured here.", 10000, {
           label: "Undo",
@@ -317,15 +319,23 @@ export function forgetComputer(secret: string): void {
 }
 
 /** Pair with the computer whose code this is: beside the current pairing, or in place of one of the same kind (pairings.ts). */
-function pairAgain(hash: string, chain: string | null = null): void {
+function pairAgain(hash: string, chain: string | null = null, use: string | null = null): void {
   const scanned = secretFromHash(hash);
   if (scanned && state.computers.some((p) => p.secret === scanned)) {
     toast("Already paired with this computer.");
     if (hash === location.hash) history.replaceState(history.state, "", location.pathname + location.search + hashWithoutPairing(hash));
-    if (chain) void restoreChain(chain);
+    takeCodeChain(chain, use);
     return;
   }
-  void startPairing(hash, chain).catch((e: Error) => toast(`Pairing: ${e.message}`));
+  void startPairing(hash, chain, use).catch((e: Error) => toast(`Pairing: ${e.message}`));
+}
+
+/** The chain a pairing code carried, taken with its pairing: `chain` brought back only to a phone that has none of its
+ * own; `use`, measured with the computer's calibration wizard, made the active chain whatever the phone holds (D37).
+ * Before the new pairing's link starts (connect waits for its keys), so it meets the computer with this chain. */
+function takeCodeChain(chain: string | null, use: string | null): void {
+  if (chain) void restoreChain(chain);
+  if (use) void useComputerChain(use);
 }
 
 /** What a pairing code in the address asks the person (startPairing). */
@@ -346,7 +356,7 @@ export function cameraCode(text: string): void {
   const m = codeMeaning(text, location.href);
   const debugAsked = debugMeaning(text, location.href);
   if (debugAsked !== null) scannedDebug(debugAsked, m.kind === "pair" || m.kind === "card");
-  if (m.kind === "pair") pairAgain(`#pair=${m.secret}`, m.chain);
+  if (m.kind === "pair") pairAgain(`#pair=${m.secret}`, m.chain, m.use);
   else if (m.kind === "card") void readCard(m.hash);
   else if (m.kind === "elsewhere") toast(`That pairing code is for another copy of the site (${m.where}). Open the site at ${location.host} on the computer.`, 6000);
 }
@@ -362,7 +372,7 @@ export function mountLink(): void {
   // the page again, it only changes location.hash. Pair here instead.
   addEventListener("hashchange", () => {
     const hash = location.hash;
-    if (secretFromHash(hash)) pairAgain(hash, chainFromHash(hash));       // its chain comes with the pairing
+    if (secretFromHash(hash)) pairAgain(hash, chainFromHash(hash), useFromHash(hash));       // its chain comes with the pairing
     if (hasLink(hash)) void readCard(hash);
   });
   addEventListener("visibilitychange", () => {

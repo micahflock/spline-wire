@@ -101,6 +101,10 @@ function acceptPairing(p: Page): void {
     if (d.message().startsWith("Pair this phone")) void d.accept();
   });
 }
+/** A chain measured with the computer's calibration wizard, as its pairing code's `use=` carries it (its check character
+ * as linkValue writes it: src/phone/calibration.test.ts), and what the phone calls it. */
+const USE_VALUE = "1;base=snap;p=12.94;h=4.44;k=l";
+const USE_LABEL = "Calibrated snap-fit chain · pitch 12.94 mm · half width 4.44 mm";
 let photoId: string;
 /** The engine's files for photoId as last measured (the Copy points test). */
 let photoFiles: Record<string, string>;
@@ -978,6 +982,68 @@ test.describe("paired with a computer", () => {
     await expect(page.locator("#toast")).toContainText("New photos are measured with this chain: Snap-fit chain.");
   });
 
+  test("a chain from the computer's calibration (use=) is made the chain in use over the phone's own, also when paired already", async ({ browser }) => {
+    // A computer and a phone of their own (the computer's chain is the one heard last from a phone).
+    const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
+    const deskCtx = await browser.newContext(), phoneCtx = await browser.newContext({ ...PHONE });
+    try {
+      const d = await deskCtx.newPage();
+      await d.goto(`./?${relay}`);
+      const secret = new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
+      const code = `${secret}&use=${USE_VALUE}`;
+      const p = await phoneCtx.newPage();
+      acceptPairing(p);
+      // The phone has a chain of its own, from its card.
+      await p.goto(`phone/?${relay}${offPitch.card}`);
+      const chainRow = p.locator('#setup [data-row="chain"] .tx');
+      await expect(chainRow).toHaveText("Set from its card · pitch 13.2 mm");
+      // The computer's code, from the calibration wizard, opened with the Camera app: paired, and its chain in use.
+      await p.goto("about:blank");
+      await p.goto(`phone/?${relay}${code}`);
+      await expect(p.locator("#toast")).toContainText(`${USE_LABEL}: from the computer's calibration.`);
+      await expect(p.locator("#toast button")).toHaveText("Undo");
+      await expect(p).toHaveURL(/\/phone\/\?relay=[^#]*$/);
+      await expect(chainRow).toHaveText("Calibrated · pitch 12.94 mm");
+      await expect(p.locator("#s-chain option:checked")).toHaveText(USE_LABEL);
+      await expect(p.locator("#link-text")).toHaveText(/^Linked/);
+      const phoneChains = async () => JSON.parse(await p.evaluate(() => localStorage.getItem("splinelink-phone:phone-settings")) ?? "{}").chains as { pitch_mm: number; via: string; at: number }[];
+      expect((await phoneChains()).map((c) => [c.pitch_mm, c.via])).toEqual([[12.94, "calibrated"], [13.2, "card"]]);
+      // The computer hears it.
+      await expect.poll(() => d.evaluate(() => JSON.parse(localStorage.getItem("splinelink-desktop:phone-settings") ?? "{}").chains?.[0]), { timeout: 15000 })
+        .toMatchObject({ base: "snap", pitch_mm: 12.94, half_width_mm: 4.44, via: "phone" });
+      // Another chain chosen, then the same code scanned again while the page is open, already paired: in use again.
+      await p.locator("#s-chain").selectOption({ label: "Calibrated snap-fit chain · pitch 13.2 mm" });
+      await expect(chainRow).toHaveText("Set from its card · pitch 13.2 mm");
+      await expect.poll(() => d.evaluate(() => JSON.parse(localStorage.getItem("splinelink-desktop:phone-settings") ?? "{}").chains?.[0]?.pitch_mm), { timeout: 15000 })
+        .toBe(13.2);
+      await p.goto(`phone/?${relay}${code}`);                          // only the #fragment changes: not loaded again
+      await expect(p.locator("#toast")).toContainText(`${USE_LABEL}: from the computer's calibration.`);
+      await expect(chainRow).toHaveText("Calibrated · pitch 12.94 mm");
+      await expect(p).toHaveURL(/\/phone\/\?relay=[^#]*$/);
+      await expect.poll(() => d.evaluate(() => JSON.parse(localStorage.getItem("splinelink-desktop:phone-settings") ?? "{}").chains?.[0]?.pitch_mm), { timeout: 15000 })
+        .toBe(12.94);
+      // And once more, as the computer's page keeps carrying it until it hears the chain: nothing changes, nothing is said.
+      const before = await phoneChains();
+      await p.goto(`phone/?${relay}`);
+      await p.goto(`phone/?${relay}${code}`);
+      await expect(p.locator("#toast")).toContainText("Already paired with this computer.");
+      await p.waitForTimeout(500);
+      await expect(p.locator("#toast")).not.toContainText("from the computer's calibration");
+      expect(await phoneChains()).toEqual(before);
+      // Its Undo: the phone's own chain again.
+      await p.goto(`phone/?${relay}`);
+      await p.locator("#s-chain").selectOption({ label: "Calibrated snap-fit chain · pitch 13.2 mm" });
+      await p.goto(`phone/?${relay}${code}`);
+      await expect(p.locator("#toast")).toContainText(`${USE_LABEL}: from the computer's calibration.`);
+      await p.locator("#toast button").tap();
+      await expect(p.locator("#toast")).toContainText("Undone: new photos are measured as before.");
+      await expect(chainRow).toHaveText("Set from its card · pitch 13.2 mm");
+    } finally {
+      await deskCtx.close();
+      await phoneCtx.close();
+    }
+  });
+
   test("a code scanned while the page is open pairs it, without loading the page again", async ({ browser }) => {
     // Another computer, so another secret. The browser only changes the #fragment
     // of the open page (same document), as Safari does for a scanned link.
@@ -1378,6 +1444,24 @@ test("the page registers no service worker (D29)", async ({ browser }) => {
   await p.goto("phone/");
   expect(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
   await ctx.close();
+});
+
+test("a pairing code with the computer's calibration (use=), turned down: nothing is paired and its chain is not taken", async ({ browser }) => {
+  const ctx = await browser.newContext({ ...PHONE });
+  try {
+    const p = await ctx.newPage();
+    p.on("dialog", (d) => void d.dismiss());
+    await p.goto(`phone/#pair=AAAAAAAAAAAAAAAAAAAAAA&use=${USE_VALUE}`);
+    await expect(p.locator("#toast")).toContainText("Not paired.");
+    await expect(p).toHaveURL(/\/phone\/$/);
+    await expect(p.locator("#s-chain option:checked")).toHaveText("Snap-fit chain");          // the presets are in, and the chain is the preset's
+    await expect(p.locator('#setup [data-row="chain"]')).toHaveClass("todo");
+    await expect(p.locator("#toast")).toContainText("Not paired.");
+    expect(await p.evaluate(() => [localStorage.getItem("splinelink-phone:pairings"), localStorage.getItem("splinelink-phone:phone-settings")]))
+      .toEqual([null, null]);
+  } finally {
+    await ctx.close();
+  }
 });
 
 // The pre-release audit's H1: a link anyone sent could pair this phone with their computer, which would then

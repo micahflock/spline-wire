@@ -118,6 +118,16 @@ test("a small code, a seventh of the frame wide: pairs", async () => {
   console.log("[camera-qr] small:", `qr: ${st.qr}`);
 });
 
+test("a pairing code with the computer's calibration (use=): pairs, and its chain is the one in use", async () => {
+  const page = await phoneSeeing("pair-use", `${BASE}phone/#pair=${SECRET}&use=1;base=snap;p=12.94;h=4.44;k=l`, 1 / 4);
+  await page.locator("#take-camera").click();
+  await expect(page.locator("#toast")).toContainText("pitch 12.94 mm · half width 4.44 mm: from the computer's calibration.", { timeout: 20_000 });
+  expect(await page.evaluate(() => localStorage.getItem("splinelink-phone:pairing"))).toBe(SECRET);
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem("splinelink-phone:phone-settings")) ?? "{}").chains)
+    .toMatchObject([{ base: "snap", pitch_mm: 12.94, half_width_mm: 4.44, via: "calibrated" }]);
+  await expect(page.locator("#cam")).toBeVisible();                 // the camera stays open
+});
+
 test("a small chain card, a seventh of the frame wide: sets up the chain", async () => {
   const card = "https://splinelink.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
   const page = await phoneSeeing("small-card", card, 1 / 7);
