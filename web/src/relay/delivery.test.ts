@@ -7,7 +7,7 @@ import { Inbox } from "./inbox";
 import { RelayLink, type LinkStatus } from "./link";
 import { newCurveId, parseCurve, parseMessage, pointsTsv, type Curve, type Message } from "./messages";
 import { Outbox } from "./outbox";
-import { chainFromHash, desktopSecret, hashParam, hashWithout, pairingUrl, phoneSecret } from "./pairing";
+import { chainFromHash, desktopSecret, hashParam, hashWithout, hashWithoutPairing, pairingUrl, phoneSecret, useFromHash } from "./pairing";
 import { hasLink, parseLink } from "../pipeline/chainlink";
 import { MemoryStore } from "./store";
 
@@ -204,6 +204,17 @@ describe("pairing", () => {
     const url = pairingUrl("https://example.org/phone/", "AAAAAAAAAAAAAAAAAAAAAA", "1;base=snap;p=13.2", "1;base=snap;p=12.94");
     expect(url).toBe("https://example.org/phone/#pair=AAAAAAAAAAAAAAAAAAAAAA&use=1;base=snap;p=12.94");
     expect(chainFromHash(new URL(url).hash)).toBeNull();
+    expect(useFromHash(new URL(url).hash)).toBe("1;base=snap;p=12.94");
+    expect(useFromHash(new URL(pairingUrl("https://example.org/phone/", "AAAAAAAAAAAAAAAAAAAAAA", "1;base=snap;p=13.2")).hash)).toBeNull();
+  });
+
+  it("takes the pairing's own parameters off the address, a card's cal kept", () => {
+    expect(hashWithoutPairing("#pair=abc&use=1;base=snap;p=12.94&cal=1;base=snap;k=0")).toBe("#cal=1;base=snap;k=0");
+    expect(hashWithoutPairing("#pair=abc&chain=1;base=snap")).toBe("");
+    const phone = new MemoryStore();
+    let rest: string | null = null;
+    phoneSecret(phone, "#pair=AAAAAAAAAAAAAAAAAAAAAA&use=1;base=snap;p=12.94", (r) => { rest = r; });
+    expect(rest).toBe("");
   });
 
   it("goes from the desktop to the phone through the QR link's fragment", () => {

@@ -59,6 +59,17 @@ export function chainFromHash(hash: string): string | null {
   return valueFromHash(hash, CHAIN_PARAM);
 }
 
+/** The chain a pairing code tells the phone to use (the calibration wizard's, `use=`; its card link value), if any. */
+export function useFromHash(hash: string): string | null {
+  return valueFromHash(hash, USE_PARAM);
+}
+
+/** `hash` without the pairing code's own parameters (the secret and the chain that came with it, `chain` or `use`),
+ * anything else (a chain card's `cal`) kept for its own reader. */
+export function hashWithoutPairing(hash: string): string {
+  return [PARAM, CHAIN_PARAM, USE_PARAM].reduce(hashWithout, hash);
+}
+
 function valueFromHash(hash: string, key: string): string | null {
   const part = hashParam(hash, key);
   if (!part) return null;
@@ -91,13 +102,13 @@ export function hashWithout(hash: string, key: string): string {
 /** On the phone at page load: take a secret from the address if there is one
  * (a newly scanned code replaces the old pairing), else the stored one.
  * `replaceHash` is given the fragment without the secret (and the chain that came with it, read
- * by the page before), so it is not shared or bookmarked, while anything else there (a chain
+ * by the page before: `chain` or `use`), so it is not shared or bookmarked, while anything else there (a chain
  * card's `cal`) stays for its own reader. */
 export function phoneSecret(store: KeyValueStore, hash: string, replaceHash: (rest: string) => void): string | null {
   const fromLink = secretFromHash(hash);
   if (fromLink) {
     store.set(KEY, fromLink);
-    replaceHash(hashWithout(hashWithout(hash, PARAM), CHAIN_PARAM));
+    replaceHash(hashWithoutPairing(hash));
     return fromLink;
   }
   return storedSecret(store);

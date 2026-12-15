@@ -4,11 +4,12 @@
 
 import { hasLink } from "../pipeline/chainlink";
 import { debugFromQuery } from "../phone/settings";
-import { chainFromHash, secretFromHash } from "../relay/pairing";
+import { chainFromHash, secretFromHash, useFromHash } from "../relay/pairing";
 
 export type CodeMeaning =
-  /** `chain`: the paired phone's chain the computer put in its code (relay/pairing.ts), or null. */
-  | { kind: "pair"; secret: string; chain: string | null }
+  /** `chain`: the paired phone's chain the computer put in its code (relay/pairing.ts), or null; `use`: a chain
+   * measured with the computer's calibration wizard, which the phone makes active (D37), or null. One at most. */
+  | { kind: "pair"; secret: string; chain: string | null; use: string | null }
   /** A chain card's link (#cal=…, pipeline/chainlink.ts), read wherever the card was made for: it carries only numbers. */
   | { kind: "card"; hash: string }
   /** A pairing code made by another copy of the site (another host or path): not used. */
@@ -30,7 +31,7 @@ export function codeMeaning(text: string, here: string): CodeMeaning {
   const secret = secretFromHash(url.hash);
   if (!secret) return hasLink(url.hash) ? { kind: "card", hash: url.hash } : { kind: "other" };
   if (url.origin !== page.origin || url.pathname !== page.pathname) return { kind: "elsewhere", where: url.host + url.pathname };
-  return { kind: "pair", secret, chain: chainFromHash(url.hash) };
+  return { kind: "pair", secret, chain: chainFromHash(url.hash), use: useFromHash(url.hash) };
 }
 
 /** Debug mode asked by a code: true for this phone page's address with `?debug`, false with

@@ -13,7 +13,7 @@ import { pack } from "../relay/files";
 import { RelayLink } from "../relay/link";
 import type { Message } from "../relay/messages";
 import { Outbox } from "../relay/outbox";
-import { chainFromHash, hashWithout, secretFromHash } from "../relay/pairing";
+import { chainFromHash, hashWithoutPairing, secretFromHash } from "../relay/pairing";
 import { DeletedIds } from "../relay/sync";
 import { linkText } from "./calibration";
 import { curveFrom } from "./curve";
@@ -60,7 +60,7 @@ export async function startPairing(hash = location.hash, chain: string | null = 
   const scanned = secretFromHash(hash);
   if (scanned) {
     const fromAddress = hash === location.hash;
-    if (fromAddress) history.replaceState(null, "", location.pathname + location.search + hashWithout(hashWithout(hash, "pair"), "chain"));
+    if (fromAddress) history.replaceState(null, "", location.pathname + location.search + hashWithoutPairing(hash));
     const known = state.pairings.some((e) => e.secret === scanned);
     if (!known && fromAddress && !confirm(pairQuestion())) {
       state.arrivedChain = null;
@@ -321,7 +321,7 @@ function pairAgain(hash: string, chain: string | null = null): void {
   const scanned = secretFromHash(hash);
   if (scanned && state.computers.some((p) => p.secret === scanned)) {
     toast("Already paired with this computer.");
-    if (hash === location.hash) history.replaceState(history.state, "", location.pathname + location.search + hashWithout(hashWithout(hash, "pair"), "chain"));
+    if (hash === location.hash) history.replaceState(history.state, "", location.pathname + location.search + hashWithoutPairing(hash));
     if (chain) void restoreChain(chain);
     return;
   }

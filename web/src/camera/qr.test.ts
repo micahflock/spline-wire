@@ -7,15 +7,17 @@ const SECRET = "UkypDe-UM7GtIrxg48MQHw";
 
 describe("codeMeaning", () => {
   it("takes the secret from this page's pairing code", () => {
-    expect(codeMeaning(pairingUrl(HERE, SECRET), HERE)).toEqual({ kind: "pair", secret: SECRET, chain: null });
+    expect(codeMeaning(pairingUrl(HERE, SECRET), HERE)).toEqual({ kind: "pair", secret: SECRET, chain: null, use: null });
     // The page open with a relay setting or a pairing already in its address.
-    expect(codeMeaning(pairingUrl(HERE, SECRET), `${HERE}?relay=wss%3A%2F%2Fr.example#x`)).toEqual({ kind: "pair", secret: SECRET, chain: null });
+    expect(codeMeaning(pairingUrl(HERE, SECRET), `${HERE}?relay=wss%3A%2F%2Fr.example#x`)).toEqual({ kind: "pair", secret: SECRET, chain: null, use: null });
   });
 
   it("takes the paired phone's chain the computer put in its code", () => {
     const chain = "1;base=snap;p=12.987;h=4.39;k=k";
     expect(pairingUrl(HERE, SECRET, chain)).toBe(`${HERE}#pair=${SECRET}&chain=${chain}`);
-    expect(codeMeaning(pairingUrl(HERE, SECRET, chain), HERE)).toEqual({ kind: "pair", secret: SECRET, chain });
+    expect(codeMeaning(pairingUrl(HERE, SECRET, chain), HERE)).toEqual({ kind: "pair", secret: SECRET, chain, use: null });
+    // The calibration wizard's chain (D37): use=, in place of chain=.
+    expect(codeMeaning(pairingUrl(HERE, SECRET, chain, "1;base=snap;p=12.94"), HERE)).toEqual({ kind: "pair", secret: SECRET, chain: null, use: "1;base=snap;p=12.94" });
   });
 
   it("does not use a code made by another copy of the site", () => {
@@ -58,7 +60,7 @@ describe("debugMeaning", () => {
   it("reads a debug link that pairs or carries a card as well; codeMeaning reads that part", () => {
     const pair = `${SITE}?debug#pair=${SECRET}`, card = `${SITE}?debug#cal=1;base=snap;p=12.94;h=4.44;k=l`;
     expect(debugMeaning(pair, SITE)).toBe(true);
-    expect(codeMeaning(pair, SITE)).toEqual({ kind: "pair", secret: SECRET, chain: null });
+    expect(codeMeaning(pair, SITE)).toEqual({ kind: "pair", secret: SECRET, chain: null, use: null });
     expect(debugMeaning(card, SITE)).toBe(true);
     expect(codeMeaning(card, SITE)).toEqual({ kind: "card", hash: "#cal=1;base=snap;p=12.94;h=4.44;k=l" });
     expect(codeMeaning(`${SITE}?debug`, SITE)).toEqual({ kind: "other" });     // debug alone: nothing else to do
