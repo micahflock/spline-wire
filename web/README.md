@@ -107,6 +107,12 @@ Before the first run the owner sets up, once:
    A deploy fails until the zone is active. `www.splinelink.com` is a Redirect Rule in the dashboard
    (Rules, Redirect Rules: `www.splinelink.com/*` to `https://splinelink.com/${1}`, 301, query kept),
    with a proxied DNS record for `www` so the rule sees its requests.
+   In SSL/TLS, Edge Certificates: **Always Use HTTPS** on (an address typed without `https://` may open
+   over plain http, where the browser gives the page no camera and the relay refuses it; the 301 keeps the
+   path and the browser keeps the `#…`), and **HSTS** on (max-age 1 month, include subdomains, no preload;
+   raise the max-age once nothing on the domain needs plain http, and preload only for good: leaving
+   browsers' preload list takes months). Both set on 2026-12-19. Should a page still open over http, the
+   camera's failure card offers the same page at `https://` (`src/phone/https.ts`).
 2. **Secrets** (Settings, Secrets and variables, Actions, Secrets): `CLOUDFLARE_API_TOKEN`, a token
    made from Cloudflare's *Edit Cloudflare Workers* template, and `CLOUDFLARE_ACCOUNT_ID`, the
    account id shown in the Cloudflare dashboard. If a deploy is refused when it attaches a custom

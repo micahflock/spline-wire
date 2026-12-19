@@ -28,6 +28,7 @@ import { OverlaySession, type OverlayView } from "../overlay/session";
 import type { CoachState } from "../overlay/types";
 import { median } from "../overlay/work-size";
 import { pinsText, sayFor } from "../overlay/words";
+import { httpsAddress } from "./https";
 import type { Toast } from "../ui/toast";
 import { browserInfo, uaData, type UAData } from "./browser";
 import { CodeNote } from "./code-note";
@@ -125,7 +126,7 @@ export class CameraView {
     void uaData().then((d) => (this.ua = d));
     const $ = (id: string) => document.getElementById(id) as HTMLElement;
     this.el = Object.fromEntries(["cam", "cam-say-title", "cam-say-detail", "cam-count", "cam-info", "cam-fail",
-      "cam-fail-title", "cam-fail-text", "cam-teach", "cam-live", "cam-nudge"].map((id) => [id, $(id)]));
+      "cam-fail-title", "cam-fail-text", "cam-fail-https", "cam-fail-system", "cam-teach", "cam-live", "cam-nudge"].map((id) => [id, $(id)]));
     this.video = $("cam-video") as VideoWithCallback;
     this.stream = new StreamControl(this.video, this.stats, this.live, () => deps.settings(),
       { torch: $("cam-torch"), dim: $("cam-dim"), live: this.el["cam-live"]! }, () => this.closeBy("the camera stopped"));
@@ -510,6 +511,13 @@ export class CameraView {
         : ["The camera couldn't be opened.", `${e?.name ?? "Error"}: ${e?.message ?? ""}. Another app may be using it.`];
     this.el["cam-fail-title"]!.textContent = title;
     this.el["cam-fail-text"]!.textContent = text;
+    // A page opened over plain http (the address typed without https://): the same page at https:// is the
+    // main key, and the system camera a plain one under it (https.ts).
+    const https = why === "insecure" ? httpsAddress(location.href) : null;
+    const link = this.el["cam-fail-https"] as HTMLAnchorElement;
+    link.hidden = !https;
+    if (https) link.href = https;
+    this.el["cam-fail-system"]!.className = https ? "btn" : "ck scan";
   }
 
   /** Take the still now: from the coach after a steady hold (camera/still.ts). */
