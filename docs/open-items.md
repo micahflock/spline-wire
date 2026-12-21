@@ -12,7 +12,7 @@ What should be done, in risk order. What might be done later is in [future-work.
 
 ## The move to splinelink.com (2026-12-12, D35)
 
-The product is renamed splinelink and the site moves to https://splinelink.com ([web-build.md](web-build.md), D35). **Deployed 2026-12-12** (Deploy run 87, `main` at `fa32140`): steps 1 to 3 were done, and the site and relay are live on splinelink.com. **Step 4 done 2026-12-19** (the owner set up both redirects; checked from outside the same day, below). What is left is step 5, step 6, and the costs and email settings after them. The steps, in order:
+The product is renamed splinelink and the site moves to https://splinelink.com ([web-build.md](web-build.md), D35). **Deployed 2026-12-12** (Deploy run 87, `main` at `fa32140`): steps 1 to 3 were done, and the site and relay are live on splinelink.com. **Step 4 done 2026-12-19** (the owner set up both redirects; checked from outside the same day, below). The costs' guards are in place (2026-12-21, below). What is left is step 5, step 6 and the email settings. The steps, in order:
 
 1. **The zone.** Add `splinelink.com` to the Cloudflare account (free plan) and set Namecheap's nameservers to the two Cloudflare gives; wait until the zone is *Active*. Turn off Web Analytics' automatic setup for it (as for splinewire.com, below).
 2. **The token.** Give the deploy token (`CLOUDFLARE_API_TOKEN`) rights on the new zone: in Cloudflare, My Profile, API Tokens, edit it, and under *Zone Resources* include `splinelink.com` (or all zones of the account) with *Zone, DNS, Edit* beside the Workers rights. It keeps `splinewire.com`, which the relay still uses until 2027-01-31.
