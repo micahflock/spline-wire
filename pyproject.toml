@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/micahflock/spline-wire"
+Repository = "https://github.com/splinelink/splinelink"
 
 [project.scripts]
 splinelink = "splinelink.cli:main"

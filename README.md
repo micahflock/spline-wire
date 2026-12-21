@@ -2,7 +2,7 @@
 
 **Measure any curve with a 3D-printed chain and a phone photo, then put it into CAD.**
 
-[![Web](https://github.com/micahflock/spline-wire/actions/workflows/web.yml/badge.svg)](https://github.com/micahflock/spline-wire/actions/workflows/web.yml)
+[![Web](https://github.com/splinelink/splinelink/actions/workflows/web.yml/badge.svg)](https://github.com/splinelink/splinelink/actions/workflows/web.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Models: CC BY-NC-SA 4.0](https://img.shields.io/badge/models-CC%20BY--NC--SA%204.0-lightgrey.svg)](models/LICENSE)
 
