@@ -3,7 +3,7 @@ name = "splinelink"
 dynamic = ["version"]
 description = "Measure real-world curves with a fiducial chain and a phone photo"
 authors = [
-    { name = "micahflock", email = "44813498+micahflock@users.noreply.github.com" }
+    { name = "splinelink LLC" }
 ]
 requires-python = ">=3.12"
 license = "MIT"
