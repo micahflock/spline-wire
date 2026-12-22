@@ -37,7 +37,7 @@ const blob = (x: number, y: number, d = 20): Blob => ({ x, y, d, contrast: 100, 
 
 function view(phase: CoachState["phase"], chain: Point[], o: Partial<CoachState> = {}): OverlayView {
   return {
-    state: { phase, problems: [], hold: 0, pinsFound: chain.length, pinsExpected: chain.length, straighter: false, arrow: null, ...o },
+    state: { phase, problems: [], hold: 0, pinsFound: chain.length, pinsExpected: chain.length, arrow: null, ...o },
     chain, blobs: chain.map(([x, y]) => blob(x, y)),
   };
 }

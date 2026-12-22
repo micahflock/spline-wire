@@ -168,32 +168,34 @@ describe("coach", () => {
     expect(extent(reading(0)).span).toBeCloseTo(1200 / 1080);
   });
 
-  it("nudges toward straight-on without blocking the shot", () => {
+  it("says nothing about a tilt within the limit: 15 to 25 degrees is where the chain reads best", () => {
     const coach = new Coach();
-    const s = run(coach, 0, 700, { tiltDeg: 18 });
-    expect(s).toMatchObject({ phase: "capture", straighter: true });
+    for (let t = 0; t < 700; t += 100) {
+      expect(coach.update(reading(t, { tiltDeg: 24, tiltDir: [1, 0] }))).toMatchObject({ phase: "steady", problems: [], arrow: null });
+    }
+    expect(coach.update(reading(700, { tiltDeg: 24, tiltDir: [1, 0] }))).toMatchObject({ phase: "capture", arrow: null });
   });
 
-  it("shows an arrow the way to move the phone once the readings agree, only while it is tilted", () => {
+  it("shows an arrow the way to move the phone while it says the tilt is too much, once the readings agree", () => {
+    const down: Partial<FrameReading> = { tiltDeg: 30, tiltDir: [0, 1] };
     const coach = new Coach();
-    expect(coach.update(reading(0, { tiltDeg: 5, tiltDir: [0, 1] })).arrow).toBeNull();          // straight enough
-    // Readings agreeing builds up: the second tilted reading in the same way shows it.
-    let s = coach.update(reading(100, { tiltDeg: 20, tiltDir: [0, 1] }));
-    expect(s.arrow).not.toBeNull();
+    expect(run(coach, 0, 200, down)).toMatchObject({ problems: [], arrow: null });               // under PROBLEM_MS: not said yet
+    let s = coach.update(reading(300, down));
+    expect(s.problems).toEqual(["tilted"]);
     expect(s.arrow!.dir[1]).toBeCloseTo(1);
-    expect(s.arrow!.tiltDeg).toBe(20);
-    expect(s.phase).toBe("steady");                        // a nudge: 20 degrees does not block the shot
-    // Between the two limits it stays (no blinking on the borderline)...
-    expect(coach.update(reading(200, { tiltDeg: 10, tiltDir: [0, 1] })).arrow).not.toBeNull();
-    // ...and goes below the looser one, with the chain, or with the tilt unknown.
-    expect(coach.update(reading(300, { tiltDeg: 8, tiltDir: [0, 1] })).arrow).toBeNull();
-    s = coach.update(reading(400, { tiltDeg: 20, tiltDir: [0, 1] }));
+    expect(s.arrow!.tiltDeg).toBe(30);
+    // Another problem ahead of it: the arrow is still the way out of the tilt.
+    s = run(coach, 400, 700, { ...down, chain: reading(0).chain.slice(0, 9) });
+    expect(s.problems).toEqual(["pins-missing", "tilted"]);
     expect(s.arrow).not.toBeNull();
-    expect(coach.update(reading(500, { chain: [], tiltDeg: 20 })).arrow).toBeNull();
-    coach.update(reading(600, { tiltDeg: 20, tiltDir: [0, 1] }));
-    expect(coach.update(reading(700, { tiltDeg: null, tiltDir: null })).arrow).toBeNull();
-    // One reading is not enough after a fresh start.
-    expect(new Coach().update(reading(0, { tiltDeg: 30, tiltDir: [0, 1] })).arrow).toBeNull();
+    // Gone under the limit, and it does not come back on the borderline (the tilt's own keep limit).
+    expect(run(coach, 800, 900, { ...down, tiltDeg: 24 })).toMatchObject({ phase: "steady", arrow: null });
+    expect(run(coach, 1000, 1300, { ...down, tiltDeg: 27 })).toMatchObject({ phase: "steady", arrow: null });
+    // Past that one it is said again; gone with the chain, or with the tilt unknown.
+    expect(run(coach, 1400, 1800, { ...down, tiltDeg: 35 }).arrow).not.toBeNull();
+    expect(run(coach, 1900, 2200, { ...down, chain: [] }).arrow).toBeNull();
+    expect(run(coach, 2300, 2700, { ...down, tiltDeg: 35 }).arrow).not.toBeNull();
+    expect(coach.update(reading(2800, { tiltDeg: null, tiltDir: null })).arrow).toBeNull();
   });
 
   it("turns the arrow as fast in time whatever the rate of readings", () => {
@@ -227,16 +229,6 @@ describe("coach", () => {
     expect(s.dir[1]).toBeGreaterThan(0.999);               // and settles on a steady new way
   });
 
-  it("drops the arrow while taking the still", () => {
-    const coach = new Coach();
-    expect(coach.update(reading(0, { tiltDeg: 18, tiltDir: [1, 0] })).arrow).toBeNull();
-    expect(coach.update(reading(100, { tiltDeg: 18, tiltDir: [1, 0] })).arrow).not.toBeNull();
-    const s = run(coach, 200, 700, { tiltDeg: 18, tiltDir: [1, 0] });
-    expect(s.phase).toBe("capture");
-    expect(s.arrow).toBeNull();
-    expect(coach.update(reading(800, { tiltDeg: 18, tiltDir: [1, 0] })).arrow).toBeNull();     // captured
-  });
-
   it("with the torch on, sends the phone aside when the pins right below it shine back", () => {
     const coach = new Coach();
     const glare = { deg: 10, dir: [0, -1] as Point };
@@ -245,7 +237,7 @@ describe("coach", () => {
     s = run(coach, 100, 400, { glare, missing: 1 });
     expect(s.phase).toBe("adjusting");
     expect(s.problems.slice(0, 2)).toEqual(["glare", "pins-missing"]);   // the glare is the likely reason pins are missing
-    expect(s.arrow).toEqual({ dir: [0, -1], tiltDeg: COACH.arrowDeg.enter + COACH.glareDeg.enter - 10, glare: true });
+    expect(s.arrow).toEqual({ dir: [0, -1], tiltDeg: COACH.tiltDeg.enter + COACH.glareDeg.enter - 10, glare: true });
     // Moved aside: between the two limits it is still glare until passed...
     s = run(coach, 500, 800, { glare: { deg: COACH.glareDeg.enter - 1, dir: [0, -1] } });
     expect(s.problems).toContain("glare");
@@ -256,19 +248,16 @@ describe("coach", () => {
     expect(s.phase).toBe("capture");
   });
 
-  it("with the torch on, shows no tilt nudge: straight over the chain is where the glare is", () => {
-    const coach = new Coach();
-    const s = run(coach, 0, 700, { tiltDeg: 18, tiltDir: [1, 0], glare: { deg: 30, dir: null } });
-    expect(s).toMatchObject({ phase: "capture", straighter: false, arrow: null });
-    // Without the torch the same frames nudge toward straight-on.
-    expect(run(new Coach(), 0, 700, { tiltDeg: 18, tiltDir: [1, 0] })).toMatchObject({ straighter: true });
-  });
-
   it("shows the tilt arrow while tilted, the glare's only while the glare is the first problem", () => {
     const coach = new Coach();
     const s = run(coach, 0, 600, { tiltDeg: 40, tiltDir: [1, 0], glare: { deg: 30, dir: null } });
     expect(s.problems[0]).toBe("tilted");
     expect(s.arrow).toMatchObject({ dir: [1, 0], tiltDeg: 40 });
     expect(s.arrow!.glare).toBeUndefined();
+    // Another problem ahead of the tilt: with the torch on no arrow, since the tilt's points toward the glare.
+    const part = reading(0).chain.slice(0, 9);
+    const both = { tiltDeg: 40, tiltDir: [1, 0] as Point, chain: part };
+    expect(run(new Coach(), 0, 600, { ...both, glare: { deg: 30, dir: null } })).toMatchObject({ problems: ["pins-missing", "tilted"], arrow: null });
+    expect(run(new Coach(), 0, 600, both).arrow).not.toBeNull();
   });
 });

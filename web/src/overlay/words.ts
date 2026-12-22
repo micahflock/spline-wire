@@ -41,7 +41,7 @@ export function sayFor(state: CoachState, ctx: SayContext): Say {
     case "captured":
       return { title: "Taking the photo…", detail: "Keep still for a moment." };
     case "steady":
-      return { title: "Hold still…", detail: !state.straighter ? "" : state.arrow ? "Straighter is better: follow the arrow." : "Straighter over the chain is better still." };
+      return { title: "Hold still…", detail: "" };
     case "searching":
       return PROBLEM_WORDS["no-chain"];
     case "adjusting":

@@ -34,7 +34,7 @@ No ruler or reference card goes in the photo: the chain is its own scale. Where 
 
 Sub-millimeter. On a 60.4 mm cylinder, wrapped, lifted and laid flat three times and photographed with an iPhone, the measured radius came out within 0.33 mm of the true one on every photo, and every contact point within about 0.6 mm of the true circle (0.50–0.61 mm worst; within 0.40 mm of the circle fitted to it) ([docs/real-world-tests.md](docs/real-world-tests.md#phase-3-wrap-lift-lay-flat-handling), phase 3). Most of the spread comes from handling the chain (about 0.3 mm in the radius), little from the camera (about 0.1 mm). That makes it a ruler for curves, not calipers.
 
-For the best results: shoot near straight on, keep the chain near the middle of the frame, and keep bends under about 105°. Calibrate a home print once with calipers ([splinelink.com/print/](https://splinelink.com/print/)): a pitch 0.1 mm off reads every curve about 0.8% large or small.
+For the best results: hold the phone at a slight angle, about 15 to 25 degrees from straight down, keep the chain near the middle of the frame, and keep bends under about 105°. Calibrate a home print once with calipers ([splinelink.com/print/](https://splinelink.com/print/)): a pitch 0.1 mm off reads every curve about 0.8% large or small.
 
 ## The chain
 

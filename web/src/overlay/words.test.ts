@@ -4,7 +4,7 @@ import type { CoachState } from "./types";
 import { ARROW_DETAIL, GLARE_ARROW_DETAIL, PROBLEM_WORDS, pinsText, sayFor } from "./words";
 
 const state = (s: Partial<CoachState>): CoachState =>
-  ({ phase: "adjusting", problems: [], hold: 0, pinsFound: 11, pinsExpected: 13, straighter: false, arrow: null, ...s });
+  ({ phase: "adjusting", problems: [], hold: 0, pinsFound: 11, pinsExpected: 13, arrow: null, ...s });
 const ready = { engineReady: true };
 
 describe("what the camera view says", () => {
@@ -20,9 +20,6 @@ describe("what the camera view says", () => {
 
   it("says hold still while the ring fills, and what it is waiting for", () => {
     expect(sayFor(state({ phase: "steady", hold: 0.5 }), ready)).toEqual({ title: "Hold still…", detail: "" });
-    expect(sayFor(state({ phase: "steady", straighter: true }), ready).detail).toMatch(/Straighter/);
-    const arrow = { dir: [1, 0] as [number, number], tiltDeg: 15 };
-    expect(sayFor(state({ phase: "steady", straighter: true, arrow }), ready).detail).toMatch(/arrow/);
     expect(sayFor(state({ phase: "capture" }), ready).title).toBe("Taking the photo…");
     expect(sayFor(state({ problems: [] }), ready).title).toBe("Hold still…");      // a problem not shown yet
     expect(sayFor(state({}), { engineReady: false }).title).toMatch(/engine/);

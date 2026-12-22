@@ -169,7 +169,7 @@ export class ChainOverlay {
       let reach = 0;
       for (const [x, y] of chain) reach = Math.max(reach, (X(x) - cx) * ux + (Y(y) - cy) * uy);
       const short = Math.min(vw, vh) * k;
-      const grow = Math.min(1, Math.max(0, (arrow.tiltDeg - COACH.arrowDeg.enter) / 18));
+      const grow = Math.min(1, Math.max(0, (arrow.tiltDeg - COACH.tiltDeg.enter) / 18));
       const length = short * (0.12 + 0.08 * grow);
       target = { centre: [cx, cy], dir: arrow.dir, along: reach + r + 10 * dpr + length / 2, length };
     }

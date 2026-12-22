@@ -95,14 +95,12 @@ export interface CoachState {
   /** Pins found and expected, for "11 of 13". */
   pinsFound: number;
   pinsExpected: number;
-  /** A milder note that does not block the shot: the tilt is acceptable but straighter is better. */
-  straighter: boolean;
   /** Which way to move the phone to look straighter down on the chain, for an
    * arrow over it: a unit vector in the frame's pixel axes (x right, y down),
    * smoothed over readings, with the tilt (degrees) it was last read at; null
-   * when the tilt is small enough not to show one. While the torch's glare is
+   * unless "tilted" is among the problems. While the torch's glare is
    * the problem shown, the way to move the phone off it instead, `glare` set and
    * `tiltDeg` how many degrees short of the glare limit (coach.ts COACH.glareDeg)
-   * plus COACH.arrowDeg.enter, so that the arrow grows with it as with a tilt. */
+   * plus COACH.tiltDeg.enter, so that the arrow grows with it as with a tilt. */
   arrow: { dir: Point; tiltDeg: number; glare?: boolean } | null;
 }

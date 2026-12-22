@@ -49,26 +49,25 @@ export const COACH = {
   motionBaseMs: 200,
   /** Camera tilt from straight-on, degrees. In simulation a 2% focal error costs
    * up to 0.05 mm at 25° and 0.11 mm at 40° (docs/open-items.md, item 1): block the shot
-   * above 25°, and nudge toward straighter above 12°. */
+   * above 25°. Under that nothing is said (D42): the chain reads best 15 to 25°
+   * from straight down, and straight down is where a lamp overhead, or the
+   * phone's own light, shines back. (Until 2026-12-22 the coach nudged toward
+   * straighter from 12°.) */
   tiltDeg: { enter: 25, keep: 30 } as Limits,
-  straighterDeg: 12,
   /** The arrow showing which way to move the phone (CoachState.arrow). Its
    * direction is a running average of the readings' unit vectors, each
    * counting `arrowWeight`; the average's length is how well they agree (1 all
-   * the same, near 0 scattered). It shows above `arrowDeg` of tilt with the
-   * readings agreeing to `arrowAgree`, and stays down to the looser limits, so
+   * the same, near 0 scattered). It shows while "tilted" is said, with the
+   * readings agreeing to `arrowAgree`, and stays down to the looser limit, so
    * it does not blink on the borderline.
    * One reading's direction is sound on a curved chain from about 12 degrees, on
    * a near-straight one from about 20: a straight line says little about a tilt
    * round itself (experiments/live_view/tilt_direction.py, pin centres off by
    * 0.014 pitch; without noise it is right to 2 degrees at any tilt). Through
-   * these limits, 8 readings a pose, from 12 degrees of tilt: an arrow in
-   * 54-88% of readings (never on the first), more than 45 degrees off in at
-   * most 3% of those (10% on the near-straight chain with twice the noise),
-   * typically 1-8 degrees off. Below 12 degrees it shows in 5-38% of
-   * readings and may point anywhere near straight-on, where the tilt costs
-   * nothing (2026-11-19). */
-  arrowDeg: { enter: 12, keep: 9 } as Limits,
+   * these limits, 8 readings a pose, from 12 degrees of tilt (where it showed
+   * until 2026-12-22): an arrow in 54-88% of readings (never on the first),
+   * more than 45 degrees off in at most 3% of those (10% on the near-straight
+   * chain with twice the noise), typically 1-8 degrees off (2026-11-19). */
   arrowAgree: { enter: 0.6, keep: 0.4 } as Limits,
   /** A reading's weight in the arrow's average, per 100 ms since the last
    * (time-based since 2026-11-21: at ~40 readings a second a fixed weight per
@@ -174,8 +173,7 @@ export class Coach {
     const arrowBefore = this.arrow;
     this.arrow = nextArrow(this.arrow, r);
     this.glare = nextGlareArrow(this.glare, r);
-    // With the torch on, the tilt's arrow (toward straight down, toward the glare) shows only for "tilted" itself.
-    const base = { pinsFound: r.chain.length, pinsExpected: r.pinsExpected, arrow: r.glare ? null : this.arrow.shown };
+    const base = { pinsFound: r.chain.length, pinsExpected: r.pinsExpected, arrow: null };
 
     const holding = this.goodSince !== null;
     const stale = this.lastT !== null && r.t - this.lastT > COACH.STALE_MS;
@@ -193,13 +191,11 @@ export class Coach {
     for (const p of found) if (!this.since.has(p)) this.since.set(p, r.t);
     const shown = ordered(found).filter((p) => r.t - this.since.get(p)! >= COACH.PROBLEM_MS);
 
-    // With the torch on, straighter is not better: looking straight down brings its glare back.
-    const straighter = r.tiltDeg !== null && r.tiltDeg > COACH.straighterDeg && !r.glare;
     // A hold rides out problems that have not lasted: it stays steady, and
     // goes on counting, but does not end on such a reading.
     if (holding && !stale && found.length > 0 && shown.length === 0) {
       const hold = Math.min(0.99, this.counted(r.t) / COACH.HOLD_MS);
-      return (this.state = { ...base, phase: "steady", problems: [], hold, straighter });
+      return (this.state = { ...base, phase: "steady", problems: [], hold });
     }
     if (found.length > 0 || stale) {
       // The chain gone for a moment (a smeared frame in a quick move: the
@@ -214,22 +210,26 @@ export class Coach {
       if (holding && shown[0]) this.breaks[shown[0]] = (this.breaks[shown[0]] ?? 0) + 1;
       this.goodSince = found.length > 0 ? null : r.t;
       const searching = found.includes("no-chain");
-      // The glare shown: the arrow points off it, not toward straight down.
-      const arrow = searching ? base.arrow : shown[0] === "glare" ? this.glare.shown : shown[0] === "tilted" ? this.arrow.shown : base.arrow;
+      // The glare shown: the arrow points off it, not toward straight down. With the torch on, the tilt's arrow, which
+      // points toward the glare, shows only while the tilt is what is said.
+      // Once shown it stays while the tilt does, though the chain gone for a frame starts the tilt's PROBLEM_MS again.
+      const tilted = shown.includes("tilted") || (found.includes("tilted") && this.state.arrow !== null && !this.state.arrow.glare);
+      const arrow = searching ? null : shown[0] === "glare" ? this.glare.shown
+        : shown[0] === "tilted" || (tilted && !r.glare) ? this.arrow.shown : null;
       return (this.state = {
         ...base, arrow,
         phase: searching ? "searching" : found.length ? "adjusting" : "steady",
         // While searching, the only thing to say is "find the chain".
-        problems: searching ? ["no-chain"] : shown, hold: 0, straighter,
+        problems: searching ? ["no-chain"] : shown, hold: 0,
       });
     }
     if (this.goodSince === null) this.goodSince = r.t;
     const hold = Math.min(1, this.counted(r.t) / COACH.HOLD_MS);
     if (hold >= 1) {
       this.done = true;
-      return (this.state = { ...base, phase: "capture", problems: [], hold: 1, straighter, arrow: null });
+      return (this.state = { ...base, phase: "capture", problems: [], hold: 1 });
     }
-    return (this.state = { ...base, phase: "steady", problems: [], hold, straighter });
+    return (this.state = { ...base, phase: "steady", problems: [], hold });
   }
 
   /** How long the countdown has run at `t`: since the hold began, and since
@@ -251,9 +251,10 @@ export interface ArrowTrack {
 
 export const NO_ARROW: ArrowTrack = { mean: [0, 0], t: null, shown: null };
 
-/** The arrow after reading `r` (COACH.arrowDeg, arrowAgree, arrowWeight).
- * Gone with the chain or the tilt; a reading straight on (no direction) leaves
- * the average as it was. */
+/** The tilt's arrow after reading `r` (COACH.arrowAgree, arrowWeight), at any
+ * tilt: whether it is shown is the coach's to say ("tilted"). Gone with the
+ * chain or the tilt; a reading straight on (no direction) leaves the average as
+ * it was. */
 export function nextArrow(prev: ArrowTrack, r: FrameReading): ArrowTrack {
   if (r.chain.length < 3 || r.tiltDeg === null) return NO_ARROW;
   if (r.tiltDir === null) return { mean: prev.mean, t: r.t, shown: null };
@@ -261,8 +262,7 @@ export function nextArrow(prev: ArrowTrack, r: FrameReading): ArrowTrack {
   const w = prev.t === null ? COACH.arrowWeight : 1 - (1 - COACH.arrowWeight) ** (Math.max(0, r.t - prev.t) / 100);
   const mean: Point = [(1 - w) * prev.mean[0] + w * r.tiltDir[0], (1 - w) * prev.mean[1] + w * r.tiltDir[1]];
   const agree = Math.hypot(mean[0], mean[1]);
-  const lim = (l: Limits) => (prev.shown ? l.keep : l.enter);
-  const show = r.tiltDeg > lim(COACH.arrowDeg) && agree > lim(COACH.arrowAgree);
+  const show = agree > (prev.shown ? COACH.arrowAgree.keep : COACH.arrowAgree.enter);
   return { mean, t: r.t, shown: show ? { dir: [mean[0] / agree, mean[1] / agree], tiltDeg: r.tiltDeg } : null };
 }
 
@@ -278,7 +278,7 @@ export function nextGlareArrow(prev: ArrowTrack, r: FrameReading): ArrowTrack {
   const agree = Math.hypot(mean[0], mean[1]);
   const show = agree > (prev.shown ? COACH.arrowAgree.keep : COACH.arrowAgree.enter);
   const short = Math.max(0, COACH.glareDeg.enter - r.glare.deg);
-  return { mean, t: r.t, shown: show ? { dir: [mean[0] / agree, mean[1] / agree], tiltDeg: COACH.arrowDeg.enter + short, glare: true } : null };
+  return { mean, t: r.t, shown: show ? { dir: [mean[0] / agree, mean[1] / agree], tiltDeg: COACH.tiltDeg.enter + short, glare: true } : null };
 }
 
 /** The problems judged against a limit, each with its own hysteresis (Coach.passed). */
@@ -322,5 +322,5 @@ export function extent(r: Pick<FrameReading, "chain" | "width" | "height">): { s
 }
 
 function blank(pinsExpected: number): CoachState {
-  return { phase: "searching", problems: [], hold: 0, pinsFound: 0, pinsExpected, straighter: false, arrow: null };
+  return { phase: "searching", problems: [], hold: 0, pinsFound: 0, pinsExpected, arrow: null };
 }

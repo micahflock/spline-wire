@@ -190,7 +190,7 @@ for (let k = 0; k < all.length; k++) {
   rows.push({ full: oracle[k]!, t, tracked: session.trackedPins, pins: rd ? rd.chain.length : -1, phase: s?.phase ?? "-", problems: s?.problems ?? [], capture });
   console.log(`${(t / 1000).toFixed(2).padStart(5)}  ${r.kind.padEnd(5)} ${String(session.trackedPins).padStart(4)} ${String(oracle[k]).padStart(3)} ${String(stray[k]).padStart(3)}${wrong ? ` WRONG ${wrong}` : ""} | ` +
     (rd ? `${String(rd.chain.length).padStart(4)} ${fmt(rd.tiltDeg).padStart(4)} ${fmt(spanOf(rd.chain), 2).padStart(5)} ${fmt(rd.motion, 2).padStart(6)} ${fmt(rd.sharpness, 2).padStart(5)}` : "   (no reading)                  ") +
-    ` | ${s ? `${s.phase}${s.problems.length ? " " + s.problems.join(",") : ""}${s.phase === "steady" ? ` hold ${s.hold.toFixed(2)}` : ""}${s.arrow ? ` ${s.arrow.glare ? "glare arrow" : "arrow"} ${s.arrow.tiltDeg.toFixed(0)}°` : ""}${rd?.glare ? ` glare ${rd.glare.deg.toFixed(0)}°` : ""}${s.straighter ? " straighter" : ""}` : "-"}`);
+    ` | ${s ? `${s.phase}${s.problems.length ? " " + s.problems.join(",") : ""}${s.phase === "steady" ? ` hold ${s.hold.toFixed(2)}` : ""}${s.arrow ? ` ${s.arrow.glare ? "glare arrow" : "arrow"} ${s.arrow.tiltDeg.toFixed(0)}°` : ""}${rd?.glare ? ` glare ${rd.glare.deg.toFixed(0)}°` : ""}` : "-"}`);
 }
 console.log(`\nper second: frames whose whole frame at full resolution orders every pin, frames tracking every pin, readings with every pin, phases (frames), shots it would take (autoCapture)`);
 for (let sec = 0; sec * 1000 < (all.length * 1000) / FPS; sec++) {
