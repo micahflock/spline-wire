@@ -131,10 +131,19 @@ From the owner, unless it says otherwise. The pages are written as they will be 
 **Buy page**
 
 - [ ] **Photographs of a real chain and card**, in place of the renders.
-- [ ] **The Stripe checkout page shows the ship date, shipping cost and return policy**, because the page says it does.
-- [ ] **The Stripe payment link**, with a payment limit equal to the stock, one chain per order (Stripe counts orders, not chains) and a custom sold-out message. Its address goes in the `BUY_URL` repository variable; until then the Buy button is turned off.
-- [ ] **A restricted, read-only Stripe key** for the stock count, stored as a secret in Cloudflare. Never in the repo.
-- [ ] **Deploy the stock count Worker.** Built (`web/stock/`, its README has the steps): the payment link's id (`plink_…`) goes in `web/stock/wrangler.toml`, and Deploy puts the Worker up once `BUY_URL` is set. Then check that `https://splinelink.com/api/stock` answers with the number: it has not been tried against Stripe itself.
+
+**Buy page: Stripe, the Buy button and the stock count**
+
+On the live site since 2026-12-22 (Deploy run 95) the Buy button is off and there is no stock count: `BUY_URL` isn't set, so Deploy skipped the count's Worker (`web/stock/`). In this order, because people can buy as soon as step 4 is done; the details of each step are in [web/stock/README.md](../web/stock/README.md), *Setting it up*:
+
+- [ ] 1. **The Stripe payment link**, with a payment limit equal to the stock, one chain per order (Stripe counts orders, not chains, so no adjustable quantity) and a custom sold-out message.
+- [ ] 2. **The checkout page shows the price, ship date, shipping cost and return policy**, because `/buy/` says it does.
+- [ ] 3. **The payment link's id** (`plink_…`, not secret) in `web/stock/wrangler.toml`, `PAYMENT_LINK_ID`, committed.
+- [ ] 4. **The payment link's address** in the GitHub repository variable `BUY_URL`, then run Deploy. This turns the Buy button on and puts the count's Worker up for the first time. If Cloudflare refuses the Worker's route, the deploy token lacks *Workers Routes: Edit* on `splinelink.com`.
+- [ ] 5. **A restricted, read-only Stripe key** (*Payment Links: Read* and nothing else, `rk_live_…`), stored in Cloudflare as the secret `STRIPE_KEY` of the Worker `splinelink-stock`, which exists once step 4 is done. Never in the repo. Until it is set the button works and no count shows.
+- [ ] 6. **Check the count against Stripe itself**, which has not been done (only a stand-in for it): `https://splinelink.com/api/stock` answers with the number, and `/buy/` shows the same number on a computer and on a phone.
+- [ ] 7. **Check one purchase from start to end:** the button opens the checkout, the order arrives in Stripe, and the count falls by one within about a minute.
+- [ ] **To confirm: a payment link turned off by hand with chains left.** `/buy/` then shows no count and leaves the button on, and Stripe's own page says that the link is closed. It doesn't say "Sold out", because that would not be true (`chainsLeft` in `web/stock/worker.ts`).
 
 **Print page**
 
