@@ -18,6 +18,7 @@ import { devices, expect, test, type BrowserContext, type Page } from "@playwrig
 import type { CoreClient } from "../src/core/client";
 import type { Point } from "../src/core/types";
 import { unpack } from "../src/relay/files";
+import { PACE } from "../src/relay/link";
 import type { Curve } from "../src/relay/messages";
 import { startDemo, type Demo } from "../relay/demo/serve";
 import { skipIntro } from "./skip-intro";
@@ -659,6 +660,11 @@ test.describe("paired with a computer", () => {
     await demo?.close();
   });
 
+  /** For what the phone sends late in a test: these tests act faster than a person, and by the end of the names one the phone
+   * has sent 42 or 43 messages of the 45 its link lets out in 11 s (PACE). Two more, on a slower runner, and the last waits its
+   * turn: longer than the usual 5 s, never lost (CI, 2026-12-22). */
+  const PACED = { timeout: PACE.windowMs + 5000 };
+
   /** The desktop page (the site's root) on the test relay. */
   const openDesktop = async (ctx: BrowserContext = desk) => {
     const p = await ctx.newPage();
@@ -848,7 +854,7 @@ test.describe("paired with a computer", () => {
     await expect(page.locator("#x-nm")).toHaveText("Pipe 1.5in, left");
     await expect(phoneItem(photoId)).toHaveAttribute("aria-label", /^Open Pipe 1\.5in, left,/);
     // On the computer: beside the star and over the tile, the view named after it, the photo's name in the readout.
-    await expect(row.locator(".tl")).toHaveText("Pipe 1.5in, left");
+    await expect(row.locator(".tl")).toHaveText("Pipe 1.5in, left", PACED);
     await expect(desktop.locator(".view .nm")).toHaveText("Pipe 1.5in, left");
     await expect(desktop.locator(".view")).toHaveAttribute("aria-label", "Pipe 1.5in, left");
     await expect(desktop.locator(".read .spec")).toContainText("pipe.jpg");          // the photo's name, for reference
@@ -886,7 +892,7 @@ test.describe("paired with a computer", () => {
     await expect(page.locator("#x-nm")).toBeHidden();                    // no name: no chip
     await expect(page.locator("#r-name")).toHaveText("");
     await collapse();
-    await expect(row.locator(".tl span")).toHaveCount(0);
+    await expect(row.locator(".tl span")).toHaveCount(0, PACED);
     await expect(desktop.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
     await desktop.close();
   });
