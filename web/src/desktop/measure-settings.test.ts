@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 // Measure a photo's settings under Advanced (measure-settings.ts), drawn in a DOM: what each field shows and stores,
 // and none of them while a photo is open (they are beside it then). The page's state is replaced by a store.
-import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ChainSpec } from "../core/types";
+import { ORING, SNAP } from "../drawing/test-looks";
 
 const { MemoryStore } = await import("../relay/store");
 const store = new MemoryStore();
-const chains = JSON.parse(readFileSync("public/chains.json", "utf8")) as Record<string, ChainSpec>;
+// Not public/chains.json, which `npm run assets` makes: CI runs the unit tests before it.
+const rest = { n_pins: 13, max_bend_deg: 110, fiducial_shade: "light", gray_channel: "luma" } as const;
+const chains: Record<string, ChainSpec> = { snap: { ...SNAP, ...rest }, oring: { ...ORING, ...rest } };
 const page = { chains, draft: null as object | null };
 const refresh = vi.fn();
 vi.mock("./state", () => ({ store, refresh, page }));
