@@ -28,9 +28,9 @@ The product is renamed splinelink and the site moves to https://splinelink.com (
 
 **Email.** Gmail's *Send mail as* for outside domains ends in January 2027 (Google, support answer 17101213; new setups are restricted before then), so it is not worth setting up for splinelink.com.
 
-- **Receiving (free):** in the `splinelink.com` zone, Email, Email Routing: enable it, add the owner's Gmail as the destination, and route `contact@` and `support@` there (Cloudflare adds the MX and SPF records).
+- **Receiving (free):** in the `splinelink.com` zone, Email, Email Routing: enable it, add the owner's Gmail as the destination, and route `contact@` and `support@` there (Cloudflare adds the MX and SPF records). **In place** (2026-12-19: the MX and SPF records answer).
 - **Sending, one of:** Google Workspace (a real Gmail mailbox for the domain, about $7 a month), or a mail app (Apple Mail, Thunderbird, Outlook) on the Gmail account with a `contact@splinelink.com` identity sending through Cloudflare's SMTP (`smtp.mx.cloudflare.net`, 465; included with Workers Paid, 3,000 a month, according to secondhand sources: check Email, Email Sending in the dashboard first).
-- **Either way:** a DMARC record (`_dmarc` TXT, `v=DMARC1; p=none; rua=mailto:…`) and the DKIM records the sending service gives, so mail from the domain is less likely to land in spam.
+- **Either way:** a DMARC record (`_dmarc` TXT, `v=DMARC1; p=none; rua=mailto:…`) and the DKIM records the sending service gives, so mail from the domain is less likely to land in spam. *Now (2026-12-19):* `_dmarc` is `v=DMARC1; p=reject;` with no report address, so mail sent from the domain is refused until DKIM is set up; add the DKIM records first, or relax it to `p=none` with a `rua` while setting up.
 
 **Later, on or after 2027-01-31:** take `relay.splinewire.com` off the relay's `routes` and `https://splinewire.com` off its `ALLOWED_ORIGINS` (`web/relay/wrangler.toml`), and deploy. The redirect stays as long as splinewire.com is registered.
 
