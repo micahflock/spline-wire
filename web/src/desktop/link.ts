@@ -258,7 +258,7 @@ function otherTab(ev: StorageEvent): void {
     void connect().then(refresh);
     return;
   }
-  // Another tab's settings that this one only draws (the wizard's chain, /calibrate/, among them): drawn again from the store.
+  // Another tab's settings that this one only draws (the wizard's chain, from /print/, among them): drawn again from the store.
   if ([PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, INTO_CAD_KEY, AUTO_KEY, CAD_KEY, USE_CHAIN_KEY].includes(key)) {
     refresh();
     return;

@@ -47,7 +47,7 @@ test("an old card's link, https://splinewire.com/phone/#cal=…, opens the new p
   expect(statuses).toEqual([301]);
   expect(seen).toEqual([{ url: "/phone/", location: `${NEW}/phone/` }]);
   // The browser is on the new address and the page read the card the fragment carried.
-  await expect(page.locator("#toast")).toContainText("pitch 12.94 mm", { timeout: 20_000 });
+  await expect(page.locator("#toast")).toContainText("Pitch 12.94 mm", { timeout: 20_000 });
   expect(new URL(page.url()).origin).toBe(NEW);
   expect(new URL(page.url()).pathname).toBe("/phone/");
   await expect(page.locator('#setup [data-row="chain"] .tx')).toHaveText("Set from its card · pitch 12.94 mm");

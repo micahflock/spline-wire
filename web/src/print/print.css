@@ -1,4 +1,23 @@
-/* /print/: Measure your chain links to the computer's wizard (/calibrate/) on a screen and the phone's
-   (/phone/calibrate/) on a phone. */
+/* /print/, on the small pages' look (pages.css). A screen worked with a mouse calibrates here; a phone has its own
+   wizard (/phone/calibrate/), which saves the chain in the phone page's storage. */
 @media (pointer: coarse) { .for-screen { display: none !important; } }
 @media not (pointer: coarse) { .for-phone { display: none !important; } }
+.parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.parts .pic { height: 200px; padding: 12px; }
+.parts img { max-height: 176px; }
+.parts figcaption b { font: 500 20px/1.2 var(--f-data); margin-right: 6px; }
+.recipe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; margin-top: 10px; }
+.recipe .pic { margin-top: 6px; padding: 0; }
+.recipe svg { display: block; width: 100%; }
+.join { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 16px; }
+.join .pic { height: 250px; }
+.join img { max-height: 210px; }
+@media (max-width: 760px) {
+  .recipe, .join { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .parts { gap: 8px; }
+  .parts .pic { height: 104px; padding: 6px; }
+  .parts img { max-height: 92px; }
+  .join .pic { height: 190px; }
+  .join img { max-height: 160px; }
+  .for-phone .btn { width: 100%; }
+}

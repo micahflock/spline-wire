@@ -1,0 +1,10 @@
+/* /privacy/, on the small pages' look (pages.css): a narrower column, and the table of what goes where. */
+.doc { max-width: 820px; }
+.go { width: 100%; border-collapse: collapse; margin-top: 22px; }
+.go th, .go td { text-align: left; padding: 12px 14px 12px 0; border-bottom: 1px solid var(--rule); font-weight: 400; vertical-align: top; }
+.go thead th { padding: 0 0 8px; border-bottom: 2px solid var(--ink); }
+.go tbody th { font-weight: 700; width: 22%; }
+@media (max-width: 760px) {
+  .go { font-size: 15px; }
+  .go th, .go td { padding-right: 8px; }
+}

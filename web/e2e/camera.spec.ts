@@ -555,6 +555,24 @@ test("the view shows covered, and the picture is uncovered a moment later (iPhon
   await page.goto("phone/?debug=0");
 });
 
+test("a device with no camera says so, and offers Upload alone", async ({ browser: b }) => {
+  const ctx = await b.newContext({ ...PHONE, baseURL: BASE });
+  await ctx.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Requested device not found", "NotFoundError"));
+  });
+  const p = await ctx.newPage();
+  await p.goto("phone/");
+  await p.locator("#take-camera").click();
+  await expect(p.locator("#cam-fail-title")).toHaveText("No camera here.", { timeout: 20_000 });
+  await expect(p.locator("#cam-fail-text")).toHaveText("This device has no camera the page can use. Upload a photo of the chain instead.");
+  await expect(p.locator("#cam-fail-system")).toBeHidden();
+  await expect(p.locator("#cam-fail-lens")).toBeHidden();
+  const chooser = p.waitForEvent("filechooser");
+  await p.locator("#cam-fail-upload").click();
+  await chooser;
+  await ctx.close();
+});
+
 test("a camera that is not allowed falls back to the system camera", async () => {
   // Chromium's stand-in for the permission prompt, answering no: getUserMedia fails with NotAllowedError.
   const denied = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream=deny"] });
@@ -567,7 +585,7 @@ test("a camera that is not allowed falls back to the system camera", async () =>
     await expect(p.locator("#cam-fail")).toBeVisible({ timeout: 20_000 });
     log(`denied: ${await p.locator("#cam-fail-title").textContent()} ${await p.locator("#cam-fail-text").textContent()}`);
     await expect(p.locator("#cam-fail-title")).toHaveText("The camera wasn't allowed.");
-    await expect(p.locator("#cam-fail")).toContainText("lose the focal length");
+    await expect(p.locator("#cam-fail")).toContainText("don't say which lens took them");
     await p.screenshot({ path: path.join(SHOTS, "denied.png") });
     const chooser = p.waitForEvent("filechooser");
     await p.locator("#cam-fail-system").click();

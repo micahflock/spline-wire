@@ -1,5 +1,5 @@
 // A chain's colours, as detection reads them: the fiducials lighter or darker than the links
-// (ChainSpec fiducial_shade, "Colors") and the part of the photo's colour it reads (gray_channel,
+// (ChainSpec fiducial_shade, "Rims") and the part of the photo's colour it reads (gray_channel,
 // "Channel"). Three ways to set them without knowing what a channel is (docs/open-items.md, 4a):
 //
 //   - NAMED: the combinations a person picks by name, on the phone, the desktop and a photo's
@@ -33,7 +33,7 @@ export const NAMED: readonly Named[] = [
   { key: "orange", label: "Orange rims on white links", shade: "dark", channel: "b" },
 ];
 
-/** The menu's value for anything else: it shows Colors and Channel themselves. */
+/** The menu's value for anything else: it shows Rims and Channel themselves. */
 export const OTHER = "other";
 export const OTHER_LABEL = "Other (set the reading)";
 
@@ -61,7 +61,7 @@ export const FILAMENTS: Readonly<Record<string, { label: string; rgb: readonly [
   white: { label: "White", rgb: [240, 240, 240] },
   natural: { label: "Off-white or natural", rgb: [235, 230, 214] },   // experiments/colour_channel's links
   black: { label: "Black", rgb: [35, 35, 35] },
-  gray: { label: "Gray", rgb: [128, 128, 128] },
+  gray: { label: "Grey", rgb: [128, 128, 128] },
   red: { label: "Red", rgb: [200, 30, 35] },
   orange: { label: "Orange", rgb: [240, 122, 35] },                 // experiments/colour_channel's rims
   yellow: { label: "Yellow", rgb: [245, 215, 40] },

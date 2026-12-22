@@ -73,7 +73,7 @@ AutoCAD reads DXF natively, so the file opens as it is: no wizard, no unit quest
 
 | | Route | Smoothness | Built? | To check |
 |---|---|---|---|---|
-| **SOLIDWORKS** | Insert → DXF/DWG into a sketch | Wizard, a few clicks | Instructions here and on `/start/` | Sketch placement, editability, units; Makers and macros for the paste route |
+| **SOLIDWORKS** | Insert → DXF/DWG into a sketch | Wizard, a few clicks | Instructions here and on the desktop page | Sketch placement, editability, units; Makers and macros for the paste route |
 | **NX** | File → Import → DXF, then Add Existing Curves | Wizard, then a sketch step | Instructions | Wizard defaults, units |
 | **Creo** | Sketch → Get Data → File System | Place and scale 1 | Instructions | Scaling by units, ribbon names |
 | **AutoCAD** | Open the DXF, or INSERT it as a block | Native | Instructions | Spline editability; a *Copy for AutoCAD* paste |

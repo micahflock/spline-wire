@@ -13,7 +13,7 @@ import { checkLink, ChainLinkError, fmtMm, linkValue, type ChainLink, type Prese
 
 export interface Calibration extends ChainLink {
   /** From a card's link, typed in Settings, measured with calipers in the calibration wizard (`/phone/calibrate/`, or
-   * the computer's `/calibrate/` sending it with its pairing code: D37), or (on the desktop page) the paired phone's. */
+   * the computer's `/print/` sending it with its pairing code: D37), or (on the desktop page) the paired phone's. */
   via: "card" | "typed" | "calibrated" | "phone";
   /** Last chosen or scanned (ms since 1970): the list is newest first. */
   at: number;

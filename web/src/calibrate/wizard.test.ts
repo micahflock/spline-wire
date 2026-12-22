@@ -1,61 +1,89 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "../print/calibrate";
-import { jawsSvg } from "./jaws";
-import { STEPS, back, next, skip, startWizard, typeIn } from "./wizard";
+import { jawsAt, jawsSvg } from "./jaws";
+import { STEPS, back, countRims, halfSoFar, next, pitchSoFar, rimsOf, skip, startWizard, stepOf, typeIn } from "./wizard";
 
 /** The snap-fit preset's numbers, as calibrate.test.ts has them. */
 const SNAP: Design = { base: "snap", pitch_mm: 13, half_width_mm: 4.39, rim_mm: 8.79 };
 
 describe("the calibration wizard", () => {
-  it("has the calculator's four measurements, in order, the last two skippable", () => {
-    expect(STEPS.map((s) => s.label)).toEqual(["Rims spanned", "Outside span, mm", "Inside span, mm", "Widths across the chain, mm"]);
-    expect(STEPS.map((s) => s.opt ?? "")).toEqual(["", "", "recommended", "optional"]);
-    expect(STEPS.map((s) => s.skippable)).toEqual([false, false, true, true]);
-    expect(startWizard().typed.rims).toBe("10");
+  it("has three readings, in order, the last two skippable; the rims are counted on the first", () => {
+    expect(STEPS.map((s) => s.field)).toEqual(["outside", "inside", "widths"]);
+    expect(STEPS.map((s) => s.skippable)).toEqual([false, true, true]);
+    expect(rimsOf(startWizard())).toBe(10);
+    expect(stepOf("rims")).toBe(0);
+    expect(stepOf("widths")).toBe(2);
   });
 
   it("goes step by step to the owner's numbers (calibrate.test.ts)", () => {
-    let w = next(startWizard(), SNAP);
+    let w = next(typeIn(startWizard(), "125.16"), SNAP);
     expect(w.step).toBe(1);
-    w = next(typeIn(w, "125.16"), SNAP);
-    expect(w.step).toBe(2);
     w = next(typeIn(w, "107.74"), SNAP);
     w = next(typeIn(w, "8.89\n8.91\n8.87"), SNAP);
-    expect(w.step).toBe(4);
+    expect(w.step).toBe(3);
     expect(w.result).toMatchObject({ ok: true, pitch_mm: 12.94, method: "spans", half_width_mm: 4.45 });
-    expect(back(w)).toMatchObject({ step: 3, result: null });
+    expect(back(w)).toMatchObject({ step: 2, result: null });
   });
 
   it("stops on a step with its problem, and goes back to the step a problem is about", () => {
-    let w = next(typeIn(startWizard(), "1"), SNAP);
-    expect(w).toMatchObject({ step: 0 });
-    expect(w.error).toMatch(/whole number, 2 or more/);
-    w = next(typeIn(w, "10"), SNAP);
-    w = next(w, SNAP);                                          // no outside span yet
-    expect(w.step).toBe(1);
+    let w = next(startWizard(), SNAP);                          // no outside span yet
+    expect(w.step).toBe(0);
     expect(w.error).toMatch(/Type the outside span/);
-    // Eleven rims' span typed for ten: the miscount is the rims step's problem.
+    // Eleven rims' span typed for ten: the count is on the same step.
     w = next(typeIn(w, "138.16"), SNAP);
     expect(w.step).toBe(0);
     expect(w.error).toMatch(/Were there 11 rims\?/);
+    w = next(countRims(w, 1), SNAP);
+    expect(w).toMatchObject({ step: 1, error: null });
+    // An inside span that makes no sense is the inside step's problem; one that gives away a miscount goes back.
+    expect(next(typeIn(w, "abc"), SNAP)).toMatchObject({ step: 1 });
+    expect(next(typeIn({ ...w, typed: { ...w.typed, rims: "10" } }, "120.74"), SNAP)).toMatchObject({ step: 0 });
+  });
+
+  it("counts rims from two up", () => {
+    let w = startWizard();
+    for (let i = 0; i < 12; i++) w = countRims(w, -1);
+    expect(rimsOf(w)).toBe(2);
+    expect(rimsOf(countRims(w, 1))).toBe(3);
+  });
+
+  it("gives the pitch as it is typed, and none while half typed", () => {
+    let w = startWizard();
+    expect(pitchSoFar(w, SNAP)).toBeNull();
+    expect(pitchSoFar(typeIn(w, "12"), SNAP)).toBeNull();
+    expect(pitchSoFar(typeIn(w, "x"), SNAP)).toBeNull();
+    w = typeIn(w, "125,16");
+    expect(pitchSoFar(w, SNAP)).toBeCloseTo((125.16 - 8.79) / 9, 9);
+    w = next(w, SNAP);
+    expect(pitchSoFar(w, SNAP)).toBeCloseTo((125.16 - 8.79) / 9, 9);      // from the outside span until the inside one is typed
+    expect(pitchSoFar(typeIn(w, "107.74"), SNAP)).toBeCloseTo(12.9389, 4);
+    expect(halfSoFar(w, SNAP)).toBe(4.39);
+    expect(halfSoFar({ ...w, typed: { ...w.typed, widths: "8.8\n9.0" } }, SNAP)).toBeCloseTo(4.45, 9);
   });
 
   it("Skip clears the inside span and the widths: the result from the outside span alone, the design's half width", () => {
-    let w = next(startWizard(), SNAP);
-    w = next(typeIn(w, "125.16"), SNAP);
+    let w = next(typeIn(startWizard(), "125.16"), SNAP);
     w = typeIn(w, "999");                                        // typed, then skipped
     w = skip(w, SNAP);
-    expect(w.step).toBe(3);
+    expect(w.step).toBe(2);
     expect(w.typed.inside).toBe("");
     w = skip(w, SNAP);
     expect(w.result).toMatchObject({ method: "outside" });
     expect(w.result?.half_width_mm).toBeUndefined();
-    expect(skip({ ...startWizard(), step: 1 }, SNAP).step).toBe(1);   // the outside span can't be skipped
+    expect(skip(startWizard(), SNAP).step).toBe(0);              // the outside span can't be skipped
   });
 
-  it("draws where the jaws go for each step", () => {
-    for (const s of STEPS) expect(jawsSvg(s.field, s.hint)).toMatch(/^<svg class="jaws"/);
-    expect(jawsSvg("outside", "x")).toContain("outside span");
-    expect(jawsSvg("inside", "x")).toContain("inside span");
+  it("draws the jaws on the rims' edges, at the design's own size, for the rims counted", () => {
+    // Read back, the drawing's jaws give the design's pitch and rim.
+    for (const n of [4, 10, 13]) {
+      const [a, b] = jawsAt("outside", n), [c, d] = jawsAt("inside", n);
+      expect(((b - a) + (d - c)) / (2 * (n - 1))).toBeCloseTo(SNAP.pitch_mm, 9);
+      expect(((b - a) - (d - c)) / 2).toBeCloseTo(SNAP.rim_mm, 9);
+    }
+    for (const s of STEPS) expect(jawsSvg(s.field, s.hint, 10, null)).toMatch(/^<svg class="jaws"/);
+    expect(jawsSvg("outside", "x", 10, 125.16)).toContain(">125.16<");
+    expect(jawsSvg("outside", "x", 10, null)).toContain(">0.00<");
+    expect(jawsSvg("outside", "x", 12, null)).toContain(">12<");
+    expect(jawsSvg("outside", "x", 40, null)).not.toContain(">40<");    // too many to number
   });
 });

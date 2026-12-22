@@ -75,22 +75,26 @@ or not), ends the panel for good.
 
 ### Phone: the setup card
 
-Still shown only while the phone has no photos (`showSetup`). Rows, in order, then the unchanged next-step line
-(`SETUP_NEXT`):
+Still shown only while the phone has no photos (`showSetup`), under the page's opening words. As built for D39
+(2026-12-22) the rows are in this order, the first one not done marked as next with its first words large, and the
+next-step line (`SETUP_NEXT`) comes once the chain is set:
 
 | Row | Done when | Not done: what it offers |
 |---|---|---|
-| Computer (optional) | Paired with a computer | Point Scan at the computer's code |
-| Chain | A calibrated chain is active | Scan the chain's card, or **Measure my chain** (the wizard); a hint, "Not white rims on black links? Set its colours.", to Settings, Colours |
-| Focal length | A focal length is known (`savedFocal`, which falls back to `mainLens`) | Choose photo: one photo from the phone's own camera app (Settings' Teach from a photo) |
+| Chain | A calibrated chain is active | Scan the chain's card; links to buy, print and calibrate one, and to set its colours |
+| Computer | Paired with a computer | Open splinelink.com there and scan its code |
+| Lens | A focal length is known (`savedFocal`, which falls back to `mainLens`) | Choose photo: one photo from the phone's own camera app |
 
-The Focal length row shows on every phone, iPhone included. As built it ticks from the main lens (or a focal length
+The Lens row shows on every phone, iPhone included. As built it ticks from the main lens (or a focal length
 typed in Settings): a photo from the ultra-wide or a telephoto lens is learned for that lens, but leaves the row unticked. A chain the wizard measured reads **"Calibrated · pitch
 … mm"**, on the phone and from the computer's code (m). The phone reports to the computer whether a focal length is
 known, so the Calibrate card can tick (a new relay message; the relay worker does not change: it forwards sealed
 frames it cannot read).
 
 ### The calibration wizard
+
+(Since D39, 2026-12-22: three steps, the rims counted on the first, and on a computer it is on `/print/`, where
+`/calibrate/` leads.)
 
 Camera-free, step by step, built on the calculator (`src/print/calibrate.ts`): rims spanned (default 10), outside span,
 inside span (recommended), widths across the chain (optional), one a step, each with a drawing of where the caliper
@@ -294,7 +298,7 @@ Installed from the desktop page's zip or, later, the Autodesk App Store.
 1. **Should a returning, already-paired visitor ever see the landing first?** No. Landing only when no phone has
    ever connected and there are no curves (P6). The wordmark and the dock reach it.
 2. **What does a phone opening splinelink.com get?** `/phone/` with a preamble (P4).
-3. **What do `/start/`, `/print/` and `/buy/` become?** Keep all three. `/print/` and `/buy/` are task pages the
+3. **What do `/start/`, `/print/` and `/buy/` become?** (Superseded 2026-12-22, D39: `/start/` is retired.) Keep all three. `/print/` and `/buy/` are task pages the
    landing links into. `/start/` stays as the plain-text, linkable, printable version of the steps: the address
    printed on the card, and what search finds. The landing's tutorial and the coach replace it for people who are
    on the site. The landing doesn't repeat `/start/`'s prose: it links to it.

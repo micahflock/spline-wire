@@ -1,10 +1,15 @@
-// /buy/: the run's checkout button when this build has one (buy.ts), else the "no run is open" line.
+// /buy/: the run's checkout key when this build has one (buy.ts), else that no run is open; and the card pictured in
+// the box, with the code such a card has (an example chain's numbers).
 
+import { qrSvg } from "../desktop/qr";
+import { linkUrl, PHONE_PAGE } from "../pipeline/chainlink";
+import { $ } from "../ui/dom";
 import { buyState } from "./buy";
 
 const state = buyState(import.meta.env.VITE_BUY_URL);
-const open = document.getElementById("run-open")!, closed = document.getElementById("run-closed")!;
-if (state.open) document.querySelector<HTMLAnchorElement>("#buy-button")!.href = state.href;
-open.hidden = !state.open;
-closed.hidden = state.open;
-document.getElementById("build")!.textContent = `splinelink ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;
+if (state.open) $<HTMLAnchorElement>("buy-button").href = state.href;
+$("run-open").hidden = !state.open;
+$("run-closed").hidden = state.open;
+
+const DESIGN = { snap: { pitch_mm: 13, half_width_mm: 4.39 } };
+$("card-code").innerHTML = qrSvg(linkUrl({ base: "snap", pitch_mm: 12.94, half_width_mm: 4.44 }, DESIGN, PHONE_PAGE), "QR code on an example card");

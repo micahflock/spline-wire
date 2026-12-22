@@ -9,7 +9,7 @@ import { PHONE_PREFIX } from "../relay/stores";
 import { $ } from "../ui/dom";
 import { html, type TemplateResult } from "../ui/html";
 import { loadPresets, measuredLink, type Presets } from "./design";
-import { resultNumbers, runWizard } from "./view";
+import { resultNumbers, resultPitch, runWizard } from "./view";
 
 let presets: Presets | null = null;
 const store = new LocalStore(PHONE_PREFIX);
@@ -17,15 +17,17 @@ const store = new LocalStore(PHONE_PREFIX);
 /** Saved once, however often the result is drawn again. */
 let saved: Calibrated | null = null;
 
-function result(r: Calibrated, design: Design): TemplateResult {
+function result(r: Calibrated, design: Design, back: TemplateResult): TemplateResult {
   if (saved !== r) {
     const now = Date.now();
     saveSettings(store, useChain(loadSettings(store), { ...measuredLink(r), via: "calibrated", at: now }, presets!.chains, now));
     saved = r;
   }
-  return html`<h2 tabindex="-1">Saved. splinelink now measures with this chain.</h2>
+  return html`<div class="res"><div>${resultPitch(r)}
+    <h2 tabindex="-1">Saved on this phone</h2>
+    <p>New photos are measured with it.</p>
     ${resultNumbers(r, design)}
-    <div class="acts"><a class="btn cap" href="../" data-act="done">Done</a></div>`;
+    <a class="btn cap" href="../" data-act="done">Done</a>${back}</div></div>`;
 }
 
 const draw = () => runWizard({ root: $("wizard"), design: () => presets?.design ?? null, result });

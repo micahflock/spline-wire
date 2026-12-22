@@ -83,6 +83,8 @@ describe("relative time", () => {
 
   it("gives the exact time for the tooltip", () => {
     expect(exactTime(now, "en-GB")).toMatch(/18 Nov 2026/);
+    // The same 24-hour clock as the tiles, wherever the browser is, and no seconds.
+    expect(exactTime(new Date(2026, 10, 18, 7, 44, 49).getTime(), "en-US")).toMatch(/07:44$/);
   });
 
   it("stamps the curve's corner as the phone does: the time today, else the day", () => {
@@ -230,7 +232,7 @@ describe("plain words", () => {
     expect(readWarning("found 11 pins on the chain, which is set to have 13; is the whole chain…")).toMatchObject({ title: "Found 11 pins, expected 13" });
     expect(readWarning("link lengths deviate from the pitch by up to 0.62 mm; check")).toMatchObject({ title: "A link is 0.62 mm off its length" });
     expect(readWarning("something new")).toMatchObject({ level: "warn", text: "something new" });
-    expect(readNote("ignored 1 look-alike detection(s) not on the chain")).toMatchObject({ level: "info", title: "1 stray dot ignored" });
+    expect(readNote("ignored 1 look-alike detection(s) not on the chain")).toMatchObject({ level: "info", title: "1 stray rim ignored" });
   });
 
   it("points a curve measured here back to its photo, not to a phone", () => {

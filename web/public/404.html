@@ -5,24 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
-<title>Not found · splinelink</title>
+<title>Missing link · splinelink</title>
 <!-- The site's 404 page (wrangler.toml, not_found_handling = "404-page"): served for any missing address, at
-     any depth, so every URL here is absolute and it loads nothing but 404.css (no inline style, for a
-     strict Content-Security-Policy). Copied to dist/ as it is (public/), not built by Vite. -->
+     any depth, so every URL here is absolute and it loads nothing but 404.css and the fonts it names. Copied to
+     dist/ as it is (public/), not built by Vite: its header and footer repeat src/pages/shell.ts. -->
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/404.css">
 </head>
 <body>
-<header class="top"><a class="mark" href="/" aria-label="splinelink, the tool">spline<span>·</span>link</a></header>
+<header class="top">
+  <a class="mark" href="/" aria-label="splinelink, the tool">spline<span>·</span>link</a>
+  <div class="strip"><svg viewBox="-5.7 -5.7 167.4 11.4" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><use href="#arm" x="0"/><use href="#arm" x="13"/><use href="#arm" x="26"/><use href="#arm" x="39"/><use href="#arm" x="52"/><use href="#arm" x="65"/><use href="#arm" x="78"/><use href="#arm" x="91"/><use href="#arm" x="104"/><use href="#arm" x="117"/><use href="#arm" x="130"/><use href="#arm" x="143"/><use href="#head" x="0"/><use href="#head" x="13"/><use href="#head" x="26"/><use href="#head" x="39"/><use href="#head" x="52"/><use href="#head" x="65"/><use href="#head" x="78"/><use href="#head" x="91"/><use href="#head" x="104"/><use href="#head" x="117"/><use href="#head" x="130"/><use href="#head" x="143"/><use href="#head" x="156"/></svg></div>
+  <nav aria-label="Pages"><a href="/print/">Print</a><a href="/buy/">Buy</a></nav>
+  <a class="btn" href="/">Your curves</a>
+</header>
 <main class="doc">
-  <h1>Nothing here</h1>
-  <p>This address isn't part of splinelink. It may have moved, or the link may be cut short.</p>
-  <ul>
-    <li><a href="/">The tool</a>: curves from your phone, and photos measured on this computer.</li>
-    <li><a href="/phone/">The phone page</a>: photograph the chain.</li>
-    <li><a href="/start/">Get started</a>, <a href="/print/">print your own chain</a> or <a href="/buy/">buy a calibrated one</a>.</li>
-  </ul>
+  <svg class="gap" viewBox="-8 -10 172 20" aria-hidden="true">
+    <defs>
+      <!-- One link of the snap-fit chain, from above (src/drawing/chain-art.ts): its arm, then its head. -->
+      <g id="arm"><path class="low" d="M0 -2.5H13V2.5H0Z"/><path class="link" d="M0 -2.5H8.39L4.27 2.5H0Z"/></g>
+      <g id="head"><circle class="link" r="5.2"/><circle class="rim" r="3.965"/></g>
+    </defs>
+    <use href="#arm" x="0"/><use href="#arm" x="13"/><use href="#arm" x="26"/><use href="#arm" x="39"/><use href="#arm" x="52"/>
+    <use href="#head" x="0"/><use href="#head" x="13"/><use href="#head" x="26"/><use href="#head" x="39"/><use href="#head" x="52"/><use href="#head" x="65"/>
+    <use href="#arm" x="91"/><use href="#arm" x="104"/><use href="#arm" x="117"/><use href="#arm" x="130"/><use href="#arm" x="143"/>
+    <use href="#head" x="91"/><use href="#head" x="104"/><use href="#head" x="117"/><use href="#head" x="130"/><use href="#head" x="143"/><use href="#head" x="156"/>
+    <circle class="missing" cx="78" r="5.2"/>
+  </svg>
+  <h1>Missing link</h1>
+  <p class="lede">There's no page at this address. It may have moved, or the link was cut short.</p>
+  <div class="keys"><a class="btn heavy" href="/">Open the tool</a><a class="btn" href="/print/">Print a chain</a></div>
 </main>
+<footer class="foot"><nav aria-label="splinelink pages"><a href="/print/">Print your own</a><a href="/buy/">Buy a chain</a><a
+  href="/privacy/">Privacy</a><a href="mailto:contact@splinelink.com">Contact</a><a href="https://github.com/micahflock/spline-wire">Source</a></nav></footer>
 </body>
 </html>

@@ -5,7 +5,7 @@
 // that Copy points and Ctrl+C put Python's table on the clipboard, that every download is byte for
 // byte Python's file (the DXF and SVG the site's own writers' of the points), which curve is shown,
 // that a reload keeps the pairing and the list, warnings, Delete and Unpair, and a page with no
-// storage and no relay; and that the chain measured with /calibrate/ in another tab goes into the pairing code as
+// storage and no relay; and that the chain measured with the wizard on /print/ in another tab goes into the pairing code as
 // use= until the phone reports it back (D37, phase 5). Screenshots, light and dark at 1280×800, are attached to the test (and kept
 // in test-results/).
 
@@ -261,8 +261,11 @@ test("the desktop page paired with a test phone: a Python measurement received, 
       await tiles.first().click();                               // the keys above were a pick: it holds
       await expect(view).toHaveAttribute("aria-label", "IMG_0004.jpg");
       expect(await desktop.locator(".note.warn b").allTextContents(), "warnings").toEqual(["2 pins not found", "Focal length estimated"]);
-      expect(await desktop.locator(".note.info b").allTextContents(), "notes").toEqual(["3 stray dots ignored"]);
+      expect(await desktop.locator(".note.info b").allTextContents(), "notes").toEqual(["3 stray rims ignored"]);
       expect(await desktop.locator("#list > li:first-child > .tile[data-id] .dot.chk").count(), "the tile's Check dot").toBe(1);
+      // The tile draws the spline as the big drawing has it, not straight from point to point.
+      const drawn = (await desktop.locator("#list > li:first-child path.cv").getAttribute("d"))!.match(/[A-Za-z]/g)!.length;
+      expect(drawn, "points along the tile's curve").toBeGreaterThan(100);
       expect(await tiles.first().getAttribute("aria-label"), "the tile counts the warnings").toContain("2 warnings");
       expect(await desktop.textContent(".view .tag"), "the curve's tag").toBe("CHECK");
       expect(await desktop.locator(".spec tr.warn").count(), "the pin count and the estimated focal length marked").toBe(2);
@@ -320,7 +323,7 @@ test("the desktop page paired with a test phone: a Python measurement received, 
   }
 });
 
-test("the chain measured with /calibrate/ in another tab: the pairing code carries it as use= until the phone reports it back; kept by Unpair", async ({ browser }) => {
+test("the chain calibrated on /print/ in another tab: the pairing code carries it as use= until the phone reports it back; kept by Unpair", async ({ browser }) => {
   const errors: string[] = [];
   const chains = { snap: { pitch_mm: 13, half_width_mm: 4.39 } };
   const value = (l: Omit<ChainLink, "base">) => linkValue({ base: "snap", ...l }, chains);
@@ -356,11 +359,10 @@ test("the chain measured with /calibrate/ in another tab: the pairing code carri
     });
 
     await test.step("the wizard in another tab measures that chain: the tool page's code carries it as use=, no chain=", async () => {
-      await wizardTab.goto("./calibrate/");
+      await wizardTab.goto("./print/#calibrate");
       const wiz = wizardTab.locator("section.wizard");
       const next = wiz.locator('[data-act="next"]'), field = wiz.locator("[data-field]");
       await expect(wiz).toHaveAttribute("data-step", "1");
-      await next.click();
       await field.fill("125.16");
       await next.click();
       await field.fill("107.74");

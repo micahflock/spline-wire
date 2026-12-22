@@ -1,8 +1,8 @@
-// /calibrate/ on a computer (D37): the wizard, ending in a QR code that pairs the phone with this computer and sends
-// it the measured chain in one scan (the pairing code's `use=`, relay/pairing.ts), and Print a card (a chain card's
-// own `#cal=` code, which sets the chain without pairing: a printed card must not carry this computer's pairing).
-// It reads and writes the desktop page's storage (same origin), so its code pairs with this computer's tool page,
-// and the tool page's own code carries the chain too until the phone reports it.
+// The wizard on a computer, on /print/ (D37, D39; /calibrate/ leads there): it ends in a QR code that pairs the phone
+// with this computer and sends it the measured chain in one scan (the pairing code's `use=`, relay/pairing.ts), and
+// Print a card (a chain card's own `#cal=` code, which sets the chain without pairing: a printed card must not carry
+// this computer's pairing). It reads and writes the desktop page's storage (same origin), so its code pairs with this
+// computer's tool page, and the tool page's own code carries the chain too until the phone reports it.
 
 import { linkUrl, linkValue, PHONE_PAGE } from "../pipeline/chainlink";
 import { pageRelaySetting, phonePageUrl } from "../relay/config";
@@ -14,7 +14,7 @@ import type { Calibrated, Design } from "../print/calibrate";
 import { $ } from "../ui/dom";
 import { html, nothing, render, unsafeSVG, type TemplateResult } from "../ui/html";
 import { loadPresets, measuredLink, type Presets } from "./design";
-import { resultNumbers, runWizard } from "./view";
+import { resultNumbers, resultPitch, runWizard } from "./view";
 
 const SITE_ROOT = new URL("../", location.href).href;
 
@@ -30,9 +30,10 @@ function desktopStore(): KeyValueStore | null {
 }
 
 const store = desktopStore();
+const memory = new MemoryStore();
 let presets: Presets | null = null;
 
-function result(r: Calibrated, design: Design): TemplateResult {
+function result(r: Calibrated, design: Design, back: TemplateResult): TemplateResult {
   const all = presets!.chains;
   const link = measuredLink(r);
   let value: string, card: string;
@@ -40,22 +41,33 @@ function result(r: Calibrated, design: Design): TemplateResult {
     value = linkValue(link, all);
     card = linkUrl(link, all, PHONE_PAGE);
   } catch (e) {
-    return html`<h2 tabindex="-1">${(e as Error).message}</h2>`;
+    return html`<div class="res"><h2 tabindex="-1">${(e as Error).message}</h2>${back}</div>`;
   }
   store?.set(USE_CHAIN_KEY, value);
-  const pair = pairingUrl(phonePageUrl(SITE_ROOT, location.search, pageRelaySetting()), desktopSecret(store ?? new MemoryStore()), null, value);
-  const label = `QR code: pairs the phone with this computer and sends it this chain, pitch ${r.pitch_mm.toFixed(2)} mm`;
+  const pair = pairingUrl(phonePageUrl(SITE_ROOT, location.search, pageRelaySetting()), desktopSecret(store ?? memory), null, value);
   printCard(r, design, card);
-  return html`<h2 tabindex="-1">Your chain: pitch ${r.pitch_mm.toFixed(2)} mm. Scan this code with your phone to pair it and send it this chain.</h2>
-    <div class="result">
-      <div class="code">${unsafeSVG(qrSvg(pair, label))}<div class="url" data-pair-link>${pair}</div></div>
-      <div class="numbers">${resultNumbers(r, design)}
-        ${store ? nothing : html`<p class="small">This browser isn't keeping anything for this site, so this code pairs with this page only.</p>`}
-        <div class="acts"><button type="button" class="btn" data-act="print" @click=${() => window.print()}>Print a card</button></div></div>
-    </div>`;
+  return html`<div class="res">
+    <div class="code">${unsafeSVG(qrSvg(pair, `QR code: pairs the phone with this computer and sends it this chain, pitch ${r.pitch_mm.toFixed(2)} mm`))}
+      <div data-pair-link hidden>${pair}</div></div>
+    <div>${resultPitch(r)}
+      <h2 tabindex="-1">Scan it with your phone</h2>
+      <p>One scan pairs the phone with this computer and sends it your chain.</p>
+      ${resultNumbers(r, design)}
+      ${store ? nothing : html`<p class="small">This browser isn't keeping anything for this site, so this code pairs with this page only.</p>`}
+      <div class="keys"><button type="button" class="btn" data-act="print" @click=${printNow}>Print a card</button>${back}</div>
+      <p class="small">The card fits a wallet. Keep it with the chain, to set up another phone.</p></div>
+  </div>`;
 }
 
-/** What Print a card prints: the chain card (its own code), as /print/ printed it. */
+/** Print a card: the card alone (calibrate.css); the page itself still prints as it is. */
+function printNow(): void {
+  const body = document.body;
+  body.classList.add("card-only");
+  addEventListener("afterprint", () => body.classList.remove("card-only"), { once: true });
+  window.print();
+}
+
+/** What Print a card prints: the chain card (its own code). */
 function printCard(r: Calibrated, design: Design, card: string): void {
   render(html`${unsafeSVG(qrSvg(card, `QR code: a chain card, snap-fit chain, pitch ${r.pitch_mm.toFixed(2)} mm`))}<div>
     <div class="title">Snap-fit chain</div>
@@ -64,12 +76,12 @@ function printCard(r: Calibrated, design: Design, card: string): void {
     <p>Scan with your phone's camera: the tool opens set up for this chain.</p></div>`, $("print-card"));
 }
 
-$("build").textContent = `splinelink ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;
-const draw = () => runWizard({ root: $("wizard"), design: () => presets?.design ?? null, result });
-loadPresets(new URL("../chains.json", location.href)).then((p) => {
-  presets = p;
-  draw();
-}, (e: Error) => {
-  console.warn(e.message);
-  draw();
-});
+/** Run the wizard in `root`, with what Print a card prints in #print-card. */
+export async function startCalibrating(root: HTMLElement): Promise<void> {
+  try {
+    presets = await loadPresets(new URL("chains.json", SITE_ROOT));
+  } catch (e) {
+    console.warn((e as Error).message);
+  }
+  runWizard({ root, design: () => presets?.design ?? null, result });
+}

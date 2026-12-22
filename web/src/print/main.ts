@@ -1,27 +1,24 @@
-// /print/: the model files (public/models/files.json, written by npm run assets from models/). Its calibration
-// calculator became the calibration wizard (src/calibrate/, D37), which /print/ links to.
+// /print/: the files' sizes (public/models/files.json, written by npm run assets from models/) and, on a computer, the
+// calibration wizard (src/calibrate/computer.ts). A phone gets the key to its own (print.css).
 
-import { esc } from "../ui/dom";
+import { startCalibrating } from "../calibrate/computer";
+import { $ } from "../ui/dom";
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+interface FileList { files: { file: string; bytes: number }[] }
 
-$("build").textContent = `splinelink ${import.meta.env.APP_VERSION} · build ${import.meta.env.BUILD_ID}`;
-
-interface FileList { files: { file: string; bytes: number; what: string }[]; license: string }
-
-async function renderFiles(): Promise<void> {
-  const list = $("file-list");
-  try {
-    const r = await fetch(new URL("../models/files.json", location.href));
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const got = (await r.json()) as FileList;
-    list.innerHTML = got.files.map((f) => `<li>
-      <a class="btn" href="../models/${encodeURIComponent(f.file)}" download>${esc(f.file)}</a>
-      <span class="mono small">${Math.round(f.bytes / 1024)} KB · STEP</span>
-      <span class="what">${esc(f.what)}</span></li>`).join("");
-  } catch (e) {
-    list.innerHTML = `<li class="small">The file list didn't load (${esc((e as Error).message)}): reload the page.</li>`;
+/** " · 104 KB" beside each file's key; without the list the keys work as they are. */
+async function sizes(): Promise<void> {
+  const r = await fetch(new URL("../models/files.json", location.href));
+  if (!r.ok) throw new Error(`files.json: HTTP ${r.status}`);
+  const { files } = (await r.json()) as FileList;
+  for (const key of document.querySelectorAll<HTMLAnchorElement>("[data-file]")) {
+    const f = files.find((x) => key.href.endsWith(`/${x.file}`)), at = document.querySelector(`[data-size="${key.dataset.file}"]`);
+    if (f && at) at.textContent = ` · ${Math.round(f.bytes / 1024)} KB`;
   }
 }
 
-void renderFiles();
+void sizes().catch((e: Error) => console.warn(e.message));
+void startCalibrating($("wizard")).then(() => {
+  // Opened at the wizard (/print/#calibrate): it has just been drawn, so the page is there again.
+  if (location.hash === "#calibrate") $("calibrate").scrollIntoView();
+});

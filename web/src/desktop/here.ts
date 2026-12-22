@@ -35,6 +35,8 @@ import { pack } from "../relay/files";
 import type { Curve } from "../relay/messages";
 import type { KeyValueStore } from "../relay/store";
 import { html, live, noChange, nothing, render, unsafeSVG, type TemplateResult } from "../ui/html";
+import { cadPick } from "./cad-pick";
+import { programHint } from "./help";
 import { FOCAL_ERROR, chainChoices, withChain } from "./measure-settings";
 import { SWAP_SVG } from "./svg";
 
@@ -152,7 +154,7 @@ export class Draft {
   private closed = false;
   private previewUrl: string | null = null;
   private readonly unlistenPreviews: () => void;
-  /** Other chosen in Colours: Colors and Channel stay shown. */
+  /** Other chosen in Colours: Rims and Channel stay shown. */
   private otherOpen = false;
   /** Find colours under way: how far it has got. */
   private finding: string | null = null;
@@ -282,7 +284,7 @@ export class Draft {
     return { shade: this.settings.shade, channel: this.channel };
   }
 
-  /** This photo's colours, kept for the next photo too (as Colors and Channel are). */
+  /** This photo's colours, kept for the next photo too (as Rims and Channel are). */
   private setColours(c: Colours): void {
     this.channel = c.channel;
     this.saveSettings({ shade: c.shade, channel: c.channel });
@@ -493,6 +495,7 @@ export class Draft {
     const loadingEngine = this.status === "loading" || !!this.engineError;
     const other = this.otherOpen || namedKey(this.colours()) === OTHER;
     const colours = other ? OTHER : namedKey(this.colours());
+    const pick = cadPick();
     const chain = this.cal ? `cal:${this.cal.key}` : this.chain;
     const option = (value: string, label: string, chosen: string) => html`<option value=${value} .selected=${live(value === chosen)}>${label}</option>`;
     const notes = [...(res?.warnings ?? []).map((w) => ({ level: "warn", ...readWarning(w, "mouse") })),
@@ -524,7 +527,7 @@ export class Draft {
         @click=${act(this.undo)}>Undo</button>
       <button type="button" class="btn small" data-here="reset" aria-label="Remove all pin changes" ?disabled=${busy || !v || !hasEdits(v.edits)}
         @click=${act(this.reset)}>Reset</button>
-      <span class="hint" data-out="hint">${v ? "Click a pin to remove it, a dot to add one. Drag to move, wheel to zoom." : ""}</span>
+      <span class="hint" data-out="hint">${v ? "Click a pin to remove it, a rim to add one. Drag to move, wheel to zoom." : ""}</span>
       <span class="spacer"></span>
       <button type="button" class="btn small" data-here="fit" aria-label="Fit the chain to the view" @click=${() => this.editor.frame()}>Fit</button>
     </div>
@@ -542,7 +545,7 @@ export class Draft {
       <div class="field"><button type="button" class="btn small" data-here="find" ?disabled=${!!this.finding || busy}
         @click=${act(() => void this.findColours())}>${this.finding ? "Finding…" : "Find colours"}</button></div>
       <div data-out="colours-other" ?hidden=${!other}>
-      <label class="field"><span>Colors</span><select data-field="shade" @change=${value((s) => {
+      <label class="field"><span>Rims</span><select data-field="shade" @change=${value((s) => {
         this.saveSettings({ shade: s as Shade });
         this.remeasure();
       })}>${option("light", SHADE_TEXT.light, this.settings.shade)}${option("dark", SHADE_TEXT.dark, this.settings.shade)}</select></label>
@@ -568,7 +571,8 @@ export class Draft {
     </div>
     <div class="out">
       <button type="button" class="copy" data-here="add" ?disabled=${!ok || busy || this.adding} @click=${act(() => void this.add())}><span>Add to the list</span></button>
-      <div class="then">then <b>Copy points</b>, and in Fusion: <b>Insert</b> → <b>Paste from splinelink</b></div>
+      ${pick.length ? html`<p class="then">Then, from the list:</p><ul class="hints">${pick.map((k) => html`<li data-hint=${k}>${programHint(k)}</li>`)}</ul>`
+        : html`<p class="then">Then, from the list: <b>Copy points</b>, or save the <b>DXF</b>.</p>`}
     </div>
   </aside>`;
   }

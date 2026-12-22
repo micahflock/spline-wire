@@ -1,4 +1,4 @@
-// One QR pairs and sends the chain (D37, phase 5): the calibration wizard on a computer (/calibrate/), its code
+// One QR pairs and sends the chain (D37, phase 5): the calibration wizard on a computer (/print/), its code
 // opened on a phone that holds another chain, through the dev relay. The phone pairs and makes the wizard's chain
 // its active one (Calibrated); the computer's tool page then hears it and its own code goes back to chain=.
 //
@@ -26,9 +26,9 @@ test("the wizard's code pairs a phone that has another chain and makes the measu
 
   // The computer: the wizard, outside and inside spans, the widths skipped.
   const wizard = await desk.newPage();
-  await wizard.goto(`calibrate/${relay}`);
+  await wizard.goto(`calibrate/${relay}`);           // the old address, as old links have it: on to /print/, the relay kept
+  await expect(wizard).toHaveURL(/\/print\/\?relay=[^#]+#calibrate$/);
   const wiz = wizard.locator("section.wizard"), field = wiz.locator("[data-field]"), next = wiz.locator('[data-act="next"]');
-  await next.click();
   await field.fill("125.16");
   await next.click();
   await field.fill("107.74");

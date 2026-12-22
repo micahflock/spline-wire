@@ -51,7 +51,7 @@ async function copyPath(path: string): Promise<void> {
   }
 }
 
-/** What each program with an add-on of ours needs once, from download to restart (as /start/ has it). */
+/** What each program with an add-on of ours needs once, from download to restart. */
 const ONCE: Partial<Record<ProgramKey, () => TemplateResult>> = {
   fusion: addinSteps,
   onshape: () => html`<ol><li><a href="splinelink-onshape.fs" download>Download the curve feature</a>.</li>
@@ -88,7 +88,7 @@ const HINTS: Record<ProgramKey, () => TemplateResult> = {
   freecad: () => html`<b>Copy points</b>, then in FreeCAD: <b>Edit</b> → <b>Paste from splinelink</b>.`,
   blender: () => html`<b>Copy points</b>, then in Blender: <b>Add</b> → <b>Curve</b> → <b>splinelink curve</b>.`,
   onshape: () => html`<b>Copy points</b>, then in Onshape: <b>Custom features</b> → <b>splinelink curve</b>, and paste into <b>Points</b>.`,
-  solidworks: () => html`Save the <b>DXF</b>, then in SOLIDWORKS: select a plane, <b>Insert</b> → <b>DXF/DWG</b>, and import it as a 2D sketch in millimeters.`,
+  solidworks: () => html`Save the <b>DXF</b>, then in SOLIDWORKS: select a plane, <b>Insert</b> → <b>DXF/DWG</b>, and import it as a 2D sketch in millimetres.`,
   autocad: () => html`Save the <b>DXF</b>, then in AutoCAD: open it, or <b>INSERT</b> it as a block.`,
   nx: () => html`Save the <b>DXF</b>, then in NX: <b>File</b> → <b>Import</b> → <b>AutoCAD DXF/DWG</b>.`,
   creo: () => html`Save the <b>DXF</b>, then in Creo: in a sketch, <b>Get Data</b> → <b>File System</b>, scale 1.`,

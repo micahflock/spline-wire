@@ -1,0 +1,26 @@
+/* /buy/, on the small pages' look (pages.css). */
+.run { width: 100%; background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius-2); padding: 14px 16px; display: grid; gap: 12px; }
+.run p { margin: 0; }
+.lamp-line { display: flex; gap: 10px; align-items: center; }
+.lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--rule-2); flex: none; }
+.lamp.ok { background: var(--link); }
+.box { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; margin-top: 16px; }
+.box .pic { height: 230px; }
+.box img { max-height: 190px; }
+/* The card as printed: black on white in both themes. */
+.card { width: 100%; max-width: 270px; aspect-ratio: 85 / 55; background: #fff; color: #111; display: grid; grid-template-columns: 44% 1fr; gap: 10px;
+  align-items: center; padding: 10px; border-radius: 3px; box-shadow: 0 3px 0 #a5a5a0; line-height: 1.3; }
+.card svg { width: 100%; height: auto; display: block; }
+.card b { font-size: 14px; }
+.card span { font: 12px/1.5 var(--f-data); display: block; }
+.vs { width: 100%; border-collapse: collapse; }
+.vs th, .vs td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); font-weight: 400; vertical-align: top; }
+.vs thead th { font-weight: 700; font-size: 17px; }
+.vs tbody th { color: var(--muted); width: 26%; }
+.last { margin-top: 28px; }
+@media (max-width: 760px) {
+  .box { grid-template-columns: minmax(0, 1fr); }
+  .hero { display: flex; flex-direction: column; align-items: stretch; }
+  .hero .pic { order: -1; }
+  .vs { font-size: 15px; }
+}

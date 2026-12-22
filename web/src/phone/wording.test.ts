@@ -9,12 +9,12 @@ describe("wording", () => {
     expect(readWarning("no focal length (none in the photo's EXIF, and none set); estimating it").title).toBe("Focal length estimated");
     expect(readWarning("link lengths deviate from the pitch by up to 0.62 mm; check").title).toBe("A link is 0.62 mm off its length");
     expect(readWarning("something new")).toEqual({ title: "Check this measurement", text: "something new" });
-    expect(readNote("ignored 3 look-alike detection(s) not on the chain").title).toBe("3 stray dots ignored");
+    expect(readNote("ignored 3 look-alike detection(s) not on the chain").title).toBe("3 stray rims ignored");
   });
 
   it("speaks of clicks where the photo is edited with a mouse", () => {
     expect(readWarning("1 pin(s) not detected; the curve bridges those gaps").text).toMatch(/^The curve bridges the gap. Tap /);
-    expect(readWarning("1 pin(s) not detected; the curve bridges those gaps", "mouse").text).toMatch(/ Click the missing dot/);
+    expect(readWarning("1 pin(s) not detected; the curve bridges those gaps", "mouse").text).toMatch(/ Click the missing rim/);
     expect(readWarning("2 pin(s) you added have no fiducial under them", "mouse").text).not.toMatch(/tap/i);
     expect(readWarning("2 pin(s) you added have no fiducial under them", "mouse").title).toBe("2 pins placed where you clicked");
     expect(readWarning("2 pin(s) you added have no fiducial under them").title).toBe("2 pins placed where you tapped");
@@ -24,7 +24,7 @@ describe("wording", () => {
   });
 
   it("heads a person's error and keeps the message itself", () => {
-    expect(errorTitle("found 5 fiducials; need the whole chain in view")).toBe("Only 5 dots found.");
+    expect(errorTitle("found 5 fiducials; need the whole chain in view")).toBe("Only 5 rims found.");
     expect(errorTitle("found 2 fiducials; need the whole chain in view")).toBe("No chain found in this photo.");
     expect(errorTitle("found 4 pins in a row, joined by 3 links")).toBe("Only 4 pins in a row.");
     expect(errorAdvice("found 4 pins in a row, joined by 3 links", true)).toMatch(/tap each pin/);
@@ -64,7 +64,7 @@ describe("a focal length the page supplied", () => {
 
 describe("what the phone keeps", () => {
   it("says whether photos outlast the visit, and why not", () => {
-    expect(keptText(null)).toEqual({ value: "On this phone", note: null });
+    expect(keptText(null)).toEqual({ value: "On this phone only", note: null });
     for (const why of ["private", "stalled", "unavailable"] as const) {
       expect(keptText(why).value).toBe("This visit only");
       expect(keptText(why).note).toMatch(/Curves sent to the computer stay there\.$/);
@@ -88,6 +88,6 @@ describe("what the phone keeps", () => {
       "The detected camera's. Used for photos without camera data, which iPhones often strip. Type another to override it.");
     expect(focalStatus({ focal35: 26, lens: null }, lens)).toMatch(/^Typed\. .* Clear it to use the detected camera's 24 mm\.$/);
     expect(focalStatus({ focal35: 26, lens: null }, null)).toMatch(/Clear it to use one taught from a photo\.$/);
-    expect(focalStatus(null, null)).toMatch(/^Not known yet: .* estimated from the chain/);
+    expect(focalStatus(null, null)).toMatch(/^Not known yet: .* worked out from the chain/);
   });
 });

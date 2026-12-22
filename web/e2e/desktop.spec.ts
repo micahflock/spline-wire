@@ -577,7 +577,7 @@ test("Colours: orange rims on off-white links are not found in gray; Find colour
   await expect(colours).toHaveValue("orange");
   await expect(page.locator(".here [data-here=add]")).toBeEnabled();
   await page.screenshot({ path: path.join(SHOTS, "measure-here-blue-channel.png") });
-  // Other shows Colors and Channel themselves.
+  // Other shows Rims and Channel themselves.
   await colours.selectOption("other");
   await expect(page.locator(".here [data-field=channel]")).toHaveValue("b");
   await expect(page.locator(".here [data-field=shade]")).toHaveValue("dark");

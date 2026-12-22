@@ -40,9 +40,13 @@
   </div>
 
   <!-- The setup card (src/phone/setup.ts; for UI review/FLOW.md): what the phone still needs before a first curve,
-       while the history is empty. -->
+       while the history is empty; over it, until then, what the page is for. -->
+  <section class="intro" id="intro" hidden>
+    <h2>A ruler for <em>curves</em></h2>
+    <p>Wrap the chain along it, photograph the chain, and the curve lands in your CAD sketch.</p>
+  </section>
   <section class="setup" id="setup" hidden aria-labelledby="setup-title">
-    <h2 class="setup-h" id="setup-title">Before your first curve</h2>
+    <h2 class="setup-h" id="setup-title">Set up</h2>
     <ul class="setup-rows" id="setup-rows"></ul>
     <p class="setup-next" id="setup-next"></p>
   </section>
@@ -109,7 +113,7 @@
     <!-- HELL MODE (src/phone/hell.ts): shown only while it is on; 666 as the pins turns it on. -->
     <div class="grp" id="hell-box" hidden>
       <h3>666</h3>
-      <div class="row"><label for="s-hell">Color</label><select id="s-hell"></select></div>
+      <div class="row"><label for="s-hell">Colour</label><select id="s-hell"></select></div>
     </div>
 
     <div class="grp">
@@ -119,16 +123,16 @@
         <input id="s-cal-pitch" class="num" inputmode="decimal" placeholder="pitch" aria-label="Pitch, mm">
         <input id="s-cal-half" class="num" inputmode="decimal" placeholder="½ width" aria-label="Half width, mm (optional)">
         <button type="button" class="btn" id="s-cal-add">Use</button></span></div>
-      <p class="small">A chain measured with calipers: its pitch over several links and, if measured, half its sleeve
-        across. A chain card's QR code sets it up too.</p>
+      <p class="small">What <a href="calibrate/">calibrating it</a> gave: its pitch and, if you have it, its half width. The code
+        on a chain's card sets both.</p>
       <div class="acts"><button type="button" class="btn" id="s-cal-forget" hidden>Forget this chain</button></div>
       <div class="row"><label for="s-colours">Colours</label><select id="s-colours"></select></div>
       <div id="s-colours-other" hidden>
-        <div class="row"><label for="s-shade">Colors</label><select id="s-shade">
-          <option value="light">Light dots or rims on dark links</option>
-          <option value="dark">Dark dots or rims on light links</option></select></div>
+        <div class="row"><label for="s-shade">Rims</label><select id="s-shade">
+          <option value="light">Light rims on dark links</option>
+          <option value="dark">Dark rims on light links</option></select></div>
         <div class="row" id="s-channel-row"><label for="s-channel">Channel</label><select id="s-channel">
-          <option value="luma">Gray</option>
+          <option value="luma">Grey</option>
           <option value="r">Red</option>
           <option value="g">Green</option>
           <option value="b">Blue</option></select></div>
@@ -142,30 +146,30 @@
       <p class="small" id="s-cam-note"></p>
       <div class="row"><label for="s-view">Live view</label><select id="s-view">
         <option value="grey">Grey, dimmed</option>
-        <option value="color">In color</option>
+        <option value="color">In colour</option>
         <option value="chain" id="s-view-chain">Only the chain, no video</option></select></div>
     </div>
 
     <div class="grp">
-      <h3>Focal length</h3>
-      <div class="row"><span>Detected camera</span><span class="v cam-v" id="s-camera" role="status"></span></div>
-      <div class="row"><label for="s-focal">Focal length for photos without one, mm <small class="mono muted">(35 mm eq.)</small></label>
+      <h3>Lens</h3>
+      <div class="row"><span>Known</span><span class="v cam-v" id="s-camera" role="status"></span></div>
+      <div class="row"><label for="s-focal">Or type its focal length, mm <small class="mono muted">(35 mm eq.)</small></label>
         <input id="s-focal" class="num" inputmode="decimal" placeholder="none"></div>
       <p class="small" id="s-focal-status" role="status"></p>
-      <div class="row"><span>Teach from a photo</span><label class="btn">Choose photo<input type="file" accept="image/*" id="s-teach" class="file"></label></div>
+      <div class="row"><span>Any photo from your camera app</span><label class="btn">Choose photo<input type="file" accept="image/*" id="s-teach" class="file"></label></div>
       <p class="small bad-text" id="s-error" role="alert"></p>
     </div>
 
     <div class="grp">
       <h3>Photos</h3>
-      <div class="row"><label for="s-keep">Photos kept</label><select id="s-keep">
-        <option value="1">The newest only</option>
-        <option value="3">The newest 3</option>
-        <option value="10">The newest 10</option>
-        <option value="30">The newest 30</option></select></div>
-      <div class="row"><span>Kept</span><span class="v" id="kept" role="status"></span></div>
+      <div class="row"><label for="s-keep">Keep photos of</label><select id="s-keep">
+        <option value="1">the newest curve</option>
+        <option value="3">the newest 3 curves</option>
+        <option value="10">the newest 10 curves</option>
+        <option value="30">the newest 30 curves</option></select></div>
+      <div class="row"><span>Stored</span><span class="v" id="kept" role="status"></span></div>
       <p class="small" id="kept-note" hidden></p>
-      <div class="row"><span>On this phone</span><span class="v" id="space" role="status"></span></div>
+      <div class="row"><span>Room used</span><span class="v" id="space" role="status"></span></div>
       <div class="acts">
         <button type="button" class="btn" id="free-space">Delete photos, keep curves</button>
         <button type="button" class="btn" id="clear-all">Clear history</button>
@@ -195,16 +199,18 @@
       <div class="acts"><button type="button" class="btn" id="debug-off">Leave debug mode</button></div>
     </div>
 
-    <div class="grp tips">
-      <h3>For a good photo</h3>
+    <details class="grp tips">
+      <summary>For a good photo</summary>
       <ul>
-        <li>Lay the chain flat on a plain surface, rims facing up.</li>
-        <li>Get the whole chain in the frame and fill most of it.</li>
-        <li>Shoot at 1× (no zoom), straight down. The camera takes the photo once the chain has been still for a moment.</li>
-        <li>Avoid glare and hard shadows on the chain.</li>
+        <li>Straight down, at 1×.</li>
+        <li>Fill the frame with the whole chain, rims up.</li>
+        <li>Gentle bends: under about 105° at each pin.</li>
+        <li>A plain surface and even light, with no glare or hard shadow.</li>
       </ul>
-    </div>
+    </details>
     <p class="small" id="debug-note" hidden></p>
+    <nav class="site" aria-label="splinelink pages"><a href="../print/">Print a chain</a><a href="../buy/">Buy a chain</a><a
+      href="../privacy/">Privacy</a><a href="mailto:contact@splinelink.com">Contact</a></nav>
     <footer class="foot mono" id="build"></footer>
   </section>
 </main>
@@ -243,11 +249,11 @@
     <div class="row"><label for="r-colours">Colours</label><span class="colours"><select id="r-colours"></select><button
       type="button" class="btn" id="r-find">Find colours</button></span></div>
     <div id="r-colours-other" hidden>
-      <div class="row"><label for="r-shade">Colors</label><select id="r-shade">
-        <option value="light">Light dots or rims on dark links</option>
-        <option value="dark">Dark dots or rims on light links</option></select></div>
+      <div class="row"><label for="r-shade">Rims</label><select id="r-shade">
+        <option value="light">Light rims on dark links</option>
+        <option value="dark">Dark rims on light links</option></select></div>
       <div class="row" id="r-channel-row"><label for="r-channel">Channel</label><select id="r-channel">
-        <option value="luma">Gray</option>
+        <option value="luma">Grey</option>
         <option value="r">Red</option>
         <option value="g">Green</option>
         <option value="b">Blue</option></select></div>
@@ -281,14 +287,14 @@
     </div>
     <div class="cam-bottom">
       <div class="cam-say" role="status" aria-live="polite"><b id="cam-say-title"></b><span id="cam-say-detail"></span></div>
-      <button type="button" class="cam-teach" id="cam-teach" hidden>Focal length unknown: teach it from a photo</button>
+      <button type="button" class="cam-teach" id="cam-teach" hidden>Lens not known: teach it from a photo</button>
     </div>
     <div class="cam-note" id="cam-note" role="status" aria-live="polite" hidden><b id="cam-note-title"></b><ul id="cam-note-lines"></ul></div>
     <!-- Offered when the live view half-locks with the focal length unknown (camera/nudge.ts). -->
     <div class="cam-nudge" id="cam-nudge" role="alertdialog" aria-labelledby="cam-nudge-title" aria-describedby="cam-nudge-text" hidden>
-      <b id="cam-nudge-title">Can't lock on? Teach the focal length</b>
-      <p id="cam-nudge-text">This camera's focal length isn't known, so the live view works it out from the chain each time: slowly,
-        and only with every pin in view. Take a photo of anything with your camera app, then choose it here. It's remembered.</p>
+      <b id="cam-nudge-title">Can't lock on? Teach it your lens</b>
+      <p id="cam-nudge-text">This lens isn't known yet, so the live view works it out from the chain each time: slowly, and only with
+        every pin in view. Take any photo with your camera app, then choose it here. Once per phone.</p>
       <div class="cam-nudge-keys">
         <button type="button" id="cam-nudge-later">Not now</button>
         <button type="button" id="cam-nudge-teach">Choose photo</button>
@@ -300,8 +306,8 @@
   <div class="cam-fail" id="cam-fail" hidden>
     <b id="cam-fail-title"></b>
     <p id="cam-fail-text"></p>
-    <p>The system camera works too, but its photos lose the focal length on iPhone and Pixel phones. It then comes from
-      Settings (your saved focal length) or is estimated from the chain, which is less accurate.</p>
+    <p id="cam-fail-lens">The system camera works too, but on iPhone and Pixel phones its photos don't say which lens took them. The lens
+      then comes from Settings, or is worked out from the chain, which is less accurate.</p>
     <a class="ck scan" id="cam-fail-https" hidden><b>Open the https:// page</b></a>
     <button type="button" class="ck scan" id="cam-fail-system"><b>Use the system camera</b></button>
     <button type="button" class="btn" id="cam-fail-upload">Upload a photo instead</button>

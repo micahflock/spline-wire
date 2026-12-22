@@ -19,8 +19,9 @@ export function relativeTime(then: number, now: number, locale?: string): string
   return d.toLocaleDateString(locale, sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** The day and the time, on the same 24-hour clock as everywhere else on the pages. */
 export function exactTime(then: number, locale?: string): string {
-  return new Date(then).toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium" });
+  return new Date(then).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" });
 }
 
 /** The time stamp in the curve's corner, as the phone's card shows it: the time today, else the day. */

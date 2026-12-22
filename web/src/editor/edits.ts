@@ -65,9 +65,9 @@ export function describe(h: Hit | null): string {
     case "mine":
       return m.k === undefined
         ? "Your pin doesn't fit the chain (it must be about one link from its neighbours). Tap to delete it."
-        : `Pin ${m.k + 1}, added by you${m.snapped ? "" : "; no dot to snap to, so it is where you tapped"}. Tap to delete it.`;
+        : `Pin ${m.k + 1}, added by you${m.snapped ? "" : "; no rim to snap to, so it is where you tapped"}. Tap to delete it.`;
     case "unused":
-      return "A stray dot that isn't on the chain. Tap to use it as a pin.";
+      return "A round mark that isn't on the chain. Tap to use it as a pin.";
     case "removed":
       return "A pin you removed. Tap to bring it back.";
   }

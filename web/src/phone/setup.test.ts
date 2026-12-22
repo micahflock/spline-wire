@@ -15,24 +15,32 @@ describe("setup card", () => {
     expect(showSetup(1)).toBe(false);
   });
 
-  it("has the computer, the chain and the focal length, in that order", () => {
-    expect(setupRows(base).map((r) => r.key)).toEqual(["computer", "chain", "focal"]);
+  it("has the chain, the computer and the lens, in that order, the first not done marked as next", () => {
+    expect(setupRows(base).map((r) => r.key)).toEqual(["chain", "computer", "focal"]);
+    const next = (i: Partial<SetupInput>) => setupRows({ ...base, ...i }).filter((r) => r.next).map((r) => r.key);
+    const cal = { via: "card", pitch_mm: 13 } as const, computer = { name: "", linked: true };
+    expect(next({})).toEqual(["chain"]);
+    expect(next({ computer })).toEqual(["chain"]);
+    expect(next({ cal })).toEqual(["computer"]);
+    expect(next({ cal, computer })).toEqual(["focal"]);
+    expect(next({ cal, computer, focal: { focal35: 24, lens } })).toEqual([]);
   });
 
-  it("offers the computer as optional, and names it once paired", () => {
-    expect(row({}, "computer")).toMatchObject({ done: false, optional: true,
-      text: "Open splinelink.com on a computer and point Scan at its code. Curves then appear there." });
+  it("says how to pair, more once it is next, and names the computer once paired", () => {
+    expect(row({}, "computer")).toMatchObject({ done: false, text: "Open splinelink.com on your computer and scan its code." });
+    expect(row({ cal: { via: "card", pitch_mm: 13 } }, "computer")).toMatchObject({ title: "Open splinelink.com on your computer",
+      text: "Scan the code it shows, with Scan below or your camera app." });
     expect(row({ computer: { name: "Chrome on Mac", linked: true } }, "computer")).toMatchObject({ done: true, text: "Linked · Chrome on Mac" });
     expect(row({ computer: { name: "", linked: false } }, "computer")).toMatchObject({ done: true, text: "Paired" });
   });
 
-  it("asks for the chain's card or Measure my chain, with a hint to its colours, while no chain is calibrated", () => {
-    expect(row({}, "chain")).toMatchObject({
-      done: false, optional: false, text: "Scan your chain's card, or measure a printed chain with calipers.",
-      action: { id: "measure-chain", label: "Measure my chain", href: "calibrate/" },
-      hint: { id: "colours", label: "Not white rims on black links? Set its colours." },
-    });
-    expect(CALIBRATE_HREF).toBe("calibrate/");
+  it("asks for the chain's card, with the ways to a chain, to calibrate one and to its colours", () => {
+    const chain = row({}, "chain");
+    expect(chain).toMatchObject({ done: false, title: "Scan your chain's card", text: "With Scan below, or your camera app." });
+    expect(chain.asks!.flatMap((q) => q.links.map((l) => [q.ask, l.label, l.href]))).toEqual([
+      ["No chain yet?", "Buy one", "../buy/"], ["No chain yet?", "Print one", "../print/"],
+      ["Printed one?", "Calibrate it", CALIBRATE_HREF], ["Not white on black?", "Set its colours", "#s-colours"],
+    ]);
   });
 
   it("ticks the chain from a card, a typed pitch or the phone", () => {
@@ -40,19 +48,16 @@ describe("setup card", () => {
     expect(row({ cal: { via: "typed", pitch_mm: 12.987 } }, "chain")).toMatchObject({ done: true, text: "Typed in · pitch 12.987 mm" });
     expect(row({ cal: { via: "phone", pitch_mm: 13 } }, "chain")).toMatchObject({ done: true, text: "From the phone · pitch 13 mm" });
     const done = row({ cal: { via: "card", pitch_mm: 12.94 } }, "chain");
-    expect(done.action).toBeUndefined();
-    expect(done.hint).toBeUndefined();
+    expect(done.asks).toBeUndefined();
   });
 
-  it("asks for a photo from the camera app while no focal length is known; not optional", () => {
+  it("asks for a photo from the camera app while the lens is not known", () => {
     expect(row({}, "focal")).toMatchObject({
-      label: "Focal length", done: false, optional: false,
-      text: "Take one photo with your phone's own camera app, then choose it here. It tells splinelink your camera's focal length.",
-      action: { id: "teach", label: "Choose photo" },
+      label: "Lens", done: false, text: "Take any photo with your camera app, then choose it here.", action: { id: "teach", label: "Choose photo" },
     });
   });
 
-  it("ticks the focal length as Teach from a photo says it, or just the number when typed", () => {
+  it("ticks the lens as its toast says it, or just the number when typed", () => {
     const learned = row({ focal: { focal35: 24, lens } }, "focal");
     expect(learned).toMatchObject({ done: true, text: "24mm (6.765mm f/1.78) · iPhone 16 Pro back camera" });
     expect(learned.action).toBeUndefined();

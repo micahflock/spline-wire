@@ -1,57 +1,54 @@
-// The calibration wizard (D37; for UI review/FLOW.md, First-run setup): the calculator's measurements
-// (src/print/calibrate.ts), one a step, camera-free. On a computer it is /calibrate/, on a phone /phone/calibrate/;
-// both draw the same steps (view.ts) and differ only in what the result does (computer.ts, phone.ts).
+// The calibration wizard (D37, three steps since D39; for UI review/FLOW.md, First-run setup): what the calipers read
+// (src/print/calibrate.ts), one reading a step, camera-free. On a computer it is on /print/, on a phone
+// /phone/calibrate/; both draw the same steps (view.ts) and differ only in what the result does (computer.ts, phone.ts).
 //
-// Pure: the steps, moving between them, and the result.
+// Pure: the steps, moving between them, the pitch as it is typed, and the result.
 
-import { calibrate, type Calibrated, type CalipersText, type Design, type Field } from "../print/calibrate";
+import { calibrate, MAX_RIMS, readMm, readWidths, type Calibrated, type CalipersText, type Design, type Field } from "../print/calibrate";
+
+/** A step's own field. The number of rims between the jaws is set on the first step, beside its reading. */
+export type Reading = Exclude<Field, "rims">;
 
 export interface Step {
-  field: Field;
-  /** Today's label and hint on /print/, word for word. */
+  field: Reading;
+  /** Its name in the bar over the steps. */
+  tab: string;
   label: string;
-  /** Shown after the label, as /print/ marked them. */
-  opt?: "recommended" | "optional";
   hint: string;
-  placeholder: string;
-  /** Skip clears the field and goes on: steps 3 and 4. */
+  /** Skip clears the field and goes on. */
   skippable: boolean;
-  inputmode: "numeric" | "decimal";
   multiline?: boolean;
 }
 
 export const STEPS: readonly Step[] = [
-  { field: "rims", label: "Rims spanned", hint: "Lay the chain straight and span several rims: 10 is good.", placeholder: "10",
-    skippable: false, inputmode: "numeric" },
-  { field: "outside", label: "Outside span, mm", hint: "Outer jaws: from the outer edge of the first rim to the outer edge of the last.",
-    placeholder: "125.16", skippable: false, inputmode: "decimal" },
-  { field: "inside", label: "Inside span, mm", opt: "recommended",
-    hint: "Inner jaws, between the facing edges of the same two rims. With both spans the rims' size drops out.", placeholder: "107.74",
-    skippable: true, inputmode: "decimal" },
-  { field: "widths", label: "Widths across the chain, mm", opt: "optional",
-    hint: "Outer jaws across the chain at its widest (the sleeve or the head) at several joints, one per line. Gives the half width, where the chain touches the object.",
-    placeholder: "8.89\n8.91\n8.87", skippable: true, inputmode: "decimal", multiline: true },
+  { field: "outside", tab: "Outside", label: "Outside span", hint: "Big jaws, on the outer edges of the first and last rims.", skippable: false },
+  { field: "inside", tab: "Inside", label: "Inside span", hint: "Small jaws, between the same two rims.", skippable: true },
+  { field: "widths", tab: "Width", label: "Width at the joints", hint: "Across the chain at its widest, at a few joints. One per line.",
+    skippable: true, multiline: true },
 ];
 
-export const WIZARD_TITLE = "Measure your chain";
-export const WIZARD_INTRO = "The pitch, the distance from one pin to the next, is the one number the measurement depends on, and a printer gets it slightly wrong. Measure it once with calipers.";
+/** The rims between the jaws to start with: 9 pitches, 126 mm, in reach of 150 mm calipers. */
+const RIMS = "10";
+/** How far the typed reading may be from the design before no pitch is shown (half typed). */
+const SHOWN = 0.2;
 
 export interface WizardState {
-  /** 0 to 3: the step on show; 4: the result. */
+  /** 0 to 2: the step on show; 3: the result. */
   step: number;
   typed: CalipersText;
-  /** The problem with what was typed, on the step whose field it is. */
+  /** The problem with what was typed, on the step it is about. */
   error: string | null;
   result: Calibrated | null;
 }
 
 export function startWizard(): WizardState {
-  return { step: 0, typed: { rims: "10", outside: "", inside: "", widths: "" }, error: null, result: null };
+  return { step: 0, typed: { rims: RIMS, outside: "", inside: "", widths: "" }, error: null, result: null };
 }
 
-export const stepOf = (field: Field): number => STEPS.findIndex((s) => s.field === field);
+/** The step a field is on: the rims are counted on the first. */
+export const stepOf = (field: Field): number => Math.max(0, STEPS.findIndex((s) => s.field === field));
 
-/** What was typed up to and including step `upTo`, the later fields blank: what the calculator can judge so far. */
+/** What was typed up to and including step `upTo`, the later fields blank: what can be judged so far. */
 function typedTo(typed: CalipersText, upTo: number): CalipersText {
   const out = { ...typed };
   for (const s of STEPS.slice(upTo + 1)) out[s.field] = "";
@@ -64,22 +61,40 @@ export function typeIn(w: WizardState, text: string): WizardState {
   return field ? { ...w, typed: { ...w.typed, [field]: text }, error: null } : w;
 }
 
-/** Next: on, if what is typed so far holds; else the problem, on the step it is about (an earlier one, such as a
- * miscounted rim the spans give away, is gone back to). After the last step, the result. */
+/** The rims between the jaws. */
+export const rimsOf = (w: WizardState): number => Number(w.typed.rims);
+
+/** One rim more or fewer between the jaws. */
+export function countRims(w: WizardState, by: 1 | -1): WizardState {
+  return { ...w, typed: { ...w.typed, rims: String(Math.max(2, Math.min(MAX_RIMS, rimsOf(w) + by))) }, error: null };
+}
+
+/** The pitch what is typed so far gives, in mm, or null while it gives none (blank, or half typed). */
+export function pitchSoFar(w: WizardState, design: Design): number | null {
+  const typed = typedTo(w.typed, w.step), gaps = rimsOf(w) - 1;
+  const outside = readMm(typed.outside), inside = readMm(typed.inside);
+  if (!outside) return null;
+  const pitch = inside ? (outside + inside) / (2 * gaps) : (outside - design.rim_mm) / gaps;
+  return Math.abs(pitch / design.pitch_mm - 1) <= SHOWN ? pitch : null;
+}
+
+/** The half width the widths typed so far give, else the design's. */
+export function halfSoFar(w: WizardState, design: Design): number {
+  const { values } = readWidths(w.typed.widths);
+  return values.length ? values.reduce((a, b) => a + b, 0) / values.length / 2 : design.half_width_mm;
+}
+
+/** Next: on, if what is typed so far holds; else the problem, on the step it is about (an earlier one is gone back
+ * to). After the last step, the result. */
 export function next(w: WizardState, design: Design): WizardState {
   if (w.step >= STEPS.length) return w;
   const last = w.step === STEPS.length - 1;
   const r = calibrate(typedTo(w.typed, w.step), design);
-  if (!r.ok) {
-    const at = stepOf(r.field);
-    // A blank field after this step is not this step's problem (the outside span before it is typed).
-    if (at <= w.step) return { ...w, step: at, error: r.error, result: null };
-  }
-  if (!last) return { ...w, step: w.step + 1, error: null };
-  return r.ok ? { ...w, step: STEPS.length, error: null, result: r } : w;
+  if (!r.ok) return { ...w, step: Math.min(w.step, stepOf(r.field)), error: r.error, result: null };
+  return last ? { ...w, step: STEPS.length, error: null, result: r } : { ...w, step: w.step + 1, error: null };
 }
 
-/** Skip (steps 3 and 4): the field cleared, then on as Next. */
+/** Skip: the field cleared, then on as Next. */
 export function skip(w: WizardState, design: Design): WizardState {
   const s = STEPS[w.step];
   if (!s?.skippable) return w;

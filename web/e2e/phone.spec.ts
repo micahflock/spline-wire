@@ -896,7 +896,7 @@ test.describe("paired with a computer", () => {
     const secret = `#pair=${new URLSearchParams(url.hash.slice(1)).get("pair")}`;      // the secret alone, without the chain
     // The card scanned before pairing: both in one address, the card's link first. Each reader strips only its own.
     await page.goto(`phone/?${relay}#${offPitch.card.slice(1)}&${secret.slice(1)}`);
-    await expect(page.locator("#toast")).toContainText("Calibrated snap-fit chain set up · pitch 13.2 mm");
+    await expect(page.locator("#toast")).toContainText("Chain set. Pitch 13.2 mm.");
     await expect(page.locator("#toast button")).toHaveText("Undo");
     await expect(page).toHaveURL(/\/phone\/\?relay=[^#]*$/);
     await expect(page.locator("#link-text")).toHaveText(/^Linked/);
@@ -944,7 +944,7 @@ test.describe("paired with a computer", () => {
     await expect(page.locator("#debug-note")).toBeHidden();
     // Back to the preset, as the tests after this one expect.
     await page.locator("#s-chain").selectOption("snap");
-    await expect(page.locator("#toast")).toContainText("New photos are measured with this chain: Snap-fit chain.");
+    await expect(page.locator("#toast")).toContainText("New chain in use. Snap-fit chain. Your computer has it too.");
     await expect(page.locator("#debug-box")).toBeHidden();
   });
 
@@ -960,7 +960,7 @@ test.describe("paired with a computer", () => {
       const p = await wiped.newPage();
       acceptPairing(p);
       await p.goto(`phone/?relay=${encodeURIComponent(demo.relay.url)}${hash}`);
-      await expect(p.locator("#toast")).toContainText("Calibrated snap-fit chain · pitch 13.2 mm: back from the computer");
+      await expect(p.locator("#toast")).toContainText("Chain set. Pitch 13.2 mm. From your computer.");
       await expect(p).toHaveURL(/\/phone\/\?relay=[^#]*$/);
       await expect(p.locator("#s-chain option:checked")).toHaveText("Calibrated snap-fit chain · pitch 13.2 mm");
       await expect(p.locator("#link-text")).toHaveText(/^Linked/);
@@ -974,12 +974,12 @@ test.describe("paired with a computer", () => {
     await page.goto(`phone/?relay=${encodeURIComponent(demo.relay.url)}${hash.replace(/chain=.*$/, `chain=${other.split("cal=")[1]}`)}`);
     await expect(page).toHaveURL(/\/phone\/\?relay=[^#]*$/);
     await expect(page.locator("#link-text")).toHaveText(/^Linked/);
-    await expect(page.locator("#toast")).not.toContainText("back from the computer");
+    await expect(page.locator("#toast")).not.toContainText("From your computer");
     expect(JSON.parse(await page.evaluate(() => localStorage.getItem("splinelink-phone:phone-settings")) ?? "{}").chains)
       .toEqual(JSON.parse(chainsBefore ?? "{}").chains);
     // Back to the preset, as the tests after this one expect.
     await page.locator("#s-chain").selectOption("snap");
-    await expect(page.locator("#toast")).toContainText("New photos are measured with this chain: Snap-fit chain.");
+    await expect(page.locator("#toast")).toContainText("New chain in use. Snap-fit chain. Your computer has it too.");
   });
 
   test("a chain from the computer's calibration (use=) is made the chain in use over the phone's own, also when paired already", async ({ browser }) => {
@@ -1000,7 +1000,7 @@ test.describe("paired with a computer", () => {
       // The computer's code, from the calibration wizard, opened with the Camera app: paired, and its chain in use.
       await p.goto("about:blank");
       await p.goto(`phone/?${relay}${code}`);
-      await expect(p.locator("#toast")).toContainText(`${USE_LABEL}: from the computer's calibration.`);
+      await expect(p.locator("#toast")).toContainText("New chain in use. Pitch 12.94 mm. From your computer.");
       await expect(p.locator("#toast button")).toHaveText("Undo");
       await expect(p).toHaveURL(/\/phone\/\?relay=[^#]*$/);
       await expect(chainRow).toHaveText("Calibrated · pitch 12.94 mm");
@@ -1017,7 +1017,7 @@ test.describe("paired with a computer", () => {
       await expect.poll(() => d.evaluate(() => JSON.parse(localStorage.getItem("splinelink-desktop:phone-settings") ?? "{}").chains?.[0]?.pitch_mm), { timeout: 15000 })
         .toBe(13.2);
       await p.goto(`phone/?${relay}${code}`);                          // only the #fragment changes: not loaded again
-      await expect(p.locator("#toast")).toContainText(`${USE_LABEL}: from the computer's calibration.`);
+      await expect(p.locator("#toast")).toContainText("New chain in use. Pitch 12.94 mm. From your computer.");
       await expect(chainRow).toHaveText("Calibrated · pitch 12.94 mm");
       await expect(p).toHaveURL(/\/phone\/\?relay=[^#]*$/);
       await expect.poll(() => d.evaluate(() => JSON.parse(localStorage.getItem("splinelink-desktop:phone-settings") ?? "{}").chains?.[0]?.pitch_mm), { timeout: 15000 })
@@ -1028,15 +1028,15 @@ test.describe("paired with a computer", () => {
       await p.goto(`phone/?${relay}${code}`);
       await expect(p.locator("#toast")).toContainText(/Already paired with [^.]+\./);       // its name, from its hello ("Linux, Chrome")
       await p.waitForTimeout(500);
-      await expect(p.locator("#toast")).not.toContainText("from the computer's calibration");
+      await expect(p.locator("#toast")).not.toContainText("From your computer");
       expect(await phoneChains()).toEqual(before);
       // Its Undo: the phone's own chain again.
       await p.goto(`phone/?${relay}`);
       await p.locator("#s-chain").selectOption({ label: "Calibrated snap-fit chain · pitch 13.2 mm" });
       await p.goto(`phone/?${relay}${code}`);
-      await expect(p.locator("#toast")).toContainText(`${USE_LABEL}: from the computer's calibration.`);
+      await expect(p.locator("#toast")).toContainText("New chain in use. Pitch 12.94 mm. From your computer.");
       await p.locator("#toast button").tap();
-      await expect(p.locator("#toast")).toContainText("Undone: new photos are measured as before.");
+      await expect(p.locator("#toast")).toContainText("Undone. New photos are measured as before.");
       await expect(chainRow).toHaveText("Set from its card · pitch 13.2 mm");
     } finally {
       await deskCtx.close();
@@ -1304,7 +1304,7 @@ test("photos shown grey while the live camera is (the default), in colour when i
   await ctx.close();
 });
 
-test("before the first photo the setup card says what is missing; Choose photo ticks the focal length, a chain card the chain; a photo ends it", async ({ browser }) => {
+test("before the first photo the page says what it is for and what is missing, the next step marked; Choose photo ticks the lens, a chain card the chain; a photo ends it", async ({ browser }) => {
   const ctx = await browser.newContext({ ...PHONE });
   const p = await ctx.newPage();
   await p.goto("phone/");
@@ -1314,36 +1314,38 @@ test("before the first photo the setup card says what is missing; Choose photo t
   const [computer, chain, focal] = [row("computer"), row("chain"), row("focal")];
   await expect(setup).toBeVisible();
   await expect(setup.locator("li")).toHaveCount(3);
-  expect(await setup.locator("li").evaluateAll((li) => li.map((x) => (x as HTMLElement).dataset.row))).toEqual(["computer", "chain", "focal"]);
-  await expect(computer).toHaveClass("opt");                              // optional: the phone measures alone
-  await expect(computer.locator(".mk")).toHaveText("OPTIONAL");
-  await expect(computer.locator(".tx")).toHaveText("Open splinelink.com on a computer and point Scan at its code. Curves then appear there.");
-  await expect(chain).toHaveClass("todo");
-  await expect(chain.locator(".tx")).toHaveText("Scan your chain's card, or measure a printed chain with calipers.");
-  // Measure my chain: the wizard (built in phase 4), inside the phone page's scope.
-  await expect(chain.getByRole("link", { name: "Measure my chain" })).toHaveAttribute("href", "calibrate/");
+  expect(await setup.locator("li").evaluateAll((li) => li.map((x) => (x as HTMLElement).dataset.row))).toEqual(["chain", "computer", "focal"]);
+  await expect(p.locator("#intro h2")).toHaveText("A ruler for curves");
+  await expect(chain).toHaveClass("todo next");
+  await expect(chain.locator(".tx")).toHaveText("Scan your chain's cardWith Scan below, or your camera app.");
+  // The ways to a chain; the wizard is inside the phone page's scope.
+  for (const [name, href] of [["Buy one", "../buy/"], ["Print one", "../print/"], ["Calibrate it", "calibrate/"]] as const) {
+    await expect(chain.getByRole("link", { name })).toHaveAttribute("href", href);
+  }
   await expect(chain.getByRole("button")).toHaveCount(0);                 // Type a pitch is in Settings only
-  await expect(focal).toHaveClass("todo");                                // not optional
-  await expect(focal.locator(".lg")).toHaveText("Focal length");
-  await expect(focal.locator(".tx")).toHaveText(
-    "Take one photo with your phone's own camera app, then choose it here. It tells splinelink your camera's focal length.");
+  await expect(computer).toHaveClass("todo");
+  await expect(computer.locator(".tx")).toHaveText("Open splinelink.com on your computer and scan its code.");
+  await expect(focal).toHaveClass("todo");
+  await expect(focal.locator(".lg")).toHaveText("Lens");
+  await expect(focal.locator(".tx")).toHaveText("Take any photo with your camera app, then choose it here.");
+  await expect(setup.locator("#setup-next")).toBeHidden();                // how to measure: once there is a chain
   await p.screenshot({ path: path.join(SHOTS, "setup-card.png") });
   await p.emulateMedia({ colorScheme: "dark" });
   await p.screenshot({ path: path.join(SHOTS, "setup-card-dark.png") });
   await p.emulateMedia({ colorScheme: "light" });
   // The hint: Settings' Colours, scrolled to and focused.
   await expect(p.locator("#s-colours")).not.toBeInViewport();
-  await chain.getByRole("link", { name: "Not white rims on black links? Set its colours." }).tap();
+  await chain.getByRole("link", { name: "Set its colours" }).tap();
   await expect(p.locator("#s-colours")).toBeFocused();
   await expect(p.locator("#s-colours")).toBeInViewport();
   await focal.scrollIntoViewIfNeeded();
-  // Choose photo is Settings' Teach from a photo: one with no focal length in it leaves the row as it was, and says so.
+  // Choose photo is Settings': one that doesn't say its lens leaves the row as it was, and says so.
   const choose = async (file: string) => {
     const [chooser] = await Promise.all([p.waitForEvent("filechooser"), focal.getByRole("button", { name: "Choose photo" }).tap()]);
     await chooser.setFiles(file);
   };
   await choose(broken);
-  await expect(p.locator("#toast")).toContainText("That photo has no focal length in it.");
+  await expect(p.locator("#toast")).toContainText("That photo doesn't say which lens took it.");
   await expect(focal).toHaveClass("todo");
   await choose(lensPhoto);
   await expect(p.locator("#toast")).toContainText("Learned 26mm (4.25mm f/1.8) for Phone back camera.");
@@ -1356,15 +1358,26 @@ test("before the first photo the setup card says what is missing; Choose photo t
   await expect(chain).toHaveClass("done");
   await expect(chain.locator(".tx")).toHaveText("Set from its card · pitch 13.2 mm");
   await expect(chain.getByRole("link")).toHaveCount(0);
+  await expect(computer).toHaveClass("todo next");                        // the next step moves on
+  await expect(setup.locator("#setup-next")).toBeVisible();
   await expect(focal).toHaveClass("done");                                // kept
   await p.screenshot({ path: path.join(SHOTS, "setup-card-chain-set.png") });
   await p.setInputFiles("#take", pipe.photo);
   // The card goes once the photo is read and stored: on a loaded runner over 5 s (see addPhoto).
   await expect(setup).toBeHidden({ timeout: 30_000 });
+  await expect(p.locator("#intro")).toBeHidden();
   await expect(p.locator("#result")).toBeVisible();
   await p.reload();
   await expect(p.locator("#photos .tile")).toHaveCount(1);
   await expect(setup).toBeHidden();                                       // a returning visit with a history
+  // The links at the foot of the page, full size for a finger; the photo tips, folded.
+  const site = p.locator("nav.site a");
+  await expect(site).toHaveText(["Print a chain", "Buy a chain", "Privacy", "Contact"]);
+  for (const a of await site.all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(p.locator(".tips li").first()).toBeHidden();
+  await p.locator(".tips summary").tap();
+  await expect(p.locator(".tips li")).toHaveCount(4);
+  await expect(p.locator(".tips li").first()).toBeVisible();
   await ctx.close();
 });
 
@@ -1408,7 +1421,7 @@ test("a photo store that stops answering is given up after a few seconds: photos
   });
   const p = await ctx.newPage();
   await p.goto("phone/");
-  await expect(p.locator("#kept")).toHaveText("On this phone");
+  await expect(p.locator("#kept")).toHaveText("On this phone only");
   await p.evaluate(() => ((window as unknown as { stallBlobs: boolean }).stallBlobs = true));
   await p.setInputFiles("#take", pipe.photo);
   await expect(p.locator("#toast")).toContainText("The phone's storage stopped answering", { timeout: 30_000 });
@@ -1453,7 +1466,7 @@ test("a pairing code with the computer's calibration (use=), turned down: nothin
     await expect(p.locator("#toast")).toContainText("Not paired.");
     await expect(p).toHaveURL(/\/phone\/$/);
     await expect(p.locator("#s-chain option:checked")).toHaveText("Snap-fit chain");          // the presets are in, and the chain is the preset's
-    await expect(p.locator('#setup [data-row="chain"]')).toHaveClass("todo");
+    await expect(p.locator('#setup [data-row="chain"]')).toHaveClass("todo next");
     await expect(p.locator("#toast")).toContainText("Not paired.");
     expect(await p.evaluate(() => [localStorage.getItem("splinelink-phone:pairings"), localStorage.getItem("splinelink-phone:phone-settings")]))
       .toEqual([null, null]);

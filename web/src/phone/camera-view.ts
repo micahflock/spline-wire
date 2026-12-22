@@ -126,7 +126,7 @@ export class CameraView {
     void uaData().then((d) => (this.ua = d));
     const $ = (id: string) => document.getElementById(id) as HTMLElement;
     this.el = Object.fromEntries(["cam", "cam-say-title", "cam-say-detail", "cam-count", "cam-info", "cam-fail",
-      "cam-fail-title", "cam-fail-text", "cam-fail-https", "cam-fail-system", "cam-teach", "cam-live", "cam-nudge"].map((id) => [id, $(id)]));
+      "cam-fail-title", "cam-fail-text", "cam-fail-https", "cam-fail-system", "cam-fail-lens", "cam-teach", "cam-live", "cam-nudge"].map((id) => [id, $(id)]));
     this.video = $("cam-video") as VideoWithCallback;
     this.stream = new StreamControl(this.video, this.stats, this.live, () => deps.settings(),
       { torch: $("cam-torch"), dim: $("cam-dim"), live: this.el["cam-live"]! }, () => this.closeBy("the camera stopped"));
@@ -504,10 +504,13 @@ export class CameraView {
     this.el["cam-live"]!.hidden = true;
     this.el["cam-fail"]!.hidden = false;
     this.reveal();
+    // No camera at all (a computer, or one the browser hides): the system camera would find none either.
+    const none = why === "error" && (e?.name === "NotFoundError" || e?.name === "OverconstrainedError");
     const [title, text] = why === "insecure"
       ? ["This page can't use the camera here.", "The live camera needs the site's https:// address."]
       : e?.name === "NotAllowedError" || e?.name === "SecurityError"
         ? ["The camera wasn't allowed.", "To allow it: on iPhone, the aA button in the address bar, Website Settings, Camera; on Android, the icon left of the address, Permissions, Camera. Then open the camera again."]
+        : none ? ["No camera here.", "This device has no camera the page can use. Upload a photo of the chain instead."]
         : ["The camera couldn't be opened.", `${e?.name ?? "Error"}: ${e?.message ?? ""}. Another app may be using it.`];
     this.el["cam-fail-title"]!.textContent = title;
     this.el["cam-fail-text"]!.textContent = text;
@@ -518,6 +521,7 @@ export class CameraView {
     link.hidden = !https;
     if (https) link.href = https;
     this.el["cam-fail-system"]!.className = https ? "btn" : "ck scan";
+    this.el["cam-fail-system"]!.hidden = this.el["cam-fail-lens"]!.hidden = none;
   }
 
   /** Take the still now: from the coach after a steady hold (camera/still.ts). */

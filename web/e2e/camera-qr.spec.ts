@@ -151,7 +151,7 @@ test("a pairing code with the computer's calibration (use=): pairs, and its chai
   const page = await phoneSeeing("pair-use", `${BASE}phone/#pair=${SECRET}&use=1;base=snap;p=12.94;h=4.44;k=l`, 1 / 4);
   await page.locator("#take-camera").click();
   // Both said, each its own line (a toast showed only the last).
-  await expect(note(page)).toContainText("pitch 12.94 mm · half width 4.44 mm: from the computer's calibration.", { timeout: 20_000 });
+  await expect(note(page)).toContainText("Pitch 12.94 mm. From your computer.", { timeout: 20_000 });
   await expect(note(page)).toContainText("Paired with the computer.");
   expect(await page.evaluate(() => localStorage.getItem("splinelink-phone:pairing"))).toBe(SECRET);
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem("splinelink-phone:phone-settings")) ?? "{}").chains)
@@ -163,14 +163,14 @@ test("a small chain card, a seventh of the frame wide: sets up the chain", async
   const card = "https://splinelink.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
   const page = await phoneSeeing("small-card", card, 1 / 7);
   await page.locator("#take-camera").click();
-  await expect(note(page)).toContainText("pitch 12.94 mm", { timeout: 20_000 });
+  await expect(note(page)).toContainText("Pitch 12.94 mm", { timeout: 20_000 });
 });
 
 test("a chain card printed before the rename (splinewire.com, D35): sets up the chain the same", async () => {
   const card = "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
   const page = await phoneSeeing("old-card", card, 1 / 4);
   await page.locator("#take-camera").click();
-  await expect(note(page)).toContainText("pitch 12.94 mm", { timeout: 20_000 });
+  await expect(note(page)).toContainText("Pitch 12.94 mm", { timeout: 20_000 });
 });
 
 test("the phone page's debug link turns debug mode on in place, with Undo, in a page opened without ?debug", async () => {

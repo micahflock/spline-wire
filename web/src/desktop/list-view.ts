@@ -7,9 +7,11 @@ import type { Curve } from "../relay/messages";
 import { $ } from "../ui/dom";
 import { html, nothing, render, repeat, unsafeSVG, type TemplateResult } from "../ui/html";
 import { curveDrawing } from "../phone/drawings";
+import { pieces } from "./corners";
 import { remove } from "./curve-edits";
 import { markTag } from "./fusion-ui";
-import { FUSION, ids, lookOf, page, refresh, selection, shown, title } from "./state";
+import { splineSamples } from "./spline";
+import { FUSION, ids, lookOf, page, refresh, selection, shapedOf, shown, title } from "./state";
 import { STAR_SVG } from "./svg";
 import { clockTime, exactTime } from "./when";
 import { plural } from "./wording";
@@ -68,9 +70,9 @@ export function moveTo(key: string, at: number, count: number, across: number): 
 // ---- the page's list ---------------------------------------------------------------
 
 /** What a tile shows that takes time to make (its drawing, its times in words), made once per revision of a curve,
- * its side and the chains, and its clock time once a day. By id and revision: another tab's change reads every
+ * its side, its corners and the chains, and its clock time once a day. By id and revision: another tab's change reads every
  * curve anew from the store. */
-interface Made { swapped: boolean; chains: object; drawing: string; tip: string; day: string; clock: string }
+interface Made { swapped: boolean; marks: string; chains: object; drawing: string; tip: string; day: string; clock: string }
 const made = new Map<string, Made>();
 
 function tileOf(raw: Curve): TileModel {
@@ -79,8 +81,11 @@ function tileOf(raw: Curve): TileModel {
   const key = `${raw.id}:${raw.rev ?? 1}`;
   const day = new Date().toDateString();
   let m = made.get(key);
-  if (m?.swapped !== swapped || m.chains !== page.chains) {
-    m = { swapped, chains: page.chains, drawing: curveDrawing({ pins: c.pins_mm, spline: c.points_mm }, 1, { pad: 8, look: lookOf(c) }),
+  const marks = JSON.stringify(page.inbox.cornersOf(c.id));
+  if (m?.swapped !== swapped || m.marks !== marks || m.chains !== page.chains) {
+    // The drawn spline, sharp at its corners, as the big drawing has it (curve-view.ts plotOf).
+    const spline = pieces(shapedOf(c)).flatMap((p) => splineSamples(p));
+    m = { swapped, marks, chains: page.chains, drawing: curveDrawing({ pins: c.pins_mm, spline }, 1, { pad: 8, look: lookOf(c) }),
       tip: `${c.photo} · ${exactTime(Date.parse(c.measured_at))}`, day: "", clock: "" };
     made.set(key, m);
   }

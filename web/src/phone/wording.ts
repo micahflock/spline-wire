@@ -22,8 +22,8 @@ const Tap = (input: Input) => (input === "mouse" ? "Click" : "Tap");
 export function readNote(n: string, input: Input = "touch"): Reading {
   const m = n.match(/^ignored (\d+) look-alike/);
   if (m) {
-    return { title: `${plural(+m[1]!, "stray dot")} ignored`,
-      text: `Dots that aren't on the chain, such as washers or a patterned table. ${Tap(input)} one to use it as a pin.` };
+    return { title: `${plural(+m[1]!, "stray rim")} ignored`,
+      text: `Round marks that aren't on the chain, such as washers or a patterned table. ${Tap(input)} one to use it as a pin.` };
   }
   return { title: "Note", text: n };
 }
@@ -37,13 +37,13 @@ export function readWarning(w: string, input: Input = "touch"): Reading {
   }
   if ((m = w.match(/^(\d+) pin\(s\) you added have no fiducial/))) {
     return { title: `${plural(+m[1]!, "pin")} placed where you ${input === "mouse" ? "clicked" : "tapped"}`,
-      text: `There was no dot under the ${tap(input)}, so the pin was fitted to the links around it. Zoom in and ${tap(input)} the middle of the dot if you can see it.` };
+      text: `There was no rim under the ${tap(input)}, so the pin was fitted to the links around it. Zoom in and ${tap(input)} the middle of the rim if you can see it.` };
   }
   if ((m = w.match(/^(\d+) pin\(s\) not detected/))) {
-    return { title: `${plural(+m[1]!, "pin")} not found`, text: `The curve bridges the gap. ${Tap(input)} the missing dot on the photo to add it.` };
+    return { title: `${plural(+m[1]!, "pin")} not found`, text: `The curve bridges the gap. ${Tap(input)} the missing rim on the photo to add it.` };
   }
   if ((m = w.match(/^the chain seems to go on past its end \((\d+) more/))) {
-    return { title: "The chain seems to go on past its end", text: `${plural(+m[1]!, "more dot")} about one link on. Is the pin count right?` };
+    return { title: "The chain seems to go on past its end", text: `${plural(+m[1]!, "more rim")} about one link on. Is the pin count right?` };
   }
   if ((m = w.match(/^found (\d+) pins on the chain(?:,| but)[^\d]*(\d+)/))) {
     return { title: `Found ${m[1]} pins, expected ${m[2]}`,
@@ -51,10 +51,10 @@ export function readWarning(w: string, input: Input = "touch"): Reading {
   }
   if (/^no focal length/.test(w)) {
     return { title: "Focal length estimated",
-      text: "The photo had no camera data, so the focal length was worked out from the chain, which is unreliable for a nearly straight chain. Save your phone's focal length in Settings." };
+      text: "The photo had no camera data, so the focal length was worked out from the chain, which is unreliable for a nearly straight chain. Teach it your lens in Settings." };
   }
   if ((m = w.match(/^link lengths deviate from the pitch by up to ([\d.]+) mm/))) {
-    return { title: `A link is ${m[1]} mm off its length`, text: "Check the pins on the photo. A pin on the wrong dot, or a badly printed dot, does this." };
+    return { title: `A link is ${m[1]} mm off its length`, text: "Check the pins on the photo. A pin on the wrong rim, or a badly printed rim, does this." };
   }
   return { title: "Check this measurement", text: w };
 }
@@ -63,7 +63,7 @@ export function readWarning(w: string, input: Input = "touch"): Reading {
 export function errorTitle(message: string): string {
   let m: RegExpMatchArray | null;
   if ((m = message.match(/found (\d+) fiducials/)) || (m = message.match(/need at least 3 detections to find a chain, got (\d+)/))) {
-    return +m[1]! < 3 ? "No chain found in this photo." : `Only ${m[1]} dots found.`;
+    return +m[1]! < 3 ? "No chain found in this photo." : `Only ${m[1]} rims found.`;
   }
   if ((m = message.match(/found (\d+) pins in a row, joined by/))) return `Only ${m[1]} pins in a row.`;
   if ((m = message.match(/need at least \d+ links to rectify, got (\d+)/))) return `Only ${+m[1]! + 1} pins in a row.`;
@@ -80,13 +80,13 @@ export function errorAdvice(message: string, fixable: boolean, input: Input = "t
   }
   const byHand = fixable ? ` Or ${tap(input)} each pin on the photo.` : "";
   if (/fiducials|detections to find a chain/.test(message)) {
-    return "Get the whole chain in the frame with the dots facing up, in focus and without glare, and take the photo again." + byHand
-      + ` If the chain's dots or rims are darker than its links, choose Dark rims on light links under Colours${input === "mouse" ? "" : " in the expanded photo, and in Settings for new photos"}.`;
+    return "Get the whole chain in the frame with the rims facing up, in focus and without glare, and take the photo again." + byHand
+      + ` If the chain's rims are darker than its links, choose Dark rims on light links under Colours${input === "mouse" ? "" : " in the expanded photo, and in Settings for new photos"}.`;
   }
   if (/pins in a row|links to rectify/.test(message)) {
-    return "Glare or a shadow may be hiding some dots: move the lamp or turn the chain and take it again." + byHand;
+    return "Glare or a shadow may be hiding some rims: move the lamp or turn the chain and take it again." + byHand;
   }
-  if (/could not fit a plane/.test(message)) return `Check the pins on the photo, and the focal length${input === "mouse" ? "" : " in Settings"}.`;
+  if (/could not fit a plane/.test(message)) return `Check the pins on the photo, and the ${input === "mouse" ? "focal length" : "lens in Settings"}.`;
   return fixable ? "Check the pins on the photo." : "";
 }
 
@@ -157,9 +157,9 @@ export function spaceText(photos: number, bytes: number, curvesOnly: number): st
 /** Why the phone keeps its photos for this visit only. */
 export type VisitOnly = "private" | "stalled" | "unavailable";
 
-/** Settings, Photos, Kept: the value, and the sentence under it (null when photos are kept across visits). */
+/** Settings, Photos, Stored: the value, and the sentence under it (null when photos are kept across visits). */
 export function keptText(why: VisitOnly | null): { value: string; note: string | null } {
-  if (why === null) return { value: "On this phone", note: null };
+  if (why === null) return { value: "On this phone only", note: null };
   const sent = "Curves sent to the computer stay there.";
   const note = why === "private"
     ? `This looks like a private tab: it forgets the photos, the curves and the pairing when it is closed. ${sent}`
@@ -184,11 +184,11 @@ export function visitToast(why: VisitOnly): string {
       : "Photos can't be kept on this phone: they last for this visit. Curves sent to the computer stay there.";
 }
 
-/** Settings, Focal length: where the value for photos without camera data comes from. */
+/** Settings, Lens: where the value for photos without camera data comes from. */
 export function focalStatus(saved: { focal35: number; lens: { name: string } | null } | null, learned: { name: string; focal35: number } | null): string {
   const use = "Used for photos without camera data, which iPhones often strip.";
   if (saved?.lens) return `The detected camera's. ${use} Type another to override it.`;
   if (saved) return `Typed. ${use} Clear it to use ${learned ? `the detected camera's ${learned.focal35} mm` : "one taught from a photo"}.`;
-  return "Not known yet: photos without camera data, which iPhones often strip, are estimated from the chain, which is less "
-    + "accurate. Teach it from a photo, or type it: 24 mm on iPhone 14 Pro, 15 and later; 26 mm on earlier models.";
+  return "Not known yet: for photos without camera data, which iPhones often strip, it is worked out from the chain, which is less "
+    + "accurate. Teach it from a photo, or type its focal length: 24 mm on iPhone 14 Pro, 15 and later; 26 mm on earlier models.";
 }

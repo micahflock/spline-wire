@@ -12,7 +12,7 @@
     "src/phone/main.ts",
     "src/print/main.ts",
     "src/buy/main.ts",
-    "src/pages/main.ts",
+    "src/pages/moved.ts",
     "spikes/*/main.ts",
     "src/core/engine.ts",
     "src/camera/qr-worker.ts",

@@ -250,7 +250,7 @@ function chooseChain(value: string): void {
   refresh("photos");
 }
 
-/** The colours of this photo's chain only (Settings' Colors is for new photos): measured again with them.
+/** The colours of this photo's chain only (Settings' Rims is for new photos): measured again with them.
  * Most often chosen after a photo of a dark-rimmed chain found nothing, so the toast offers the same for new photos. */
 function chooseShade(shade: Shade): void {
   const r = selectedRecord();
@@ -259,13 +259,13 @@ function chooseShade(shade: Shade): void {
   clearTimeout(pinsTimer);
   remeasure(r.id, true);
   refresh("photos");
-  const words = shade === "dark" ? "dark dots or rims on light links" : "light dots or rims on dark links";
+  const words = shade === "dark" ? "dark rims on light links" : "light rims on dark links";
   const same = state.settings.shade === shade;
   toast(`This photo: ${words}.`, same ? 3500 : 8000, same ? undefined
     : { label: "New photos too", run: () => { setSettings({ ...state.settings, shade }); toast(`New photos: ${words}.`); } });
 }
 
-/** As Colors, this photo's colour channel. */
+/** As Rims, this photo's colour channel. */
 function chooseChannel(channel: GrayChannel): void {
   const r = selectedRecord();
   if (!r || r.photoDeleted || (r.channel ?? "luma") === channel) return;
@@ -274,10 +274,10 @@ function chooseChannel(channel: GrayChannel): void {
   clearTimeout(pinsTimer);
   remeasure(r.id, true);
   refresh("photo");
-  toast(channel === "luma" ? "This photo is read in gray." : `This photo is read through its ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
+  toast(channel === "luma" ? "This photo is read in grey." : `This photo is read through its ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
 }
 
-/** This photo's colours by name; Other shows Colors and Channel themselves. */
+/** This photo's colours by name; Other shows Rims and Channel themselves. */
 function chooseColours(key: string): void {
   const r = selectedRecord();
   if (!r || r.photoDeleted) return;
@@ -311,7 +311,7 @@ function update(): void {
   $<HTMLButtonElement>("undo").disabled = busy || gone || !historyOf(r.id).canUndo;
   $<HTMLButtonElement>("reset").disabled = busy || gone || !(v && hasEdits(v.edits));
   $("hint").textContent = gone ? ""
-    : v ? "Tap a pin to remove it, a dot to add one. Drag to move, pinch to zoom, double-tap to fit."
+    : v ? "Tap a pin to remove it, a rim to add one. Drag to move, pinch to zoom, double-tap to fit."
     : r.pixels ? "" : "This browser can't show this photo, but it can still measure it.";
   // A count being typed is left as it is: a refresh for another photo's measurement must not overwrite it.
   if (document.activeElement !== photoPins) photoPins.value = String(r.pins);

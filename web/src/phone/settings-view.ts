@@ -5,7 +5,7 @@
 import { labelled, rearCameras, type CameraInfo } from "../camera/choose";
 import { WORK_SIZES, isWorkSize } from "../overlay/work-size";
 import { pixelsOf } from "../photo/preview";
-import { ChainLinkError, parseLink } from "../pipeline/chainlink";
+import { ChainLinkError, fmtMm, parseLink } from "../pipeline/chainlink";
 import { hashParam, hashWithout } from "../relay/pairing";
 import { $ } from "../ui/dom";
 import { html, render, unsafeSVG } from "../ui/html";
@@ -18,7 +18,7 @@ import { exifOfFile } from "./exif";
 import { HELL_COLORS, applyHell, isHellColor, withHell, type HellColor } from "./hell";
 import { cameraLines, isFront, learn, lensFocal, lensName, mainLens, savedFocal } from "./lenses";
 import { clearAll, freeSpace, persist, remeasure, tidy } from "./library";
-import { sendChain } from "./link";
+import { linked, sendChain } from "./link";
 import { calKeyOf, chainChoices, optionsOf, reselect, stepper } from "./photo-edit";
 import {
   CHANNEL_TEXT, KEEP_PHOTO_CHOICES, activeChain, chainSpec, debugFromQuery, debugLeftovers, defaultPins, parseFocal, presetKey, saveSettings, settingsChainLabel,
@@ -43,9 +43,23 @@ export function setSettings(next: Settings, measureAgain = false): void {
   if (r && (r.status === "done" || r.status === "error")) remeasure(r.id, true);
 }
 
+/** The pitch of the calibrated chain in use, or "" for a design's own numbers. */
+function pitchText(): string {
+  const c = activeChain(state.settings, state.chains);
+  return c ? `Pitch ${fmtMm(c.pitch_mm)} mm.` : "";
+}
+
+/** A new chain is in use, however it came: said with its pitch, whether the computer has it too, and Undo, so a code
+ * cannot change the chain unnoticed. `from`: where it came from, when that isn't what the person just did. */
+function sayChain(before: Settings, say: Toast = toast, from = ""): void {
+  const cal = activeChain(state.settings, state.chains);
+  say([before.cal ? "New chain in use." : "Chain set.", cal ? pitchText() : `${settingsChainLabel(state.settings, state.chains)}.`, from,
+    !from && state.computers.some(linked) ? "Your computer has it too." : ""].filter(Boolean).join(" "), 10000,
+  { label: "Undo", run: () => { setSettings(before); say("Undone. New photos are measured as before."); } });
+}
+
 /** A chain card's link (#cal=…, pipeline/chainlink.ts): its chain becomes the one new photos are
- * measured with, said in a toast with Undo (`say`: the camera's note, for a card it read), so a link cannot change
- * the chain unnoticed. The chain in use already is left as it is, and said so. */
+ * measured with, said with Undo (`say`: the camera's note, for a card it read). The chain in use already is left as it is, and said so. */
 export async function readCard(hash: string, say: Toast = toast): Promise<void> {
   try {
     await state.chainsLoaded;
@@ -66,12 +80,11 @@ export async function readCard(hash: string, say: Toast = toast): Promise<void> 
   }
   const before = state.settings;
   if (before.cal !== null && before.cal === calKey(link, state.chains)) {
-    say(`${settingsChainLabel(before, state.chains)}: already the chain in use.`);
+    say(`Already the chain in use. ${pitchText()}`.trim());
     return;
   }
   setSettings(useChain(before, { ...link, via: "card", at: Date.now() }, state.chains));
-  say(`${settingsChainLabel(state.settings, state.chains).replace(" · ", " set up · ")}`, 10000,
-    { label: "Undo", run: () => { setSettings(before); say("Chain card undone: new photos are measured as before."); } });
+  sayChain(before, say);
 }
 
 /** The chain the computer's pairing code carried (relay/pairing.ts): used only by a phone that has
@@ -98,8 +111,7 @@ export function restoreChainNow(value: string, say: Toast = toast): void {
   }
   const before = state.settings;
   setSettings(useChain(before, { ...card, via: "card", at: Date.now() }, state.chains));
-  say(`${settingsChainLabel(state.settings, state.chains)}: back from the computer.`, 10000,
-    { label: "Undo", run: () => { setSettings(before); say("Undone: new photos are measured as before."); } });
+  sayChain(before, say, "From your computer.");
 }
 
 /** The chain the computer's calibration wizard put in its pairing code (`use=`, relay/pairing.ts, D37): made the one
@@ -128,8 +140,7 @@ export function useComputerChainNow(value: string, say: Toast = toast): void {
   const next = withComputerChain(before, link, state.chains);
   if (!next) return;
   setSettings(next);
-  say(`${settingsChainLabel(state.settings, state.chains)}: from the computer's calibration.`, 10000,
-    { label: "Undo", run: () => { setSettings(before); say("Undone: new photos are measured as before."); } });
+  sayChain(before, say, "From your computer.");
 }
 
 /** HELL MODE in this colour, or off (hell.ts). */
@@ -177,7 +188,7 @@ async function teach(file: File): Promise<void> {
     return;
   }
   if (exif.focal35 === null || exif.focalMm === null && !exif.lens) {
-    toast("That photo has no focal length in it. Pick one the phone's own camera app took, not a screenshot or a shared copy.", 7000);
+    toast("That photo doesn't say which lens took it. Pick one your camera app took, not a screenshot or a shared copy.", 7000);
     return;
   }
   // The photo's size, upright: from the browser, or for a HEIC it cannot decode, from the engine.
@@ -194,7 +205,7 @@ async function teach(file: File): Promise<void> {
     }
   }
   if (!pixels) {
-    toast("This browser can't read that photo's size, so its focal length can't be learned from it.", 7000);
+    toast("This browser can't read that photo, so the lens can't be learned from it.", 7000);
     return;
   }
   const before = focalKey();
@@ -266,7 +277,7 @@ function update(): void {
   const cal = activeChain(settings, chains);
   select.value = cal ? `cal:${calKeyOf(cal)}` : presetKey(chains, settings.chain);
   $("s-cal-forget").hidden = !cal;
-  $("s-cal-forget").parentElement!.hidden = !cal;        // its row too: no gap above Colors
+  $("s-cal-forget").parentElement!.hidden = !cal;        // its row too: no gap above Colours
   const other = state.otherOpen.settings || namedKey(settings) === OTHER;
   $<HTMLSelectElement>("s-colours").value = other ? OTHER : namedKey(settings);
   $("s-colours-other").hidden = !other;
@@ -327,19 +338,19 @@ export function mountSettings(): void {
 
   $<HTMLSelectElement>("s-chain").onchange = (e) => {
     const v = value(e);
-    const c = v.startsWith("cal:") ? findChain(s().chains, v.slice(4), state.chains) : undefined;
+    const c = v.startsWith("cal:") ? findChain(s().chains, v.slice(4), state.chains) : undefined, before = s();
     // A new chain brings its own pin count.
     if (c) setSettings(useChain(s(), c, state.chains));
     else setSettings({ ...s(), chain: v, cal: null, pins: null });
-    toast(`New photos are measured with this chain: ${settingsChainLabel(s(), state.chains)}.`);
+    sayChain(before);
   };
   $("s-cal-add").onclick = () => {
     const pitch = $<HTMLInputElement>("s-cal-pitch"), half = $<HTMLInputElement>("s-cal-half");
     try {
-      const c = typedChain(presetKey(state.chains, s().chain), pitch.value, half.value, state.chains, Date.now());
+      const before = s(), c = typedChain(presetKey(state.chains, s().chain), pitch.value, half.value, state.chains, Date.now());
       setSettings(useChain(s(), c, state.chains));
       pitch.value = half.value = "";
-      toast(`${settingsChainLabel(s(), state.chains)}: new photos are measured with it.`);
+      sayChain(before);
     } catch (err) {
       if (!(err instanceof ChainLinkError)) throw err;
       toast(err.message, 8000);
@@ -352,7 +363,7 @@ export function mountSettings(): void {
     toast(`Forgotten: ${calLabel(c, state.chains)}. Photos measured with it keep its numbers.`);
   };
 
-  // Colors and Channel in Settings are for the photos taken from now on (as Chain and the pin
+  // Rims and Channel in Settings are for the photos taken from now on (as Chain and the pin
   // count are); a photo already taken is changed in its expanded view (r-shade, r-channel).
   render([...NAMED.map((n) => [n.key, n.label] as const), [OTHER, OTHER_LABEL] as const].map(([k, l]) => html`<option value=${k}>${l}</option>`),
     $("s-colours"));
@@ -369,12 +380,12 @@ export function mountSettings(): void {
   $<HTMLSelectElement>("s-shade").onchange = (e) => {
     const shade = value(e) as Shade;
     setSettings({ ...s(), shade });
-    toast(shade === "dark" ? "New photos: dark dots or rims on light links." : "New photos: light dots or rims on dark links.");
+    toast(shade === "dark" ? "New photos: dark rims on light links." : "New photos: light rims on dark links.");
   };
   $<HTMLSelectElement>("s-channel").onchange = (e) => {
     const channel = value(e) as GrayChannel;
     setSettings({ ...s(), channel });
-    toast(channel === "luma" ? "New photos are read in gray." : `New photos are read through their ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
+    toast(channel === "luma" ? "New photos are read in grey." : `New photos are read through their ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
   };
 
   $<HTMLSelectElement>("s-cam").onchange = (e) => {
@@ -389,7 +400,7 @@ export function mountSettings(): void {
     const liveSize = value(e) === "full" ? "full" : "fast";
     // Asked for again: a camera whose still came back small is tried at the fast size again.
     setSettings({ ...s(), liveSize, fullStreamCameras: [] });
-    toast(liveSize === "fast" ? "The live camera reads a smaller picture once the focal length is known: faster, for close-up shots."
+    toast(liveSize === "fast" ? "The live camera reads a smaller picture once the lens is known: faster, for close-up shots."
       : "The live camera reads the full picture: slower, but reaches a chain farther away.");
   };
   $<HTMLSelectElement>("s-work").onchange = (e) => {

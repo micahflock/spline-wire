@@ -1,12 +1,11 @@
-// The setup card (for UI review/FLOW.md, "First-run setup" → "Phone: the setup card", D37): while the history is
-// empty, a card in place of the working curve says what the phone still needs before a first curve. Three rows,
-// each either done or saying how: the computer (paired or not; optional, since the phone measures, copies and
-// shares alone), the chain (a calibrated chain: a card's link, a typed pitch, or Measure my chain) and the focal
-// length (known from a photo of the phone's own camera app, or typed in Settings). On the ordinary pages since
-// 2026-12-11 (D34).
+// The setup card (for UI review/FLOW.md, "First-run setup" → "Phone: the setup card", D37, D39): while the history is
+// empty, a card in place of the working curve says what the phone still needs before a first curve. Three rows, each
+// done or saying how, in the order to do them, the next one marked: the chain (a card's link, a typed pitch, or
+// calibrated here), the computer (paired or not) and the lens (known from a photo of the phone's own camera app, or
+// typed in Settings). On the ordinary pages since 2026-12-11 (D34).
 //
-// Pure: the page passes in what it knows and draws the rows (setup-view.ts). Also whether the phone knows its
-// focal length, which it reports to the computers (link.ts sendFocal), whose Phone column shows it.
+// Pure: the page passes in what it knows and draws the rows (setup-view.ts). Also whether the phone knows its lens
+// (its focal length), which it reports to the computers (link.ts sendFocal), whose Phone column shows it.
 
 import { fmtMm } from "../pipeline/chainlink";
 import type { Calibration } from "./calibration";
@@ -21,20 +20,25 @@ export interface SetupInput {
   focal: SavedFocal | null;
 }
 
-/** A key on a row: Measure my chain (a link to the wizard), Choose photo (Settings' Teach from a photo). */
-export type SetupAction = { id: "measure-chain"; label: string; href: string } | { id: "teach"; label: string };
+/** Links under a row, after the question they answer. */
+export interface SetupAsk {
+  ask: string;
+  links: { id: "buy" | "print" | "calibrate" | "colours"; label: string; href: string }[];
+}
 
 export interface SetupRow {
-  key: "computer" | "chain" | "focal";
+  key: "chain" | "computer" | "focal";
   /** The row's legend. */
   label: string;
   done: boolean;
-  /** Not needed for a first curve: shown as optional, not as missing. */
-  optional: boolean;
+  /** The first row not done: what to do now. */
+  next: boolean;
+  /** What to do, large, on the next row. */
+  title?: string;
   text: string;
-  action?: SetupAction;
-  /** A link under the row: the chain's colours, in Settings. */
-  hint?: { id: "colours"; label: string };
+  /** Choose photo: Settings' photo from the camera app. */
+  action?: { id: "teach"; label: string };
+  asks?: SetupAsk[];
 }
 
 /** The card is shown while nothing has been measured yet. */
@@ -43,16 +47,19 @@ export function showSetup(photos: number): boolean {
 }
 
 export function setupRows(i: SetupInput): SetupRow[] {
-  return [computerRow(i), chainRow(i), focalRow(i)];
+  const next = !i.cal ? "chain" : !i.computer ? "computer" : !i.focal ? "focal" : null;
+  return [chainRow(i, next === "chain"), computerRow(i, next === "computer"), focalRow(i, next === "focal")];
 }
 
-function computerRow({ computer }: SetupInput): SetupRow {
-  const row = { key: "computer", label: "Computer", optional: true } as const;
+function computerRow({ computer }: SetupInput, next: boolean): SetupRow {
+  const row = { key: "computer", label: "Computer", next } as const;
   if (computer) {
     const state = computer.linked ? "Linked" : "Paired";
     return { ...row, done: true, text: computer.name ? `${state} · ${computer.name}` : state };
   }
-  return { ...row, done: false, text: "Open splinelink.com on a computer and point Scan at its code. Curves then appear there." };
+  return next
+    ? { ...row, done: false, title: "Open splinelink.com on your computer", text: "Scan the code it shows, with Scan below or your camera app." }
+    : { ...row, done: false, text: "Open splinelink.com on your computer and scan its code." };
 }
 
 /** How the chain in use was set, as its row says it. */
@@ -63,30 +70,32 @@ const CHAIN_VIA: Record<Calibration["via"], string> = {
   phone: "From the phone",
 };
 
-/** The calibration wizard, from the phone page (built in phase 4; inside the Home Screen app's scope). */
+/** The calibration wizard, from the phone page (inside the Home Screen app's scope). */
 export const CALIBRATE_HREF = "calibrate/";
 
-function chainRow({ cal }: SetupInput): SetupRow {
-  const row = { key: "chain", label: "Chain", optional: false } as const;
+function chainRow({ cal }: SetupInput, next: boolean): SetupRow {
+  const row = { key: "chain", label: "Chain", next } as const;
   if (cal) return { ...row, done: true, text: `${CHAIN_VIA[cal.via]} · pitch ${fmtMm(cal.pitch_mm)} mm` };
   return {
-    ...row, done: false,
-    text: "Scan your chain's card, or measure a printed chain with calipers.",
-    action: { id: "measure-chain", label: "Measure my chain", href: CALIBRATE_HREF },
-    hint: { id: "colours", label: "Not white rims on black links? Set its colours." },
+    ...row, done: false, title: "Scan your chain's card", text: "With Scan below, or your camera app.",
+    asks: [
+      { ask: "No chain yet?", links: [{ id: "buy", label: "Buy one", href: "../buy/" }, { id: "print", label: "Print one", href: "../print/" }] },
+      { ask: "Printed one?", links: [{ id: "calibrate", label: "Calibrate it", href: CALIBRATE_HREF }] },
+      { ask: "Not white on black?", links: [{ id: "colours", label: "Set its colours", href: "#s-colours" }] },
+    ],
   };
 }
 
-function focalRow({ focal }: SetupInput): SetupRow {
-  const row = { key: "focal", label: "Focal length", optional: false } as const;
+function focalRow({ focal }: SetupInput, next: boolean): SetupRow {
+  const row = { key: "focal", label: "Lens", next } as const;
   if (focal) {
-    // As Teach from a photo's toast says it ("Learned 24mm (6.86mm) for iPhone 15."); one typed has no camera.
+    // As its toast says it ("Learned 24mm (6.86mm) for iPhone 15."); one typed has no camera.
     const shown = cameraLines(focal.lens ?? { name: "", focal35: focal.focal35, focalMm: null });
     return { ...row, done: true, text: focal.lens ? `${shown.focal} · ${shown.camera}` : shown.focal };
   }
   return {
-    ...row, done: false,
-    text: "Take one photo with your phone's own camera app, then choose it here. It tells splinelink your camera's focal length.",
+    ...row, done: false, ...(next ? { title: "Take any photo with your camera app" } : {}),
+    text: next ? "Then choose it here. Once per phone." : "Take any photo with your camera app, then choose it here.",
     action: { id: "teach", label: "Choose photo" },
   };
 }
@@ -108,5 +117,5 @@ export function focalReporter(first: number | null): (now: number | null) => boo
   };
 }
 
-/** The line under the rows: what to do next. */
+/** The line under the rows, once the chain is set: how to measure. */
 export const SETUP_NEXT = "Wrap the chain round the object, lift it off, lay it flat, then Scan.";

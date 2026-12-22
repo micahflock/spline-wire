@@ -5,65 +5,70 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Buy a calibrated chain · splinelink</title>
-<meta name="description" content="A splinelink chain printed, assembled and measured, with its own card that sets up the phone page for it.">
+<meta name="description" content="A splinelink chain printed, snapped together and measured, with its own card that sets up the phone for it.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="splinelink">
 <meta property="og:title" content="Buy a calibrated chain · splinelink">
-<meta property="og:description" content="A splinelink chain printed, assembled and measured, with its own card that sets up the phone page for it.">
+<meta property="og:description" content="A splinelink chain printed, snapped together and measured, with its own card that sets up the phone for it.">
 <meta property="og:url" content="https://splinelink.com/buy/">
-<!-- Buy a calibrated chain (/buy/): what it is, and the current run's checkout button. The checkout is a
-     link from the build (src/buy/buy.ts, VITE_BUY_URL from the BUY_URL repository variable); the price,
-     the run's size and its ship date are on the checkout, not here. Linked from the desktop page's footer (src/desktop/main.ts, renderSiteLinks), not inside Fusion. -->
+<!-- Buy a calibrated chain (/buy/, D39): whether a run is open, what is in the box, and buying against printing. The
+     checkout is a link from the build (src/buy/buy.ts, VITE_BUY_URL from the BUY_URL repository variable); the price,
+     the run's size and its ship date are on the checkout, not here. The pictures are renders of models/. The header and
+     footer: src/pages/shell.ts. -->
 <link rel="stylesheet" href="../src/pages/pages.css">
+<link rel="stylesheet" href="../src/buy/buy.css">
 <script type="module" src="../src/buy/main.ts"></script>
 </head>
 <body>
-<header class="top">
-  <a class="mark" href="../" aria-label="splinelink, the tool">spline<span>·</span>link</a>
-  <nav><a href="../">The tool</a><a href="../print/">Print your own</a><a href="./" aria-current="page">Buy a calibrated chain</a></nav>
-</header>
-
+<!--header-->
 <main class="doc">
-  <h1>A calibrated chain, ready to measure</h1>
-  <p class="lede">A snap-fit chain printed in PETG, assembled, checked and measured, with its own card. Scan the card once and the
-    tool measures with your chain's own numbers.</p>
-  <p class="draft">Draft: photos, the video, shipping and returns come before the first run opens.</p>
-
-  <section class="buy-box" aria-live="polite">
-    <div id="run-open" hidden>
-      <a class="btn cap" id="buy-button" href="#">Buy a chain</a>
-      <p class="small">Limited runs. The price, and when the run ships, are on the checkout page.</p>
+  <div class="hero">
+    <div>
+      <h1>Buy a calibrated chain</h1>
+      <p class="lede">Printed, snapped together and measured. Scan its card and start.</p>
+      <div class="run" id="run-open" hidden>
+        <p class="lamp-line"><span class="lamp ok"></span><b>A run is open</b></p>
+        <a class="btn heavy" id="buy-button" href="#">Buy a chain</a>
+        <p class="small">The price, and when it ships, are on the checkout page.</p>
+      </div>
+      <div class="run" id="run-closed">
+        <p class="lamp-line"><span class="lamp"></span><b>No run is open right now</b></p>
+        <a class="btn heavy" href="mailto:contact@splinelink.com?subject=The%20next%20run">Email me when one opens</a>
+        <p class="small">In a hurry? <a href="../print/">Print your own</a>, it's free.</p>
+      </div>
     </div>
-    <p id="run-closed">No run is open right now. <a href="mailto:contact@splinelink.com?subject=The%20next%20run">Email contact@splinelink.com</a>
-      to hear about the next one, or <a href="../print/">print your own</a>.</p>
-  </section>
+    <div class="pic"><img src="../src/pages/img/wrap.webp" width="1652" height="743" alt="The chain pressed along the face of a wooden moulding"></div>
+  </div>
 
-  <h2>Why buy one</h2>
-  <ul class="plain">
-    <li><strong>Measured for you.</strong> Each chain's pitch and width are measured before it ships, and its card carries them: no calipers, no typing.</li>
-    <li><strong>Checked.</strong> Every joint holds its angle; the white rims are crisp.</li>
-    <li><strong>PETG.</strong> Holds its shape in a hot car better than PLA.</li>
-    <li><strong>Nothing to print or assemble.</strong></li>
-  </ul>
+  <h2>In the box</h2>
+  <div class="box">
+    <figure><div class="pic"><img src="../src/pages/img/flat.webp" width="1538" height="488" alt="The chain laid flat"></div>
+      <figcaption><b>The chain.</b> 13 rims, about 16.5 cm. PETG, so it survives a hot car better than PLA.</figcaption></figure>
+    <figure><div class="pic"><div class="card"><div id="card-code"></div><div><b>Snap-fit chain</b><span>pitch 12.94 mm<br>half width 4.44 mm</span></div></div></div>
+      <figcaption><b>Its card.</b> Your chain's own numbers. Scan it once.</figcaption></figure>
+  </div>
 
-  <h2>How well it measures</h2>
-  <p>Sub-millimetre: on a 60.4 mm cylinder, with the chain's card, the radius came out within 0.33 mm on every photo, and every point of the measured curve within about 0.6 mm of the true circle.</p>
+  <h2>Buy or print?</h2>
+  <table class="vs">
+    <thead><tr><td></td><th scope="col">Buy</th><th scope="col">Print</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Cost</th><td>On the checkout page</td><td>Free, plus filament</td></tr>
+      <tr><th scope="row">You need</th><td>A phone</td><td>A phone, a two-colour print, calipers</td></tr>
+      <tr><th scope="row">Calibration</th><td>Done, on the card</td><td>You do it, once</td></tr>
+      <tr><th scope="row">The app</th><td colspan="2">The same, and free</td></tr>
+    </tbody>
+  </table>
 
-  <h2>What you get</h2>
-  <ul class="plain">
-    <li>The chain: 13 rims, about 16.5 cm long.</li>
-    <li>Its card: scan it with your phone's camera and the tool opens set up for this chain.</li>
-  </ul>
-  <p>It works with the free tool at <a href="../">splinelink.com</a>: the phone measures, the curve arrives on your computer, and goes
-    into Autodesk Fusion with the add-in, or anywhere else as DXF, SVG or CSV.</p>
+  <h2>How good is it</h2>
+  <div class="facts two">
+    <div><span class="lg">Radius, worst photo</span><b>0.33 mm off</b></div>
+    <div><span class="lg">Any point, worst</span><b>0.6 mm off</b></div>
+  </div>
+  <p class="small">Tested on a 60.4 mm cylinder, because its true shape is known, with the chain's card.</p>
 
-  <h2>Shipping and returns</h2>
-  <p class="tbd">To come. Questions: <a href="mailto:support@splinelink.com">support@splinelink.com</a>.</p>
-  <p class="small">Not a toy: small parts. Checkout is handled by our payment provider; this site stores nothing about you.</p>
+  <p class="small last">Price, ship date, shipping and returns are on the checkout page when a run opens. Not a toy: small parts.
+    Questions: <a href="mailto:support@splinelink.com">support@splinelink.com</a>.</p>
 </main>
-
-<footer class="foot"><span id="build"></span><span class="spacer"></span>
-  <nav class="site" aria-label="splinelink pages"><a href="../start/">Get started</a><a href="../print/">Print your own</a><a
-    href="./" aria-current="page">Buy a calibrated chain</a><a href="../privacy/">Privacy</a></nav></footer>
+<!--footer-->
 </body>
 </html>

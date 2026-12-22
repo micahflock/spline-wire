@@ -175,15 +175,15 @@ function chainColumn(i: SetupInput): TemplateResult {
   return html`
     ${to === "get" ? step("get", 1, "Get a chain", html`${get}
       <p>Got one? Scan the code on its card with your phone. It ticks here ${phone ? "by itself" : "once the phone is paired"}.</p>
-      <p class="quiet">Printed, but no card yet? <a href="calibrate/">Calibrate it</a></p>`) : nothing}
+      <p class="quiet">Printed, but no card yet? <a href="print/#calibrate">Calibrate it</a></p>`) : nothing}
     ${to === "calibrate" ? step("calibrate", 1, "Calibrate your chain", html`
-      <p>The phone is using the design's ${fmtMm(chain!.pitch_mm)} mm pitch. Scan the code on the chain's card with it, or measure the chain with calipers.</p>
-      <div class="acts"><a class="btn" href="calibrate/">Calibrate it</a></div>
+      <p>The phone is using the design's ${fmtMm(chain!.pitch_mm)} mm pitch. Scan the code on the chain's card with it, or calibrate the chain with calipers.</p>
+      <div class="acts"><a class="btn" href="print/#calibrate">Calibrate it</a></div>
       <p class="quiet">No chain yet? <a href="buy/">Buy one</a> or <a href="print/">print your own</a>.</p>`) : nothing}
     ${to === "send" ? step("send", 1, "Send it to your phone", pairCode()) : nothing}
     ${chain && chain.from !== "design" ? html`${rows([["Pitch", `${fmtMm(chain.pitch_mm)} mm`], ["Half width", `${fmtMm(chain.half_width_mm)} mm`],
         ["Set by", SET_BY[chain.from]]])}
-      <div class="acts more"><a class="btn small" href="calibrate/">Calibrate again</a><a class="btn small plain" href="buy/">Buy another</a><a
+      <div class="acts more"><a class="btn small" href="print/#calibrate">Calibrate again</a><a class="btn small plain" href="buy/">Buy another</a><a
         class="btn small plain" href="print/">Print another</a></div>` : nothing}
     ${fold("chain-more", "Advanced", chainFields(), true)}`;
 }

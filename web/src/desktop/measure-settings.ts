@@ -32,7 +32,7 @@ export const FOCAL_ERROR = "A focal length is a number of millimetres between 5 
 
 // ---- the fields under Advanced ------------------------------------------------------------------------------------
 
-/** Other chosen in Colours: Colors and Channel stay shown. */
+/** Other chosen in Colours: Rims and Channel stay shown. */
 let otherOpen = false;
 let focalError = false;
 
@@ -66,7 +66,7 @@ export function chainFields(): TemplateResult {
         otherOpen = !n;
         save(n ? { shade: n.shade, channel: n.channel } : {});
       })}
-      ${colours === OTHER ? html`${select("shade", "Colors", Object.entries(SHADE_TEXT), s.shade, (v) => save({ shade: v as Shade }))}
+      ${colours === OTHER ? html`${select("shade", "Rims", Object.entries(SHADE_TEXT), s.shade, (v) => save({ shade: v as Shade }))}
         ${select("channel", "Channel", GRAY_CHANNELS.map((c) => [c, CHANNEL_TEXT[c]] as const), s.channel, (v) => save({ channel: v as GrayChannel }))}` : nothing}
       <tr><th scope="row">Pins</th><td><input type="number" data-set="pins" min="3" max="999" aria-label="Pins in the chain"
         .value=${live(String(defaultPins(s, chains)))} @change=${change((v) => {

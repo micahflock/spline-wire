@@ -1,5 +1,5 @@
 // What each page keeps in localStorage, by prefix, for the pages that share a page's storage without loading its code:
-// the calibration wizard (D37) writes the desktop page's keys on a computer (/calibrate/) and the phone page's
+// the calibration wizard (D37) writes the desktop page's keys on a computer (/print/) and the phone page's
 // settings on a phone (/phone/calibrate/), from the same origin.
 
 /** The desktop page's prefix (the Fusion palette's is its own, splinelink-fusion:). */

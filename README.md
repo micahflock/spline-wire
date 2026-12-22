@@ -28,7 +28,7 @@ splinelink gets from object to sketch in well under a minute: wrap a chain aroun
 
 No ruler or reference card goes in the photo: the chain is its own scale. Where the object has a sharp corner (a step, a ledge) that the chain rounds off, click the point at the corner on the computer's page and the curve gets a real corner there.
 
-Step by step, with tips for a good photo: [splinelink.com/start/](https://splinelink.com/start/).
+[splinelink.com](https://splinelink.com) shows each step as you come to it.
 
 ## How well it measures
 

@@ -1,8 +1,10 @@
 import { defineConfig, type Plugin } from "vitest/config";
 import pkg from "./package.json";
+import { pageFooter, pageHeader, type SmallPage } from "./src/pages/shell";
 
 // The version and CI run the pages show (src/env.d.ts); CI sets BUILD_ID.
 const env = process.env;
+const VERSION = (pkg as { version?: string }).version ?? "dev", BUILD = env.BUILD_ID || "dev";
 
 // The site's icons (public/, rendered from the master logo in ../brand/ by `npm run icons`), linked from
 // the <head> of every page, the debug and spike pages too: a URL relative to the page, as base "./" keeps
@@ -18,6 +20,21 @@ function icons(): Plugin {
         { tag: "link", attrs: { rel: "icon", href: `${up}favicon.svg`, type: "image/svg+xml" }, injectTo: "head" },
         { tag: "link", attrs: { rel: "apple-touch-icon", href: `${up}apple-touch-icon.png` }, injectTo: "head" },
       ];
+    },
+  };
+}
+
+// The small pages' header and footer (src/pages/shell.ts), where a page says <!--header--> and <!--footer-->.
+function pageShell(): Plugin {
+  return {
+    name: "splinelink-page-shell",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, ctx) {
+        const page = ctx.path.replace(/^\/|\/(index\.html)?$/g, "") as SmallPage;
+        return html.replace("<!--header-->", () => pageHeader(page))
+          .replace("<!--footer-->", () => pageFooter(page, `splinelink ${VERSION} · build ${BUILD}`));
+      },
     },
   };
 }
@@ -69,12 +86,12 @@ function headers(): Plugin {
 }
 
 // Two pages, no framework: the desktop page at / and the phone page at /phone/; beside them the small
-// pages /print/ (print your own), /calibrate/ (the calibration wizard; /phone/calibrate/ on a phone, D37),
-// /buy/ (a calibrated chain), /start/ (getting started) and /privacy/.
+// pages /print/ (print your own and calibrate it; /phone/calibrate/ on a phone, D37), /buy/ (a calibrated
+// chain) and /privacy/, and two old addresses that lead on, /calibrate/ and /start/ (D39).
 // base "./" keeps every URL relative, so the site works under any path.
 export default defineConfig({
   base: "./",
-  plugins: [icons(), headers()],
+  plugins: [icons(), pageShell(), headers()],
   build: {
     target: "es2022",
     rollupOptions: {
@@ -93,8 +110,8 @@ export default defineConfig({
     },
   },
   define: {
-    "import.meta.env.APP_VERSION": JSON.stringify((pkg as { version?: string }).version ?? "dev"),
-    "import.meta.env.BUILD_ID": JSON.stringify(env.BUILD_ID || "dev"),
+    "import.meta.env.APP_VERSION": JSON.stringify(VERSION),
+    "import.meta.env.BUILD_ID": JSON.stringify(BUILD),
   },
   worker: { format: "es" },      // module workers: the engine loads libheif with import()
   test: { include: ["src/**/*.test.ts", "relay/**/*.test.ts"], environment: "node" },

@@ -4,7 +4,7 @@
 // measuring the photo again, since the page does not keep it.
 //
 // Python's warnings are shown in orange and its notes in grey: notes are
-// information (stray dots on a busy table are normal, pipeline.py says why).
+// information (stray rims on a busy table are normal, pipeline.py says why).
 
 export interface Reading {
   level: "warn" | "info";
@@ -17,8 +17,8 @@ export const plural = (n: number, one: string, many = one + "s") => `${n} ${n ==
 export function readNote(n: string): Reading {
   const m = n.match(/^ignored (\d+) look-alike/);
   if (m) {
-    return { level: "info", title: `${plural(+m[1]!, "stray dot")} ignored`,
-      text: "Dots that aren't on the chain, such as washers or a patterned table." };
+    return { level: "info", title: `${plural(+m[1]!, "stray rim")} ignored`,
+      text: "Round marks that aren't on the chain, such as washers or a patterned table." };
   }
   return { level: "info", title: "Note", text: n };
 }
@@ -35,14 +35,14 @@ export function readWarning(w: string, here = false): Reading {
   }
   if ((m = w.match(/^(\d+) pin\(s\) you added have no fiducial/))) {
     return warn(`${plural(+m[1]!, "pin")} placed by hand`,
-      "There was no dot under the tap, so the pin was fitted to the links around it.");
+      "There was no rim under the tap, so the pin was fitted to the links around it.");
   }
   if ((m = w.match(/^(\d+) pin\(s\) not detected/))) {
     return warn(`${plural(+m[1]!, "pin")} not found`,
-      `The curve bridges the gap. ${fix("Tap the missing dot on the phone to add it.", "Drop the photo again and click the missing dot to add it.")}`);
+      `The curve bridges the gap. ${fix("Tap the missing rim on the phone to add it.", "Drop the photo again and click the missing rim to add it.")}`);
   }
   if ((m = w.match(/^the chain seems to go on past its end \((\d+) more/))) {
-    return warn("The chain seems to go on past its end", `${plural(+m[1]!, "more dot")} about one link on. Is the pin count right?`);
+    return warn("The chain seems to go on past its end", `${plural(+m[1]!, "more rim")} about one link on. Is the pin count right?`);
   }
   if ((m = w.match(/^found (\d+) pins on the chain(?:,| but)[^\d]*(\d+)/))) {
     return warn(`Found ${m[1]} pins, expected ${m[2]}`,
@@ -50,11 +50,11 @@ export function readWarning(w: string, here = false): Reading {
   }
   if (/^no focal length/.test(w)) {
     return warn("Focal length estimated",
-      `The photo had no camera data, so the focal length was worked out from the chain. ${fix("Set the phone's focal length in its settings", "Type the camera's focal length and measure the photo again")} for a better measurement.`);
+      `The photo had no camera data, so the focal length was worked out from the chain. ${fix("Teach the phone its lens in its Settings", "Type the camera's focal length and measure the photo again")} for a better measurement.`);
   }
   if ((m = w.match(/^link lengths deviate from the pitch by up to ([\d.]+) mm/))) {
     return warn(`A link is ${m[1]} mm off its length`,
-      `${fix("Check the pins on the phone.", "Check the pins on the photo.")} A pin on the wrong dot, or a badly printed dot, does this.`);
+      `${fix("Check the pins on the phone.", "Check the pins on the photo.")} A pin on the wrong rim, or a badly printed rim, does this.`);
   }
   return warn("Check this measurement", w);
 }

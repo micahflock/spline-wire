@@ -84,22 +84,23 @@ describe("the computer pill", () => {
 });
 
 describe("the setup card", () => {
-  it("draws a row, done or with its key and hint", () => {
+  it("draws a row, done, or next with its key and links", () => {
     const box = document.createElement("ul");
     render([
-      setupRow({ key: "computer", label: "Computer", done: true, optional: true, text: "Linked" }),
-      setupRow({ key: "chain", label: "Chain", done: false, optional: false, text: "Scan your chain's card.",
-        action: { id: "measure-chain", label: "Measure my chain", href: "calibrate/" }, hint: { id: "colours", label: "Set its colours." } }),
-      setupRow({ key: "focal", label: "Focal length", done: false, optional: false, text: "Choose a photo.", action: { id: "teach", label: "Choose photo" } }),
+      setupRow({ key: "chain", label: "Chain", done: false, next: true, title: "Scan your chain's card", text: "With Scan below.",
+        asks: [{ ask: "Printed one?", links: [{ id: "calibrate", label: "Calibrate it", href: "calibrate/" }] }] }),
+      setupRow({ key: "computer", label: "Computer", done: true, next: false, text: "Linked" }),
+      setupRow({ key: "focal", label: "Lens", done: false, next: false, text: "Choose a photo.", action: { id: "teach", label: "Choose photo" } }),
     ], box);
-    const [computer, chain, focal] = [...box.querySelectorAll("li")];
+    const [chain, computer, focal] = [...box.querySelectorAll("li")];
     expect(computer!.className).toBe("done");
     expect(computer!.querySelector(".mk")!.textContent).toBe("✓");
-    expect(chain!.className).toBe("todo");
-    const measure = chain!.querySelector<HTMLAnchorElement>("a[data-act=measure-chain]")!;
-    expect(measure.textContent).toBe("Measure my chain");
-    expect(measure.getAttribute("href")).toBe("calibrate/");
-    expect(chain!.querySelector("a[data-hint=colours]")!.getAttribute("href")).toBe("#s-colours");
+    expect(chain!.className).toBe("todo next");
+    expect(chain!.querySelector(".tx b")!.textContent).toBe("Scan your chain's card");
+    const calibrate = chain!.querySelector<HTMLAnchorElement>("a[data-link=calibrate]")!;
+    expect(calibrate.textContent).toBe("Calibrate it");
+    expect(calibrate.getAttribute("href")).toBe("calibrate/");
+    expect(focal!.className).toBe("todo");
     expect(focal!.dataset.row).toBe("focal");
     expect(focal!.querySelector("button[data-act=teach]")!.textContent).toBe("Choose photo");
   });
