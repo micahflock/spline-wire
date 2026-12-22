@@ -120,18 +120,38 @@ Built behind `?debug` under D31; since 2026-12-11 (D34 in web-build.md) user-fac
 - **Per-chain calibration from a link** (item 14): a QR card per measured chain (pitch, half width, colours; no serial number, a chain is its numbers) sets up the phone page; the same setting typed by hand for home-printed chains; the desktop page measures with it too. Link syntax: D30 (confirmed 2026-11-28), in [chain-link.md](chain-link.md). **Built 2026-11-28, in debug mode until 2026-11-30, when the owner had it promoted to the ordinary pages**: the link in Python and TypeScript, `splinelink chain-link` (link and card), `measure --chain-link`/`--pitch`, `synth --pitch` (Part A); the phone page reading a card's link (address and Scan), its list of chains and Type a pitch, each photo keeping its chain's numbers, the phone's chain sent to the paired desktop page, and the desktop page reading a card's link too (Part B). Tried on the owner's iPhone and closed (2026-12-01, item 4).
   - **The half-width band: ±10%, settled (the owner, 2026-11-30).** It is a check that a card's link is sane, not a tolerance on the chain: a moved decimal point or a damaged link is refused, and any real print passes. *Before:* **Before launch (before cards are printed for others): settle the half-width band.** *First data (2026-11-30): the owner's new print measures 8.84–8.95 mm across, half width 4.44 mm, +1.2% on the preset; well inside ±10%.* The spec left it open; Part A chose ±10% of the preset's half width (`HALF_WIDTH_BAND` in `splinelink/chainlink.py` and `chainlink.ts`). That allows a sleeve printed 0.2 mm oversize (2.3%) and refuses a moved decimal point. Widening it later is safe; narrowing it would refuse cards already printed, so decide it from measured sleeves (item 2's calipers) before any card leaves the owner's hands.
 
-## 4b. What the print and buy pages still need (2026-12-22, D39)
+## 4b. Before launch: what the pages still need (2026-12-22, D39, D41, D42)
 
-From the owner. Until then the pages leave these out, but for the first:
+From the owner, unless it says otherwise. The pages are written as they will be at launch (web-build.md, D42); each of these has a placeholder in the code (search for `PLACEHOLDER`), and nothing is made up to fill it.
 
-- **The colour change:** the height to swap filament at. Worked out from the model as 12.65 mm as it is laid to print; the page gives it and says to check it in the slicer's preview, which nobody has done yet.
-- **Print settings:** walls, infill, temperatures and the way up, as the owner prints it.
-- **Snapping the links together:** what helps, and what breaks one.
-- **The shop:** what comes in the box, price, shipping, where to.
-- **The 13-pin file in a slicer** (2026-12-22, D40): laid out 6 mm apart in three columns, 78 × 69 mm, checked in a CAD kernel but in no slicer. Does it come in ready to print, or does the slicer ask to split it?
-- **Photographs** of a real chain, in place of the renders (web/README.md, *Pictures*).
+**Home page**
 
-Also for the owner: turn off Cloudflare's Web Analytics for `splinelink.com`. Cloudflare adds its script to every page (seen 2026-12-22); the security policy blocks it, so nothing is sent, but each page logs an error.
+- [ ] **Real photos of the chain.** Suggested: the chain wrapped on a real object such as a banister, the chain lying flat after it is lifted off, and a finished part fitted to the object. The same photos can replace the renders on `/buy/` and `/print/` (web/README.md, *Pictures*).
+
+**Buy page**
+
+- [ ] **Photographs of a real chain and card**, in place of the renders.
+- [ ] **The Stripe checkout page shows the ship date, shipping cost and return policy**, because the page says it does.
+- [ ] **The Stripe payment link**, with a payment limit equal to the stock, one chain per order (Stripe counts orders, not chains) and a custom sold-out message. Its address goes in the `BUY_URL` repository variable; until then the Buy button is turned off.
+- [ ] **A restricted, read-only Stripe key** for the stock count, stored as a secret in Cloudflare. Never in the repo.
+- [ ] **Build and deploy the stock count Worker.** Built (`web/stock/`, its README has the steps); to deploy once the payment link and the key are there.
+
+**Print page**
+
+- [ ] **The ready-to-print 3MF** in `models/`, which has only STEP and STL files now. The page offers the 13-pin STEP until then.
+- [ ] **Print settings:** walls, infill, temperatures and print orientation. There is no tuned profile at launch, so people will rely on them.
+- [ ] **The 12.65 mm color change height, checked in a slicer.** Worked out from the model as it is laid to print; nobody has checked it yet, and the page says to check it in the slicer's preview.
+- [ ] **The 13-pin file in a slicer** (2026-12-22, D40): laid out 6 mm apart in three columns, 78 × 69 mm, checked in a CAD kernel but in no slicer. Does it come in ready to print, or does the slicer ask to split it?
+- [ ] **Snapping the links together:** what helps, and what breaks one.
+
+**Privacy page**
+
+- [ ] **Turn off Cloudflare's Web Analytics for `splinelink.com`.** Cloudflare adds its script to every page (seen 2026-12-22); the security policy blocks it, so nothing is sent, but each page logs an error, and turning it off keeps the "no analytics" line simple.
+- [ ] **Decide where the iOS app's privacy policy will live.** `/privacy/` covers only the website, and Apple requires a privacy policy link for every app in the App Store.
+
+**Desktop page, after pairing**
+
+- [ ] **Try the Onshape add-on in Onshape.** It has never been run there, so its instructions are untested (item 6, *The other programs*).
 
 ## 5. End to end
 
