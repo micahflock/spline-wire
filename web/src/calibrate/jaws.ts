@@ -7,7 +7,7 @@
 
 import type { Point } from "../core/types";
 import { chainArt } from "../drawing/chain-art";
-import { HERO_CHAIN } from "../desktop/hero";
+import { HERO_CHAIN } from "../opening/hero";
 import type { Reading } from "./wizard";
 
 const W = 480, H = 176;

@@ -5,6 +5,7 @@
    (as on the phone since 2026-11-28: no ink key). Corners 2-3 px; no shadows but the keys' bottom edge. */
 @import "../styles/tokens.css";
 @import "../styles/base.css";
+@import "../opening/opening.css";
 @import "./setup.css";
 /* The shared tokens (tokens.css), and this page's own: the drawing's graticule and ink. */
 :root { --grat: #e2e2dd; --grat-2: #f0f0ec; --plot-ink: #3b3b3b; }

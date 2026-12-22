@@ -20,6 +20,7 @@ import type { Point } from "../src/core/types";
 import { unpack } from "../src/relay/files";
 import type { Curve } from "../src/relay/messages";
 import { startDemo, type Demo } from "../relay/demo/serve";
+import { skipIntro } from "./skip-intro";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SHOTS = process.env.PHONE_SHOTS ?? path.resolve(ROOT, "web/test-results/phone");
@@ -154,7 +155,7 @@ test.beforeAll(async ({ browser }) => {
     "    Image.new('L', (400, 300), 128).save(path, 'JPEG', exif=e)",
   ].join("\n"), lensPhoto, selfie], { cwd: ROOT, stdio: "inherit" });
   fs.mkdirSync(SHOTS, { recursive: true });
-  context = await browser.newContext({ ...PHONE, permissions: ["clipboard-read", "clipboard-write"] });
+  context = await skipIntro(await browser.newContext({ ...PHONE, permissions: ["clipboard-read", "clipboard-write"] }));
   page = await context.newPage();
   acceptPairing(page);
   page.on("console", (m) => { if (m.type() === "error") console.log("[page]", m.text()); });
@@ -956,7 +957,7 @@ test.describe("paired with a computer", () => {
       .toMatch(/^#pair=[^&]+&chain=1;base=snap;p=13\.2;/);
     const hash = new URL((await desktop.locator("[data-pair-link]").first().textContent())!).hash;
     // A wiped phone (a private tab, Safari's clearing): a new browser.
-    const wiped = await browser.newContext({ ...PHONE });
+    const wiped = await skipIntro(await browser.newContext({ ...PHONE }));
     try {
       const p = await wiped.newPage();
       acceptPairing(p);
@@ -986,7 +987,7 @@ test.describe("paired with a computer", () => {
   test("a chain from the computer's calibration (use=) is made the chain in use over the phone's own, also when paired already", async ({ browser }) => {
     // A computer and a phone of their own (the computer's chain is the one heard last from a phone).
     const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
-    const deskCtx = await browser.newContext(), phoneCtx = await browser.newContext({ ...PHONE });
+    const deskCtx = await browser.newContext(), phoneCtx = await skipIntro(await browser.newContext({ ...PHONE }));
     try {
       const d = await deskCtx.newPage();
       await d.goto(`./?${relay}`);
@@ -1067,7 +1068,7 @@ test.describe("paired with a computer", () => {
 
   test("a phone paired with the website and the Fusion palette sends to both, one curve id, deletions on both", async ({ browser }) => {
     const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
-    const siteCtx = await browser.newContext(), paletteCtx = await browser.newContext(), phoneCtx = await browser.newContext({ ...PHONE });
+    const siteCtx = await browser.newContext(), paletteCtx = await browser.newContext(), phoneCtx = await skipIntro(await browser.newContext({ ...PHONE }));
     try {
       const site = await siteCtx.newPage(), palette = await paletteCtx.newPage();
       await site.goto(`./?${relay}`);
@@ -1118,7 +1119,7 @@ test.describe("paired with a computer", () => {
   test("the computer's coach ticks what the phone says, and the first curve offers the CAD pick", async ({ browser }) => {
     // A computer and a phone of their own: a new pairing, apart from the tests above.
     const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
-    const phoneCtx = await browser.newContext({ ...PHONE });
+    const phoneCtx = await skipIntro(await browser.newContext({ ...PHONE }));
     try {
       const d = await deskCtx.newPage();
       d.on("pageerror", (e) => log(`[desktop error] ${e.message}`));
@@ -1178,7 +1179,7 @@ test.describe("paired with a computer", () => {
 });
 
 test("past Photos kept and with Delete photos, keep curves, photos go and their curves stay; Clear history empties the list", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE, permissions: ["clipboard-read", "clipboard-write"] });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE, permissions: ["clipboard-read", "clipboard-write"] }));
   const p = await ctx.newPage();
   const tap = async (name: string) => {
     const b = p.getByRole("button", { name }).first();
@@ -1259,7 +1260,7 @@ test("past Photos kept and with Delete photos, keep curves, photos go and their 
 });
 
 test("a HEIC photo, which Chromium cannot decode, gets its picture from the engine, kept like any other", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   const p = await ctx.newPage();
   await p.goto("phone/");
   await p.setInputFiles("#take", heic.photo);
@@ -1290,7 +1291,7 @@ test("a HEIC photo, which Chromium cannot decode, gets its picture from the engi
 });
 
 test("photos shown grey while the live camera is (the default), in colour when it is; measuring is unchanged", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   const p = await ctx.newPage();
   await p.goto("phone/");
   await p.setInputFiles("#take", { name: "colour.jpg", mimeType: "image/jpeg", buffer: await colourJpeg(p) });
@@ -1305,8 +1306,8 @@ test("photos shown grey while the live camera is (the default), in colour when i
   await ctx.close();
 });
 
-test("before the first photo the page says what it is for and what is missing, the next step marked; Choose photo ticks the lens, a chain card the chain; a photo ends it", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE });
+test("before the first photo the page says what is missing, the next step marked; Choose photo ticks the lens, a chain card the chain; a photo ends it", async ({ browser }) => {
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   const p = await ctx.newPage();
   await p.goto("phone/");
   await expect(p.locator("#s-chain option").first()).toBeAttached();     // the presets are in
@@ -1316,7 +1317,7 @@ test("before the first photo the page says what it is for and what is missing, t
   await expect(setup).toBeVisible();
   await expect(setup.locator("li")).toHaveCount(3);
   expect(await setup.locator("li").evaluateAll((li) => li.map((x) => (x as HTMLElement).dataset.row))).toEqual(["chain", "computer", "focal"]);
-  await expect(p.locator("#intro h2")).toHaveText("A ruler for curves");
+  await expect(p.locator("#intro")).toBeHidden();                         // continued past (phone-intro.spec.ts)
   await expect(chain).toHaveClass("todo next");
   await expect(chain.locator(".tx")).toHaveText("Scan your chain's cardUse the Scan button below or your phone's camera app.");
   // The ways to a chain; the wizard is inside the phone page's scope.
@@ -1383,7 +1384,7 @@ test("before the first photo the page says what it is for and what is missing, t
 });
 
 test("in a private tab photos are kept for the visit, and the page says so", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   // How Safari 17 and later refuse the origin private file system in a private tab (storage.ts, lookPrivate).
   await ctx.addInitScript(() => {
     navigator.storage.getDirectory = () => Promise.reject(new DOMException("unknown transient reason", "UnknownError"));
@@ -1407,7 +1408,7 @@ test("in a private tab photos are kept for the visit, and the page says so", asy
 });
 
 test("a photo store that stops answering is given up after a few seconds: photos are kept for the visit, and still measured", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   // A write carrying a Blob that never finishes, as in Safari's private tab (photos.ts): a request
   // loop keeps its transaction from ever committing.
   await ctx.addInitScript(() => {
@@ -1438,7 +1439,7 @@ test("a photo store that stops answering is given up after a few seconds: photos
 });
 
 test("the engine downloads nothing and is ready at once", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   const p = await ctx.newPage();
   const fetched: string[] = [];
   p.on("request", (r) => { if (/\.wasm/.test(r.url())) fetched.push(r.url()); });
@@ -1451,7 +1452,7 @@ test("the engine downloads nothing and is ready at once", async ({ browser }) =>
 });
 
 test("the page registers no service worker (D29)", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   const p = await ctx.newPage();
   await p.goto("phone/");
   expect(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
@@ -1459,7 +1460,7 @@ test("the page registers no service worker (D29)", async ({ browser }) => {
 });
 
 test("a pairing code with the computer's calibration (use=), turned down: nothing is paired and its chain is not taken", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   try {
     const p = await ctx.newPage();
     p.on("dialog", (d) => void d.dismiss());
@@ -1479,7 +1480,7 @@ test("a pairing code with the computer's calibration (use=), turned down: nothin
 // The pre-release audit's H1: a link anyone sent could pair this phone with their computer, which would then
 // receive every curve. A code in the address is asked about; turned down, nothing is paired or kept.
 test("a pairing code in the address is asked about first; turned down, nothing is paired", async ({ browser }) => {
-  const ctx = await browser.newContext({ ...PHONE });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   try {
     const p = await ctx.newPage();
     const asked: string[] = [];

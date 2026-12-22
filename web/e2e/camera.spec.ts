@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, devices, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import type { Point } from "../src/core/types";
 import type { CameraStats, CameraView } from "../src/phone/camera-view";
+import { skipIntro } from "./skip-intro";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT = path.resolve(ROOT, "web/test-results/camera-scene");
@@ -82,7 +83,7 @@ test.beforeAll(async () => {
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
       `--use-file-for-fake-video-capture=${path.join(OUT, "camera.y4m")}`],
   });
-  context = await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] });
+  context = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
   await context.addInitScript(recordStreams);
   await context.addInitScript((s) => localStorage.getItem("splinelink-phone:phone-settings") ?? localStorage.setItem("splinelink-phone:phone-settings", s), settings());
   page = await context.newPage();
@@ -400,7 +401,7 @@ test("a permission prompt that hides the page does not close the camera view (iO
   // WebKit on iOS asks for the camera once a visit, and the page can be
   // reported hidden while it asks. The view used to close then: the person was
   // sent back to the page and had to tap Live camera again.
-  const ctx = await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
   // 15 pins for a 13-pin chain: the coach never takes the still, so the view stays open.
   await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
   await ctx.addInitScript(() => {
@@ -447,7 +448,7 @@ test("switching from iOS's triple camera to its main lens does not close the cam
   // switches to "Back Camera" once the names come; and iOS runs one camera at
   // a time, ending the open one as the next opens. The view took that end for
   // the camera going away and closed.
-  const ctx = await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] });
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
   await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
   await ctx.addInitScript(() => {
     const md = navigator.mediaDevices;
@@ -504,7 +505,7 @@ for (const turn of [90, 270] as const) {
   test(`frames that come turned ${turn}° from the video (Safari on iPhone) are turned upright in the worker`, async () => {
     // Safari on an iPhone gives a 3024×4032 video's VideoFrames as 4032×3024 (the
     // sensor's way round), saying nothing of the turn: here VideoFrame is made so.
-    const ctx = await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] });
+    const ctx = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
     await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
     await ctx.addInitScript((turn) => {
       const Real = VideoFrame;
@@ -556,7 +557,7 @@ test("the view shows covered, and the picture is uncovered a moment later (iPhon
 });
 
 test("a device with no camera says so, and offers Upload alone", async ({ browser: b }) => {
-  const ctx = await b.newContext({ ...PHONE, baseURL: BASE });
+  const ctx = await skipIntro(await b.newContext({ ...PHONE, baseURL: BASE }));
   await ctx.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Requested device not found", "NotFoundError"));
   });
@@ -577,7 +578,7 @@ test("a camera that is not allowed falls back to the system camera", async () =>
   // Chromium's stand-in for the permission prompt, answering no: getUserMedia fails with NotAllowedError.
   const denied = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream=deny"] });
   try {
-    const ctx = await denied.newContext({ ...PHONE, baseURL: BASE });
+    const ctx = await skipIntro(await denied.newContext({ ...PHONE, baseURL: BASE }));
     await ctx.addInitScript((s) => localStorage.getItem("splinelink-phone:phone-settings") ?? localStorage.setItem("splinelink-phone:phone-settings", s), settings());
     const p = await ctx.newPage();
     await p.goto("phone/");

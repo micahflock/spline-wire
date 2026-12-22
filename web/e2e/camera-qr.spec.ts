@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, devices, expect, test, type Browser, type Page } from "@playwright/test";
 import qrcode from "qrcode-generator";
 import type { CameraStats } from "../src/phone/camera-view";
+import { skipIntro } from "./skip-intro";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT = path.resolve(ROOT, "web/test-results/camera-qr");
@@ -67,7 +68,7 @@ async function phoneSeeing(name: string, text: string, fraction: number, address
   browser = await chromium.launch({
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${video}`],
   });
-  const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] });
+  const context = await skipIntro(await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] }));
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("[page error]", e.message));
   await page.goto(address);
@@ -97,7 +98,7 @@ test("the live camera pairs with the computer whose code it sees, and stays open
   browser = await chromium.launch({
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${video}`],
   });
-  const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] });
+  const context = await skipIntro(await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] }));
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("[page error]", e.message));
   await page.goto("phone/");

@@ -11,32 +11,6 @@ body.first-visit .layout, body:not(.first-visit) .hello { display: none; }
 
 /* The opening words left, the demo right. */
 .hello { padding: 22px 32px 20px; max-width: 1240px; width: 100%; margin: 0 auto; }
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 40px; align-items: center; }
-.hero-title { font: 700 48px/.95 var(--f-ui); letter-spacing: -.015em; text-transform: uppercase; margin: 0 0 12px; }
-.hero-title em { font-style: normal; color: var(--curve); }
-.hero .lede { font-size: 16.5px; line-height: 1.45; max-width: 30em; margin: 0; }
-.hero .lede b { font-weight: 600; }
-.demo { background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius-2); overflow: hidden; }
-.demo .things { display: grid; grid-template-columns: repeat(5, auto); border-bottom: 1px solid var(--rule-2); }
-.demo .things button { border: 0; border-right: 1px solid var(--rule); background: none; min-height: 34px; padding: 0 4px; font-size: 13.5px; color: var(--muted); }
-.demo .things button:last-child { border-right: 0; }
-.demo .things button:hover { background: var(--key); color: var(--ink); }
-.demo .things button:focus-visible { outline-offset: -2px; }
-.demo .things [aria-pressed="true"] { background: var(--ink); color: var(--page); }
-.demo .pic { position: relative; }
-/* One shape for all five, so the page under it stays put. */
-.demo svg { display: block; width: 100%; height: auto; aspect-ratio: 196 / 110; }
-/* The thing itself behind the sketch. */
-.demo .ghost { filter: grayscale(1); opacity: .28; }
-.demo .makes { position: absolute; left: 8px; bottom: 7px; font-size: 13px; background: var(--card); color: var(--ink); padding: 3px 7px;
-  border: 1px solid var(--rule-2); border-radius: var(--radius); }
-.demo .steps { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule-2); }
-.demo .steps span { position: relative; padding: 9px 10px; border-right: 1px solid var(--rule); }
-.demo .steps span:last-child { border-right: 0; }
-.demo .steps b { font: 600 12.5px/1 var(--f-ui); text-transform: uppercase; letter-spacing: .02em; }
-.demo .steps span::after { content: ""; position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--cap); }
-.demo .steps span.on::after { width: 100%; }
-.demo .steps span.done::after { width: 100%; background: var(--rule-2); }
 
 /* The strip: the tool's bottom edge, then the columns' headings while they scroll under it. */
 .strip-bar { position: sticky; top: 0; bottom: 0; z-index: 9; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: var(--strip);
@@ -121,9 +95,6 @@ body.first-visit .cols { min-height: 0; }        /* on the first screen as it is
 @media (max-width: 820px) {
   .top #chain-mark { display: none; }
   .top { justify-content: space-between; }
-  .hero { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .hero-title { font-size: 38px; }
-  .demo .things button { min-height: 44px; }
   .strip-bar { padding-right: 48px; }
   .strip-bar .cellb { padding: 0 8px; gap: 0 7px; }
   .strip-bar .cellb:nth-of-type(3) { padding-right: 8px; }

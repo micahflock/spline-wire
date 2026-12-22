@@ -21,6 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, devices, expect, test, type Browser, type Page } from "@playwright/test";
 import type { CameraStats } from "../src/phone/camera-view";
+import { skipIntro } from "./skip-intro";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const BASE = "http://127.0.0.1:4173/";
@@ -53,7 +54,7 @@ async function phoneAt(span: number, query = "", dark = false, tilt?: number, fa
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
       `--use-file-for-fake-video-capture=${path.join(out, "camera.y4m")}`],
   });
-  const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] });
+  const context = await skipIntro(await browser.newContext({ ...devices["Pixel 7"], baseURL: BASE, permissions: ["camera"] }));
   // The snap preset chosen, and the scene's focal length saved, as a person would have it.
   await context.addInitScript(([shade, liveSize, liveView, channel, liveWork]) => localStorage.setItem("splinelink-phone:phone-settings",
     JSON.stringify({ savedFocal35: 24, chain: "snap", shade, liveSize, ...(liveView ? { liveView } : {}), ...(channel ? { channel } : {}),

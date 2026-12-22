@@ -7,7 +7,7 @@
 // The modules: state.ts the page's state and refresh(); library.ts the photos, their storage, measuring and files;
 // photo-edit.ts the selected photo and its edits; result-view.ts the card and the expanded view's sheet;
 // expanded.ts opening and closing the expanded view; history-view.ts the tiles; outputs.ts copy and download;
-// link.ts pairing and sync, pairing-view.ts the computer pill; setup-view.ts the setup card; settings-view.ts
+// link.ts pairing and sync, pairing-view.ts the computer pill; intro.ts the opening of a first visit, setup-view.ts the setup card; settings-view.ts
 // Settings and the chain strip; capture.ts Scan and Upload. The decisions live in the tested modules beside them
 // (photos, measurer, settings, send, wording, labels, ...), in src/editor/ and src/photo/ (the photo editor, shared
 // with the desktop page).
@@ -21,6 +21,7 @@ import { $ } from "../ui/dom";
 import { mountCapture } from "./capture";
 import { mountExpanded } from "./expanded";
 import { mountHistory } from "./history-view";
+import { mountIntro } from "./intro";
 import { footer, loadPhotos, startEngine, tidySoon } from "./library";
 import { mountLink, sendChain, sendFullState, startPairing } from "./link";
 import { mountOutputs } from "./outputs";
@@ -38,6 +39,7 @@ async function main(): Promise<void> {
   mountPhotoEdit();
   mountOutputs();
   mountPairing();
+  mountIntro();
   mountSetup();
   mountSettings();
   mountExpanded();

@@ -1,8 +1,9 @@
-// The setup card (setup.ts): while nothing has been measured, what the phone still needs, and over it what the page
-// is for. Waits for the stored photos, so that a returning visit doesn't flash it.
+// The setup card (setup.ts): while nothing has been measured, what the phone still needs. Waits for the stored photos,
+// so that a returning visit doesn't flash it, and for the opening (intro.ts) to be past.
 
 import { $, reducedMotion } from "../ui/dom";
 import { html, nothing, render } from "../ui/html";
+import { introShown } from "./intro";
 import { savedFocal } from "./lenses";
 import { linked } from "./link";
 import { SETUP_NEXT, setupRows, showSetup, type SetupRow } from "./setup";
@@ -28,7 +29,7 @@ export const setupRow = (r: SetupRow) => html`<li class=${r.done ? "done" : r.ne
 
 function update(): void {
   const box = $("setup");
-  box.hidden = $("intro").hidden = !state.recordsLoaded || !presetsIn() || !showSetup(state.order.length);
+  box.hidden = !state.recordsLoaded || !presetsIn() || introShown() || !showSetup(state.order.length);
   if (box.hidden) return;
   const { settings, chains, pairings, computers } = state;
   const cal = activeChain(settings, chains) ?? null;

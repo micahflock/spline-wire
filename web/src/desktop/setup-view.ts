@@ -5,6 +5,7 @@
 // None of it in Fusion's palette.
 
 import { fmtMm } from "../pipeline/chainlink";
+import { openingView, runOpening } from "../opening/opening";
 import { $, reducedMotion } from "../ui/dom";
 import { html, nothing, render, unsafeSVG, type TemplateResult } from "../ui/html";
 import { hasAddon, type ProgramKey } from "./cad";
@@ -12,7 +13,6 @@ import { cadChips, cadPick, onPicked } from "./cad-pick";
 import { copyLink } from "./clipboard";
 import { fold, openFold } from "./fold";
 import { programHelp } from "./help";
-import { HERO_STEPS, THINGS, startHero } from "./hero";
 import { unpair } from "./link";
 import { chainFields, focalRow } from "./measure-settings";
 import { qrSvg } from "./qr";
@@ -32,8 +32,8 @@ export function renderSetup(): void {
   const i = input(), all = cells(i);
   const hello = showsHello({ paired: i.phone !== null, curves: page.inbox.curves.length, draft: page.draft !== null });
   document.body.classList.toggle("first-visit", hello);
-  render(hello ? helloView() : nothing, $("hello"));
-  if (hello) runHero();
+  render(hello ? openingView() : nothing, $("hello"));
+  if (hello) runOpening($("hello"));
   render(html`${all.map(cellView)}<button type="button" class="updown" data-act="updown" @click=${() => go(atSettings() ? 0 : settingsTop())}></button>`, $("strip"));
   flashChanged(all);
   const shown = openColumn === undefined ? firstToDo(all) : openColumn;
@@ -45,35 +45,6 @@ export function renderSetup(): void {
     }}>${mark(c)}<span>${c.label}</span></button>
     <div class="colb">${bodies[c.key]()}</div></section>`), $("columns"));
   sayWhichWay();
-}
-
-// ---- the first visit ----------------------------------------------------------------------------------------------
-
-function helloView(): TemplateResult {
-  return html`<div class="hero">
-    <div><h2 class="hero-title">A ruler for <em>curves</em>.</h2>
-      <p class="lede">Trace an irregular shape, like a banister or a handlebar, and bring it into CAD as a reference curve. Then model your
-        part against that curve.</p>
-      <p>Wrap the chain along the edge you want to measure, lift the chain off, and photograph it with your phone. The phone measures the
-        curve and sends it to your computer.</p>
-      <p>The website is free to use. You can print the chain yourself or buy one that is already calibrated. There are no accounts, and your
-        photos never leave the device they're taken on.</p></div>
-    <div class="demo">
-      <div class="things" role="group" aria-label="Example">${THINGS.map((t) => html`<button type="button" data-thing=${t.name}>${t.name}</button>`)}</div>
-      <div class="pic"><div data-hero="picture"></div><span class="makes" data-hero="makes"></span></div>
-      <div class="steps" data-hero="steps" aria-hidden="true">${HERO_STEPS.map((s) => html`<span><b>${s}</b></span>`)}</div>
-    </div>
-  </div>`;
-}
-
-let heroIn: Element | null = null;
-
-/** Start the demo, once for each time it is put on the page: its pictures are its own from then on. */
-function runHero(): void {
-  const demo = document.querySelector<HTMLElement>("#hello .demo")!;
-  if (demo === heroIn) return;
-  heroIn = demo;
-  startHero(demo, reducedMotion());
 }
 
 // ---- the strip ----------------------------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
-// The demo beside the page's opening words, on a first visit (setup-view.ts): five things calipers can't measure, a
-// shoulder, a dashboard, a canoe's gunwale, a forearm and a moulding, each in four pictures: the chain pressed along
+// The demo beside the page's opening words, on a first visit (opening.ts): five things calipers can't measure, a
+// shoulder, a dashboard, a canoe's gunwale, a forearm and a molding, each in four pictures: the chain pressed along
 // it, lifted off, photographed with the curve found, and the curve in a sketch with the part made from it, the
-// thing itself faded and grey behind.
+// thing itself faded and gray behind.
 //
 // Everything is drawn in mm at the snap-fit chain's own size: its pins walk the thing's edge a pitch apart, half a
 // width off it, as the real one would lie. Pure but for startHero, which runs it.
@@ -187,7 +187,7 @@ export function heroFrames(t: Thing): string[] {
 /** How long each picture stays. */
 const STEP_MS = 1800;
 
-/** Run the demo in `root` (setup-view.ts helloView: the things' keys, the picture, its caption and the steps) until
+/** Run the demo in `root` (opening.ts: the things' keys, the picture, its caption and the steps) until
  * it leaves the page: each thing in turn, or only the one picked. With reduced motion, its last picture, still. */
 export function startHero(root: HTMLElement, reduced: boolean): void {
   const part = (s: string) => root.querySelector<HTMLElement>(`[data-hero="${s}"]`)!;

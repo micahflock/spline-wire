@@ -4,6 +4,7 @@
    kept apart from them). Tap targets are at least 40-44 px; nothing depends on hover. */
 @import "../styles/tokens.css";
 @import "../styles/base.css";
+@import "../opening/opening.css";
 /* The shared tokens (tokens.css), and this page's own: the photos' grey, its fonts' fallbacks (iOS's) and its gutters. */
 :root {
   --photo-bg: #c9c9c9;
@@ -82,12 +83,22 @@ button { cursor: pointer; touch-action: manipulation; }
 .ck.scan:active, html.cam-starting #take-camera { box-shadow: inset 0 -2px 0 var(--cap-edge); }
 @media (prefers-reduced-motion: reduce) { .ck { transition: none; } }
 
-/* The computer pill, and the pairing details it opens in place. */
-/* What the page is for, until the first curve. */
-.intro { margin-top: 14px; }
-.intro h2 { font: 700 30px/1 var(--f-ui); text-transform: uppercase; letter-spacing: -.01em; margin: 0 0 6px; }
-.intro em { font-style: normal; color: var(--curve); }
-.intro p { margin: 0; font-size: 16px; }
+/* The opening, on a phone that has nothing yet (intro.ts; opening/opening.css): in place of the tool, over the site's
+   own links. One column whatever the width. */
+.intro { margin-top: 16px; }
+.intro .hero { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.intro .hero p { font-size: 16px; line-height: 1.45; margin: 0 0 10px; }
+.intro .hero .lede { font-size: 17.5px; }
+.intro .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0 8px; }
+.intro .ways .btn { min-height: 48px; display: grid; place-items: center; text-decoration: none; }
+.intro .ck { width: 100%; min-height: 60px; padding: 0 14px 4px; display: grid; place-content: center; }
+html.intro-on .wrap > :not(.top, .intro, .settings, .engine-fail), html.intro-on .top .pins,
+html.intro-on .settings > :not(.site, .foot) { display: none; }
+html.intro-on .settings { border-top: 0; margin-top: 0; }
+/* While the stored curves are read, which is quick: neither the tool nor the opening, for half a second at most. */
+html.intro-wait :is(.wrap > :not(.top), .top .pins) { animation: intro-wait .5s step-end; }
+@keyframes intro-wait { from { visibility: hidden; } }
+
 /* The setup card (setup.ts): McMaster rows, a mono legend left, a mark right; done rows ticked in green. */
 .setup { margin-top: 12px; background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius-2); padding: 10px 14px 4px; }
 .setup-h { margin: 0 0 2px; font: 500 10px/1.3 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }

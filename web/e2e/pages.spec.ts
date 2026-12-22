@@ -196,6 +196,7 @@ test.describe("on a phone", () => {
 
   test("a longer chain: /print/ says the pins to set, and calibrating on the phone keeps them", async ({ page }) => {
     await page.goto("./phone/");
+    await page.getByRole("button", { name: "Continue to setup" }).tap();
     const pins = page.locator("#s-pins input");
     await pins.fill("20");
     await pins.blur();
@@ -217,7 +218,7 @@ test.describe("on a phone", () => {
   test("splinelink.com opens the phone page, with the rest of its address; the Fusion palette doesn't", async ({ page }) => {
     await page.goto("./");
     await expect(page).toHaveURL(/\/phone\/$/);
-    await expect(page.locator("#take-camera")).toBeVisible();
+    await expect(page.locator("#intro")).toBeVisible();
     await page.goto("./?relay=ws%3A%2F%2F127.0.0.1%3A9#x");
     await expect(page).toHaveURL(/\/phone\/\?relay=ws%3A%2F%2F127\.0\.0\.1%3A9#x$/);
     await page.goto("./start/");                                          // an old link: the tool, so the phone page
