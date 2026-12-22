@@ -1,5 +1,5 @@
 // What the page calls a photo and how it went: its title ("Curve 18:42" or the person's name), when it was
-// taken, its tag (OK, CHECK, FAILED, BUG, WAIT) and the card's status line. Pure, for the card, the expanded
+// taken, its tag (OK, Check, Failed, Bug, Waiting) and the card's status line. Pure, for the card, the expanded
 // view, the history's tiles and the outbox.
 
 import type { PhotoRecord } from "./photos";
@@ -22,11 +22,11 @@ export type Tag = ["ok" | "chk" | "bad" | "", string];
 export function tagOf(r: Pick<PhotoRecord, "status" | "doc" | "failure">): Tag {
   if (r.status === "done") {
     const warned = (r.doc?.result?.warnings.length ?? 0) > 0;
-    return warned ? ["chk", "CHECK"] : ["ok", "OK"];
+    return warned ? ["chk", "Check"] : ["ok", "OK"];
   }
-  if (r.status === "error") return ["bad", r.failure?.kind === "bug" ? "BUG" : "FAILED"];
+  if (r.status === "error") return ["bad", r.failure?.kind === "bug" ? "Bug" : "Failed"];
   if (r.status === "measuring") return ["", "…"];
-  return ["", "WAIT"];
+  return ["", "Waiting"];
 }
 
 /** The card's line while a photo waits or is measured. */

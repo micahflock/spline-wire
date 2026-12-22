@@ -1,7 +1,7 @@
 /* The opening of a first visit (opening.ts), on the computer page and the phone page: the words left and the demo right,
    or one over the other in a narrow window. Imported by desktop/style.css and phone/phone.css. */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 40px; align-items: center; }
-.hero-title { font: 700 48px/.95 var(--f-ui); letter-spacing: -.015em; text-transform: uppercase; margin: 0 0 12px; }
+.hero-title { font: 700 48px/1 var(--f-ui); letter-spacing: -.015em; margin: 0 0 12px; }
 .hero-title em { font-style: normal; color: var(--curve); }
 .hero .lede { font-size: 16.5px; line-height: 1.45; max-width: 30em; margin: 0; }
 .hero .lede b { font-weight: 600; }
@@ -22,7 +22,7 @@
 .demo .steps { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule-2); }
 .demo .steps span { position: relative; padding: 9px 10px; border-right: 1px solid var(--rule); }
 .demo .steps span:last-child { border-right: 0; }
-.demo .steps b { font: 600 12.5px/1 var(--f-ui); text-transform: uppercase; letter-spacing: .02em; }
+.demo .steps b { font: 600 13.5px/1 var(--f-ui); }
 .demo .steps span::after { content: ""; position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--cap); }
 .demo .steps span.on::after { width: 100%; }
 .demo .steps span.done::after { width: 100%; background: var(--rule-2); }

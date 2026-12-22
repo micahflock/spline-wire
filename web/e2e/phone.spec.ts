@@ -264,7 +264,7 @@ test("a photo taken while the engine loads is measured when it is ready", async 
   expect(fwd).toBeLessThan(PX_TOLERANCE);
   await expect(page.locator("#numbers")).toContainText("13 / 13");
   await expect(page.locator("#numbers")).toContainText("from the photo");
-  await expect(page.locator("#r-tag")).toHaveText(/OK|CHECK/);
+  await expect(page.locator("#r-tag")).toHaveText(/OK|Check/);
   log(`first visit: engine ready ${(engine!.readyAt / 1000).toFixed(1)} s after the page opened;`,
       `photo measured ${(ms / 1000).toFixed(2)} s; pins ${fwd.toFixed(3)} px from native (CLI truth error`,
       `${pipe.cli_truth.max_error_mm.toFixed(4)} mm); ${(Date.now() - t0) / 1000} s in all`);
@@ -309,7 +309,7 @@ test("the expanded view has the card's star, time and tag in the same corners", 
     expect(Math.abs(i === 0 ? view[i]!.left - c.left : view[i]!.right - c.right)).toBeLessThan(1);   // and its left or right edge
   });
   await expect(page.locator("#x-time")).toHaveText((await page.locator("#r-time").textContent())!);
-  await expect(page.locator("#x-tag")).toHaveText(/OK|CHECK/);
+  await expect(page.locator("#x-tag")).toHaveText(/OK|Check/);
   // The photo's box keeps its size while the page scrolls under a finger (no toolbar-driven resizing, no own scroll).
   const box = (await page.locator("#photo").boundingBox())!;
   await page.mouse.wheel(0, 400);
@@ -539,13 +539,13 @@ test("an error is shown as is, and the photo can still be fixed by hand", async 
   await expect(item).toHaveAttribute("data-status", "error", { timeout: 120_000 });
   await expect(page.locator("#r-problem")).toContainText("pins in a row");
   await expect(page.locator("#r-problem .raw")).toContainText("taking the perspective out needs at least");
-  await expect(page.locator("#r-tag")).toHaveText("FAILED");
+  await expect(page.locator("#r-tag")).toHaveText("Failed");
   await expect(page.locator("#result")).toHaveClass(/\bbad\b/);
   await expect(page.locator("#swap")).toBeHidden();       // nothing to swap on a failed curve
   await expect(item.locator(".dot.bad")).toHaveCount(1);
   await page.screenshot({ path: path.join(SHOTS, "error-light.png"), fullPage: true });
-  // FAILED on the card opens the expanded view, as the expand key does.
-  await expect(page.getByRole("button", { name: "FAILED. Open the photo to see why." })).toBeVisible();
+  // Failed on the card opens the expanded view, as the expand key does.
+  await expect(page.getByRole("button", { name: "Failed. Open the photo to see why." })).toBeVisible();
   await page.locator("#r-tag").tap();
   await expect(page.locator("#xv")).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy points" })).toBeDisabled();

@@ -19,9 +19,9 @@ html.hell {
 }
 html.hell * { border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important; }
 
-/* No hints or explanations: the tips, the editor's hint, the keys' legends, the coach's detail line, the
+/* No hints or explanations: the tips, the editor's hint, the coach's detail line, the
    measurement's footnotes and notes, advice under an error, the settings' explanations (but statuses and errors). */
-html.hell :is(.tips, .intro, #hint, .ck .leg, .cam-say > span, .spec td small, .msgs.note, .problem .advice,
+html.hell :is(.tips, .intro, #hint, .cam-say > span, .spec td small, .msgs.note, .problem .advice,
   .settings p.small:not([role]), .cam-fail p:not([id]), .engine .tx) { display: none; }
 
 /* What sat on the photo in white or black: black boxes with the colour's text and edge. */

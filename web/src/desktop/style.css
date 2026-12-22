@@ -1,5 +1,5 @@
 /* The desktop page in the phone page's look (for UI review/phone/BRIEF.md), sized for a mouse and a wide
-   window: a near-white page, white panels on hairline rules, small uppercase mono legends and mono readouts,
+   window: a near-white page, white panels on hairline rules, small labels and mono readouts,
    flat grey keys, one colour per job (orange measures a photo, blue is the curve, green is the link, yellow a
    star; amber Check and red Failed kept apart from them). Copy points is a grey key like the others, only bigger
    (as on the phone since 2026-11-28: no ink key). Corners 2-3 px; no shadows but the keys' bottom edge. */
@@ -47,12 +47,12 @@ select { appearance: none; -webkit-appearance: none; padding-right: 30px !import
 .btn.cap svg { width: 15px; height: 15px; flex: none; }
 kbd { font-family: var(--f-data); font-variant-numeric: tabular-nums; font-size: 10.5px; line-height: 1; padding: 3px 4px; border: 1px solid var(--rule-2); border-bottom-width: 2px; border-radius: var(--radius); color: var(--muted); }
 
-/* A small uppercase mono legend, as the phone's groups have. */
-.lg, .sec { font: 600 10.5px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+/* A small label, as the phone's groups have. */
+.lg, .sec { font: 600 13px/1.15 var(--f-ui); color: var(--muted); }
 
 /* top bar: the wordmark, the newest curve's chain running on to the link's pill (wrapping back there), Measure a photo */
 .top { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 2px solid var(--ink); background: var(--page); flex-wrap: wrap; min-height: 52px; }
-h1.mark { font: 500 19px/1 var(--f-data); letter-spacing: -.02em; text-transform: none; white-space: nowrap; }
+h1.mark { font: 500 19px/1 var(--f-data); letter-spacing: -.02em; white-space: nowrap; }
 h1.mark span { color: var(--muted); font-weight: 400; }
 #chain-mark { flex: 1 1 160px; min-width: 120px; align-self: center; }
 #chain-mark .strip { display: block; width: 100%; overflow: visible; }
@@ -115,7 +115,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 
 /* pairing, in Fusion: the box under the list, and the welcome (and the test chain card, debug mode) */
 .pair { border-top: 1px solid var(--rule-2); padding: 0 16px 14px; font-size: 12.5px; color: var(--muted); }
-.pair summary { cursor: pointer; padding: 12px 0 6px; font: 600 10.5px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.pair summary { cursor: pointer; padding: 12px 0 6px; font: 600 13px/1.15 var(--f-ui); color: var(--muted); }
 .pair summary:hover { color: var(--ink); }
 .pair .body { display: grid; gap: 8px; margin-top: 6px; }
 .pair svg.qr { width: 150px; height: 150px; display: block; border: 1px solid var(--rule-2); background: #fff; padding: 4px; }
@@ -131,7 +131,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 
 .welcome { max-width: 760px; display: grid; grid-template-columns: 220px 1fr; gap: 32px; align-items: start; }
 .welcome svg.qr { width: 220px; height: 220px; display: block; border: 1px solid var(--rule-2); background: #fff; padding: 6px; }
-.welcome h2 { margin: 0 0 12px; font: 700 26px/1 var(--f-ui); letter-spacing: .01em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+.welcome h2 { margin: 0 0 12px; font: 700 26px/1.05 var(--f-ui); padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .welcome ol { margin: 0 0 14px; padding: 0; list-style: none; counter-reset: step; display: grid; }
 .welcome ol li { counter-increment: step; position: relative; padding: 8px 0 8px 30px; border-bottom: 1px solid var(--rule); font-size: 14.5px; }
 .welcome ol li::before { content: counter(step, upper-alpha); position: absolute; left: 0; top: 12px; font: 500 10.5px/1 var(--f-data); color: var(--muted); }
@@ -145,7 +145,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .welcome.coach ol li::before { content: none; }
 .welcome.coach .mk { width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid var(--rule-2); border-radius: var(--radius); display: grid; place-items: center;
   font: 600 11px/1 var(--f-data); color: #fff; }
-.welcome.coach .lg { font: 500 10px/1.9 var(--f-data); letter-spacing: .1em; text-transform: uppercase; }
+.welcome.coach .lg { line-height: 20px; }
 .welcome.coach li.done .mk { background: var(--link); border-color: var(--link); }
 .welcome.coach li.now { color: var(--ink); }
 .welcome.coach li.now .mk { border-color: var(--cap); }
@@ -156,14 +156,14 @@ h1.mark span { color: var(--muted); font-weight: 400; }
    chips (setup.css). */
 .into-cad { border: 1px solid var(--rule-2); border-top: 2px solid var(--link); background: var(--card); padding: 10px 12px; font-size: 13.5px; }
 .into-cad .head { display: flex; align-items: center; justify-content: space-between; }
-.into-cad .head b { font: 600 11px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; }
+.into-cad .head b { font: 600 15px/1.15 var(--f-ui); }
 .into-cad p { margin: 6px 0; }
 .into-cad .chips { margin: 2px 0 4px; }
 .into-cad .small { font-size: 12.5px; color: var(--muted); }
 
 /* the curve */
 .view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.tag { font: 600 10.5px/1 var(--f-data); letter-spacing: .06em; padding: 5px 6px 4px; border-radius: var(--radius); color: #fff; background: #3a3a3a; white-space: nowrap; flex: none; }
+.tag { font: 600 13px/1 var(--f-ui); padding: 5px 7px; border-radius: var(--radius); color: #fff; background: #3a3a3a; white-space: nowrap; flex: none; }
 .tag.ok { background: var(--link); } .tag.chk { background: var(--chk); color: #151515; } .tag.bad { background: var(--bad); }
 @media (prefers-color-scheme: dark) { .tag.ok { color: #111; } }
 /* The drawing's corners, as the phone's expanded view: the star and the name top left, the time and the tag top
@@ -223,7 +223,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .spec td { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--rule); font: 500 13px/1.3 var(--f-data); font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere; }
 .spec td small { font-size: 11px; color: var(--muted); }
-.spec td small:not(:first-child), .spec td > small:last-child:not(:only-child) { display: block; font: 400 11.5px/1.25 var(--f-ui); }
+.spec td .under { display: block; font: 400 11.5px/1.25 var(--f-ui); }
 .spec tr.warn th, .spec tr.warn td, .spec tr.warn td small { color: var(--chk-text); }
 .spec tr.warn th, .spec tr.warn td { box-shadow: inset 0 -2px 0 var(--chk); }
 .notes { margin: 12px 16px 0; display: grid; gap: 6px; }
@@ -266,15 +266,14 @@ dialog { border: 1px solid var(--rule-2); border-top: 2px solid var(--ink); bord
   box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
 dialog::backdrop { background: rgba(14, 13, 11, .42); }
 .dbody { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; margin: 0; }
-.dbody h2 { font: 700 19px/1.15 var(--f-ui); text-transform: uppercase; letter-spacing: .01em; }
+.dbody h2 { font: 700 20px/1.15 var(--f-ui); }
 .dbody p { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* a photo dragged over the page */
 #drop-hint { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none;
   background: color-mix(in srgb, var(--page) 72%, transparent); }
-#drop-hint span { padding: 24px 32px; border: 2px dashed var(--cap); border-radius: var(--radius-2); background: var(--card); font: 700 20px/1.2 var(--f-ui);
-  text-transform: uppercase; letter-spacing: .01em; }
+#drop-hint span { padding: 24px 32px; border: 2px dashed var(--cap); border-radius: var(--radius-2); background: var(--card); font: 700 20px/1.2 var(--f-ui); }
 
 #toast { position: fixed; bottom: 18px; left: 0; right: 0; margin-inline: auto; width: fit-content; background: var(--ink); color: var(--page);
   padding: 10px 16px; border-radius: var(--radius); opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; z-index: 20; }

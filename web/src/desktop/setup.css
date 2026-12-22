@@ -106,7 +106,7 @@ body.first-visit .cols { min-height: 0; }        /* on the first screen as it is
   .cols { display: block; min-height: 0; }
   .col { padding: 0; border-right: 0; border-bottom: 1px solid var(--rule-2); }
   .colh { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 54px; padding: 0 16px; border: 0; background: var(--page); text-align: left;
-    font: 700 18px/1 var(--f-ui); text-transform: uppercase; }
+    font: 700 18px/1 var(--f-ui); }
   .colh > span:last-child { flex: 1; }
   .colh::after { content: "+"; font: 500 20px/1 var(--f-data); color: var(--muted); }
   .col.open .colh::after { content: "−"; }

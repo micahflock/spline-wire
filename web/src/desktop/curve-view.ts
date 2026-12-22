@@ -152,7 +152,7 @@ function curveView(c: Curve): TemplateResult {
           : nothing}
       </div>
       <div class="fl tr"><time class="time" datetime=${c.measured_at} title=${exactTime(t)}>${clockTime(t, Date.now())}</time>${check
-        ? html`<span class="tag chk" title=${plural(c.warnings.length, "warning")}>CHECK</span>` : html`<span class="tag ok">OK</span>`}</div>
+        ? html`<span class="tag chk" title=${plural(c.warnings.length, "warning")}>Check</span>` : html`<span class="tag ok">OK</span>`}</div>
       <div class="fl bl">
         <button type="button" class="swap" data-act="swap" aria-pressed=${String(swappedHere)} ?disabled=${!canSwap}
           title=${canSwap ? (swappedHere ? "The side is swapped on this computer only. Click to swap it back." : "Put the curve on the other side of the chain. The curve on the phone doesn't change.")
@@ -179,7 +179,7 @@ function curveView(c: Curve): TemplateResult {
     <div class="sec"><span>Curve · mm</span><span class="mono">${size}</span></div>
     <div class="scroll">
       <table class="spec"><tbody>${rows.map(([k, v, sub, warn]) =>
-        html`<tr class=${warn ? "warn" : nothing}><th scope="row">${k}</th><td>${v}${sub ? html`<small>${sub}</small>` : nothing}</td></tr>`)}</tbody></table>
+        html`<tr class=${warn ? "warn" : nothing}><th scope="row">${k}</th><td>${v}${sub ? html`<small class="under">${sub}</small>` : nothing}</td></tr>`)}</tbody></table>
       ${notes.length ? html`<div class="notes">${notes.map((r) => html`<div class="note ${r.level}"><b>${r.title}</b>${r.text}</div>`)}</div>` : nothing}
     </div>
     ${FUSION ? fusionOut(c) : exportsView(c)}

@@ -109,7 +109,7 @@ function corners(r: PhotoRecord, where: Where, send: { shown: boolean; enabled: 
   const named = !!name && !renaming;
   const [tag, label] = tagOf(r);
   const failed = tag === "bad", gone = !!r.photoDeleted;
-  // CHECK and FAILED on the card open the expanded view, where the photo's warnings and pins are (the owner, 2026-12-02).
+  // Check and Failed on the card open the expanded view, where the photo's warnings and pins are (the owner, 2026-12-02).
   const opens = where === "card" && (tag === "chk" || tag === "bad");
   const field = () => html`<input class="rename" .value=${state.renaming!.text} maxlength="100" placeholder="Name this curve"
     enterkeyhint="done" aria-label="Name of the curve" @keydown=${renameKey} @blur=${() => endRename(true)}>`;

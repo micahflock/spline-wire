@@ -4,7 +4,7 @@
 /* The steps: the one on show in orange, those done in green. */
 .bar { display: grid; grid-template-columns: repeat(3, 1fr); list-style: none; padding: 0; margin: 20px 0 0; border: 1px solid var(--rule-2); border-bottom: 0;
   background: var(--card); border-radius: var(--radius-2) var(--radius-2) 0 0; }
-.bar li { padding: 11px 14px 10px; font: 600 14px/1 var(--f-ui); text-transform: uppercase; color: var(--muted); border-right: 1px solid var(--rule);
+.bar li { padding: 11px 14px 10px; font: 600 15px/1 var(--f-ui); color: var(--muted); border-right: 1px solid var(--rule);
   box-shadow: inset 0 3px 0 transparent; }
 .bar li:last-child { border-right: 0; }
 .bar .on { color: var(--ink); box-shadow: inset 0 3px 0 var(--cap); }
@@ -46,7 +46,7 @@
 body.on-phone .res .btn { width: 100%; }
 body.on-phone .res .btn.plain { margin-top: 8px; }
 @media (max-width: 760px) {
-  .bar li { padding: 10px 8px 9px; font-size: 13px; }
+  .bar li { padding: 10px 8px 9px; font-size: 14px; }
   .wizard .in { grid-template-columns: minmax(0, 1fr); padding: 14px; }
   .wizard .nav { padding: 0 14px 14px; }
   .wizard .nav .spacer { display: none; }

@@ -248,7 +248,7 @@ test("the desktop page paired with a test phone: a Python measurement received, 
       await expect(view).toHaveAttribute("aria-label", "IMG_0001.jpg");
     });
 
-    await test.step("warnings in orange (the tile's dot, the CHECK tag, notes, rows) and Python's note in grey", async () => {
+    await test.step("warnings in orange (the tile's dot, the Check tag, notes, rows) and Python's note in grey", async () => {
       // The fixture's measurement had none: give one the warnings Python writes for a
       // photo with two pins hidden and no focal length, and a note.
       const doc = fixture.document;
@@ -267,7 +267,7 @@ test("the desktop page paired with a test phone: a Python measurement received, 
       const drawn = (await desktop.locator("#list > li:first-child path.cv").getAttribute("d"))!.match(/[A-Za-z]/g)!.length;
       expect(drawn, "points along the tile's curve").toBeGreaterThan(100);
       expect(await tiles.first().getAttribute("aria-label"), "the tile counts the warnings").toContain("2 warnings");
-      expect(await desktop.textContent(".view .tag"), "the curve's tag").toBe("CHECK");
+      expect(await desktop.textContent(".view .tag"), "the curve's tag").toBe("Check");
       expect(await desktop.locator(".spec tr.warn").count(), "the pin count and the estimated focal length marked").toBe(2);
 
       await desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

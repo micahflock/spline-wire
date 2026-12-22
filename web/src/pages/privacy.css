@@ -2,7 +2,7 @@
 .doc { max-width: 820px; }
 .go { width: 100%; border-collapse: collapse; margin-top: 22px; }
 .go th, .go td { text-align: left; padding: 12px 14px 12px 0; border-bottom: 1px solid var(--rule); font-weight: 400; vertical-align: top; }
-.go thead th { padding: 0 0 8px; border-bottom: 2px solid var(--ink); }
+.go thead th { font-weight: 600; color: var(--muted); padding: 0 14px 8px 0; border-bottom: 2px solid var(--ink); }
 .go tbody th { font-weight: 700; width: 22%; }
 @media (max-width: 760px) {
   .go { font-size: 15px; }

@@ -20,13 +20,13 @@ describe("what the page calls a photo", () => {
     expect(titleOf(r, now)).toBe("Pipe, left");
   });
 
-  it("tags it OK, CHECK with warnings, FAILED, BUG for a bug, and waits while measuring", () => {
+  it("tags it OK, Check with warnings, Failed, Bug for a bug, and waits while measuring", () => {
     expect(tagOf(record({ doc: doc([]) }))).toEqual(["ok", "OK"]);
-    expect(tagOf(record({ doc: doc(["blur"]) }))).toEqual(["chk", "CHECK"]);
-    expect(tagOf(record({ status: "error" }))).toEqual(["bad", "FAILED"]);
-    expect(tagOf(record({ status: "error", failure: { kind: "bug", type: "TypeError", message: "x" } as PhotoRecord["failure"] }))).toEqual(["bad", "BUG"]);
+    expect(tagOf(record({ doc: doc(["blur"]) }))).toEqual(["chk", "Check"]);
+    expect(tagOf(record({ status: "error" }))).toEqual(["bad", "Failed"]);
+    expect(tagOf(record({ status: "error", failure: { kind: "bug", type: "TypeError", message: "x" } as PhotoRecord["failure"] }))).toEqual(["bad", "Bug"]);
     expect(tagOf(record({ status: "measuring" }))).toEqual(["", "…"]);
-    expect(tagOf(record({ status: "queued" }))).toEqual(["", "WAIT"]);
+    expect(tagOf(record({ status: "queued" }))).toEqual(["", "Waiting"]);
     expect(STATUS_WORDS.done).toBe("");
   });
 });
