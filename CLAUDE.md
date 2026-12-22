@@ -35,9 +35,9 @@ Primary CAD target: **Autodesk Fusion**. Minimize user interaction between "meas
 - `docs/architecture.md` — design and rationale.
 - `docs/cv-robustness.md` — simulated environments, benchmark results, fiducial options for a 0.4 mm nozzle.
 - `docs/printed-chain.md` — design record of the retired print-in-place and O-ring chains.
-- `docs/snap-chain.md` — the snap-fit chain: the link, what it changes in contact, detection and ordering, open items.
+- `docs/snap-chain.md` — the snap-fit chain: the link, what it changes in contact, detection and ordering, the owner's print as measured.
 - `docs/web-build.md` — the move from the .exe to a hosted website (measuring in the browser on the phone, curve relayed to the desktop page): decisions, steps, status and a session log. Read it first when asked to continue the web build, and update its Status and Log before finishing.
-- `docs/open-items.md` — what should be done, in risk order (the one list of open items).
+- `docs/open-items.md` — what should be done (the one list of open items; the table at its top is in risk order). Done items come off it, and its section numbers don't change.
 - `docs/future-work.md` — what might be done later.
 - `docs/chain-link.md` — a chain card's link: grammar, check character, worked examples.
 - `docs/fusion-app-store.md` — the add-in on the Autodesk App Store: what the store needs, the bundle `fusion/app_store.py` builds, what only the owner can do.
@@ -81,4 +81,4 @@ The pages show the version and CI build in their footers. `npm run assets` bundl
 
 ## Priority
 
-Real-world accuracy with the snap-fit chain is characterized (2026-11-30, open item 1, closed by the owner for the current workflow): on a 60.4 mm cylinder, with the chain's card, the radius came out within 0.33 mm on every photo, every point within 0.40 mm of its own fitted circle and within about 0.6 mm of the true one (0.50–0.61 mm worst); handling spreads the radius ~0.3 mm, the camera ~0.1 mm (`docs/real-world-tests.md`, phase 3). The tool aims to be a ruler for curves, sub-millimetre and fast into CAD, not calipers; tighter repeatability is for later chain designs. What remains: the real-phone checks and the end-to-end run into Fusion (`docs/open-items.md` items 4 and 5). The test tools stay (plaque and gauge generators, `splinelink score`, the test page `web/spikes/accuracy/`). `targets.py`/`scoring.py` changes go to the port too: `web/scripts/golden_scoring.py` rewrites `targets.json` and the golden scores.
+Real-world accuracy with the snap-fit chain is characterized (2026-11-30, open item 1, closed by the owner for the current workflow): on a 60.4 mm cylinder, with the chain's card, the radius came out within 0.33 mm on every photo, every point within 0.40 mm of its own fitted circle and within about 0.6 mm of the true one (0.50–0.61 mm worst); handling spreads the radius ~0.3 mm, the camera ~0.1 mm (`docs/real-world-tests.md`, phase 3). The tool aims to be a ruler for curves, sub-millimetre and fast into CAD, not calipers; tighter repeatability is for later chain designs. What remains: what the pages need for launch, the checks on real phones (Android first) and the add-ins in their programs (`docs/open-items.md` items 4b, 4 and 6). The test tools stay (plaque and gauge generators, `splinelink score`, the test page `web/spikes/accuracy/`). `targets.py`/`scoring.py` changes go to the port too: `web/scripts/golden_scoring.py` rewrites `targets.json` and the golden scores.

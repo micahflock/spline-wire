@@ -1,6 +1,6 @@
 // A chain's colours, as detection reads them: the fiducials lighter or darker than the links
 // (ChainSpec fiducial_shade, "Rims") and the part of the photo's colour it reads (gray_channel,
-// "Channel"). Three ways to set them without knowing what a channel is (docs/open-items.md, 4a):
+// "Channel"). Three ways to set them without knowing what a channel is (docs/web-build.md Log, 2026-12-11):
 //
 //   - NAMED: the combinations a person picks by name, on the phone, the desktop and a photo's
 //     expanded view; any other is "Other", which shows the two raw settings;

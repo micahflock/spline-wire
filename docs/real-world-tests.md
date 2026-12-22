@@ -221,6 +221,8 @@ What it says:
 
 ## Phase 4: end to end
 
+**Done (2026-12-03, the owner, iPhone, Fusion on Windows):** a real chain on a real object, from the photo to the curve in a Fusion sketch, in **under 5 s** with the phone paired straight to the add-in's palette and **about 10 s** through the desktop page and Paste from splinelink, against the 15 s and 30 s below. The plan was:
+
 Through the phone and desktop pages, not the test page:
 
 - A pipe of known outside diameter (calipers), measured three times: radius within 0.5 mm.
@@ -244,7 +246,7 @@ Phase 4 (end to end) runs through the phone and desktop pages, not the test page
 
 ## Recording
 
-- The test page's report, pasted into a message after each session, is the record. The figures go into [open-items.md](open-items.md) item 1 as a table, one row per set, with conditions. CLAUDE.md: every accuracy claim has a number behind it.
+- The test page's report, pasted into a message after each session, is the record. The figures go into this file, under their phase, with the photos' conditions. CLAUDE.md: every accuracy claim has a number behind it.
 - Saved photos stay with the owner (they are large and personal), named by test ID, for re-scoring with `splinelink score` when the code changes.
 - Where a real photo fails, or measures worse than its simulated twin, reproduce the condition in the simulator and add it to the benchmark.
 

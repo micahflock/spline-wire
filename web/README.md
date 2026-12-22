@@ -106,8 +106,9 @@ Before the first run the owner sets up, once:
    (free plan) and point its nameservers there at the registrar. Both Workers attach to it as custom
    domains (`routes` in each `wrangler.toml`); Cloudflare makes their DNS records and certificates.
    A deploy fails until the zone is active. `www.splinelink.com` is a Redirect Rule in the dashboard
-   (Rules, Redirect Rules: `www.splinelink.com/*` to `https://splinelink.com/${1}`, 301, query kept),
-   with a proxied DNS record for `www` so the rule sees its requests.
+   (Rules, Redirect Rules: *Custom filter expression* `http.host eq "www.splinelink.com"`; *Dynamic*,
+   `concat("https://splinelink.com", http.request.uri.path)`, 301, query kept), with a proxied DNS record
+   for `www` (`AAAA`, `100::`) so the rule sees its requests.
    In SSL/TLS, Edge Certificates: **Always Use HTTPS** on (an address typed without `https://` may open
    over plain http, where the browser gives the page no camera and the relay refuses it; the 301 keeps the
    path and the browser keeps the `#…`), and **HSTS** on (max-age 1 month, include subdomains, no preload;
@@ -128,6 +129,20 @@ Before the first run the owner sets up, once:
    (`src/buy/buy.ts`). Unset, the page's Buy button is off. A new payment link changes the variable and is
    deployed again. Once it is set, Deploy also puts up the stock count's Worker (`stock/README.md` has its
    steps: the payment link's id, and the Stripe key as a Cloudflare secret, never in this repository).
+4. **Guards on the cost** (in place since 2026-12-21). The site's files are free; only the Workers are billed, and
+   almost all of the relay's cost is Durable Objects. The risk is abuse, not visitors: hibernated sockets cost
+   nothing, and a pairing takes a handful of requests.
+   - *Spend limits* (Billing): one for Workers and a separate one for Durable Objects, since neither counts the
+     other. At a limit Cloudflare stops that product until the limit is raised or the month turns: the site stays up
+     and pairing stops. Metering can lag, so a little overspend is possible.
+   - *A rate limiting rule* (Security, WAF) in each zone: `starts_with(http.request.uri.path, "/room/")`, by IP,
+     30 requests per 10 seconds, Block. The free zone plan allows one rule a zone, and only the path in its
+     expression, not the host; `/room/` is only the relay's. The one in the `splinewire.com` zone covers the relay's
+     old address. Blocked requests never reach the Worker and are not billed. Inside a connection the relay limits
+     itself (`relay/README.md`).
+   - *The budget alert*, Cloudflare's default at $10.
+5. **Email.** `contact@` and `support@splinelink.com`, which the pages name, are forwarded by Cloudflare's Email
+   Routing (in the zone: Email, Email Routing). Sending is open (`docs/open-items.md`, *The move to splinelink.com*).
 
 The relay accepts pages from `ALLOWED_ORIGINS` in `relay/wrangler.toml` only (`https://splinelink.com`,
 and `https://splinewire.com` until 2027-01-31; scheme and host, no path). Pages served from anywhere else, `localhost` included, are refused: point a
@@ -159,7 +174,7 @@ rename detached `splinewire.com` from the site and deleted its DNS record. Then,
 `https://splinewire.com` in `ALLOWED_ORIGINS`, until **2027-01-31**, for pages loaded from the old
 address before the move and still open (they carry the old relay address and send the old origin;
 the pairing protocol is unchanged, so they meet new pages in the same rooms). Then take that route
-and that origin out of `relay/wrangler.toml` and deploy (`docs/open-items.md`).
+and that origin out of `relay/wrangler.toml` and deploy (`docs/open-items.md`, *The old relay address*).
 
 The site needs no server configuration:
 

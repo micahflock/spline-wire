@@ -23,7 +23,7 @@ describe("readMm and readWidths", () => {
   });
 });
 
-describe("calibrate: the owner's chain (open-items.md item 2, 2026-11-30)", () => {
+describe("calibrate: the owner's chain (docs/snap-chain.md, 2026-11-30)", () => {
   it("both spans over 10 rims: pitch 12.94 (12.939), rims 8.71 across, nothing to note", () => {
     const r = calibrate(typed({ outside: "125.16", inside: "107.74" }), SNAP);
     if (!r.ok) throw new Error(r.error);

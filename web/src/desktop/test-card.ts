@@ -1,11 +1,10 @@
 // A chain card on the screen, for testing cards without a printer (debug mode
 // only: the desktop page with ?debug). The phone scans it off the monitor as
-// it would a printed card (open-items.md item 4, chain cards). The numbers
-// start at the owner's chain (pitch 12.94, half width 4.44: open-items.md
-// item 2) and can be changed; the link is checked as a card's is. Under it, the
-// phone page's debug link as a second code: the Home Screen app opens at the
-// phone page with nothing in its address, and its Scan key reads this code to
-// turn debug mode on (camera/qr.ts debugMeaning).
+// it would a printed card. The numbers start at the owner's chain (pitch 12.94,
+// half width 4.44: docs/snap-chain.md) and can be changed; the link is checked
+// as a card's is. Under it, the phone page's debug link as a second code: the
+// Home Screen app opens at the phone page with nothing in its address, and its
+// Scan key reads this code to turn debug mode on (camera/qr.ts debugMeaning).
 
 import { ChainLinkError, linkUrl, type PresetNumbers } from "../pipeline/chainlink";
 import { qrSvg } from "./qr";

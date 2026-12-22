@@ -80,7 +80,7 @@ More detail: [docs/architecture.md](docs/architecture.md).
 
 ## Results
 
-- **Real objects** (snap-fit chain, iPhone): sub-millimeter on a 60.4 mm cylinder, [above](#how-well-it-measures). Photo to curve in a Fusion sketch: under 5 s through the add-in's palette, about 10 s through Copy points and Paste from splinelink ([docs/open-items.md](docs/open-items.md)).
+- **Real objects** (snap-fit chain, iPhone): sub-millimeter on a 60.4 mm cylinder, [above](#how-well-it-measures). Photo to curve in a Fusion sketch: under 5 s through the add-in's palette, about 10 s through Copy points and Paste from splinelink ([docs/real-world-tests.md](docs/real-world-tests.md#phase-4-end-to-end)).
 - **Camera and detection alone** (rigid printed plaques with known pin positions, no chain): worst pin 0.12–0.24 mm with the plaque centered in the frame, at tilts up to 37° ([docs/real-world-tests.md](docs/real-world-tests.md), phase 1).
 - **Simulated photos.** Before anything was printed, I had a photo simulator built: FDM print defects, nine table surfaces, clutter, lamp glare, shadows, defocus, hand shake, lens distortion, sensor noise and JPEG compression. Every change to the detector is measured against it ([docs/cv-robustness.md](docs/cv-robustness.md), with a comparison of seven fiducial designs for a 0.4 mm nozzle).
 

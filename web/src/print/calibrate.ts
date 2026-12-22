@@ -1,6 +1,6 @@
 // The calibration calculator: a chain's pitch and half width from calipers, and
 // the chain-card link they make (docs/chain-link.md). The method is the one in
-// docs/open-items.md item 2 (Pitch and half width):
+// docs/snap-chain.md (The owner's print, measured):
 //
 //   - Over N rims, the outside span (outer edge of the first rim to the outer
 //     edge of the last) is N - 1 pitches plus one rim across; the inside span
