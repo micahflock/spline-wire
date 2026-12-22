@@ -1,6 +1,6 @@
 // The small pages beside the tool: /print/ (the model files and the way to the calibration wizard), /calibrate/
 // and /phone/calibrate/ (the wizard, its pairing code and its card), /buy/ (the run's checkout, or "no run is
-// open"), /start/ (getting started) and /privacy/, their footers' links to each other, and the desktop page's footer links to them (never in Fusion).
+// open"), /start/ (getting started) and /privacy/, their footers' links to each other, and the desktop page's links to them (never in Fusion).
 //
 //   npm run e2e -- pages      (after npm run assets)
 //
@@ -70,10 +70,9 @@ test("/calibrate/: one measurement a step, a miscount sent back to its step, and
   const pair = await result.locator("[data-pair-link]").textContent();
   expect(pair).toMatch(/\/phone\/#pair=[A-Za-z0-9_-]{22}&use=1;base=snap;p=12\.94;h=4\.44;k=l$/);
   const stored = await page.evaluate(() => [localStorage.getItem("splinelink-desktop:use-chain"),
-    localStorage.getItem("splinelink-desktop:have-chain"), localStorage.getItem("splinelink-desktop:pairing")]);
+    localStorage.getItem("splinelink-desktop:pairing")]);
   expect(stored[0]).toBe("1;base=snap;p=12.94;h=4.44;k=l");
-  expect(stored[1]).toBe("1");
-  expect(pair).toContain(`#pair=${stored[2]}&`);
+  expect(pair).toContain(`#pair=${stored[1]}&`);
   // Print a card: the chain card's own code, never the pairing.
   await expect(page.locator("#print-card svg.qr")).toHaveCount(1);
   await expect(page.locator("#print-card")).toContainText("pitch 12.94 mm");
@@ -180,23 +179,21 @@ test("the small pages' footers link to each other", async ({ page }) => {
   await expect(page).toHaveURL(/\/start\/$/);
 });
 
-test("the desktop page's footer links: on the page, never in ?fusion", async ({ page }) => {
-  const FOOT = ["#foot-start", "#foot-print", "#foot-buy", "#foot-privacy"];
+test("the desktop page's links to the other pages: in its columns and its last line, never in ?fusion", async ({ page }) => {
   await page.goto("./?fusion");
   await expect(page.locator("body")).toHaveClass(/fusion/);
-  for (const id of FOOT) await expect(page.locator(id)).toBeHidden();
-  // A returning visitor's page: the Setup page, which covers it on a first visit, has been closed once.
-  await page.addInitScript(() => localStorage.setItem("splinelink-desktop:setup-closed", "1"));
+  await expect(page.locator("#foot-links")).toBeHidden();
+  await expect(page.locator("#strip")).toBeHidden();
+  await expect(page.locator("#columns")).toBeHidden();
+  const chain = page.locator('[data-col="chain"]');
+  for (const [name, at] of [["Buy a chain", "buy"], ["Print your own", "print"], ["Calibrate it", "calibrate"]] as const) {
+    await page.goto("./");
+    await chain.getByRole("link", { name }).click();
+    await expect(page).toHaveURL(new RegExp(`/${at}/$`));
+  }
   await page.goto("./");
-  await expect(page.locator("#chain-mark svg")).toBeVisible();
-  for (const id of FOOT) await expect(page.locator(id)).toBeVisible();
-  await page.locator("#foot-buy").click();
-  await expect(page).toHaveURL(/\/buy\/$/);
-  await page.goto("./");
-  await page.locator("#foot-start").click();
-  await expect(page).toHaveURL(/\/start\/$/);
-  await page.goto("./");
-  await page.locator("#foot-privacy").click();
+  await expect(page.locator("#foot-links a")).toHaveText(["Contact", "Source", "Privacy"]);
+  await page.locator("#foot-links").getByRole("link", { name: "Privacy" }).click();
   await expect(page).toHaveURL(/\/privacy\/$/);
 });
 

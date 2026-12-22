@@ -8,6 +8,11 @@ both) stands, reshaped as the section says. Maps every way a person first arrive
 curve in CAD, against what the pages do today and what the desktop landing draft (`desktop/BRIEF.md`) adds. High
 level: no wording yet. The principles, the answers to the brief's questions and the decisions at the end are m's.
 
+**Since 2026-12-22 the desktop page is one page (D38 in `docs/web-build.md`)**: the Setup page, its cards, the close X,
+the Settings sheet and its tab below are gone. The tool is the first screen, and setup and settings are under it in
+three columns (Chain, Phone, CAD), with a strip between that says how each stands. The phone's half, the wizard, the
+handoff and what the CAD pick decides stand.
+
 ## First-run setup (m, 2026-12-14; D37)
 
 From m's spec `first-run-setup.md` (2026-12-14, written against `main` at `e1dc608`), with m's answers to the

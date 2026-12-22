@@ -78,9 +78,9 @@ export type Message =
    * the camera view open or closed. Sent when it opens or closes and on meeting the computer. */
   | { type: "activity"; camera: "open" | "closed" }
   /** Whether the phone knows its camera's focal length (a lens taught from a photo, or one typed in: phone/lenses.ts
-   * savedFocal), for the desktop's Setup page, whose Calibrate card ticks with it (D37). Sent on meeting the
-   * computer and when it changes. */
-  | { type: "focal"; known: boolean };
+   * savedFocal), and that length, 35 mm equivalent, for the desktop's Phone column (D38). Sent on meeting the
+   * computer and when it changes. Phone pages from before 2026-12-22 leave the length out. */
+  | { type: "focal"; known: boolean; focal35?: number };
 
 /** One curve as a page holds it: the revision it has and the star. */
 export interface CurveState {
@@ -104,6 +104,8 @@ export interface CurveState {
 export const STATE_LIMITS = { curves: 500, deleted: 500 };
 /** The longest chain link a message may carry (a full one is ~60 characters). */
 const CHAIN_LINK_CHARS = 300;
+/** A camera's focal length, 35 mm equivalent, as the phone's Settings take it (phone/settings.ts FOCAL_RANGE). */
+const FOCAL_35 = { min: 5, max: 500 };
 /** The longest name a state may carry (sync.ts NAME_CHARS keeps names shorter). */
 const NAME_LIMIT = 200;
 
@@ -182,7 +184,10 @@ export function parseMessage(body: unknown): Message | null {
     case "activity":
       return body.camera === "open" || body.camera === "closed" ? { type: "activity", camera: body.camera } : null;
     case "focal":
-      return typeof body.known === "boolean" ? { type: "focal", known: body.known } : null;
+      if (typeof body.known !== "boolean") return null;
+      // A length out of range is left out, as an older page leaves it: the phone still knows its lens.
+      return { type: "focal", known: body.known,
+        ...(body.known && isNum(body.focal35) && body.focal35 >= FOCAL_35.min && body.focal35 <= FOCAL_35.max ? { focal35: body.focal35 } : {}) };
     default:
       return null;
   }

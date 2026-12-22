@@ -28,7 +28,7 @@ import {
 } from "./send";
 import { activeChain, chainLabel } from "./settings";
 import { readCard, restoreChain, scannedDebug, useComputerChain } from "./settings-view";
-import { focalKnown, focalReporter } from "./setup";
+import { focalReporter, focalSaid } from "./setup";
 import { debug, onRefresh, paired, presetsIn, refresh, selectedRecord, specOf, state, store, toast, type Pairing } from "./state";
 
 export const relayUrl = relayAddress(pageRelaySetting());
@@ -151,13 +151,13 @@ export function sendActivity(only?: Pairing): void {
   for (const p of only ? [only] : state.computers) void p.link.send({ type: "activity", camera: state.cameraOpen ? "open" : "closed" });
 }
 
-/** Whether the phone knows its focal length, for the computer's Setup page (D37). To one computer on meeting it;
+/** Whether the phone knows its focal length, and which, for the computer's Phone column (D38). To one computer on meeting it;
  * to all only when it changes (a lens learned, a focal length typed or cleared): `focalNews`. */
 function sendFocal(only?: Pairing): void {
-  const known = focalKnown(state.settings);
-  for (const p of only ? [only] : state.computers) void p.link.send({ type: "focal", known });
+  const focal35 = focalSaid(state.settings);
+  for (const p of only ? [only] : state.computers) void p.link.send(focal35 === null ? { type: "focal", known: false } : { type: "focal", known: true, focal35 });
 }
-let focalNews: (known: boolean) => boolean;
+let focalNews: (focal35: number | null) => boolean;
 
 /** Everything this phone holds of its curves on that pairing: the computer answers with all it holds. */
 export function sendFullState(p: Pairing): void {
@@ -391,9 +391,9 @@ export function cameraCode(text: string, say: Toast = toast): void {
 }
 
 export function mountLink(): void {
-  focalNews = focalReporter(focalKnown(state.settings));
+  focalNews = focalReporter(focalSaid(state.settings));
   onRefresh(["settings"], () => {
-    if (focalNews(focalKnown(state.settings))) sendFocal();
+    if (focalNews(focalSaid(state.settings))) sendFocal();
   });
   if (relayOverride(pageRelaySetting())?.warn) warnOtherRelay(relayUrl!);
   // A code scanned while this page is already open in the browser: the address

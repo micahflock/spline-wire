@@ -9,7 +9,7 @@
 // arrives goes into the sketch being edited (or waits for Insert).
 //
 // The page's state is state.ts; each view is drawn from it with lit-html (side-view, list-view, curve-view,
-// fusion-ui), which escapes what it draws (curves come from the paired phone, which may run another build) and
+// setup-view, fusion-ui), which escapes what it draws (curves come from the paired phone, which may run another build) and
 // changes only what changed. This file starts the page, draws it (draw, after every change: refresh()), measures
 // a photo here, and takes the page-wide events: a photo dropped or picked, and the keys.
 
@@ -26,7 +26,7 @@ import {
   APP, BUILD, FUSION, SITE_ROOT, current, edits, ids, loadPresets, onRefresh, page, persistent, refresh, relaySetting, relayUrl,
   selection, store, toast,
 } from "./state";
-import { closeSetup, renderSetup, wireSetup } from "./setup-view";
+import { renderSetup, scrollToTool, wireSetup } from "./setup-view";
 import { renderChainMark, renderPairing, renderStatus, renderTestCard } from "./side-view";
 
 /** here.ts and what it imports (the core client, the editor): loaded on the first photo. */
@@ -57,15 +57,17 @@ $("storage-note").hidden = persistent;
 $("relay-note").hidden = relayUrl !== null;
 if (relayOverride(relaySetting)?.warn) warnOtherRelay(relayUrl!);
 $("build").textContent = `${APP} · build ${BUILD}`;
+// The footer's links, never in the Fusion palette (a tool panel), which has the relay's name instead: on the website
+// that is in the Phone column.
+$("foot-links").hidden = FUSION;
+$("relay-name").hidden = !FUSION;
 $("relay-name").textContent = relayUrl ? `relay ${new URL(relayUrl).host}` : "no relay";
-// The footer's links to /start/, /print/, /buy/ and /privacy/, never in the Fusion palette (a tool panel).
-for (const id of ["foot-start", "foot-print", "foot-buy", "foot-privacy"]) $(id).hidden = FUSION;
 
 wireFusion();
 await connect();
 selection.keepIn(ids());
 draw();
-wireSetup(page.inbox.curves.length);
+wireSetup();
 wireLink();
 wireClipboard();
 void loadPresets().then(() => { refresh(); renderTestCard(); }, () => {});
@@ -91,10 +93,10 @@ async function measureHere(files: File[]): Promise<void> {
   if (files.length > 1) toast(`One photo at a time: measuring ${file.name}.`);
   else if (page.draft) toast(`${page.draft.name} was not added; measuring ${file.name} instead.`);
   page.draft?.close();
-  closeSetup();                             // a photo dropped on the Setup page: it is measured on the tool
   page.draft = mod.openDraft(file, draftHost);
   page.showingDraft = true;
   refresh();
+  scrollToTool();                           // dropped on the settings, below: it is measured up here
 }
 
 const draftHost: DraftHost = {

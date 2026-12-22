@@ -16,7 +16,7 @@ import { AUTO_KEY, autoInsert } from "./fusion";
 import { insertCurve } from "./fusion-ui";
 import { flashTile } from "./list-view";
 import {
-  APP, BUILD, CAD_KEY, FUSION, HAVE_CHAIN_KEY, INTO_CAD_KEY, SETUP_CLOSED_KEY, PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, PHONE_KEY, PREFIX, USE_CHAIN_KEY, edits, ids, lastPhone,
+  APP, BUILD, CAD_KEY, FUSION, INTO_CAD_KEY, PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, PHONE_KEY, PREFIX, USE_CHAIN_KEY, edits, ids, lastPhone,
   loadPresets, marks, page, refresh, relayUrl, selection, store, title, toast, unseen,
 } from "./state";
 import { reportsUseChain } from "./use-chain";
@@ -84,11 +84,8 @@ function onMessage(m: Message): void {
     refresh();
   }
   page.inbox.onMessage(m);
-  if (m.type === "chain") {
-    page.phoneSaidChain = true;
-    void phoneChainArrived(m.link).then(refresh);
-  }
-  if (m.type === "focal") phoneFocalArrived(m.known);
+  if (m.type === "chain") void phoneChainArrived(m.link).then(refresh);
+  if (m.type === "focal") phoneFocalArrived(m.known, m.focal35);
   if (m.type === "activity") {
     page.phoneCamera = m.camera === "open";
     refresh();
@@ -182,6 +179,7 @@ async function readCard(hash: string): Promise<void> {
  * with the wizard (USE_CHAIN_KEY), the pairing code no longer carries that one (`use=`) but the phone's (`chain=`):
  * checked even when the phone's chain is unchanged (it may have had that chain before the wizard's was stored). */
 async function phoneChainArrived(link: string | null): Promise<void> {
+  if (link === null && store.get(PHONE_CHAIN_KEY) === null) store.set(PHONE_CHAIN_KEY, "");   // it has said: the design's numbers
   const unchanged = (store.get(PHONE_CHAIN_KEY) ?? "") === (link ?? "");
   if (unchanged && !store.get(USE_CHAIN_KEY)) return;
   try {
@@ -204,9 +202,9 @@ async function phoneChainArrived(link: string | null): Promise<void> {
   }
 }
 
-/** Whether the phone knows its camera's focal length: the Setup page's Calibrate card ticks with it. */
-function phoneFocalArrived(known: boolean): void {
-  const value = known ? "1" : "0";
+/** The phone's lens, or that it knows none: kept for the Phone column (state.ts phoneLens). */
+function phoneFocalArrived(known: boolean, focal35?: number): void {
+  const value = known ? String(focal35 ?? 1) : "0";
   if (store.get(PHONE_FOCAL_KEY) === value) return;
   store.set(PHONE_FOCAL_KEY, value);
   refresh();
@@ -261,7 +259,7 @@ function otherTab(ev: StorageEvent): void {
     return;
   }
   // Another tab's settings that this one only draws (the wizard's chain, /calibrate/, among them): drawn again from the store.
-  if ([PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, INTO_CAD_KEY, AUTO_KEY, SETUP_CLOSED_KEY, CAD_KEY, HAVE_CHAIN_KEY, USE_CHAIN_KEY].includes(key)) {
+  if ([PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, INTO_CAD_KEY, AUTO_KEY, CAD_KEY, USE_CHAIN_KEY].includes(key)) {
     refresh();
     return;
   }

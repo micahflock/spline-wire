@@ -25,6 +25,8 @@
 <script type="module" src="./src/desktop/main.ts"></script>
 </head>
 <body>
+<!-- The tool: the first screen, down to the strip along its bottom edge. -->
+<div class="first">
 <header class="top">
   <h1 class="mark" aria-label="splinelink">spline<span>·</span>link</h1>
   <!-- the newest curve's chain, one pin per pin (drawing/chain-art.ts), running on to the link's pill and
@@ -43,6 +45,8 @@
 <p class="banner bad" id="fusion-note" hidden></p>
 <p class="banner bad" id="relay-note" hidden>This build of the site has no relay address: phones can't send curves to it.</p>
 
+<!-- in the tool's place until there is a phone, a curve or a photo (src/desktop/setup-view.ts) -->
+<section id="hello" class="hello" aria-label="What it is"></section>
 <div class="layout">
   <aside class="log" aria-labelledby="list-title">
     <div class="sec"><h2 id="list-title">Curves</h2><span class="mono" id="count"></span></div>
@@ -53,10 +57,14 @@
   </aside>
   <main id="main" tabindex="-1"></main>
 </div>
+</div>
+<!-- Under the tool, never in Fusion's palette (src/desktop/setup-view.ts, D38): the strip that says what is set, and
+     the settings it leads to, each only here. -->
+<nav id="strip" class="strip-bar" aria-label="Setup and settings"></nav>
+<div id="columns" class="cols"></div>
 <footer class="foot"><span id="build"></span><span id="addin-name"></span><span class="spacer"></span><span id="relay-name"></span>
-  <!-- shown everywhere but in Fusion's palette (main.ts) -->
-  <a id="foot-start" href="start/" hidden>Get started</a><a id="foot-print" href="print/" hidden>Print your own</a><a id="foot-buy" href="buy/"
-    hidden>Buy a calibrated chain</a><a id="foot-privacy" href="privacy/" hidden>Privacy</a></footer>
+  <span id="foot-links"><a href="mailto:contact@splinelink.com">Contact</a><a href="https://github.com/micahflock/spline-wire">Source</a><a
+    href="privacy/">Privacy</a></span></footer>
 
 <dialog id="confirm" aria-labelledby="confirm-title">
   <form method="dialog" class="dbody">
@@ -68,10 +76,6 @@
     </div>
   </form>
 </dialog>
-<!-- The Setup page (src/desktop/setup-view.ts, D37): over the tool on a first visit, then Settings, opened by
-     scrolling down or by the tab at the bottom edge. Not in Fusion's palette. -->
-<section id="setup" class="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title" tabindex="-1" hidden></section>
-<button type="button" id="setup-tab" class="setup-tab" hidden>Settings</button>
 <div id="drop-hint" hidden><span>Drop the photo to measure it on this computer</span></div>
 <div id="toast" role="status" aria-live="polite"></div>
 </body>

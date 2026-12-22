@@ -229,16 +229,18 @@ test("the mouse: a click removes a pin and Undo brings it back; the wheel zooms 
   const panned = await viewBox();
   expect(panned[0]).toBeLessThan(zoomed[0]!);
   expect(panned[2]).toBeCloseTo(zoomed[2]!, 3);
-  // Scrolling down over the photo zooms out: it never opens Settings (the Setup page, D37), whose tab still does.
+  // Scrolling down over the photo zooms out: it never scrolls the page to the settings under the tool.
   await page.mouse.move(c.x, c.y);
   await page.mouse.wheel(0, 300);
   await expect.poll(async () => (await viewBox())[2]).toBeGreaterThan(panned[2]!);
-  await expect(page.locator("#setup")).toBeHidden();
-  await page.locator("#setup-tab").click();
-  await expect(page.locator("#setup .setup-title")).toHaveText("Settings");
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#setup")).toBeHidden();
-  await expect(page.locator(".here .photo-svg")).toBeVisible();                 // the photo, as it was
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  // While the photo is open its settings are beside it, and not under Advanced too.
+  const advanced = page.locator('[data-fold="chain-more"]');
+  await advanced.locator("summary").click();
+  await expect(advanced).toContainText("Beside the photo you're measuring.");
+  await expect(page.locator("#columns [data-set]")).toHaveCount(0);
+  await advanced.locator("summary").click();
+  await page.evaluate(() => scrollTo(0, 0));
   await page.waitForTimeout(300);
   await expect(pins()).toHaveCount(13);
   await expect(page.locator(".here .ov-hand, .here .ov-mine, .here .ov-removed")).toHaveCount(0);
@@ -312,41 +314,42 @@ test("Add to the list: marked as measured here, Python's table on the clipboard,
   log(`clipboard table ${rows.length - 1} rows, worst ${worst.toFixed(4)} mm from native Python`);
 });
 
-test("Into CAD at the first curve while nothing is picked: the Setup page's CAD pick; Done ends it for good", async () => {
+/** The CAD column under the tool, and one program's heading in it. */
+const cadColumn = () => page.locator('[data-col="cad"]');
+const chip = (prog: string) => cadColumn().locator(`.chip[data-prog="${prog}"]`);
+const steps = (prog: string) => cadColumn().locator(`details[data-fold="cad-${prog}"]`);
+
+test("Into CAD at the first curve while nothing is picked: the CAD pick; Done ends it for good", async () => {
   // Add to the list's Copy points and download ended the panel: here it is again, at the first curve, nothing picked.
   await page.evaluate(() => localStorage.removeItem("splinelink-desktop:into-cad-done"));
   await page.reload();
   await expect(page.locator(".view")).toHaveAttribute("aria-label", "pipe.jpg");
-  const panel = page.locator(".into-cad"), setup = page.locator("#setup");
-  const cad = setup.locator('[data-grp="cad"]');
+  const panel = page.locator(".into-cad");
   await expect(panel).toBeVisible();
   await expect(panel.locator("#into-cad-title")).toHaveText("Into CAD");
   await expect(panel.locator("p")).toHaveText("Pick the software you'll use. It decides which export buttons you see.");
   await expect(panel.locator(".chip")).toHaveText(["Fusion", "Onshape", "FreeCAD", "Blender", "SOLIDWORKS", "AutoCAD", "NX", "Creo",
     "Inkscape", "OpenSCAD"]);
   await expect(panel.locator('.chip[aria-pressed="true"]')).toHaveCount(0);
-  await expect(panel.locator("details, a[download]")).toHaveCount(0);       // the install steps are in Settings now
-  // A program without an add-on: picked, the panel goes; Settings stays closed.
+  await expect(panel.locator("details, a[download]")).toHaveCount(0);       // the install steps are in the CAD column
+  // A program without an add-on: picked, the panel goes; the page stays at the curve.
   await panel.locator('.chip[data-prog="solidworks"]').click();
   await expect(panel).toHaveCount(0);
-  await expect(setup).toBeHidden();
-  // Unpicked in Settings: the panel is back.
-  await page.locator("#setup-tab").click();
-  await expect(cad.locator('.chip[data-prog="solidworks"]')).toHaveAttribute("aria-pressed", "true");
-  await cad.locator('.chip[data-prog="solidworks"]').click();
-  await page.keyboard.press("Escape");
-  await expect(setup).toBeHidden();
+  await expect(page.locator('[data-cell="cad"]')).toHaveAttribute("aria-label", "CAD: SOLIDWORKS");
+  await expect(page.locator(".copy")).toBeInViewport();
+  // Unpicked in the column: the panel is back.
+  await expect(chip("solidworks")).toHaveAttribute("aria-pressed", "true");
+  await chip("solidworks").click();
   await expect(panel).toBeVisible();
-  // One with an add-on: Settings opens on its install steps.
+  // One with an add-on: its install steps come into view.
   await panel.locator('.chip[data-prog="fusion"]').click();
   await expect(panel).toHaveCount(0);
-  await expect(setup).toBeVisible();
-  await expect(cad.locator('details[data-prog="fusion"]')).toHaveAttribute("open", "");
-  await expect(cad.locator('details[data-prog="fusion"] summary')).toBeInViewport();
-  await cad.locator('.chip[data-prog="fusion"]').click();
-  await expect(cad.locator('.chip[aria-pressed="true"]')).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(setup).toBeHidden();
+  await expect(steps("fusion")).toHaveAttribute("open", "");
+  await expect(steps("fusion").locator("summary")).toBeInViewport();
+  await expect(steps("fusion").locator("h4")).toHaveText(["Once", "Each curve"]);
+  await chip("fusion").click();
+  await expect(chip("fusion")).toBeFocused();                 // the step comes back round the chips; the key pressed stays
+  await expect(cadColumn().locator('.chip[aria-pressed="true"]')).toHaveCount(0);
   // Done ends it, for good.
   await panel.locator('[data-act="into-cad-done"]').click();
   await expect(panel).toHaveCount(0);
@@ -400,11 +403,9 @@ test("Swap side, Undo and Reset on a curve in the list; the star names it", asyn
   await expect(page.locator(".tile[data-id] .tl")).toHaveCount(0);
 });
 
-test("Settings, CAD: the Fusion add-in can be downloaded from its install steps, which picking Fusion opens", async () => {
-  await page.locator("#setup-tab").click();
-  const cad = page.locator('#setup [data-grp="cad"]');
-  await cad.locator('.chip[data-prog="fusion"]').click();
-  const addin = cad.locator('details.addin[data-prog="fusion"]');
+test("the CAD column: the Fusion add-in can be downloaded from its install steps, which picking Fusion opens", async () => {
+  await chip("fusion").click();
+  const addin = steps("fusion");
   await expect(addin).toHaveAttribute("open", "");
   const download = page.waitForEvent("download");
   await addin.locator("a[download]").click();
@@ -422,16 +423,12 @@ test("Settings, CAD: the Fusion add-in can be downloaded from its install steps,
   for (const icon of ["splinelink", "paste-from-splinelink"])
     for (const f of ["16x16.png", "32x32.png", "32x32@2x.png", "64x64.png", "16x16-dark.png"])
       expect(files).toContain(`splinelink/resources/${icon}/${f}`);
-  await cad.locator('.chip[data-prog="fusion"]').click();       // unpicked and closed again for the tests after
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#setup")).toBeHidden();
+  await chip("fusion").click();       // unpicked again for the tests after
 });
 
-test("Settings, CAD: the add-in's steps copy Fusion's add-ins folder, for this system or the other", async () => {
-  await page.locator("#setup-tab").click();
-  const cad = page.locator('#setup [data-grp="cad"]');
-  await cad.locator('.chip[data-prog="fusion"]').click();
-  const addin = cad.locator('details.addin[data-prog="fusion"]');
+test("the CAD column: the add-in's steps copy Fusion's add-ins folder, for this system or the other", async () => {
+  await chip("fusion").click();
+  const addin = steps("fusion");
   // Headless Chromium on Linux: not a Mac, so the Windows steps first.
   await expect(addin).toHaveAttribute("open", "");
   await expect(addin.locator("ol")).toContainText("Win+R");
@@ -443,9 +440,7 @@ test("Settings, CAD: the add-in's steps copy Fusion's add-ins folder, for this s
   await expect(addin.locator("code").first()).toHaveText("~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns");
   await addin.locator('[data-act="addin-os"]').click();
   await expect(addin.locator("ol")).toContainText("Win+R");
-  await cad.locator('.chip[data-prog="fusion"]').click();       // unpicked and closed again for the tests after
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#setup")).toBeHidden();
+  await chip("fusion").click();       // unpicked again for the tests after
 });
 
 test("Copy as SVG and Copy as OpenSCAD: the curve for Inkscape and OpenSCAD", async () => {
@@ -469,14 +464,10 @@ test("Copy as SVG and Copy as OpenSCAD: the curve for Inkscape and OpenSCAD", as
   await page.locator(".more-exp summary").click();         // closed again for the tests after
 });
 
-test("the CAD programs picked in Settings choose the hints and exports beside Copy points; More exports has every one", async () => {
+test("the CAD programs picked choose the hints and exports beside Copy points; More exports has every one", async () => {
   const hints = page.locator(".out .hints li"), main = page.locator(".main-exp .btn"), more = page.locator(".more-exp");
-  /** Settings' CAD chips pressed, then closed. */
   const toggle = async (...progs: string[]) => {
-    await page.locator("#setup-tab").click();
-    for (const p of progs) await page.locator(`#setup [data-grp="cad"] .chip[data-prog="${p}"]`).click();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#setup")).toBeHidden();
+    for (const p of progs) await chip(p).click();
   };
   // Nothing picked: no hints, the DXF and SVG beside Copy points. More exports, opened, stays open as the pick changes.
   await expect(hints).toHaveCount(0);
@@ -505,17 +496,15 @@ test("the CAD programs picked in Settings choose the hints and exports beside Co
   await expect(main).toHaveText(["DXF", "SVG 1:1"]);
 });
 
-test("Settings, CAD: the Onshape feature, and the FreeCAD and Blender add-ons as their programs want them", async () => {
-  await page.locator("#setup-tab").click();
-  const cad = page.locator('#setup [data-grp="cad"]');
+test("the CAD column: the Onshape feature, and the FreeCAD and Blender add-ons as their programs want them", async () => {
   const progs = ["onshape", "freecad", "blender"] as const;
   for (const k of progs) {
-    await cad.locator(`.chip[data-prog="${k}"]`).click();
-    await expect(cad.locator(`details[data-prog="${k}"]`)).toHaveAttribute("open", "");    // their steps, open at once
+    await chip(k).click();
+    await expect(steps(k)).toHaveAttribute("open", "");    // their steps, open at once
   }
   const zipFiles = async (prog: string, link: string) => {
     const download = page.waitForEvent("download");
-    await cad.locator(`details[data-prog="${prog}"] a[href="${link}"]`).click();
+    await steps(prog).locator(`a[href="${link}"]`).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe(link);
     return execFileSync("python3", ["-c",
@@ -527,13 +516,11 @@ test("Settings, CAD: the Onshape feature, and the FreeCAD and Blender add-ons as
   expect(await zipFiles("blender", "splinelink-blender-extension.zip")).toEqual(expect.arrayContaining(["blender_manifest.toml", "__init__.py",
     "curvedata.py", "geometry.py"]));
   const download = page.waitForEvent("download");
-  await cad.locator('details[data-prog="onshape"] a[href="splinelink-onshape.fs"]').click();
+  await steps("onshape").locator('a[href="splinelink-onshape.fs"]').click();
   const feature = await download;
   expect(fs.readFileSync((await feature.path())!, "utf8")).toMatch(/^FeatureScript \d+;/);
-  for (const k of progs) await cad.locator(`.chip[data-prog="${k}"]`).click();      // unpicked and closed again for the tests after
-  await expect(cad.locator('.chip[aria-pressed="true"]')).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#setup")).toBeHidden();
+  for (const k of progs) await chip(k).click();      // unpicked again for the tests after
+  await expect(cadColumn().locator('.chip[aria-pressed="true"]')).toHaveCount(0);
 });
 
 test("a reload keeps the curve and its mark", async () => {

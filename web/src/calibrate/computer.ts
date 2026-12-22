@@ -8,7 +8,7 @@ import { linkUrl, linkValue, PHONE_PAGE } from "../pipeline/chainlink";
 import { pageRelaySetting, phonePageUrl } from "../relay/config";
 import { desktopSecret, pairingUrl } from "../relay/pairing";
 import { LocalStore, MemoryStore, type KeyValueStore } from "../relay/store";
-import { DESKTOP_PREFIX, HAVE_CHAIN_KEY, USE_CHAIN_KEY } from "../relay/stores";
+import { DESKTOP_PREFIX, USE_CHAIN_KEY } from "../relay/stores";
 import { qrSvg } from "../desktop/qr";
 import type { Calibrated, Design } from "../print/calibrate";
 import { $ } from "../ui/dom";
@@ -42,10 +42,7 @@ function result(r: Calibrated, design: Design): TemplateResult {
   } catch (e) {
     return html`<h2 tabindex="-1">${(e as Error).message}</h2>`;
   }
-  if (store) {
-    store.set(USE_CHAIN_KEY, value);
-    store.set(HAVE_CHAIN_KEY, "1");
-  }
+  store?.set(USE_CHAIN_KEY, value);
   const pair = pairingUrl(phonePageUrl(SITE_ROOT, location.search, pageRelaySetting()), desktopSecret(store ?? new MemoryStore()), null, value);
   const label = `QR code: pairs the phone with this computer and sends it this chain, pitch ${r.pitch_mm.toFixed(2)} mm`;
   printCard(r, design, card);

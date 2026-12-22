@@ -4,7 +4,7 @@
 import { pointsTsv } from "../relay/messages";
 import { $ } from "../ui/dom";
 import { curveScad, curveSvg } from "./copy-as";
-import { current, intoCadDone, page, pairUrl, shapedOf, toast } from "./state";
+import { current, intoCadDone, page, pairUrl, refresh, shapedOf, toast } from "./state";
 import { plural } from "./wording";
 
 /** The text a copy now puts on the clipboard, for the copy event when the Clipboard API is refused. */
@@ -49,7 +49,9 @@ export async function copyLink(): Promise<void> {
     await navigator.clipboard.writeText(pairUrl());
     toast("Link copied. Open it on the phone.");
   } catch {
-    toast("Couldn't copy the link. Select it and copy it by hand.");
+    page.linkShown = true;
+    refresh();
+    toast("Couldn't copy the link. It's beside the button: copy it by hand.");
   }
 }
 

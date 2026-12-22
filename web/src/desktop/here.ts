@@ -26,8 +26,8 @@ import { Measurer, type Update } from "../phone/measurer";
 import type { Status } from "../phone/photos";
 import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, type Colours } from "../phone/colours";
 import { CHANNEL_TEXT, GRAY_CHANNELS, SHADE_TEXT, chainLabel, chainSpec, defaultPins, loadSettings,
-  newPhotoChain, parseFocal, parsePins, saveSettings, useChain, type GrayChannel, type Settings, type Shade } from "../phone/settings";
-import { calLabel, findChain, photoCalibration, type PhotoCalibration } from "../phone/calibration";
+  newPhotoChain, parseFocal, parsePins, saveSettings, type GrayChannel, type Settings, type Shade } from "../phone/settings";
+import type { PhotoCalibration } from "../phone/calibration";
 import { errorAdvice, errorTitle, failureText, numbers, readNote, readWarning } from "../phone/wording";
 import { greyCopy, previews, type Previews } from "../photo/preview";
 import { PhotoEditor } from "../photo/view";
@@ -35,6 +35,7 @@ import { pack } from "../relay/files";
 import type { Curve } from "../relay/messages";
 import type { KeyValueStore } from "../relay/store";
 import { html, live, noChange, nothing, render, unsafeSVG, type TemplateResult } from "../ui/html";
+import { FOCAL_ERROR, chainChoices, withChain } from "./measure-settings";
 import { SWAP_SVG } from "./svg";
 
 // ---- the engine: one per page, loaded on the first photo ----------------
@@ -397,17 +398,6 @@ export class Draft {
 
   /** Chain style's choices: the presets, then the calibrated chains this page knows (the phone's among
    * them), and this photo's own if it is no longer listed. */
-  private chainChoices(): [string, string][] {
-    const out: [string, string][] = Object.keys(this.chains).map((k) => [k, chainLabel(k)]);
-    for (const c of this.settings.chains) {
-      if (c.base in this.chains) out.push([`cal:${photoCalibration(c, this.chains).key}`, calLabel(c, this.chains)]);
-    }
-    if (this.cal && !out.some(([v]) => v === `cal:${this.cal!.key}`)) {
-      out.push([`cal:${this.cal.key}`, calLabel({ base: this.chain, ...this.cal }, this.chains)]);
-    }
-    return out;
-  }
-
   private saveSettings(change: Partial<Settings>): void {
     this.settings = { ...this.settings, ...change };
     saveSettings(this.host.store, this.settings);
@@ -443,20 +433,11 @@ export class Draft {
   }
 
   private pickChain(value: string): void {
-    const c = value.startsWith("cal:") ? findChain(this.settings.chains, value.slice(4), this.chains) : undefined;
-    if (c) {
-      // A calibrated chain (the phone's, a card's or one typed there): its numbers, and the colours it gives.
-      this.settings = useChain(this.settings, c, this.chains);
-      saveSettings(this.host.store, this.settings);
-      this.host.chainChanged?.();
-      this.chain = c.base;
-      this.cal = photoCalibration(c, this.chains);
-      if (c.gray_channel) this.channel = c.gray_channel;
-    } else {
-      this.chain = value;
-      this.cal = null;
-      this.saveSettings({ chain: this.chain, cal: null, pins: null });
-    }
+    this.saveSettings(withChain(this.settings, value, this.chains));
+    const now = newPhotoChain(this.settings, this.chains);
+    this.chain = now.chain;
+    this.cal = now.cal ?? null;
+    this.channel = this.settings.channel;
     this.pins = this.settings.pins ?? this.chains[this.chain]?.n_pins ?? this.pins;    // a new chain brings its own pin count
     this.chainSet = true;
     this.remeasure();
@@ -555,7 +536,7 @@ export class Draft {
     }[this.status]}</span></div>
     <div class="scroll">
       <label class="field"><span>Chain style</span><select data-field="chain" @change=${value(this.pickChain)}>${
-        this.chainChoices().map(([v, t]) => option(v, t, chain))}</select></label>
+        chainChoices(this.settings, this.chains, this.cal ? { base: this.chain, cal: this.cal } : undefined).map(([v, t]) => option(v, t, chain))}</select></label>
       <label class="field"><span>Colours</span><select data-field="colours" ?disabled=${!!this.finding} @change=${value(this.pickColours)}>${
         NAMED.map((n) => option(n.key, n.label, colours))}${option(OTHER, OTHER_LABEL, colours)}</select></label>
       <div class="field"><button type="button" class="btn small" data-here="find" ?disabled=${!!this.finding || busy}
@@ -580,7 +561,7 @@ export class Draft {
         <input class="num" data-field="focal" inputmode="decimal" placeholder="none"
           .value=${typing("focal") ? noChange : live(this.settings.savedFocal35?.toString() ?? "")} @change=${value(this.setFocal)}></label>
       <p class="bad-text" data-out="focal-error" role="alert">${this.focalError
-        ? "A focal length is a number of millimetres between 5 and 500 (35 mm equivalent), or empty." : ""}</p>
+        ? FOCAL_ERROR : ""}</p>
       <div class="nums" data-out="nums">${(res ? numbers(res, this.pins) : []).map(([k, val, s, warn]) =>
         html`<div class=${warn ? "cell warn" : "cell"}><div class="k">${k}</div><div class="v">${val}</div><div class="s">${s}</div></div>`)}</div>
       <div class="notes" data-out="notes">${notes.map((r) => html`<div class="note ${r.level}"><b>${r.title}</b>${r.text}</div>`)}</div>

@@ -309,6 +309,9 @@ describe("messages", () => {
     for (const camera of [undefined, "", "on", true]) expect(parseMessage({ type: "activity", camera }), String(camera)).toBeNull();
     expect(parseMessage({ type: "focal", known: true })).toEqual({ type: "focal", known: true });
     expect(parseMessage({ type: "focal", known: false, extra: 1 })).toEqual({ type: "focal", known: false });
+    expect(parseMessage({ type: "focal", known: true, focal35: 26 })).toEqual({ type: "focal", known: true, focal35: 26 });
+    for (const focal35 of [0, 1, 4.9, 501, "26", null]) expect(parseMessage({ type: "focal", known: true, focal35 }), String(focal35)).toEqual({ type: "focal", known: true });
+    expect(parseMessage({ type: "focal", known: false, focal35: 26 })).toEqual({ type: "focal", known: false });
     for (const known of [undefined, "yes", 1, null]) expect(parseMessage({ type: "focal", known }), String(known)).toBeNull();
   });
 

@@ -1073,7 +1073,6 @@ test.describe("paired with a computer", () => {
       await palette.goto(`./?fusion&${relay}`);                       // outside Fusion: it pairs and lists curves all the same
       const code = async (d: Page) => new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
       const [siteCode, paletteCode] = [await code(site), await code(palette)];
-      await site.getByRole("button", { name: "Close setup" }).click();   // past the website's Setup page (D37) to its list
       const p = await phoneCtx.newPage();
       acceptPairing(p);
       await p.goto(`phone/?${relay}${siteCode}`);
@@ -1125,7 +1124,6 @@ test.describe("paired with a computer", () => {
       const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
       await d.goto(`./?${relay}`);
       const secret = new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
-      await d.getByRole("button", { name: "Close setup" }).click();      // a first visit: the Setup page, closed to the tool
       await expect(d.locator("#main .coach")).toHaveCount(0);            // not before a phone has paired
       const p = await phoneCtx.newPage();
       acceptPairing(p);
@@ -1151,7 +1149,7 @@ test.describe("paired with a computer", () => {
       // The phone's page closed: the coach asks for it.
       await p.close();
       await expect(step("phone")).toHaveClass("now");
-      // The first curve: the coach goes, and Into CAD offers the Setup page's CAD pick above Copy points (nothing is
+      // The first curve: the coach goes, and Into CAD offers the CAD pick above Copy points (nothing is
       // picked here).
       const p2 = await phoneCtx.newPage();
       await p2.goto(`phone/?${relay}`);
@@ -1163,7 +1161,7 @@ test.describe("paired with a computer", () => {
       await expect(panel).toBeVisible();
       await expect(panel.locator(".chip")).toHaveCount(10);
       await expect(d.locator(".read table.spec")).toBeInViewport();      // the measurement stays in view
-      await expect(d.locator(".out details.addin")).toHaveCount(0);     // the install steps are in Settings
+      await expect(d.locator(".out .fold")).toHaveCount(0);     // the install steps are in the CAD column
       await d.screenshot({ path: path.join(SHOTS, "desktop-into-cad.png") });
       // Copy points ends it, for good.
       await d.locator("[data-act=copy]").click();

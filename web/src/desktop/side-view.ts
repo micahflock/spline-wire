@@ -1,12 +1,12 @@
-// Around the list: the link's status in the header, the newest curve's chain across the header, the pairing box
-// under the list (in Fusion's palette, once a phone has paired or a curve is here; before, its welcome shows the code), and in debug mode
-// a chain card to scan off the screen (test-card.ts).
+// Around the list: the link's status in the header, the newest curve's chain across the header, in Fusion's palette the
+// pairing box under the list once a phone has paired or a curve is here (before, its welcome shows the code; on the
+// website the code is in the Phone column, setup-view.ts), and in debug mode a chain card to scan off the screen
+// (test-card.ts).
 
 import { stripSvg } from "../phone/drawings";
 import { chainSpec, defaultPins, loadSettings } from "../phone/settings";
 import { $ } from "../ui/dom";
 import { html, nothing, render, unsafeSVG } from "../ui/html";
-import { copyLink } from "./clipboard";
 import { unpair } from "./link";
 import { qrSvg } from "./qr";
 import { DEBUG, FUSION, SITE_ROOT, lastPhone, loadPresets, lookOf, page, pairUrl, paired, store } from "./state";
@@ -35,9 +35,10 @@ export function renderStatus(): void {
 const pairBox: { open: boolean; for?: boolean } = { open: false };
 
 export function renderPairing(): void {
+  if (!FUSION) return;
   const side = $("pair-side");
   const now = paired();
-  if (FUSION && !now && page.inbox.curves.length === 0 && !page.showingDraft) {
+  if (!now && page.inbox.curves.length === 0 && !page.showingDraft) {
     pairBox.for = undefined;
     render(nothing, side);            // the palette's welcome in the middle shows the code
     return;
@@ -52,8 +53,7 @@ export function renderPairing(): void {
       ${unsafeSVG(qrSvg(url, "QR code: the phone page, paired with this computer"))}
       <p>Scan with the phone's Camera app. Any number of phones can pair.</p>
       <div class="url" data-pair-link>${url}</div>
-      <div class="row">${FUSION ? nothing : html`<button type="button" class="btn small" data-act="copy-link" @click=${() => void copyLink()}>Copy link</button>`}
-        ${now ? html`<button type="button" class="btn small plain" data-act="unpair" @click=${() => void unpair()}>Unpair…</button>` : nothing}</div>
+      ${now ? html`<div class="row"><button type="button" class="btn small plain" data-act="unpair" @click=${() => void unpair()}>Unpair…</button></div>` : nothing}
     </div>
   </details>`, side);
 }

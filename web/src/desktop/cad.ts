@@ -1,4 +1,4 @@
-// The CAD programs a person can pick on the Setup page's CAD card (first-run setup, D37): the ones the
+// The CAD programs a person can pick in the CAD column (setup-view.ts): the ones the
 // install and import help names (help.ts, docs/cad-targets.md, docs/cad-import.md). The pick is kept in the
 // desktop's store (CAD_KEY) as the programs' keys, comma separated, in this list's order.
 //
@@ -46,11 +46,6 @@ export function togglePick(pick: readonly ProgramKey[], key: ProgramKey): Progra
 
 export function programName(key: ProgramKey): string {
   return PROGRAMS.find((p) => p.key === key)!.name;
-}
-
-/** The picked programs' names, as the CAD card shows them once done. */
-export function pickNames(pick: readonly ProgramKey[]): string {
-  return pick.map(programName).join(", ");
 }
 
 export function hasAddon(key: ProgramKey): boolean {

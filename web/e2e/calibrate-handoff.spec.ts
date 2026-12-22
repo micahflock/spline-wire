@@ -41,7 +41,6 @@ test("the wizard's code pairs a phone that has another chain and makes the measu
   // The tool page, open beside it, carries the same chain in its own code.
   const tool = await desk.newPage();
   await tool.goto(`./${relay}`);
-  await tool.getByRole("button", { name: "Close setup" }).click();
   await expect(tool.locator("[data-pair-link]").first()).toHaveText(code);
 
   // The phone: a chain of its own from a card, then the wizard's code opened (the camera app's way).

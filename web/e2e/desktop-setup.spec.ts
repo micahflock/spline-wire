@@ -1,85 +1,118 @@
-// The desktop page's Setup page (src/desktop/setup-view.ts, D37): over the tool on a first visit with the hero and
-// four cards; closed, it no longer opens on load and comes back as Settings by scrolling down or by the tab at the
-// bottom edge, without the hero. The paired cards (Link, Calibrate) are in desktop-paired.spec.ts; the wheel over
-// Measure a photo's photo in desktop.spec.ts.
+// The desktop page round the tool (src/desktop/setup-view.ts, D38): the opening words and the demo on a first visit,
+// the strip, and the settings under it in three columns. What a paired phone changes is in desktop-paired.spec.ts, the
+// programs' steps and the wheel over a photo in desktop.spec.ts, the links to the other pages in pages.spec.ts.
 
-import { expect, test } from "@playwright/test";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
 
-test("a first visit: the Setup page, its cards ticked as they are done, closed to the tool and back as Settings", async ({ page }) => {
+const SHOTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../test-results/desktop-setup");
+const cell = (page: Page, key: string) => page.locator(`[data-cell="${key}"]`);
+const col = (page: Page, key: string) => page.locator(`[data-col="${key}"]`);
+const scrolled = (page: Page) => page.evaluate(() => scrollY);
+/** Past the first visit: a phone has paired with this computer. */
+const paired = (page: Page) =>
+  page.addInitScript(() => localStorage.setItem("splinelink-desktop:phone", JSON.stringify({ device: "iPhone, Safari", at: "" })));
+/** Press the strip's last key where it is on the screen: Playwright's own click scrolls to where a sticky element would be. */
+const pressUpDown = async (page: Page) => {
+  const box = (await page.locator(".updown").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+};
+
+test("a first visit: the demo, the strip and all three steps on one screen", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("./");
-  const setup = page.locator("#setup");
-  const card = (key: string) => setup.locator(`[data-card="${key}"]`);
-  await expect(setup).toBeVisible();
-  await expect(setup.locator(".hero svg")).toBeVisible();
-  await expect(setup.locator(".setup-title")).toHaveText("Set up");
-  await expect(setup.locator(".card")).toHaveCount(4);
-  await expect(setup.locator(".card.done")).toHaveCount(0);
-  // All four cards are in view at 1366 × 768, under the hero.
-  for (const key of ["chain", "link", "calibrate", "cad"]) await expect(card(key).locator(".head")).toBeInViewport();
-  await expect(page.locator("#setup-tab")).toBeHidden();
+  await expect(page.locator("#hello .hero-title")).toHaveText("A ruler for curves.");
+  await expect(page.locator(".layout")).toBeHidden();
+  for (const [key, title] of [["chain", "Get a chain"], ["phone", "Pair your phone"], ["cad", "Pick your CAD"]] as const) {
+    await expect(col(page, key).locator(".step h3")).toContainText(title);
+    await expect(col(page, key).locator(".step")).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.locator("#strip [data-cell]")).toHaveText([/Not set/, /Not paired/, /Not picked/]);
+  await page.screenshot({ path: path.join(SHOTS, "first-visit.png") });
 
-  await expect(card("chain").getByRole("link", { name: "Buy a chain" })).toHaveAttribute("href", "buy/");
-  await expect(card("chain").getByRole("link", { name: "Print your own" })).toHaveAttribute("href", "print/");
-  // The settings below: a printed chain is measured with the wizard (phase 4).
-  await expect(setup.locator('[data-grp="chain"]').getByRole("link", { name: "Measure your chain" })).toHaveAttribute("href", "calibrate/");
-  await card("chain").getByRole("button", { name: "I have a chain" }).click();
-  await expect(card("chain")).toHaveClass(/done/);
-  await expect(card("chain").locator(".tx")).toHaveText("You have a chain. Calibrate it on your phone.");
+  // The demo: another thing picked, its steps run to the sketch, and it stays on it.
+  const demo = page.locator("#hello .demo");
+  await demo.getByRole("button", { name: "Canoe" }).click();
+  await expect(demo.locator(".makes")).toHaveText("Canoe → a drink holder");
+  await expect(demo.locator(".steps .on")).toHaveText("Photograph", { timeout: 6000 });
+  await expect(demo.locator('path[stroke="var(--curve)"]').first()).toBeVisible();
+  await expect(demo.locator(".steps .on")).toHaveText("Into CAD", { timeout: 6000 });
+  await expect(demo.locator(".ghost")).toBeVisible();
+  await expect(demo.locator(".steps .on")).toHaveText("Wrap", { timeout: 6000 });
+  await expect(demo.locator(".makes")).toHaveText("Canoe → a drink holder");
 
-  await expect(card("link").locator("svg.qr")).toBeVisible();
-  await expect(card("calibrate").locator(".tx")).toHaveText("Pair your phone first.");
-
-  // CAD: several programs; one with an add-in opens its install steps below at once.
-  await card("cad").locator('[data-prog="fusion"]').click();
-  await card("cad").locator('[data-prog="openscad"]').click();
-  await expect(card("cad")).toHaveClass(/done/);
-  await expect(card("cad").locator(".tx")).toHaveText("Fusion, OpenSCAD");
-  const cadGroup = setup.locator('[data-grp="cad"]');
-  await expect(cadGroup.locator('details[data-prog="fusion"]')).toHaveAttribute("open", "");
-  await expect(cadGroup.locator('details[data-prog="fusion"]')).toContainText("Download the add-in");
-  await expect(cadGroup.locator('details[data-prog="openscad"]')).toContainText("Copy as OpenSCAD");
-  await card("cad").getByRole("button", { name: "Done" }).click();
-  await expect(card("cad").getByRole("button", { name: "Change" })).toBeVisible();
-  await expect(card("cad").locator(".chip")).toHaveCount(0);
-
-  // Closed: no phone and no curves, so the tool, with the pairing code beside the list.
-  await page.getByRole("button", { name: "Close setup" }).click();
-  await expect(setup).toBeHidden();
-  await expect(page.locator("#main")).toContainText("No curves yet");
-  await expect(page.locator("#pair-side svg.qr")).toBeVisible();
-  await expect(page.locator("#setup-tab")).toHaveText("Settings");
-
-  // A reload: the tool, not the Setup page.
+  // CAD picked: its step goes, the cell fills, and the programs' steps are headings under the chips.
+  for (const p of ["fusion", "openscad"]) await col(page, "cad").locator(`.chip[data-prog="${p}"]`).click();
+  await expect(cell(page, "cad")).toHaveAttribute("aria-label", "CAD: Fusion, OpenSCAD");
+  await expect(col(page, "cad").locator(".step")).toHaveCount(0);
+  await expect(col(page, "cad").locator(".fold summary")).toHaveText(["Fusion", "OpenSCAD", "Not listed?"]);
   await page.reload();
-  await expect(page.locator("#setup-tab")).toBeVisible();
-  await expect(setup).toBeHidden();
-
-  // Scrolling down over the workspace opens it as Settings, without the hero; Escape closes it.
-  const main = (await page.locator("#main").boundingBox())!;
-  await page.mouse.move(main.x + main.width / 2, main.y + main.height / 2);
-  await page.mouse.wheel(0, 30);
-  await expect(setup).toBeHidden();                       // a stray nudge is not enough
-  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 40);
-  await expect(setup).toBeVisible();
-  await expect(setup.locator(".setup-title")).toHaveText("Settings");
-  await expect(setup.locator(".hero")).toHaveCount(0);
-  await expect(card("chain")).toHaveClass(/done/);         // each card as it stands
-  await expect(card("cad").locator(".tx")).toHaveText("Fusion, OpenSCAD");
-  await page.keyboard.press("Escape");
-  await expect(setup).toBeHidden();
-
-  // The tab opens it too, and the X closes it.
-  await page.locator("#setup-tab").click();
-  await expect(setup).toBeVisible();
-  await page.getByRole("button", { name: "Close setup" }).click();
-  await expect(setup).toBeHidden();
-  await expect(page.locator("#setup-tab")).toBeFocused();
+  await expect(cell(page, "cad")).toHaveAttribute("aria-label", "CAD: Fusion, OpenSCAD");
+  await expect(col(page, "cad").locator(".fold[open]")).toHaveCount(0);
 });
 
-test("the Fusion palette has no Setup page", async ({ page }) => {
+test("with a phone: the tool fills the first screen, the strip leads down to the settings and back up", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await paired(page);
+  await page.goto("./");
+  await expect(page.locator("#hello .demo")).toHaveCount(0);
+  await expect(page.locator("#main .coach")).toBeVisible();
+  const strip = page.locator("#strip"), updown = page.locator(".updown");
+  const bottom = async () => { const b = (await strip.boundingBox())!; return b.y + b.height; };
+  expect(await bottom()).toBeCloseTo(768, 0);                   // the first screen's bottom edge
+  await expect(updown).toHaveText("Settings ↓");
+  await pressUpDown(page);
+  await expect(updown).toHaveText("Curves ↑");
+  await expect.poll(async () => (await strip.boundingBox())!.y).toBeLessThan(12);
+  await expect(col(page, "chain")).toBeInViewport();
+  await page.screenshot({ path: path.join(SHOTS, "settings.png") });
+  await pressUpDown(page);
+  await expect.poll(() => scrolled(page)).toBe(0);
+  await expect(updown).toHaveText("Settings ↓");
+  // By keyboard, and by a cell.
+  await updown.focus();
+  await page.keyboard.press("Enter");
+  await expect(updown).toHaveText("Curves ↑");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => scrolled(page)).toBe(0);
+  await cell(page, "phone").click();
+  await expect(col(page, "phone")).toBeFocused();
+  await expect(col(page, "phone").locator('[data-row="Phone"] td')).toHaveText("iPhone, Safari");
+  // Advanced is closed until it is opened, and stays open as the page is drawn again.
+  const advanced = col(page, "chain").locator('[data-fold="chain-more"]');
+  await expect(advanced).not.toHaveAttribute("open", "");
+  await advanced.locator("summary").click();
+  await advanced.locator('[data-set="pins"]').fill("14");
+  await advanced.locator('[data-set="pins"]').press("Tab");
+  await advanced.locator('[data-set="colours"]').selectOption("orange");
+  await expect(advanced).toHaveAttribute("open", "");
+  await page.reload();
+  await advanced.locator("summary").click();
+  await expect(advanced.locator('[data-set="pins"]')).toHaveValue("14");
+  await expect(advanced.locator('[data-set="colours"]')).toHaveValue("orange");
+  await expect(advanced.locator('[data-set="chain"]')).toHaveValue("snap");
+});
+
+test("a narrow window: the columns are three headings, one open at a time", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  const open = page.locator(".col.open");
+  await expect(open).toHaveAttribute("data-col", "chain");
+  await col(page, "phone").locator(".colh").click();
+  await expect(open).toHaveCount(1);
+  await expect(open).toHaveAttribute("data-col", "phone");
+  await expect(col(page, "phone").locator("svg.qr")).toBeVisible();
+  await expect(col(page, "chain").locator(".colb")).toBeHidden();
+  await cell(page, "cad").click();
+  await expect(open).toHaveAttribute("data-col", "cad");
+  await col(page, "cad").locator(".colh").click();
+  await expect(open).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("the Fusion palette has none of it", async ({ page }) => {
   await page.goto("./?fusion");
   await expect(page.locator("body")).toHaveClass(/fusion/);
-  await expect(page.locator("#setup")).toBeHidden();
-  await expect(page.locator("#setup-tab")).toBeHidden();
+  for (const id of ["#hello", "#strip", "#columns"]) await expect(page.locator(id)).toBeHidden();
 });

@@ -110,69 +110,79 @@ test("the desktop page paired with a test phone: a Python measurement received, 
     };
     const pairLink = desktop.locator("[data-pair-link]").first();
     const linkText = desktop.locator("#link-text");
+    const cell = (key: string) => desktop.locator(`[data-cell="${key}"]`);
     const view = desktop.locator(".view").first();
     const tiles = desktop.locator(".tile[data-id]");
     const current = desktop.locator('.tile[aria-current="true"]').first();
     const delivered = () => phone.evaluate("delivered()");
     let pairing = "";
 
-    await test.step("first visit: the Setup page, its Link card's QR code and link to /phone/ with the relay passed on; status \"connected, no phone\"; the footer", async () => {
+    await test.step("first visit: the opening words, the Phone column's QR code and link to /phone/ with the relay passed on; status \"connected, no phone\"; the footer", async () => {
       await desktop.goto(`./?relay=${encodeURIComponent(relay.url)}`);
-      const setup = desktop.locator("#setup");
-      await expect(setup).toBeVisible();
-      await expect(setup.locator(".hero svg")).toBeVisible();             // the hero, on a first visit only
+      await expect(desktop.locator("#hello .demo svg")).toBeVisible();             // on a first visit only
       await expect(pairLink).toHaveText(/#pair=[A-Za-z0-9_-]{22}$/);
       await expect(linkText).toHaveText("Connected · no phone open");
       pairing = (await pairLink.textContent())!;
       const pairUrl = new URL(pairing);
       expect(`${pairUrl.origin}${pairUrl.pathname}`, "the pairing link is the phone page").toBe(`${site}/phone/`);
       expect(pairUrl.searchParams.get("relay"), "the pairing link carries the relay override").toBe(relay.url);
-      await expect(setup.locator('[data-card="link"] svg.qr'), "a QR code on a first visit").toBeVisible();
-      await expect(setup.locator('[data-card="calibrate"] .tx')).toHaveText("Pair your phone first.");
+      await expect(desktop.locator('[data-step="pair"] svg.qr'), "a QR code on a first visit").toBeInViewport({ ratio: 1 });
+      await expect(cell("phone")).toHaveAttribute("aria-label", "Phone: Not paired");
       expect(await desktop.textContent("#build"), "the footer").toMatch(/^splinelink \S+ · build \S+$/);
       await shot(desktop, "desktop-welcome-light");
     });
 
-    await test.step("the test phone opens the link: the status line names it, the Link card ticks; its chain and focal length tick the Calibrate card, kept on reload; closed, the Setup page gives way to the coach", async () => {
+    await test.step("the test phone opens the link: the status line and the strip name it, the coach takes the opening words' place; its chain and its lens fill the strip and end their steps, kept on reload", async () => {
       const pairUrl = new URL(pairing);
       await phone.goto(`${phoneSite}/${pairUrl.search}${pairUrl.hash}`);
       await expect(linkText).toHaveText("Phone connected · Test phone");
-      const card = desktop.locator('#setup [data-card="link"]');
-      await expect(card).toHaveClass(/done/);
-      await expect(card.locator(".tx")).toHaveText("Paired · Test phone");
-      const calibrate = desktop.locator('#setup [data-card="calibrate"]');
-      const focalRow = desktop.locator('#setup [data-cal="focal"]');
-      await expect(calibrate.locator(".tx")).toHaveText("Finish on your phone.");
-      await expect(focalRow).toHaveText("Not known yet");
-      // The phone's calibrated chain, then that it knows its focal length: the Calibrate card ticks.
+      await expect(cell("phone")).toHaveAttribute("aria-label", "Phone: Test phone");       // it hasn't said its lens
+      await expect(desktop.locator("#hello .demo")).toHaveCount(0);
+      await expect(desktop.locator("#main .coach")).toBeVisible();
+      await expect(desktop.locator('[data-step="pair"]')).toHaveCount(0);
+      const row = (name: string) => desktop.locator(`[data-row="${name}"] td`);
+      await expect(row("Phone")).toHaveText("Test phone");
+      await expect(row("Its page")).toHaveText("open now");
+      // The design's numbers, and no lens known: a step for each.
+      await phone.evaluate(`say(${JSON.stringify({ type: "chain", link: null })})`);
+      await phone.evaluate(`say(${JSON.stringify({ type: "focal", known: false })})`);
+      await expect(cell("chain")).toHaveAttribute("aria-label", "Chain: 13 mm · not calibrated");
+      await expect(cell("phone")).toHaveAttribute("aria-label", "Phone: Test phone · lens not set");
+      await expect(desktop.locator('[data-step="calibrate"]')).toBeVisible();
+      await expect(desktop.locator('[data-step="lens"]')).toBeVisible();
+      // The phone's calibrated chain, then its lens.
       await phone.evaluate(`say(${JSON.stringify({ type: "chain", link: "1;base=snap;p=12.987;h=4.39;k=k" })})`);
-      await expect(calibrate.locator(".tx")).toHaveText("Chain set. Finish the focal length on your phone.");
+      await expect(cell("chain")).toHaveAttribute("aria-label", "Chain: 12.987 mm");
       await expect(pairLink).toHaveText(/&chain=1;base=snap;p=12\.987;h=4\.39;k=k$/);   // the pairing code carries the phone's chain
       pairing = (await pairLink.textContent())!;
-      await expect(calibrate).not.toHaveClass(/done/);
-      await phone.evaluate(`say(${JSON.stringify({ type: "focal", known: true })})`);
-      await expect(calibrate.locator(".tx")).toHaveText("Pitch 12.987 mm · focal length set");
-      await expect(calibrate).toHaveClass(/done/);
-      await expect(focalRow).toHaveText("Set");
+      await phone.evaluate(`say(${JSON.stringify({ type: "focal", known: true, focal35: 26 })})`);
+      await expect(cell("phone")).toHaveAttribute("aria-label", "Phone: Test phone · 26 mm lens");
+      await expect(desktop.locator("[data-step]:not([data-step=cad]):not(.coach [data-step])")).toHaveCount(0);
       // Kept: the test phone says neither again on meeting the reloaded page.
       await desktop.reload();
       await expect(linkText).toHaveText("Phone connected · Test phone");
-      await expect(calibrate.locator(".tx")).toHaveText("Pitch 12.987 mm · focal length set");
-      await expect(calibrate).toHaveClass(/done/);
-      await expect(focalRow).toHaveText("Set");
-      await desktop.getByRole("button", { name: "Close setup" }).click();
-      await expect(desktop.locator("#setup")).toBeHidden();
-      await expect(desktop.locator("#main .coach")).toBeVisible();
-      await expect(desktop.locator("#setup-tab")).toBeVisible();
+      await expect(cell("chain")).toHaveAttribute("aria-label", "Chain: 12.987 mm");
+      await expect(cell("phone")).toHaveAttribute("aria-label", "Phone: Test phone · 26 mm lens");
+      await expect(row("Half width")).toHaveText("4.39 mm");
+      await expect(row("Set by")).toHaveText("the phone");
+      // Photos measured here use it too.
+      await expect(desktop.locator('[data-set="chain"]')).toHaveValue(/^cal:/);
+      await desktop.locator('[data-fold="chain-more"] summary').click();
+      const [select, column] = [(await desktop.locator('[data-set="chain"]').boundingBox())!, (await desktop.locator('[data-col="chain"]').boundingBox())!];
+      expect(select.x + select.width, "its long name stays in the column").toBeLessThanOrEqual(column.x + column.width);
+      // An older phone page only says that it knows one.
+      await phone.evaluate(`say(${JSON.stringify({ type: "focal", known: true })})`);
+      await expect(cell("phone")).toHaveAttribute("aria-label", "Phone: Test phone · lens set");
     });
 
-    await test.step("a curve from Python's measurement arrives, is acknowledged, selected and drawn; the QR code moves to \"Pair another phone\"", async () => {
+    await test.step("a curve from Python's measurement arrives, is acknowledged, selected and drawn; the code is under \"Pair another phone\"", async () => {
       await sendCurve(phone, fixture.document, "IMG_0001.jpg");
       await expect(view).toHaveAttribute("aria-label", "IMG_0001.jpg");
       await expect(current).toHaveAttribute("title", photo("IMG_0001.jpg"));
       await expect.poll(delivered, { timeout: 15_000 }).toBe(1);
       expect(await desktop.locator(".plot svg .pt").count(), "points drawn").toBe(13);
-      expect(await desktop.innerHTML("#pair-side"), "the QR code shrank once paired").toContain("Pair another phone");
+      await expect(desktop.locator('[data-fold="phone-pair"] summary')).toHaveText("Pair another phone");
+      await expect(desktop.locator('[data-fold="phone-pair"] svg.qr'), "the code is folded away once paired").toBeHidden();
     });
 
     await test.step("Copy points and Ctrl+C put Python's points_tsv on the clipboard, byte for byte", async () => {
@@ -273,16 +283,17 @@ test("the desktop page paired with a test phone: a Python measurement received, 
     });
 
     await test.step("Unpair: a new link and QR code, the old phone cut off, the curves kept", async () => {
-      const qrBefore = await desktop.innerHTML("#pair-side svg.qr");
-      await desktop.click("#pair-side summary");                 // "Pair another phone"
+      const qrBefore = await desktop.innerHTML("#columns svg.qr");
+      await desktop.click('[data-fold="phone-unpair"] summary');
       await desktop.click('[data-act="unpair"]');
       await desktop.click("#confirm-yes");
       await expect(pairLink).not.toHaveText(pairing);
-      expect(await desktop.innerHTML("#pair-side svg.qr"), "Unpair made a new QR code").not.toBe(qrBefore);
+      expect(await desktop.innerHTML("#columns svg.qr"), "Unpair made a new QR code").not.toBe(qrBefore);
       await expect(linkText).toHaveText("Connected · no phone open");
       expect(await tiles.count(), "Unpair kept the curves").toBe(3);
       expect(await desktop.evaluate(() => [localStorage.getItem("splinelink-desktop:phone-chain"), localStorage.getItem("splinelink-desktop:phone-focal")]),
         "Unpair forgot the old phone's chain and focal length").toEqual([null, null]);
+      await expect(desktop.locator('[data-step="pair"]')).toBeVisible();                 // back to pairing one, the curves above it
       await shot(desktop, "desktop-unpaired-light");
     });
 
@@ -294,7 +305,7 @@ test("the desktop page paired with a test phone: a Python measurement received, 
         `Object.defineProperty(window, "localStorage", { get() { throw new DOMException("denied", "SecurityError"); } });`);
       await bare.goto(`./?relay=${encodeURIComponent("ws://127.0.0.1:" + (await freePort()))}`);
       await expect(bare.locator("#storage-note")).not.toHaveAttribute("hidden");
-      await expect(bare.locator("#setup svg.qr").first()).toBeAttached();          // a first visit each time: nothing is kept
+      await expect(bare.locator('[data-step="pair"] svg.qr')).toBeAttached();          // a first visit each time: nothing is kept
       await expect(bare.locator("#link-text")).toHaveText("Can't reach the relay");
       await expect(bare.locator("#retry")).not.toHaveAttribute("hidden");
       await expect(bare.locator("#link-wait")).toHaveText(/^Trying again in \d+ s$/);
@@ -360,12 +371,16 @@ test("the chain measured with /calibrate/ in another tab: the pairing code carri
       expect(await stored("use-chain")).toBe(measured);
       await expect(pairLink).toHaveText(carries("use", measured));
       expect(await pairLink.textContent()).not.toContain("chain=");
+      // A paired phone has to be given it: a step with the code.
+      await expect(desktop.locator('[data-cell="chain"]')).toHaveAttribute("aria-label", "Chain: 12.94 mm · not on the phone");
+      await expect(desktop.locator('[data-step="send"] svg.qr')).toBeVisible();
     });
 
     await test.step("the phone says the same chain again (its chain unchanged here): use-chain cleared, the code back to chain=", async () => {
       await say(measured);
       await expect(pairLink).toHaveText(carries("chain", measured));
       await expect.poll(() => stored("use-chain")).toBeNull();
+      await expect(desktop.locator('[data-step="send"]')).toHaveCount(0);
     });
 
     await test.step("another chain from the wizard: a different chain reported, or the old one, does not clear it", async () => {
@@ -384,9 +399,8 @@ test("the chain measured with /calibrate/ in another tab: the pairing code carri
 
     await test.step("Unpair keeps the wizard's chain: the new code carries it", async () => {
       const before = (await pairLink.textContent())!;
-      await desktop.getByRole("button", { name: "Close setup" }).click();
-      await desktop.click("#pair-side summary");
-      await desktop.click('#pair-side [data-act="unpair"]');
+      await desktop.click('[data-fold="phone-unpair"] summary');
+      await desktop.click('[data-act="unpair"]');
       await desktop.click("#confirm-yes");
       await expect(pairLink).not.toHaveText(before);
       await expect(pairLink).toHaveText(carries("use", other));

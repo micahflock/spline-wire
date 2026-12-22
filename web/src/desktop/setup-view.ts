@@ -1,7 +1,8 @@
-// The Setup page (setup.ts, D37): on a first visit it covers the tool on load, with the hero above its four cards;
-// once closed it comes back as Settings, a sheet that slides over the workspace when the person scrolls down
-// anywhere on the tool (but over the photo in Measure a photo, where the wheel zooms, or over a list or readout
-// that can still scroll down itself) or clicks the Settings tab at the bottom edge. Never in Fusion's palette.
+// The rest of the page round the tool (setup.ts; D38): the opening words and the demo in the tool's place on a first
+// visit, the strip along the tool's bottom edge, and under it the settings in three columns, Chain, Phone and CAD.
+// Each setting is here and nowhere else on the site's computer pages. The strip sticks to the top as the columns'
+// heading once the page is scrolled to them. In a narrow window the columns are three headings, one open at a time.
+// None of it in Fusion's palette.
 
 import { fmtMm } from "../pipeline/chainlink";
 import { $, reducedMotion } from "../ui/dom";
@@ -9,213 +10,207 @@ import { html, nothing, render, unsafeSVG, type TemplateResult } from "../ui/htm
 import { hasAddon, type ProgramKey } from "./cad";
 import { cadChips, cadPick, onPicked } from "./cad-pick";
 import { copyLink } from "./clipboard";
-import { openProgramHelp, programHelp } from "./help";
-import { HERO_STEPS, startHero } from "./hero";
+import { fold, openFold } from "./fold";
+import { programHelp } from "./help";
+import { HERO_STEPS, THINGS, startHero } from "./hero";
 import { unpair } from "./link";
+import { chainFields, focalRow } from "./measure-settings";
 import { qrSvg } from "./qr";
-import { WheelIntent, opensOnLoad, setupCards, showsHero, wheelPixels, type SetupCard, type SetupInput } from "./setup";
-import { FUSION, HAVE_CHAIN_KEY, SETUP_CLOSED_KEY, lastPhone, page, pairUrl, paired, phoneChain, phoneFocal, refresh, store } from "./state";
+import { cells, chainStep, firstToDo, lensText, phoneStep, showsHello, type Cell, type ColumnKey, type SetupInput } from "./setup";
+import { FUSION, chainNow, lastPhone, page, pairUrl, phoneLens, refresh, relayUrl } from "./state";
 
-/** The CAD card shows its programs to pick from: from opening while nothing is picked until Done, or after Change. */
-let cadEditing = false;
-/** The Setup page slides in (as Settings), rather than being there on load. */
-let sliding = false;
-
-const closedOnce = () => store.get(SETUP_CLOSED_KEY) === "1";
+/** As setup.css has it: below this width the columns are headings that open. */
+const narrow = () => matchMedia("(max-width: 820px)").matches;
 
 function input(): SetupInput {
   const phone = lastPhone();
-  return {
-    haveChain: store.get(HAVE_CHAIN_KEY) === "1",
-    phoneChain: phone ? phoneChain() : undefined,
-    phone: phone ? { device: phone.device } : null,
-    focalKnown: phone ? phoneFocal() : undefined,
-    cad: cadPick(),
-  };
-}
-
-/** Open the Setup page: on load for a first visit (no slide), else as Settings. */
-export function openSetup(slide = true): void {
-  if (FUSION || page.setupOpen) return;
-  page.setupOpen = true;
-  sliding = slide && !reducedMotion();
-  cadEditing = cadPick().length === 0;
-  refresh();
-  const box = $("setup");
-  box.scrollTop = 0;
-  box.focus({ preventScroll: true });
-}
-
-/** Close it: to the coach if a phone is paired and there are no curves, else to the tool (the middle is drawn from
- * the page's state, curve-view.ts). Remembered, so it no longer opens on load. */
-export function closeSetup(): void {
-  if (!page.setupOpen) return;
-  page.setupOpen = false;
-  store.set(SETUP_CLOSED_KEY, "1");
-  refresh();
-  $("setup-tab").focus({ preventScroll: true });
+  return { chain: chainNow(), phone: phone && { device: page.phoneHere?.device || phone.device }, lens: phone ? phoneLens() : undefined, cad: cadPick() };
 }
 
 export function renderSetup(): void {
-  const box = $("setup"), tab = $("setup-tab");
-  tab.hidden = FUSION || page.setupOpen;
-  box.hidden = FUSION || !page.setupOpen;
-  box.classList.toggle("sliding", sliding);
-  // The workspace underneath stays still and out of reach while the page is over it.
-  for (const el of document.querySelectorAll<HTMLElement>("body > header, body > .banner, body > .layout, body > footer")) {
-    el.inert = page.setupOpen;
-  }
-  if (box.hidden) {
-    render(nothing, box);
-    return;
-  }
-  const i = input();
-  const cards = setupCards(i);
-  const hero = showsHero(closedOnce());
-  render(html`<div class="setup-in">
-    <button type="button" class="x" data-act="close-setup" aria-label="Close setup" @click=${closeSetup}>×</button>
-    ${hero ? heroView() : nothing}
-    <h2 id="setup-title" class="setup-title">${hero ? "Set up" : "Settings"}</h2>
-    <ol class="cards">${cards.map((c, n) => cardView(c, n, i))}</ol>
-    <div class="groups">
-      ${groupChain()}
-      ${groupLink()}
-      ${groupCalibrate(i)}
-      ${groupCad(i.cad)}
-    </div>
-  </div>`, box);
-  const svg = box.querySelector<SVGSVGElement>(".hero svg");
-  if (svg && !svg.dataset.started) {
-    svg.dataset.started = "1";
-    startHero(svg, box.querySelector<HTMLElement>(".hero .steps")!, reducedMotion());
-  }
+  if (FUSION) return;
+  const i = input(), all = cells(i);
+  const hello = showsHello({ paired: i.phone !== null, curves: page.inbox.curves.length, draft: page.draft !== null });
+  document.body.classList.toggle("first-visit", hello);
+  render(hello ? helloView() : nothing, $("hello"));
+  if (hello) runHero();
+  render(html`${all.map(cellView)}<button type="button" class="updown" data-act="updown" @click=${() => go(atSettings() ? 0 : settingsTop())}></button>`, $("strip"));
+  flashChanged(all);
+  const shown = openColumn === undefined ? firstToDo(all) : openColumn;
+  const bodies: Record<ColumnKey, () => TemplateResult> = { chain: () => chainColumn(i), phone: () => phoneColumn(i), cad: () => cadColumn(i) };
+  render(all.map((c) => html`<section class=${c.key === shown ? "col open" : "col"} data-col=${c.key} aria-label=${c.label} tabindex="-1">
+    <button type="button" class="colh ${c.state}" aria-expanded=${String(c.key === shown)} @click=${() => {
+      openColumn = c.key === shown ? null : c.key;
+      refresh();
+    }}>${mark(c)}<span>${c.label}</span></button>
+    <div class="colb">${bodies[c.key]()}</div></section>`), $("columns"));
+  sayWhichWay();
 }
 
-function heroView(): TemplateResult {
+// ---- the first visit ----------------------------------------------------------------------------------------------
+
+function helloView(): TemplateResult {
   return html`<div class="hero">
-    <div>
-      <div class="eyebrow">Curve capture for CAD</div>
-      <h1 class="hero-title">A ruler for <em>curves</em>.</h1>
-      <p class="lede">Wrap the chain round anything curved, a pipe, a moulding, a doorknob. Lift it off: it <b>holds the shape</b>.
-        Photograph it with your phone, and the curve lands <b>in your CAD sketch</b>, in millimetres. No ruler, no calipers, no tracing.</p>
-    </div>
+    <div><h2 class="hero-title">A ruler for <em>curves</em>.</h2>
+      <p class="lede">For the shapes calipers can't measure: a shoulder, a dashboard, a moulding. Wrap the chain along it, photograph the
+        chain, and the curve lands <b>in your CAD sketch</b>.</p></div>
     <div class="demo">
-      <svg viewBox="0 0 700 500" role="img" aria-label="The chain wrapping a pipe, photographed, and the curve going into a sketch"></svg>
-      <div class="steps" aria-hidden="true">${HERO_STEPS.map((s, n) => html`<span><i>0${n + 1}</i><b>${s}</b></span>`)}</div>
+      <div class="things" role="group" aria-label="Example">${THINGS.map((t) => html`<button type="button" data-thing=${t.name}>${t.name}</button>`)}</div>
+      <div class="pic"><div data-hero="picture"></div><span class="makes" data-hero="makes"></span></div>
+      <div class="steps" data-hero="steps" aria-hidden="true">${HERO_STEPS.map((s) => html`<span><b>${s}</b></span>`)}</div>
     </div>
   </div>`;
 }
 
-function cardView(c: SetupCard, n: number, i: SetupInput): TemplateResult {
-  return html`<li class=${c.done ? "card done" : "card"} data-card=${c.key}>
-    <div class="head"><span class="no">0${n + 1}</span><b>${c.label}</b><span class="mk" aria-label=${c.done ? "Done" : "Not done"}>${c.done ? "✓" : ""}</span></div>
-    <p class="tx">${c.text}</p>
-    ${cardBody(c, i)}
-  </li>`;
+let heroIn: Element | null = null;
+
+/** Start the demo, once for each time it is put on the page: its pictures are its own from then on. */
+function runHero(): void {
+  const demo = document.querySelector<HTMLElement>("#hello .demo")!;
+  if (demo === heroIn) return;
+  heroIn = demo;
+  startHero(demo, reducedMotion());
 }
 
-function cardBody(c: SetupCard, i: SetupInput): TemplateResult | typeof nothing {
-  switch (c.key) {
-    case "chain":
-      return c.done ? nothing : html`<div class="acts">
-        <a class="btn" href="buy/">Buy a chain</a><a class="btn" href="print/">Print your own</a>
-        <button type="button" class="btn plain" data-act="have-chain" @click=${haveChain}>I have a chain</button></div>`;
-    case "link": {
-      if (c.done) return nothing;
-      const url = pairUrl();
-      return html`${unsafeSVG(qrSvg(url, "QR code: the phone page, paired with this computer"))}
-        <div class="url" data-pair-link>${url}</div>
-        <button type="button" class="btn small" data-act="copy-link" @click=${() => void copyLink()}>Copy link</button>`;
-    }
-    case "calibrate":
-      return nothing;
-    case "cad":
-      return cadEditing || !i.cad.length ? html`${cadChips(i.cad)}${i.cad.length
-        ? html`<button type="button" class="btn small" data-act="cad-done" @click=${() => { cadEditing = false; refresh(); }}>Done</button>` : nothing}`
-        : html`<button type="button" class="btn small" data-act="cad-change" @click=${() => { cadEditing = true; refresh(); }}>Change</button>`;
-  }
+// ---- the strip ----------------------------------------------------------------------------------------------------
+
+const mark = (c: Cell) => html`<span class="mk" aria-hidden="true">${{ done: "✓", half: "!", todo: "" }[c.state]}</span>`;
+
+function cellView(c: Cell): TemplateResult {
+  return html`<button type="button" class="cellb ${c.state}" data-cell=${c.key} aria-label=${`${c.label}: ${c.text}`} @click=${() => showColumn(c.key)}>
+    ${mark(c)}<span class="t"><span class="lg">${c.label}</span><span class="v"><span class="wide">${c.text}</span><span class="short">${c.short}</span></span></span></button>`;
 }
 
-/** A program just picked, here or in the Into CAD panel (cad-pick.ts): its steps open, below. One with an add-on
- * opens them on the Settings sheet if it isn't open, and brings them into view. */
-function showProgramSteps(key: ProgramKey): void {
-  openProgramHelp(key);
-  if (hasAddon(key)) openSetup();
+let said: Record<string, string> | null = null;
+
+/** A cell whose words have just changed (a phone paired, its lens learned) lights up once. */
+function flashChanged(all: readonly Cell[]): void {
+  if (!Object.keys(page.chains).length) return;                // the presets come a moment after the page: not news
+  const before = said;
+  said = Object.fromEntries(all.map((c) => [c.key, c.text]));
+  if (!before) return;
+  for (const c of all) if (before[c.key] !== c.text && c.state !== "todo") light(`[data-cell="${c.key}"]`, "--link", 1600);
+}
+
+/** A colour that fades away, where the eye should go. */
+function light(where: string, colour: string, ms: number): void {
+  if (reducedMotion()) return;
+  document.querySelector(where)?.animate([{ backgroundColor: `color-mix(in srgb, var(${colour}) 32%, transparent)` }, { backgroundColor: "transparent" }],
+    { duration: ms, easing: "ease-out" });
+}
+
+// ---- getting there and back ---------------------------------------------------------------------------------------
+
+/** The column open in a narrow window: undefined until the person opens or closes one (setup.ts firstToDo), null for none. */
+let openColumn: ColumnKey | null | undefined;
+
+const go = (top: number) => scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
+const topUnderStrip = (el: Element) => Math.max(0, el.getBoundingClientRect().top + scrollY - $("strip").offsetHeight);
+const settingsTop = () => topUnderStrip($("columns"));
+const atSettings = () => scrollY > 40 && scrollY > settingsTop() - 80;
+
+/** Back up to the curve or photo on show. */
+export function scrollToTool(): void {
+  if (!FUSION && scrollY > 0) go(0);
+}
+
+function showColumn(key: ColumnKey): void {
+  openColumn = key;
   refresh();
-  if (hasAddon(key)) document.querySelector(`#setup .groups [data-prog="${key}"]`)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
-}
-onPicked(showProgramSteps);
-
-function haveChain(): void {
-  store.set(HAVE_CHAIN_KEY, "1");
-  refresh();
+  const col = document.querySelector<HTMLElement>(`[data-col="${key}"]`)!;
+  col.focus({ preventScroll: true });
+  go(narrow() ? topUnderStrip(col) : settingsTop());
+  light(`[data-col="${key}"]`, "--curve", 900);         // which of the three, or that it is here already
 }
 
-// ---- the settings below the cards --------------------------------------------------------------------------------
-
-function groupChain(): TemplateResult {
-  return html`<section class="grp" data-grp="chain" aria-labelledby="grp-chain"><h3 id="grp-chain">Chain</h3>
-    <ul class="links"><li><a href="buy/">Buy a calibrated chain</a></li><li><a href="print/">Print your own</a></li>
-      <li><a href="calibrate/">Measure your chain</a></li></ul>
-  </section>`;
+/** The strip's last key: down to the settings, or back up to the curves; not there while the window shows it all. */
+function sayWhichWay(): void {
+  const key = document.querySelector<HTMLElement>("#strip .updown");
+  const up = atSettings();
+  if (!key) return;
+  key.hidden = !up && document.documentElement.scrollHeight - innerHeight < 40;
+  if (key.dataset.up === String(up)) return;
+  key.dataset.up = String(up);
+  key.innerHTML = up ? "<span>Curves</span> ↑" : "<span>Settings</span> ↓";
+  key.setAttribute("aria-label", up ? "Up to the curves" : "Down to the settings");
 }
 
-function groupLink(): TemplateResult {
-  const phone = lastPhone();
-  const url = pairUrl();
-  return html`<section class="grp" data-grp="link" aria-labelledby="grp-link"><h3 id="grp-link">Link</h3>
-    <p>${phone ? (phone.device ? `Paired · ${phone.device}` : "Paired") : "No phone paired yet."}</p>
-    <div class="url" data-pair-link>${url}</div>
-    <div class="row"><button type="button" class="btn small" data-act="copy-link" @click=${() => void copyLink()}>Copy link</button>
-      ${paired() ? html`<button type="button" class="btn small plain" data-act="unpair" @click=${() => void unpair()}>Unpair…</button>` : nothing}</div>
-  </section>`;
-}
-
-function groupCalibrate(i: SetupInput): TemplateResult {
-  const chain = i.phoneChain ? `Pitch ${fmtMm(i.phoneChain.pitch_mm)} mm` : i.phoneChain === null ? "The design's pitch: not calibrated" : "Not known yet";
-  const focal = i.focalKnown ? "Set" : i.focalKnown === false ? "Not set" : "Not known yet";
-  return html`<section class="grp" data-grp="calibrate" aria-labelledby="grp-calibrate"><h3 id="grp-calibrate">Calibrate</h3>
-    <table class="kv"><tbody>
-      <tr><th scope="row">Chain</th><td data-cal="chain">${chain}</td></tr>
-      <tr><th scope="row">Focal length</th><td data-cal="focal">${focal}</td></tr>
-    </tbody></table>
-    <p class="aside">Both are set on the phone, in its Settings.</p>
-  </section>`;
-}
-
-function groupCad(picked: readonly ProgramKey[]): TemplateResult {
-  return html`<section class="grp wide" data-grp="cad" aria-labelledby="grp-cad"><h3 id="grp-cad">CAD</h3>
-    ${cadChips(picked)}
-    ${picked.length ? html`<div class="progs">${picked.map(programHelp)}</div>` : html`<p class="aside">Pick a program to see how to get curves into it.</p>`}
-  </section>`;
-}
-
-// ---- opening it ----------------------------------------------------------------------------------------------------
-
-/** Whether something under `el` (or the page itself) can still scroll down: then the wheel is its, not the sheet's. */
-function canScrollDown(el: Element | null): boolean {
-  for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
-    if (/(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY) && e.scrollHeight - e.clientHeight - e.scrollTop > 1) return true;
-  }
-  const d = document.scrollingElement;
-  return !!d && d.scrollHeight - d.clientHeight - d.scrollTop > 1;
-}
-
-const intent = new WheelIntent();
-
-/** The page's events for the Setup page: the tab, the wheel, Escape; and open on load for a first visit. */
-export function wireSetup(curves: number): void {
+export function wireSetup(): void {
   if (FUSION) return;
-  $("setup-tab").addEventListener("click", () => openSetup());
-  // Passive and on the document: the photo's own wheel listener (photo/view.ts, zoom) has run by then and said so.
-  document.addEventListener("wheel", (ev) => {
-    if (page.setupOpen || ev.ctrlKey) return;
-    const target = ev.target instanceof Element ? ev.target : null;
-    const usable = !ev.defaultPrevented && !target?.closest(".photo-svg, dialog") && !canScrollDown(target);
-    if (intent.step(wheelPixels(ev.deltaY, ev.deltaMode, innerHeight), ev.timeStamp, usable)) openSetup();
-  }, { passive: true });
-  document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && page.setupOpen && !document.querySelector("dialog[open]")) closeSetup();
-  });
-  if (opensOnLoad(closedOnce(), curves)) openSetup(false);
+  addEventListener("scroll", sayWhichWay, { passive: true });
+  addEventListener("resize", sayWhichWay);
+}
+
+/** A program just picked, here or in the Into CAD panel (cad-pick.ts): its steps open. One with an add-on to install
+ * has them brought into view, wherever it was picked. */
+onPicked((key: ProgramKey) => {
+  openFold(`cad-${key}`);
+  openColumn = "cad";
+  refresh();
+  if (hasAddon(key)) document.querySelector(`[data-fold="cad-${key}"]`)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
+});
+
+// ---- the columns --------------------------------------------------------------------------------------------------
+
+const step = (key: string, n: number, title: string, body: TemplateResult) =>
+  html`<div class="step" data-step=${key}><h3><i>${n}</i>${title}</h3>${body}</div>`;
+
+const rows = (all: readonly (readonly [string, string])[]) =>
+  html`<table class="rows"><tbody>${all.map(([k, v]) => html`<tr data-row=${k}><th scope="row">${k}</th><td>${v}</td></tr>`)}</tbody></table>`;
+
+/** The pairing code, and its link for a phone that can't scan it: copied, or shown to copy by hand where copying fails. */
+function pairCode(): TemplateResult {
+  const url = pairUrl();
+  return html`<div class="qr-row">${unsafeSVG(qrSvg(url, "QR code: the phone page, paired with this computer"))}
+    <div><p>Scan it with the phone's camera app, or with <b>Scan</b> on the phone page.</p>
+      <div class="url" data-pair-link ?hidden=${!page.linkShown}>${url}</div>
+      <button type="button" class="btn small" data-act="copy-link" @click=${() => void copyLink()}>Copy link instead</button></div></div>`;
+}
+
+const SET_BY = { phone: "the phone", wizard: "calibration on this computer", card: "its card", earlier: "an earlier phone" } as const;
+
+function chainColumn(i: SetupInput): TemplateResult {
+  const { chain, phone } = i, to = chainStep(i);
+  const get = html`<div class="acts"><a class="btn" href="buy/">Buy a chain</a><a class="btn" href="print/">Print your own</a></div>`;
+  return html`
+    ${to === "get" ? step("get", 1, "Get a chain", html`${get}
+      <p>Got one? Scan the code on its card with your phone. It ticks here ${phone ? "by itself" : "once the phone is paired"}.</p>
+      <p class="quiet">Printed, but no card yet? <a href="calibrate/">Calibrate it</a></p>`) : nothing}
+    ${to === "calibrate" ? step("calibrate", 1, "Calibrate your chain", html`
+      <p>The phone is using the design's ${fmtMm(chain!.pitch_mm)} mm pitch. Scan the code on the chain's card with it, or measure the chain with calipers.</p>
+      <div class="acts"><a class="btn" href="calibrate/">Calibrate it</a></div>
+      <p class="quiet">No chain yet? <a href="buy/">Buy one</a> or <a href="print/">print your own</a>.</p>`) : nothing}
+    ${to === "send" ? step("send", 1, "Send it to your phone", pairCode()) : nothing}
+    ${chain && chain.from !== "design" ? html`${rows([["Pitch", `${fmtMm(chain.pitch_mm)} mm`], ["Half width", `${fmtMm(chain.half_width_mm)} mm`],
+        ["Set by", SET_BY[chain.from]]])}
+      <div class="acts more"><a class="btn small" href="calibrate/">Calibrate again</a><a class="btn small plain" href="buy/">Buy another</a><a
+        class="btn small plain" href="print/">Print another</a></div>` : nothing}
+    ${fold("chain-more", "Advanced", chainFields(), true)}`;
+}
+
+function phoneColumn(i: SetupInput): TemplateResult {
+  const { phone, lens } = i, to = phoneStep(i);
+  const its = !lens ? "not known yet: open the phone's page" : !lens.known ? "not set" : lens.focal35 === null ? "set" : `${lensText(lens.focal35)} (35 mm equiv.)`;
+  return html`
+    ${to === "pair" ? step("pair", 2, "Pair your phone", pairCode()) : nothing}
+    ${to === "lens" ? step("lens", 2, "Teach it your lens", html`
+      <p>On the phone, take any photo with its own camera app. Then ${page.inbox.curves.length ? html`in the splinelink page's <b>Settings</b>, tap <b>Choose photo</b>`
+        : html`tap <b>Choose photo</b> on the splinelink page`} and pick it.</p>
+      <p class="quiet">Once per phone. It ticks here by itself.</p>`) : nothing}
+    ${phone ? html`${rows([["Phone", phone.device || "paired"], ["Its page", page.phoneHere ? "open now" : "closed"], ["Lens", its]])}
+      ${fold("phone-pair", "Pair another phone", html`<div class="code">${pairCode()}</div>`)}
+      ${fold("phone-unpair", "Unpair", html`<p>Every phone paired with this computer has to scan a new code. Your curves stay.</p>
+        <button type="button" class="btn small" data-act="unpair" @click=${() => void unpair()}>Unpair…</button>`)}` : nothing}
+    ${fold("phone-more", "Advanced", html`<table class="rows"><tbody>${focalRow()}
+        <tr data-row="Relay"><th scope="row">Relay</th><td>${relayUrl ? new URL(relayUrl).host : "none"}</td></tr></tbody></table>
+      <p class="quiet">Camera choice, live view and stored photos are in the phone's own Settings.</p>`, true)}`;
+}
+
+function cadColumn({ cad }: SetupInput): TemplateResult {
+  // The chips stay the same elements as the step goes, so a chip pressed keeps the focus.
+  return html`
+    <div class=${cad.length ? "picked" : "step"} data-step="cad">${cad.length ? nothing
+      : html`<h3><i>3</i>Pick your CAD</h3><p>It sets the export keys beside each curve.</p>`}${cadChips(cad)}</div>
+    ${cad.map(programHelp)}
+    ${fold("cad-other", "Not listed?", html`<p>Most CAD opens the <b>DXF</b>. It's in mm. <b>More exports</b> beside each curve has SVG, CSV and the rest.</p>`, true)}`;
 }

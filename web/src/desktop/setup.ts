@@ -1,110 +1,99 @@
-// The Setup page (first-run setup, D37; for UI review/FLOW.md): one page that is both a first-time visitor's
-// setup and, once closed, the tool's Settings. Four cards, Chain, Link, Calibrate and CAD, each with a check mark
-// once done, and the detailed settings below them under the same four headings. Closing never needs all four.
+// The settings under the tool (for UI review/FLOW.md; D38): what the strip along the bottom of the tool says of the
+// chain, the phone and the CAD programs, and which setup step each of its three columns still has at its top. A step
+// is there while it is to do; once done it goes, and the strip and the column's rows have its result.
 //
 // Pure: the page passes in what it knows (setup-view.ts draws it).
 
 import { fmtMm } from "../pipeline/chainlink";
-import { pickNames, type ProgramKey } from "./cad";
+import { programName, type ProgramKey } from "./cad";
 
-export type CardKey = "chain" | "link" | "calibrate" | "cad";
+export type ColumnKey = "chain" | "phone" | "cad";
+
+/** The chain in use, as far as this computer knows. */
+export interface ChainNow {
+  pitch_mm: number;
+  half_width_mm: number;
+  /** The phone's own; measured on this computer with the calibration wizard and not yet on a phone; with no phone
+   * paired, kept here from a card opened on this computer or from an earlier phone; or the design's numbers, for a
+   * phone with no calibrated chain. */
+  from: "phone" | "wizard" | "card" | "earlier" | "design";
+}
+
+/** What the paired phone said of its lens: its 35 mm focal length (null from an older phone page, which only says
+ * that it knows one), or that it knows none. */
+export type Lens = { known: true; focal35: number | null } | { known: false };
 
 export interface SetupInput {
-  /** "I have a chain" was pressed on this computer. */
-  haveChain: boolean;
-  /** The paired phone's chain: its calibrated pitch, null for the design's numbers, undefined while unknown. */
-  phoneChain: { pitch_mm: number } | null | undefined;
+  /** null while no chain is known. */
+  chain: ChainNow | null;
   /** The paired phone (its name, "" if it hasn't said); null before any has paired. */
   phone: { device: string } | null;
-  /** Whether the paired phone knows its camera's focal length; undefined while it hasn't said. */
-  focalKnown: boolean | undefined;
+  /** undefined while the phone hasn't said. */
+  lens: Lens | undefined;
   /** The CAD programs picked (cad.ts). */
   cad: readonly ProgramKey[];
 }
 
-export interface SetupCard {
-  key: CardKey;
+/** One cell of the strip. Half done: something is set, and a step is left. */
+export interface Cell {
+  key: ColumnKey;
   label: string;
-  done: boolean;
+  state: "done" | "half" | "todo";
   text: string;
+  /** What a phone's width has room for. */
+  short: string;
 }
 
-export const CARD_LABELS: Record<CardKey, string> = { chain: "Chain", link: "Link", calibrate: "Calibrate", cad: "CAD" };
-
-export function setupCards(i: SetupInput): SetupCard[] {
-  return [chainCard(i), linkCard(i), calibrateCard(i), cadCard(i)];
+export function cells(i: SetupInput): Cell[] {
+  return [chainCell(i), phoneCell(i), cadCell(i)];
 }
 
-function chainCard({ haveChain, phoneChain }: SetupInput): SetupCard {
-  const card = { key: "chain", label: CARD_LABELS.chain } as const;
-  if (phoneChain) return { ...card, done: true, text: `From the phone · pitch ${fmtMm(phoneChain.pitch_mm)} mm` };
-  if (haveChain) return { ...card, done: true, text: "You have a chain. Calibrate it on your phone." };
-  return { ...card, done: false, text: "Buy one, or print your own." };
+function chainCell(i: SetupInput): Cell {
+  const cell = { key: "chain", label: "Chain" } as const;
+  if (!i.chain) return { ...cell, state: "todo", text: "Not set", short: "Not set" };
+  const pitch = `${fmtMm(i.chain.pitch_mm)} mm`;
+  if (i.chain.from === "design") return { ...cell, state: "half", text: `${pitch} · not calibrated`, short: "Uncalibrated" };
+  if (chainStep(i) === "send") return { ...cell, state: "half", text: `${pitch} · not on the phone`, short: "Not on phone" };
+  return { ...cell, state: "done", text: pitch, short: pitch };
 }
 
-function linkCard({ phone }: SetupInput): SetupCard {
-  const card = { key: "link", label: CARD_LABELS.link } as const;
-  if (phone) return { ...card, done: true, text: phone.device ? `Paired · ${phone.device}` : "Paired" };
-  return { ...card, done: false, text: "Scan this code with the phone's Camera app and open the page." };
+function phoneCell({ phone, lens }: SetupInput): Cell {
+  const cell = { key: "phone", label: "Phone" } as const;
+  if (!phone) return { ...cell, state: "todo", text: "Not paired", short: "Not paired" };
+  const name = phone.device.split(",")[0]!.trim() || "Paired";       // "iPhone, Safari": the column has the browser
+  if (!lens) return { ...cell, state: "half", text: name, short: name };
+  if (!lens.known) return { ...cell, state: "half", text: `${name} · lens not set`, short: "Lens not set" };
+  return { ...cell, state: "done", text: `${name} · ${lens.focal35 === null ? "lens set" : `${lensText(lens.focal35)} lens`}`, short: name };
 }
 
-function calibrateCard({ phone, phoneChain, focalKnown }: SetupInput): SetupCard {
-  const card = { key: "calibrate", label: CARD_LABELS.calibrate } as const;
-  if (!phone) return { ...card, done: false, text: "Pair your phone first." };
-  if (phoneChain && focalKnown) return { ...card, done: true, text: `Pitch ${fmtMm(phoneChain.pitch_mm)} mm · focal length set` };
-  if (phoneChain) return { ...card, done: false, text: "Chain set. Finish the focal length on your phone." };
-  return { ...card, done: false, text: "Finish on your phone." };
+function cadCell({ cad }: SetupInput): Cell {
+  const cell = { key: "cad", label: "CAD" } as const;
+  if (!cad.length) return { ...cell, state: "todo", text: "Not picked", short: "Not picked" };
+  const first = programName(cad[0]!);
+  return { ...cell, state: "done", text: cad.map(programName).join(", "), short: cad.length > 1 ? `${first} +${cad.length - 1}` : first };
 }
 
-/** The CAD card's line until something is picked; the Into CAD panel's too (help.ts). */
-export const CAD_PICK_TEXT = "Pick the software you'll use. It decides which export buttons you see.";
+/** A lens's focal length as the page says it, "26 mm". */
+export const lensText = (focal35: number) => `${+focal35.toFixed(1)} mm`;
 
-function cadCard({ cad }: SetupInput): SetupCard {
-  const card = { key: "cad", label: CARD_LABELS.cad } as const;
-  if (cad.length) return { ...card, done: true, text: pickNames(cad) };
-  return { ...card, done: false, text: CAD_PICK_TEXT };
+/** The step at the top of the Chain column: get one, calibrate the one the phone has, or send it the one measured here. */
+export function chainStep({ chain, phone }: SetupInput): "get" | "calibrate" | "send" | null {
+  if (!chain) return "get";
+  if (chain.from === "design") return "calibrate";
+  // With no phone paired the pairing code brings it along.
+  return chain.from === "wizard" && phone ? "send" : null;
 }
 
-/** Whether the Setup page opens when the tool loads: a first visit, until it has been closed once. A visitor
- * with curves already (from before the Setup page existed) is returning too, and goes straight to the tool. */
-export function opensOnLoad(closedOnce: boolean, curves: number): boolean {
-  return !closedOnce && curves === 0;
+export function phoneStep({ phone, lens }: SetupInput): "pair" | "lens" | null {
+  return !phone ? "pair" : lens?.known === false ? "lens" : null;
 }
 
-/** The hero above the cards: on a first run only, never when the page opens as Settings. */
-export function showsHero(closedOnce: boolean): boolean {
-  return !closedOnce;
+/** The column open in a narrow window until the person opens another: the first with something left to do. */
+export function firstToDo(all: readonly Cell[]): ColumnKey | null {
+  return all.find((c) => c.state !== "done")?.key ?? null;
 }
 
-// ---- scrolling down opens it ----------------------------------------------------------------------------------
-
-/** How far a wheel has to scroll down, in pixels, before the sheet opens: a deliberate scroll, not a touchpad's
- * stray drift. Wheel steps further apart than `gapMs` start counting again. */
-export const WHEEL_OPEN_PX = 60;
-const WHEEL_GAP_MS = 400;
-
-/** A wheel's deltaY in pixels, whatever its deltaMode (lines count 16 px, pages a window's height). */
-export function wheelPixels(deltaY: number, deltaMode: number, pageHeight: number): number {
-  return deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * pageHeight : deltaY;
-}
-
-/** Counts a run of wheel steps down, over places that can't scroll further down themselves. */
-export class WheelIntent {
-  private sum = 0;
-  private last = -Infinity;
-
-  /** One wheel step (`px` down is positive) at time `now`, ms; true when the run has gone far enough to open the
-   * sheet (then it starts again). A step up, or one that something under the pointer used, ends the run. */
-  step(px: number, now: number, usable: boolean): boolean {
-    if (!usable || px <= 0) {
-      this.sum = 0;
-      return false;
-    }
-    if (now - this.last > WHEEL_GAP_MS) this.sum = 0;
-    this.last = now;
-    this.sum += px;
-    if (this.sum < WHEEL_OPEN_PX) return false;
-    this.sum = 0;
-    return true;
-  }
+/** The opening words and the demo, in the tool's place: until there is a phone, a curve or a photo to show. */
+export function showsHello(i: { paired: boolean; curves: number; draft: boolean }): boolean {
+  return !i.paired && i.curves === 0 && !i.draft;
 }

@@ -6,7 +6,7 @@
 // 2026-12-11 (D34).
 //
 // Pure: the page passes in what it knows and draws the rows (setup-view.ts). Also whether the phone knows its
-// focal length, which it reports to the computers (link.ts sendFocal), whose Setup page ticks with it.
+// focal length, which it reports to the computers (link.ts sendFocal), whose Phone column shows it.
 
 import { fmtMm } from "../pipeline/chainlink";
 import type { Calibration } from "./calibration";
@@ -91,16 +91,16 @@ function focalRow({ focal }: SetupInput): SetupRow {
   };
 }
 
-/** Whether the phone knows its camera's focal length, as it reports to the computers (relay message `focal`). */
-export function focalKnown(s: LensState & { savedFocal35: number | null }): boolean {
-  return savedFocal(s) !== null;
+/** The phone's focal length as it reports it to the computers (relay message `focal`): null while it knows none. */
+export function focalSaid(s: LensState & { savedFocal35: number | null }): number | null {
+  return savedFocal(s)?.focal35 ?? null;
 }
 
 /** The focal report to the computers (relay message `focal`): each computer hears it on meeting, and all of them
  * again only when it changes. Starts from what the phone knows now (no computer has heard anything yet); the
- * function returned says whether `known` is news, and remembers it if so. */
-export function focalReporter(known: boolean): (known: boolean) => boolean {
-  let said = known;
+ * function returned says whether a focal length is news, and remembers it if so. */
+export function focalReporter(first: number | null): (now: number | null) => boolean {
+  let said = first;
   return (now) => {
     if (now === said) return false;
     said = now;

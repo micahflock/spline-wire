@@ -1,8 +1,9 @@
 // The page's middle (#main): the curve on show, drawn in mm with its star, name, time, tag and Swap side in the
 // drawing's corners (as the phone's expanded view), Undo, Reset and Delete under it, and its readout and exports
-// beside it (in Fusion, Insert): Copy points, the hints and exports of the CAD programs picked on the Setup page
-// (cad.ts shownExports, D37), and More exports, with every one; else the photo being measured here (here.ts's
-// draft), the coach, the welcome with the pairing code, or waiting for a curve.
+// beside it (in Fusion, Insert): Copy points, the hints and exports of the CAD programs picked in the CAD column
+// (cad.ts shownExports), and More exports, with every one; else the photo being measured here (here.ts's draft),
+// the coach, or in Fusion the welcome with the pairing code, or waiting for a curve. With no phone, curve or photo
+// on the website the opening words take its place (setup-view.ts).
 
 import { pointsTsv, type Curve } from "../relay/messages";
 import { unpack } from "../relay/files";
@@ -24,7 +25,7 @@ import { qrSvg } from "./qr";
 import { splineSamples } from "./spline";
 import { swappedFiles } from "./swap";
 import {
-  CAD_KEY, COACH, DEBUG, FUSION, IS_MAC, UNDO, calibrated, current, edits, intoCadDone, intoCadOpen, lastPhone, lookOf,
+  CAD_KEY, DEBUG, FUSION, IS_MAC, UNDO, calibrated, current, edits, intoCadDone, intoCadOpen, lastPhone, lookOf,
   otherSide, page, pairUrl, paired, phoneChain, refresh, shapedOf, store, title,
 } from "./state";
 import { STAR_SVG, SWAP_SVG } from "./svg";
@@ -42,7 +43,7 @@ export function renderMain(): void {
   const draft = page.showingDraft ? page.draft : null;
   const c = draft ? null : current();
   main.classList.toggle("empty", !draft && !c);
-  render(draft ? draft.root : c ? curveView(c) : paired() ? (COACH ? coachView() : waitingView()) : FUSION ? welcomeView() : emptyView(), main);
+  render(draft ? draft.root : c ? curveView(c) : FUSION ? (paired() ? waitingView() : welcomeView()) : paired() ? coachView() : nothing, main);
   if ((draft?.root ?? null) !== draftOnShow) {
     draftOnShow = draft?.root ?? null;
     draft?.shown();
@@ -390,7 +391,7 @@ async function makeDownloads(c: Curve): Promise<Pick<Made, "links" | "notes">> {
 
 // ---- before a curve -----------------------------------------------------------------------
 
-/** In Fusion's palette, before a phone has paired: its pairing code. (On the website the Setup page has it, D37.) */
+/** In Fusion's palette, before a phone has paired: its pairing code. (On the website the Phone column has it, setup-view.ts.) */
 function welcomeView(): TemplateResult {
   const link = pairUrl();
   return html`<section class="welcome" aria-labelledby="welcome-title">
@@ -402,15 +403,6 @@ function welcomeView(): TemplateResult {
       <p class="then">Done once per phone. The phone stays paired with the splinelink website too, if it is: each curve goes to both.</p>
       <div class="url" data-pair-link>${link}</div>
     </div>
-  </section>`;
-}
-
-/** On the website with no phone and no curve, once the Setup page is closed: the pairing code is beside the list. */
-function emptyView(): TemplateResult {
-  return html`<section class="welcome waiting" aria-labelledby="welcome-title">
-    <div><h2 id="welcome-title">No curves yet</h2>
-      <p>Pair a phone with the code beside the list, then measure the chain with it. Or drop a photo here to measure it on this computer.</p>
-      <p class="then">Settings, at the bottom of the page, has the rest of the setup.</p></div>
   </section>`;
 }
 
@@ -432,13 +424,9 @@ function coachView(): TemplateResult {
 }
 
 function waitingView(): TemplateResult {
-  return FUSION ? html`<section class="welcome waiting" aria-labelledby="welcome-title">
+  return html`<section class="welcome waiting" aria-labelledby="welcome-title">
     <div><h2 id="welcome-title">Waiting for a curve</h2>
       <p>Open a sketch, then measure the chain on the paired phone: the curve goes into the sketch.</p>
       <p class="then">With no sketch open, curves wait here for Insert. Curves measured while Fusion is closed arrive when the palette is next open.</p></div>
-  </section>` : html`<section class="welcome waiting" aria-labelledby="welcome-title">
-    <div><h2 id="welcome-title">Waiting for a curve</h2>
-      <p>Measure the chain on the paired phone. Each curve appears here and stays until you delete it.</p>
-      <p class="then">Curves measured while this page is closed arrive when it is next open.</p></div>
   </section>`;
 }

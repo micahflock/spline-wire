@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LensMemory } from "./lenses";
-import { CALIBRATE_HREF, focalKnown, focalReporter, setupRows, showSetup, type SetupInput } from "./setup";
+import { CALIBRATE_HREF, focalReporter, focalSaid, setupRows, showSetup, type SetupInput } from "./setup";
 
 const base: SetupInput = { cal: null, computer: null, focal: null };
 const row = (i: Partial<SetupInput>, key: string) => setupRows({ ...base, ...i }).find((r) => r.key === key)!;
@@ -64,19 +64,20 @@ describe("the focal report", () => {
   const settings = (more: { savedFocal35?: number | null; lenses?: LensMemory[] }) => ({ lenses: [], cameras: {}, savedFocal35: null, ...more });
 
   it("is known from a lens learned or a focal length typed", () => {
-    expect(focalKnown(settings({}))).toBe(false);
-    expect(focalKnown(settings({ lenses: [lens] }))).toBe(true);
-    expect(focalKnown(settings({ savedFocal35: 24 }))).toBe(true);
+    expect(focalSaid(settings({}))).toBeNull();
+    expect(focalSaid(settings({ lenses: [lens] }))).toBe(lens.focal35);
+    expect(focalSaid(settings({ savedFocal35: 26 }))).toBe(26);
     // An ultra-wide alone is not the main camera: still not known.
-    expect(focalKnown(settings({ lenses: [{ ...lens, focal35: 13, ultraWide: true }] }))).toBe(false);
+    expect(focalSaid(settings({ lenses: [{ ...lens, focal35: 13, ultraWide: true }] }))).toBeNull();
   });
 
   it("is news only when it changes", () => {
-    const news = focalReporter(false);
-    expect(news(false)).toBe(false);
-    expect(news(true)).toBe(true);
-    expect(news(true)).toBe(false);
-    expect(news(false)).toBe(true);
-    expect(focalReporter(true)(true)).toBe(false);
+    const news = focalReporter(null);
+    expect(news(null)).toBe(false);
+    expect(news(26)).toBe(true);
+    expect(news(26)).toBe(false);
+    expect(news(24)).toBe(true);                 // another length is news too
+    expect(news(null)).toBe(true);
+    expect(focalReporter(26)(26)).toBe(false);
   });
 });

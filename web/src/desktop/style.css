@@ -11,7 +11,9 @@
 @media (prefers-color-scheme: dark) {
   :root { --grat: #2a2a2a; --grat-2: #1f1f1f; --plot-ink: #c9c9c5; }
 }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; }
+html { scroll-padding-block: 65px; }        /* clear of the strip (setup.css) */
+body.fusion { height: 100vh; }
 body { font: 14px/1.4 var(--f-ui); display: flex; flex-direction: column; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -109,7 +111,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 @keyframes flash { from { background: color-mix(in srgb, var(--curve) 22%, transparent); } }
 .none { padding: 12px 16px; margin: 0; color: var(--muted); font-size: 13px; }
 
-/* pairing: the box under the list, and the welcome */
+/* pairing, in Fusion: the box under the list, and the welcome (and the test chain card, debug mode) */
 .pair { border-top: 1px solid var(--rule-2); padding: 0 16px 14px; font-size: 12.5px; color: var(--muted); }
 .pair summary { cursor: pointer; padding: 12px 0 6px; font: 600 10.5px/1 var(--f-data); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .pair summary:hover { color: var(--ink); }
@@ -236,17 +238,6 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .copy:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--key-2); filter: brightness(.9); }
 .then { font-size: 12.5px; color: var(--muted); }
 .then b { color: var(--ink); }
-.addin, .prog { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-.addin summary, .prog summary { cursor: pointer; }
-.addin summary:hover, .prog summary:hover { color: var(--ink); }
-.addin ol, .addin ul, .prog ol, .prog ul { margin: 6px 0 2px; padding-left: 18px; }
-.addin li, .prog li { margin: 3px 0; }
-.addin b, .prog b { color: var(--ink); font-weight: 600; }
-.addin .path, .prog .path { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
-.addin code, .prog code { font: 11.5px/1.3 var(--f-data); color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: var(--radius);
-  padding: 3px 5px; overflow-wrap: anywhere; user-select: all; }
-.addin .path code, .prog .path code { flex: 1; min-width: 0; }
-.addin p, .prog p { margin: 6px 0; }
 /* Each picked CAD program's hint under Copy points (D37), small as .then. */
 .hints { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
 .hints b { color: var(--ink); font-weight: 600; }
@@ -257,7 +248,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .exp .btn, .main-exp .btn { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 4px; min-height: 34px; font: 500 12px/1.1 var(--f-data); color: var(--ink);
   text-align: center; white-space: normal; }
 .exp > span:not(.lg) { font: 12px/1.35 var(--f-ui); color: var(--muted); }
-/* More exports: every export, folded as the add-in's steps are. */
+/* More exports: every export, folded. */
 .more-exp { font-size: 12.5px; color: var(--muted); padding-top: 8px; border-top: 1px solid var(--rule); }
 .more-exp summary { cursor: pointer; }
 .more-exp summary:hover { color: var(--ink); }
@@ -267,6 +258,7 @@ h1.mark span { color: var(--muted); font-weight: 400; }
 .foot { display: flex; gap: 12px; padding: 6px 16px; border-top: 1px solid var(--rule-2); background: var(--page); font: 11px/1.3 var(--f-data); color: var(--muted); }
 .foot a { color: var(--muted); }
 .foot a:hover { color: var(--ink); }
+#foot-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 
 dialog { border: 1px solid var(--rule-2); border-top: 2px solid var(--ink); border-radius: var(--radius-2); background: var(--card); color: var(--ink); padding: 0; width: min(480px, 94vw);
   box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
@@ -285,6 +277,7 @@ dialog::backdrop { background: rgba(14, 13, 11, .42); }
 #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page);
   padding: 10px 16px; border-radius: var(--radius); opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; z-index: 20; }
 #toast.on { opacity: 1; }
+body:not(.fusion) #toast { bottom: 74px; }        /* clear of the strip (setup.css) */
 
 /* in Fusion's palette (?fusion, about 380 px wide): what the sketch is, where each curve went */
 .fusion-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 12px; border-bottom: 1px solid var(--rule-2);
@@ -309,9 +302,9 @@ body.fusion .read .out { order: -1; border-top: 0; border-bottom: 1px solid var(
 
 /* narrower windows: the readout under the curve, then one column */
 @media (max-width: 1100px) {
-  html, body { height: auto; }
+  body.fusion { height: auto; }
   .layout { flex: none; grid-template-columns: 330px minmax(0, 1fr); }
-  .log { position: sticky; top: 0; align-self: start; max-height: 100vh; }
+  .log { position: sticky; top: 0; align-self: start; max-height: 100vh; max-height: calc(100dvh - 57px); }
   #main { grid-template-columns: minmax(0, 1fr); }
   .read { border-left: 0; border-top: 1px solid var(--rule-2); }
   .read .scroll { overflow: visible; }

@@ -1,78 +1,67 @@
 import { describe, expect, it } from "vitest";
-import { PROGRAMS, pickNames, readPick, togglePick, writePick } from "./cad";
-import { HERO_LOOP_MS, HERO_PHASES, HERO_STILL_MS, heroFrame, heroPhase } from "./hero";
-import { WHEEL_OPEN_PX, WheelIntent, opensOnLoad, setupCards, showsHero, wheelPixels, type SetupInput } from "./setup";
+import { PROGRAMS, readPick, shownExports, togglePick, writePick } from "./cad";
+import { cells, chainStep, firstToDo, phoneStep, showsHello, type ChainNow, type SetupInput } from "./setup";
 
-const base: SetupInput = { haveChain: false, phoneChain: undefined, phone: null, focalKnown: undefined, cad: [] };
-const card = (i: Partial<SetupInput>, key: string) => setupCards({ ...base, ...i }).find((c) => c.key === key)!;
+const base: SetupInput = { chain: null, phone: null, lens: undefined, cad: [] };
+const chain = (from: ChainNow["from"], pitch_mm = 12.94): ChainNow => ({ pitch_mm, half_width_mm: 4.44, from });
+const phone = { device: "iPhone, Safari" };
+const cell = (i: Partial<SetupInput>, key: string) => cells({ ...base, ...i }).find((c) => c.key === key)!;
 
-describe("the Setup page's cards", () => {
-  it("are Chain, Link, Calibrate and CAD, none done on a first visit", () => {
-    const cards = setupCards(base);
-    expect(cards.map((c) => c.label)).toEqual(["Chain", "Link", "Calibrate", "CAD"]);
-    expect(cards.every((c) => !c.done)).toBe(true);
-    expect(cards.map((c) => c.text)).toEqual([
-      "Buy one, or print your own.",
-      "Scan this code with the phone's Camera app and open the page.",
-      "Pair your phone first.",
-      "Pick the software you'll use. It decides which export buttons you see.",
-    ]);
+describe("the strip under the tool", () => {
+  it("is Chain, Phone and CAD, nothing set on a first visit", () => {
+    expect(cells(base).map((c) => [c.label, c.text, c.state])).toEqual(
+      [["Chain", "Not set", "todo"], ["Phone", "Not paired", "todo"], ["CAD", "Not picked", "todo"]]);
   });
 
-  it("Chain: done by its button, or by the phone's calibrated chain, which says its pitch", () => {
-    expect(card({ haveChain: true }, "chain")).toMatchObject({ done: true, text: "You have a chain. Calibrate it on your phone." });
-    expect(card({ haveChain: true, phoneChain: { pitch_mm: 12.94 } }, "chain")).toMatchObject({ done: true, text: "From the phone · pitch 12.94 mm" });
-    // The design's numbers are not a calibrated chain.
-    expect(card({ phoneChain: null, phone: { device: "iPhone" } }, "chain").done).toBe(false);
+  it("Chain: its pitch, wherever it is from; half done on the design's numbers, or measured here and not yet on the phone", () => {
+    for (const from of ["phone", "card", "earlier"] as const) expect(cell({ chain: chain(from) }, "chain")).toMatchObject({ state: "done", text: "12.94 mm" });
+    expect(cell({ chain: chain("design", 13), phone }, "chain")).toMatchObject({ state: "half", text: "13 mm · not calibrated" });
+    expect(cell({ chain: chain("wizard"), phone }, "chain")).toMatchObject({ state: "half", text: "12.94 mm · not on the phone" });
+    expect(cell({ chain: chain("wizard") }, "chain").state).toBe("done");            // the pairing code brings it along
   });
 
-  it("Link: done once a phone has paired, named if it said", () => {
-    expect(card({ phone: { device: "iPhone, Safari" } }, "link")).toMatchObject({ done: true, text: "Paired · iPhone, Safari" });
-    expect(card({ phone: { device: "" } }, "link")).toMatchObject({ done: true, text: "Paired" });
+  it("Phone: its name and its lens; half done until the lens is known", () => {
+    expect(cell({ phone, lens: { known: true, focal35: 26 } }, "phone")).toMatchObject({ state: "done", text: "iPhone · 26 mm lens", short: "iPhone" });
+    expect(cell({ phone, lens: { known: true, focal35: 24.25 } }, "phone").text).toBe("iPhone · 24.3 mm lens");
+    expect(cell({ phone, lens: { known: true, focal35: null } }, "phone")).toMatchObject({ state: "done", text: "iPhone · lens set" });
+    expect(cell({ phone, lens: { known: false } }, "phone")).toMatchObject({ state: "half", text: "iPhone · lens not set", short: "Lens not set" });
+    expect(cell({ phone }, "phone")).toMatchObject({ state: "half", text: "iPhone" });
+    expect(cell({ phone: { device: "" }, lens: { known: true, focal35: 26 } }, "phone").text).toBe("Paired · 26 mm lens");
   });
 
-  it("Calibrate: waits for the phone, then for its chain and its focal length", () => {
-    const phone = { device: "iPhone" };
-    expect(card({ phone }, "calibrate")).toMatchObject({ done: false, text: "Finish on your phone." });
-    expect(card({ phone, phoneChain: null, focalKnown: true }, "calibrate")).toMatchObject({ done: false, text: "Finish on your phone." });
-    expect(card({ phone, phoneChain: { pitch_mm: 13.02 } }, "calibrate"))
-      .toMatchObject({ done: false, text: "Chain set. Finish the focal length on your phone." });
-    expect(card({ phone, phoneChain: { pitch_mm: 13.02 }, focalKnown: true }, "calibrate"))
-      .toMatchObject({ done: true, text: "Pitch 13.02 mm · focal length set" });
-    // Without a phone there's nothing to show, whatever is kept.
-    expect(card({ phoneChain: { pitch_mm: 13 }, focalKnown: true }, "calibrate").text).toBe("Pair your phone first.");
-  });
-
-  it("CAD: done with at least one program, named in the list's order", () => {
-    expect(card({ cad: ["fusion", "openscad"] }, "cad")).toMatchObject({ done: true, text: "Fusion, OpenSCAD" });
+  it("CAD: the programs picked, the first and how many more where there is no room", () => {
+    expect(cell({ cad: ["fusion", "openscad", "nx"] }, "cad")).toMatchObject({ state: "done", text: "Fusion, OpenSCAD, NX", short: "Fusion +2" });
+    expect(cell({ cad: ["fusion"] }, "cad").short).toBe("Fusion");
   });
 });
 
-describe("when it opens", () => {
-  it("on load only until it has been closed once, and not for someone who already has curves", () => {
-    expect(opensOnLoad(false, 0)).toBe(true);
-    expect(opensOnLoad(true, 0)).toBe(false);
-    expect(opensOnLoad(false, 3)).toBe(false);
-    expect(showsHero(false)).toBe(true);
-    expect(showsHero(true)).toBe(false);
+describe("the step at the top of each column", () => {
+  it("Chain: get one, then calibrate it, or send the phone the one measured here", () => {
+    expect(chainStep(base)).toBe("get");
+    expect(chainStep({ ...base, phone, chain: chain("design") })).toBe("calibrate");
+    expect(chainStep({ ...base, phone, chain: chain("wizard") })).toBe("send");
+    expect(chainStep({ ...base, chain: chain("wizard") })).toBeNull();
+    expect(chainStep({ ...base, phone, chain: chain("phone") })).toBeNull();
   });
 
-  it("scrolling down: a deliberate run of wheel steps, each over somewhere that can't scroll down itself", () => {
-    const w = new WheelIntent();
-    expect(w.step(40, 0, true)).toBe(false);
-    expect(w.step(40, 50, true)).toBe(true);           // 80 px in one run
-    expect(w.step(WHEEL_OPEN_PX - 1, 1000, true)).toBe(false);
-    expect(w.step(10, 1600, true)).toBe(false);        // a pause starts a new run
-    expect(w.step(100, 1700, false)).toBe(false);      // over the photo, or a list that scrolls: not ours
-    expect(w.step(-100, 1750, true)).toBe(false);      // up never opens it
-    expect(w.step(100, 1800, true)).toBe(true);
+  it("Phone: pair it, then teach it its lens once it has said it knows none", () => {
+    expect(phoneStep(base)).toBe("pair");
+    expect(phoneStep({ ...base, phone })).toBeNull();
+    expect(phoneStep({ ...base, phone, lens: { known: false } })).toBe("lens");
+    expect(phoneStep({ ...base, phone, lens: { known: true, focal35: null } })).toBeNull();
   });
 
-  it("reads a wheel's lines and pages as pixels", () => {
-    expect(wheelPixels(3, 0, 800)).toBe(3);
-    expect(wheelPixels(3, 1, 800)).toBe(48);
-    expect(wheelPixels(1, 2, 800)).toBe(800);
+  it("a narrow window opens the first column with something left to do", () => {
+    expect(firstToDo(cells(base))).toBe("chain");
+    expect(firstToDo(cells({ ...base, phone, chain: chain("phone"), lens: { known: false } }))).toBe("phone");
+    expect(firstToDo(cells({ chain: chain("phone"), phone, lens: { known: true, focal35: 26 }, cad: ["fusion"] }))).toBeNull();
   });
+});
+
+it("the opening words are there until there is a phone, a curve or a photo", () => {
+  const none = { paired: false, curves: 0, draft: false };
+  expect(showsHello(none)).toBe(true);
+  for (const i of [{ paired: true }, { curves: 1 }, { draft: true }]) expect(showsHello({ ...none, ...i })).toBe(false);
 });
 
 describe("the CAD pick", () => {
@@ -82,36 +71,15 @@ describe("the CAD pick", () => {
     expect(writePick(["inkscape", "fusion"])).toBe("fusion,inkscape");
     expect(togglePick(["fusion"], "blender")).toEqual(["fusion", "blender"]);
     expect(togglePick(["fusion", "blender"], "fusion")).toEqual(["blender"]);
-    expect(pickNames(["solidworks", "nx"])).toBe("SOLIDWORKS, NX");
   });
 
-  it("names the ten programs today's help names", () => {
+  it("names the ten programs, those with an add-on of ours marked", () => {
     expect(PROGRAMS.map((p) => p.name)).toEqual(
       ["Fusion", "Onshape", "FreeCAD", "Blender", "SOLIDWORKS", "AutoCAD", "NX", "Creo", "Inkscape", "OpenSCAD"]);
     expect(PROGRAMS.filter((p) => p.addon).map((p) => p.key)).toEqual(["fusion", "onshape", "freecad", "blender"]);
   });
-});
 
-describe("the hero's demo", () => {
-  it("runs its four phases in order inside the loop", () => {
-    expect(HERO_PHASES.at(-1)![1]).toBeLessThanOrEqual(HERO_LOOP_MS);
-    expect([0, 3000, 5000, 7000, 9800].map((t) => heroPhase(t).phase)).toEqual([0, 1, 2, 3, -1]);
-    expect(heroPhase(1300).progress).toBeCloseTo(0.5);
-  });
-
-  it("draws the pipe, then the curve and the sketch window", () => {
-    expect(heroFrame(0)).toContain("--hero-obj");
-    expect(heroFrame(0)).not.toContain("--curve");
-    const still = heroFrame(HERO_STILL_MS);
-    expect(still).toContain("var(--curve)");
-    expect(still).toContain("PASTE FROM SPLINELINK");
-    expect(still).not.toContain("--hero-obj");
-  });
-});
-
-describe("the exports the pick shows", () => {
-  it("Copy points, DXF and SVG always; a Copy as only with the program that pastes it", async () => {
-    const { shownExports } = await import("./cad");
+  it("shows Copy points, DXF and SVG always; a Copy as only with the program that pastes it", () => {
     expect(shownExports([])).toEqual(["copy-points", "dxf", "svg"]);
     expect(shownExports(["fusion", "solidworks"])).toEqual(["copy-points", "dxf", "svg"]);
     expect(shownExports(["openscad", "fusion"])).toEqual(["copy-points", "dxf", "svg", "copy-scad"]);

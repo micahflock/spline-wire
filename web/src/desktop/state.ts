@@ -10,7 +10,7 @@ import type { Curve } from "../relay/messages";
 import { desktopSecret, pairingUrl } from "../relay/pairing";
 import { LocalStore, MemoryStore, readJson, type KeyValueStore } from "../relay/store";
 import { DESKTOP_PREFIX, USE_CHAIN_KEY } from "../relay/stores";
-import { chainLabel, debugFromQuery } from "../phone/settings";
+import { activeChain, chainLabel, debugFromQuery, loadSettings, presetKey } from "../phone/settings";
 import type { ChainLook } from "../drawing/chain-art";
 import type { ChainSpec } from "../core/types";
 import { fmtMm, parseLink } from "../pipeline/chainlink";
@@ -21,6 +21,7 @@ import { shape, type Shaped } from "./corners";
 import { InsertLog, fusionMode, type FusionBridge, type FusionStatus } from "./fusion";
 import type { Draft } from "./here";
 import { Selection } from "./selection";
+import type { ChainNow, Lens } from "./setup";
 import type { PhoneSeen } from "./status";
 import { swapped } from "./swap";
 import { UnseenTitle } from "./title";
@@ -30,8 +31,6 @@ export const APP = `splinelink ${import.meta.env.APP_VERSION}`;
 export const BUILD = import.meta.env.BUILD_ID;
 /** In Fusion's palette (?fusion). */
 export const FUSION = fusionMode(location.search);
-/** The coach and the Into CAD panel at the first curve (coach.ts; for UI review/FLOW.md): never in Fusion. */
-export const COACH = !FUSION;
 export const DEBUG = debugFromQuery(location.search) === true;
 export const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 export const UNDO = IS_MAC ? "⌘Z" : "Ctrl+Z";
@@ -42,19 +41,16 @@ export const SITE_ROOT = new URL("./", location.href).href;
 export const PHONE_KEY = "phone";
 /** The paired phone's chain, as its card's link: Measure a photo uses it, and the pairing code carries it. */
 export const PHONE_CHAIN_KEY = "phone-chain";
-/** Whether the paired phone knows its camera's focal length, as it last said ("1" or "0"): the Setup page's Calibrate
- * card ticks with it. */
+/** The paired phone's lens as it last said: its 35 mm focal length, "0" while it knows none, "1" when it only said
+ * that it knows one (a phone page from before 2026-12-22). For the Phone column (setup.ts). */
 export const PHONE_FOCAL_KEY = "phone-focal";
 /** The Into CAD panel is shown until dismissed, or a first Copy points or download (kept), while no CAD program is
  * picked. */
 export const INTO_CAD_KEY = "into-cad-done";
-/** The Setup page has been closed once: it no longer opens on load (setup.ts, D37). */
-export const SETUP_CLOSED_KEY = "setup-closed";
-/** The CAD programs picked on the Setup page (cad.ts readPick). */
+/** The CAD programs picked (cad.ts readPick). */
 export const CAD_KEY = "cad";
-/** HAVE_CHAIN_KEY: "I have a chain" was pressed on the Setup page's Chain card, or a chain was measured in the wizard;
- * USE_CHAIN_KEY: the chain the wizard measured, carried by the pairing code until the phone reports it (relay/stores.ts). */
-export { HAVE_CHAIN_KEY, USE_CHAIN_KEY } from "../relay/stores";
+/** The chain the calibration wizard measured, carried by the pairing code until the phone reports it (relay/stores.ts). */
+export { USE_CHAIN_KEY } from "../relay/stores";
 
 // Its own prefix: a phone page open in the same browser (testing on one
 // computer) keeps its own pairing apart from this one, and so does the Fusion
@@ -81,8 +77,7 @@ interface PageState {
   retryAt: number;
   /** The phone in the room now, from its hello. */
   phoneHere: PhoneSeen | null;
-  /** What the phone has said this visit, for the coach: whether it said its chain, and its camera open now. */
-  phoneSaidChain: boolean;
+  /** The phone's camera view is open now, for the coach. */
   phoneCamera: boolean;
   /** The chain presets (chains.json), once in: the chains drawn, and the calibrated readouts. */
   chains: Record<string, ChainSpec>;
@@ -99,8 +94,8 @@ interface PageState {
   fusionStatus: FusionStatus | null;
   /** Why the page can't insert, for the person; null when it can. */
   fusionProblem: string | null;
-  /** The Setup page is open (setup-view.ts): on load for a first visit, then as Settings. */
-  setupOpen: boolean;
+  /** The pairing link is shown under its code, to copy by hand: the browser wouldn't copy it (clipboard.ts). */
+  linkShown: boolean;
 }
 
 export const page: PageState = {
@@ -110,7 +105,6 @@ export const page: PageState = {
   linkStatus: { state: "off", peers: 0 },
   retryAt: 0,
   phoneHere: null,
-  phoneSaidChain: false,
   phoneCamera: false,
   chains: {},
   flash: null,
@@ -120,7 +114,7 @@ export const page: PageState = {
   bridge: null,
   fusionStatus: null,
   fusionProblem: null,
-  setupOpen: false,
+  linkShown: false,
 };
 
 // ---- drawing again ------------------------------------------------------------
@@ -209,23 +203,50 @@ export function paired(): boolean {
   return lastPhone() !== null;
 }
 
-/** The paired phone's chain as it last said: its calibrated pitch, null for the design's numbers, undefined
- * while unknown (no phone, or it hasn't said since this page opened and none is kept, or this build can't read it). */
-export function phoneChain(): { pitch_mm: number } | null | undefined {
-  const stored = store.get(PHONE_CHAIN_KEY) || null;
-  if (!stored) return page.phoneSaidChain ? null : undefined;
-  if (!Object.keys(page.chains).length) return undefined;
+interface Numbers { pitch_mm: number; half_width_mm: number }
+
+/** A chain card's link value read, with its preset's half width where it gives none; undefined for none, before the
+ * presets are in, or for a chain this build cannot read. */
+function numbersOf(link: string | null): Numbers | undefined {
+  if (!link || !Object.keys(page.chains).length) return undefined;
   try {
-    return { pitch_mm: parseLink(stored, page.chains).pitch_mm };
+    const { base, pitch_mm, half_width_mm } = parseLink(link, page.chains);
+    return { pitch_mm, half_width_mm: half_width_mm ?? page.chains[base]!.half_width_mm };
   } catch {
-    return undefined;                       // a chain this build cannot read
+    return undefined;
   }
 }
 
-/** Whether the paired phone knows its camera's focal length, as it last said; undefined before it has. */
-export function phoneFocal(): boolean | undefined {
-  const said = store.get(PHONE_FOCAL_KEY);
-  return said === "1" ? true : said === "0" ? false : undefined;
+/** The paired phone's chain as it last said: its calibrated numbers, null for the design's, undefined while unknown
+ * (no phone, or it hasn't said, or this build can't read it). */
+export function phoneChain(): Numbers | null | undefined {
+  const stored = store.get(PHONE_CHAIN_KEY);
+  return stored === "" ? null : numbersOf(stored);
+}
+
+/** The chain in use, for the Chain column (setup.ts): one measured here that no phone has yet, else the phone's, else
+ * the one this computer has kept. null while none is known. */
+export function chainNow(): ChainNow | null {
+  const { chains } = page;
+  const wizard = numbersOf(store.get(USE_CHAIN_KEY));
+  if (wizard) return { ...wizard, from: "wizard" };
+  const phone = paired() ? phoneChain() : undefined;
+  if (phone) return { ...phone, from: "phone" };
+  const s = loadSettings(store);
+  if (phone === null) {
+    const design = chains[presetKey(chains, s.chain)];
+    return design ? { pitch_mm: design.pitch_mm, half_width_mm: design.half_width_mm, from: "design" } : null;
+  }
+  const kept = activeChain(s, chains);
+  return kept ? { pitch_mm: kept.pitch_mm, half_width_mm: kept.half_width_mm ?? chains[kept.base]!.half_width_mm,
+    from: kept.via === "phone" ? "earlier" : "card" } : null;
+}
+
+/** The paired phone's lens as it last said (PHONE_FOCAL_KEY); undefined before it has. */
+export function phoneLens(): Lens | undefined {
+  const said = Number(store.get(PHONE_FOCAL_KEY) ?? NaN);
+  if (Number.isNaN(said)) return undefined;
+  return said === 0 ? { known: false } : { known: true, focal35: said === 1 ? null : said };
 }
 
 /** The pairing code's address: with the chain measured here with the calibration wizard (USE_CHAIN_KEY, as `use=`,
@@ -240,13 +261,13 @@ export function pairUrl(): string {
 /** The Into CAD panel above Copy points, until it is done with, and only while no CAD program is picked (it offers
  * the pick; a pick shows its hints there instead). */
 export function intoCadOpen(): boolean {
-  return COACH && !store.get(INTO_CAD_KEY) && readPick(store.get(CAD_KEY)).length === 0;
+  return !FUSION && !store.get(INTO_CAD_KEY) && readPick(store.get(CAD_KEY)).length === 0;
 }
 
 /** Done with the Into CAD panel: its Done key, a first Copy points or a first download, whether it is on show or
  * not (something picked), so that it doesn't come back once the curves are going into CAD. */
 export function intoCadDone(): void {
-  if (!COACH || store.get(INTO_CAD_KEY)) return;
+  if (FUSION || store.get(INTO_CAD_KEY)) return;
   store.set(INTO_CAD_KEY, "1");
   refresh();
 }
