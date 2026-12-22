@@ -130,6 +130,8 @@ From the owner. Until then the pages leave these out, but for the first:
 - **The shop:** what comes in the box, price, shipping, where to.
 - **Photographs** of a real chain, in place of the renders (web/README.md, *Pictures*).
 
+Also for the owner: turn off Cloudflare's Web Analytics for `splinelink.com`. Cloudflare adds its script to every page (seen 2026-12-22); the security policy blocks it, so nothing is sent, but each page logs an error.
+
 ## 5. End to end
 
 **Done (2026-12-03, the owner):** a real chain on a real object with the snap-fit chain and the website, into a Fusion sketch: **under 5 s** from photo to the curve in the sketch paired straight to the add-in's palette, **about 10 s** through the desktop page and Paste from splinelink, well inside the 15 s and 30 s of the exit criterion. *Before:*
