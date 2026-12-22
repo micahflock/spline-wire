@@ -11,8 +11,8 @@
 <meta property="og:title" content="Print your own chain · splinelink">
 <meta property="og:description" content="The splinelink chain is free to print: the files, how to print it and snap it together, and the calibration that makes it measure.">
 <meta property="og:url" content="https://splinelink.com/print/">
-<!-- Print your own chain (/print/, D39): the file, what it takes, the parts, the colour change, how they snap
-     together, and the calibration wizard (src/calibrate/computer.ts); a phone gets its own (/phone/calibrate/, whose
+<!-- Print your own chain (/print/, D39): how long a chain and its files (src/print/main.ts), what it takes, the
+     parts, the colour change, how they snap together, and the calibration wizard (src/calibrate/computer.ts); a phone gets its own (/phone/calibrate/, whose
      chain is saved in the phone page's storage). The pictures are renders of models/ (web/README.md, Pictures). -->
 <!-- The header and footer: src/pages/shell.ts. -->
 <link rel="stylesheet" href="../src/pages/pages.css">
@@ -26,9 +26,28 @@
   <div class="hero">
     <div>
       <h1>Print your own chain</h1>
-      <p class="lede">Free. No screws, no glue: thirteen printed parts that snap together.</p>
-      <div class="keys"><a class="btn heavy" data-file="print" href="../models/3DP_Link_Ver_MF_deskew.step" download>Download the print file</a>
-        <span class="small">STEP<span data-size="print"></span><br>all three parts</span></div>
+      <p class="lede">Free. No screws, no glue: printed parts that snap together, as many as you need.</p>
+      <div class="size">
+        <div role="group" aria-labelledby="pins-label"><span class="lg" id="pins-label">Pins</span>
+          <div class="pins"><input id="pins" type="number" inputmode="numeric" min="7" max="100" value="13" aria-label="Pins in the chain"><button
+            type="button" data-step="1" aria-label="One pin more">+</button><button type="button" data-step="-1" aria-label="One pin fewer">−</button></div></div>
+        <div aria-live="polite"><span class="lg">Length</span><b id="length">16.5 cm</b><span class="small">measures up to <span id="measures">15.6 cm</span> of curve</span></div>
+      </div>
+      <div class="keys" id="plate"><a class="btn heavy" data-file="plate" href="../models/3DP_Link_Ver_MF_deskew_13_pins.step" download>Download the print file</a>
+        <span class="small">STEP<span data-size="plate"></span><br>all 13 parts, laid out</span></div>
+      <!-- Any other number of pins: each part's own file, to lay out as many as it takes. -->
+      <div class="own" id="own" hidden>
+        <p>Download each part and set how many in your slicer.</p>
+        <ul>
+          <li><b data-count="start">1×</b><span>start link</span><a class="btn" data-file="start" href="../models/3DP_Link_Ver_MF_deskew_start_link.step"
+            download aria-label="Download the start link">Download</a><span class="small">STEP<span data-size="start"></span></span></li>
+          <li><b data-count="link">11×</b><span>link</span><a class="btn" data-file="link" href="../models/3DP_Link_Ver_MF_deskew_link.step"
+            download aria-label="Download the link">Download</a><span class="small">STEP<span data-size="link"></span></span></li>
+          <li><b data-count="end">1×</b><span>end pin</span><a class="btn" data-file="end" href="../models/3DP_Link_Ver_MF_deskew_end_pin.step"
+            download aria-label="Download the end pin">Download</a><span class="small">STEP<span data-size="end"></span></span></li>
+        </ul>
+        <p class="small" id="extra">Or print the <a href="../models/3DP_Link_Ver_MF_deskew_13_pins.step" download>13-pin file</a> and <span id="extra-links">1 more link</span>.</p>
+      </div>
       <p class="small">Pre-release: the chain works, but the tuned print profile and a ready-to-print 3MF are still to come.</p>
     </div>
     <div class="pic"><img src="../src/pages/img/flat.webp" width="1538" height="488" alt="The chain, thirteen black links with white rims, holding a moulding's shape"></div>
@@ -44,9 +63,9 @@
 
   <h2 id="print">Print</h2>
   <div class="parts">
-    <figure><div class="pic"><img src="../src/print/img/p-start.webp" width="768" height="455" alt=""></div><figcaption><b>1×</b>start link</figcaption></figure>
-    <figure><div class="pic"><img src="../src/print/img/p-link.webp" width="768" height="455" alt=""></div><figcaption><b>11×</b>link</figcaption></figure>
-    <figure><div class="pic"><img src="../src/print/img/p-end.webp" width="444" height="440" alt=""></div><figcaption><b>1×</b>end pin</figcaption></figure>
+    <figure><div class="pic"><img src="../src/print/img/p-start.webp" width="768" height="455" alt=""></div><figcaption><b data-count="start">1×</b>start link</figcaption></figure>
+    <figure><div class="pic"><img src="../src/print/img/p-link.webp" width="768" height="455" alt=""></div><figcaption><b data-count="link">11×</b>link</figcaption></figure>
+    <figure><div class="pic"><img src="../src/print/img/p-end.webp" width="444" height="440" alt=""></div><figcaption><b data-count="end">1×</b>end pin</figcaption></figure>
   </div>
   <div class="recipe">
     <table class="kv"><tbody>
@@ -65,7 +84,7 @@
   <h2 id="assemble">Snap it together</h2>
   <div class="join">
     <figure><div class="pic"><img src="../src/print/img/snap-a.webp" width="914" height="429" alt="Two links apart"></div><figcaption>Push each link's clip onto the next link's pin, under its head.</figcaption></figure>
-    <figure><div class="pic"><img src="../src/print/img/snap-b.webp" width="739" height="378" alt="Two links joined"></div><figcaption>Start link first, end pin last. All 13 rims face up.</figcaption></figure>
+    <figure><div class="pic"><img src="../src/print/img/snap-b.webp" width="739" height="378" alt="Two links joined"></div><figcaption>Start link first, end pin last. Every rim faces up.</figcaption></figure>
   </div>
 
   <h2 id="calibrate">Calibrate it</h2>
@@ -73,6 +92,7 @@
     calipers. Once per chain.<span class="for-screen"> It ends in a code that sets the chain on your phone and pairs it.</span></p>
   <div class="for-screen" id="wizard"></div>
   <p class="for-phone"><a class="btn cap" href="../phone/calibrate/" data-act="calibrate">Calibrate it on this phone</a></p>
+  <p class="for-phone small" id="phone-pins" hidden>Then set Pins to <span id="phone-pins-n">13</span> at the top of the phone page.</p>
 
   <h2 id="remix">Remix it</h2>
   <div class="keys"><a class="btn" data-file="reference" href="../models/3DP_Link_Ver_MF.step" download>Download the reference link</a>

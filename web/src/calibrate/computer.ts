@@ -13,7 +13,7 @@ import { qrSvg } from "../desktop/qr";
 import type { Calibrated, Design } from "../print/calibrate";
 import { $ } from "../ui/dom";
 import { html, nothing, render, unsafeSVG, type TemplateResult } from "../ui/html";
-import { loadPresets, measuredLink, type Presets } from "./design";
+import { BASE, measuredLink, type Presets } from "./design";
 import { resultNumbers, resultPitch, runWizard } from "./view";
 
 const SITE_ROOT = new URL("../", location.href).href;
@@ -32,10 +32,13 @@ function desktopStore(): KeyValueStore | null {
 const store = desktopStore();
 const memory = new MemoryStore();
 let presets: Presets | null = null;
+/** The pins picked on the page (src/print/main.ts). */
+let pinsPicked = () => 0;
 
 function result(r: Calibrated, design: Design, back: TemplateResult): TemplateResult {
   const all = presets!.chains;
-  const link = measuredLink(r);
+  const pins = pinsPicked(), other = pins === all[BASE]!.n_pins ? undefined : pins;
+  const link = measuredLink(r, other);
   let value: string, card: string;
   try {
     value = linkValue(link, all);
@@ -45,14 +48,14 @@ function result(r: Calibrated, design: Design, back: TemplateResult): TemplateRe
   }
   store?.set(USE_CHAIN_KEY, value);
   const pair = pairingUrl(phonePageUrl(SITE_ROOT, location.search, pageRelaySetting()), desktopSecret(store ?? memory), null, value);
-  printCard(r, design, card);
+  printCard(r, design, card, other);
   return html`<div class="res">
     <div class="code">${unsafeSVG(qrSvg(pair, `QR code: pairs the phone with this computer and sends it this chain, pitch ${r.pitch_mm.toFixed(2)} mm`))}
       <div data-pair-link hidden>${pair}</div></div>
     <div>${resultPitch(r)}
       <h2 tabindex="-1">Scan it with your phone</h2>
       <p>One scan pairs the phone with this computer and sends it your chain.</p>
-      ${resultNumbers(r, design)}
+      ${resultNumbers(r, design, pins)}
       ${store ? nothing : html`<p class="small">This browser isn't keeping anything for this site, so this code pairs with this page only.</p>`}
       <div class="keys"><button type="button" class="btn" data-act="print" @click=${printNow}>Print a card</button>${back}</div>
       <p class="small">The card fits a wallet. Keep it with the chain, to set up another phone.</p></div>
@@ -67,21 +70,19 @@ function printNow(): void {
   window.print();
 }
 
-/** What Print a card prints: the chain card (its own code). */
-function printCard(r: Calibrated, design: Design, card: string): void {
+/** What Print a card prints: the chain card (its own code). `pins`: the chain's, when not the design's own. */
+function printCard(r: Calibrated, design: Design, card: string, pins?: number): void {
   render(html`${unsafeSVG(qrSvg(card, `QR code: a chain card, snap-fit chain, pitch ${r.pitch_mm.toFixed(2)} mm`))}<div>
-    <div class="title">Snap-fit chain</div>
+    <div class="title">Snap-fit chain${pins !== undefined ? `, ${pins} pins` : ""}</div>
     <div class="num">pitch ${r.pitch_mm.toFixed(2)} mm</div>
     <div class="num">half width ${(r.half_width_mm ?? design.half_width_mm).toFixed(2)} mm</div>
     <p>Scan with your phone's camera: the tool opens set up for this chain.</p></div>`, $("print-card"));
 }
 
-/** Run the wizard in `root`, with what Print a card prints in #print-card. */
-export async function startCalibrating(root: HTMLElement): Promise<void> {
-  try {
-    presets = await loadPresets(new URL("chains.json", SITE_ROOT));
-  } catch (e) {
-    console.warn((e as Error).message);
-  }
-  runWizard({ root, design: () => presets?.design ?? null, result });
+/** Run the wizard in `root`, with what Print a card prints in #print-card. `loaded`: chains.json's presets, null if
+ * they didn't load; `pins`: the count picked on the page, which the code carries. Gives what draws it again when that changes. */
+export function startCalibrating(root: HTMLElement, loaded: Presets | null, pins: () => number): () => void {
+  presets = loaded;
+  pinsPicked = pins;
+  return runWizard({ root, design: () => presets?.design ?? null, result });
 }

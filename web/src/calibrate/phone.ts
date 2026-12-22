@@ -19,8 +19,9 @@ let saved: Calibrated | null = null;
 
 function result(r: Calibrated, design: Design, back: TemplateResult): TemplateResult {
   if (saved !== r) {
-    const now = Date.now();
-    saveSettings(store, useChain(loadSettings(store), { ...measuredLink(r), via: "calibrated", at: now }, presets!.chains, now));
+    const now = Date.now(), s = loadSettings(store);
+    // The chain just measured is as long as it was: useChain alone would put its pins back to the design's.
+    saveSettings(store, { ...useChain(s, { ...measuredLink(r), via: "calibrated", at: now }, presets!.chains, now), pins: s.pins });
     saved = r;
   }
   return html`<div class="res"><div>${resultPitch(r)}

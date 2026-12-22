@@ -8,8 +8,9 @@
   -> public/splinelink-freecad-addon.zip, blender/splinelink as an extension zip
   -> public/splinelink-blender-extension.zip, onshape/splinelink.fs
   -> public/splinelink-onshape.fs
-- the chain's model files and their license (models/) -> public/models/, with
-  public/models/files.json listing them for the /print/ page
+- the chain's model files and their license (models/) -> public/models/: the default chain
+  laid out to print, each part alone (both made by step_parts.py) and the reference link,
+  with public/models/files.json listing them for the /print/ page
 
 First it checks that web/package.json's version (what the pages show) is
 splinelink's __version__: one product, one number.
@@ -22,6 +23,8 @@ import shutil
 import sys
 from dataclasses import asdict
 from pathlib import Path
+
+from step_parts import write_parts
 
 WEB = Path(__file__).resolve().parents[1]
 ROOT = WEB.parent
@@ -60,25 +63,22 @@ def addin_zip(dest: Path, src: Path = ROOT / "fusion" / "splinelink", folder: st
             z.writestr(info, p.read_bytes())
 
 
-# The models /print/ offers, in the order it lists them (models/README.md says which is which).
-# The mesh models/snap-link.stl.gz is not one: it is the reference link, for fixed-chain.
-MODEL_FILES = [
-    ("3DP_Link_Ver_MF_deskew.step", "The file to print: the link, the start link and the end pin, the sleeve tilted 1° to correct the print"),
-    ("3DP_Link_Ver_MF.step", "The reference link, untilted: for CAD and remixes"),
-]
+# The models /print/ offers (models/README.md says which file is which). The file to print, whose
+# three parts lie in one place, goes out as the default chain's plate and each part alone (step_parts.py);
+# the reference link goes out as it is. The mesh models/snap-link.stl.gz is for fixed-chain, not offered.
+PRINT_FILE = "3DP_Link_Ver_MF_deskew.step"
+REFERENCE_FILE = "3DP_Link_Ver_MF.step"
 
 
-def models(dest: Path) -> list[dict]:
-    """Copy the model files and their license into dest and list them (files.json):
-    the site serves what the repo holds."""
+def models(dest: Path, pins: int) -> list[dict]:
+    """The model files and their license in dest, and their list (files.json). `pins`: the default chain's."""
     src = ROOT / "models"
     if dest.is_dir():
         shutil.rmtree(dest)
     dest.mkdir()
-    listed = []
-    for name, what in MODEL_FILES:
-        shutil.copyfile(src / name, dest / name)
-        listed.append({"file": name, "bytes": (src / name).stat().st_size, "what": what})
+    shutil.copyfile(src / REFERENCE_FILE, dest / REFERENCE_FILE)
+    made = [*write_parts(src / PRINT_FILE, dest, pins), (REFERENCE_FILE, "The reference link, untilted: for CAD and remixes")]
+    listed = [{"file": name, "bytes": (dest / name).stat().st_size, "what": what} for name, what in made]
     shutil.copyfile(src / "LICENSE", dest / "LICENSE.txt")
     (dest / "files.json").write_text(json.dumps({"files": listed, "license": "LICENSE.txt"}, indent=2) + "\n", encoding="utf-8")
     return listed
@@ -110,12 +110,13 @@ def main() -> None:
             shutil.rmtree(path)
         elif path.exists():
             path.unlink()
-    (PUBLIC / "chains.json").write_text(json.dumps(chains(), indent=2) + "\n", encoding="utf-8")
+    presets = chains()
+    (PUBLIC / "chains.json").write_text(json.dumps(presets, indent=2) + "\n", encoding="utf-8")
     addin_zip(PUBLIC / ADDIN_ZIP)
     addin_zip(PUBLIC / FREECAD_ZIP, ROOT / "freecad" / "splinelink")
     addin_zip(PUBLIC / BLENDER_ZIP, ROOT / "blender" / "splinelink", "")
     shutil.copyfile(ROOT / "onshape" / "splinelink.fs", PUBLIC / ONSHAPE_FS)
-    models(PUBLIC / "models")
+    models(PUBLIC / "models", presets["snap"]["n_pins"])
     total = sum(p.stat().st_size for p in PUBLIC.rglob("*") if p.is_file())
     print(f"public/: {total / 2**10:.0f} KiB (chains.json, {ADDIN_ZIP}, {FREECAD_ZIP}, {BLENDER_ZIP}, {ONSHAPE_FS}, models/)")
 

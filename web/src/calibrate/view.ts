@@ -31,8 +31,8 @@ function pitchRead(pitch: number | null, design: Design): TemplateResult {
     <div class="ends" aria-hidden="true"><span>−2%</span><span>${mm(design.pitch_mm)}</span><span>+2%</span></div>`;
 }
 
-/** Run the wizard in `page.root`. */
-export function runWizard(page: WizardPage): void {
+/** Run the wizard in `page.root`. Gives what draws it again, for a result that shows something changed outside it. */
+export function runWizard(page: WizardPage): () => void {
   let w = startWizard();
   const set = (to: WizardState, focus = true) => {
     const moved = to.step !== w.step;
@@ -103,17 +103,19 @@ export function runWizard(page: WizardPage): void {
     </section>`, page.root);
   };
   draw();
+  return draw;
 }
 
 /** The pitch, large. */
 export const resultPitch = (r: Calibrated): TemplateResult =>
   html`<span class="lg">Your chain's pitch</span><div class="n" data-result-pitch>${mm(r.pitch_mm)} mm</div>`;
 
-/** The other numbers, and what is worth a second look. */
-export function resultNumbers(r: Calibrated, design: Design): TemplateResult {
+/** The other numbers, and what is worth a second look. `pins`: the count the result's code sets, if it sets one. */
+export function resultNumbers(r: Calibrated, design: Design, pins?: number): TemplateResult {
   const off = (r.pitch_mm / design.pitch_mm - 1) * 100;
   return html`<table class="kv"><tbody>
       <tr><th scope="row">Half width</th><td>${r.half_width_mm !== undefined ? `${mm(r.half_width_mm)} mm` : html`${mm(design.half_width_mm)} mm<small>the design's</small>`}</td></tr>
+      ${pins !== undefined ? html`<tr><th scope="row">Pins</th><td data-result-pins>${pins}</td></tr>` : nothing}
       <tr><th scope="row">Pitch, against the design</th><td>${off < 0 ? "−" : off > 0 ? "+" : ""}${Math.abs(off).toFixed(1)}%</td></tr>
     </tbody></table>
     ${r.notes.length ? html`<ul class="notes">${r.notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}`;

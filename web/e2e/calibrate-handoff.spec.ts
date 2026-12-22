@@ -24,10 +24,11 @@ test("the wizard's code pairs a phone that has another chain and makes the measu
   const relay = `?relay=${encodeURIComponent(demo.relay.url)}`;
   const desk = await browser.newContext({ viewport: { width: 1200, height: 900 } });
 
-  // The computer: the wizard, outside and inside spans, the widths skipped.
+  // The computer: a 20-pin chain picked, then the wizard, outside and inside spans, the widths skipped.
   const wizard = await desk.newPage();
   await wizard.goto(`calibrate/${relay}`);           // the old address, as old links have it: on to /print/, the relay kept
   await expect(wizard).toHaveURL(/\/print\/\?relay=[^#]+#calibrate$/);
+  await wizard.locator("#pins").fill("20");
   const wiz = wizard.locator("section.wizard"), field = wiz.locator("[data-field]"), next = wiz.locator('[data-act="next"]');
   await field.fill("125.16");
   await next.click();
@@ -35,7 +36,7 @@ test("the wizard's code pairs a phone that has another chain and makes the measu
   await next.click();
   await wiz.locator('[data-act="skip"]').click();
   const code = (await wizard.locator("[data-pair-link]").textContent())!;
-  expect(code).toMatch(/#pair=[A-Za-z0-9_-]{22}&use=1;base=snap;p=12\.94;/);
+  expect(code).toMatch(/#pair=[A-Za-z0-9_-]{22}&use=1;base=snap;p=12\.94;n=20;/);
   const use = await wizard.evaluate(() => localStorage.getItem("splinelink-desktop:use-chain"));
   expect(code.endsWith(`&use=${use}`)).toBe(true);
   // The tool page, open beside it, carries the same chain in its own code.
@@ -56,6 +57,7 @@ test("the wizard's code pairs a phone that has another chain and makes the measu
   await expect(phone).toHaveURL(/\/phone\/\?relay=[^#]*$/);   // the secret and the chain taken off the address
   await expect(chain).toHaveClass("done");
   await expect(chain.locator(".tx")).toHaveText("Calibrated · pitch 12.94 mm");
+  await expect(phone.locator("#s-pins input")).toHaveValue("20");
   await expect(computer).toHaveClass("done", { timeout: 15_000 });
   await phone.screenshot({ path: path.join(SHOTS, "phone.png") });
 

@@ -1,5 +1,6 @@
 // The chain the wizard measures: the snap-fit preset's numbers (the one the print guide prints), from chains.json.
 
+import type { ChainLink } from "../pipeline/chainlink";
 import type { ChainSpec } from "../pipeline/types";
 import type { Design } from "../print/calibrate";
 
@@ -21,7 +22,8 @@ export async function loadPresets(url: URL): Promise<Presets> {
   return { chains, design: { base: BASE, pitch_mm: snap.pitch_mm, half_width_mm: snap.half_width_mm, rim_mm: snap.fiducial_mm } };
 }
 
-/** The measured chain as a card's link says it (pipeline/chainlink.ts ChainLink). */
-export function measuredLink(r: { pitch_mm: number; half_width_mm?: number }): { base: string; pitch_mm: number; half_width_mm?: number } {
-  return { base: BASE, pitch_mm: r.pitch_mm, ...(r.half_width_mm !== undefined ? { half_width_mm: r.half_width_mm } : {}) };
+/** The measured chain as a card's link says it; `pins`: its pin count, when it isn't the preset's own. */
+export function measuredLink(r: { pitch_mm: number; half_width_mm?: number }, pins?: number): ChainLink {
+  return { base: BASE, pitch_mm: r.pitch_mm, ...(r.half_width_mm !== undefined ? { half_width_mm: r.half_width_mm } : {}),
+    ...(pins !== undefined ? { n_pins: pins } : {}) };
 }
