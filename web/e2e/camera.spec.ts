@@ -137,7 +137,7 @@ test("the overlay coaches: no chain, pins missing", async () => {
   await openCamera();
   await expect(page.locator("#cam-live")).toHaveAttribute("data-phase", "searching", { timeout: 30_000 });
   await expect(page.locator("#cam-count")).toHaveText("0/11");
-  await expect(page.locator("#cam-say-title")).toHaveText("Point camera at chain");
+  await expect(page.locator("#cam-say-title")).toHaveText("Point the camera at the chain");
   await page.screenshot({ path: path.join(SHOTS, "searching.png") });
   const first = await stats();
   log(`opened ${first.camera} at ${first.size}; ImageCapture ${first.imageCapture ? "yes" : "no"}; focal ${first.focal}`);
@@ -147,7 +147,7 @@ test("the overlay coaches: no chain, pins missing", async () => {
   // Two pins more than the chain has: the coach asks for the rest, and never shoots.
   await setChain("oring", 15);
   await openCamera();
-  await expect(page.locator("#cam-say-title")).toHaveText("Fiducial tracking lost: check for glare", { timeout: 30_000 });
+  await expect(page.locator("#cam-say-title")).toHaveText("Some rims can't be read", { timeout: 30_000 });
   await expect(page.locator("#cam-count")).toHaveText("13/15");
   await page.screenshot({ path: path.join(SHOTS, "adjusting.png") });
 
@@ -494,7 +494,7 @@ test("switching from iOS's triple camera to its main lens does not close the cam
       }
     });
     await expect(p.locator("#cam")).toBeHidden();
-    await expect(p.locator("#toast")).toContainText("The camera closed: the camera stopped.");
+    await expect(p.locator("#toast")).toContainText("The camera closed because the camera stopped.");
   } finally {
     await ctx.close();
   }
@@ -563,8 +563,8 @@ test("a device with no camera says so, and offers Upload alone", async ({ browse
   const p = await ctx.newPage();
   await p.goto("phone/");
   await p.locator("#take-camera").click();
-  await expect(p.locator("#cam-fail-title")).toHaveText("No camera here.", { timeout: 20_000 });
-  await expect(p.locator("#cam-fail-text")).toHaveText("This device has no camera the page can use. Upload a photo of the chain instead.");
+  await expect(p.locator("#cam-fail-title")).toHaveText("No camera was found.", { timeout: 20_000 });
+  await expect(p.locator("#cam-fail-text")).toHaveText("This device has no camera that splinelink can use. Upload a photo of the chain instead.");
   await expect(p.locator("#cam-fail-system")).toBeHidden();
   await expect(p.locator("#cam-fail-lens")).toBeHidden();
   const chooser = p.waitForEvent("filechooser");
@@ -584,8 +584,8 @@ test("a camera that is not allowed falls back to the system camera", async () =>
     await p.locator("#take-camera").click();
     await expect(p.locator("#cam-fail")).toBeVisible({ timeout: 20_000 });
     log(`denied: ${await p.locator("#cam-fail-title").textContent()} ${await p.locator("#cam-fail-text").textContent()}`);
-    await expect(p.locator("#cam-fail-title")).toHaveText("The camera wasn't allowed.");
-    await expect(p.locator("#cam-fail")).toContainText("don't say which lens took them");
+    await expect(p.locator("#cam-fail-title")).toHaveText("splinelink doesn't have permission to use the camera.");
+    await expect(p.locator("#cam-fail")).toContainText("photos taken this way don't include the lens's");
     await p.screenshot({ path: path.join(SHOTS, "denied.png") });
     const chooser = p.waitForEvent("filechooser");
     await p.locator("#cam-fail-system").click();

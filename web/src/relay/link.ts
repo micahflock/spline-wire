@@ -228,7 +228,7 @@ export class RelayLink {
         // burst closes the next socket too.
         this.attempt = Math.max(this.attempt, 4);
         this.sentAt = [];
-        this.retry("sent faster than the relay allows; trying again shortly");
+        this.retry("messages were sent faster than the relay allows");
       } else if (ev.code === CLOSE.tooBig) {
         // send() never sends what is too large; a frame from an older build might. Slowly.
         this.attempt = 99;

@@ -2,7 +2,7 @@
   "id": "/phone/",
   "name": "splinelink",
   "short_name": "splinelink",
-  "description": "Photograph the splinelink chain and measure the curve on your phone. The photo stays on the phone; only the curve goes to your computer.",
+  "description": "Photograph the splinelink chain and measure the curve on your phone. The photo stays on the phone. Only the curve is sent to your computer.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

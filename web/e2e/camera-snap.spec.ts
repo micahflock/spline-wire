@@ -135,7 +135,7 @@ test("span 0.55: the live view finds the snap chain's rims, takes the still, and
   await measured(page);
 });
 
-test("span 0.30: tracked in a finer region, every rim found, the still taken and measured (the video grey, by default)", async () => {
+test("span 0.30: tracked in a finer region, every rim found, the still taken and measured (the video gray, by default)", async () => {
   const page = await phoneAt(0.3);
   await page.locator("#take-camera").click();
   await expect(page.locator("#cam")).toBeVisible();
@@ -143,7 +143,7 @@ test("span 0.30: tracked in a finer region, every rim found, the still taken and
   // Settings' default: the video shown grey and dimmed; only what is shown, the frames read keep their colour.
   await expect(page.locator("#cam")).toHaveClass(/\bgrey\b/);
   expect(await page.locator("#cam-video").evaluate((v) => getComputedStyle(v).filter)).toBe("grayscale(1) brightness(0.6)");
-  await expect(page.locator("#cam-info")).toContainText("video grey");
+  await expect(page.locator("#cam-info")).toContainText("video gray");
   fs.writeFileSync(path.resolve(ROOT, "web/test-results/camera-grey.png"), await page.locator("#cam").screenshot());
   const st = await stats(page);
   expect(st.shows).toBe("grey");
@@ -286,7 +286,7 @@ test("tilted 32 degrees: no still, and an arrow the way to move the phone", asyn
   await page.locator("#take-camera").click();
   await expect(page.locator("#cam")).toBeVisible();
   await expect(page.locator("#cam-count")).toHaveText("13/13", { timeout: 30_000 });
-  await expect(page.locator("#cam-say-title")).toHaveText("Tilt the phone flatter over the chain", { timeout: 30_000 });
+  await expect(page.locator("#cam-say-title")).toHaveText("Tilted too far", { timeout: 30_000 });
   await expect(page.locator("#cam-say-detail")).toHaveText(/arrow/);
   await expect.poll(async () => (await stats(page)).arrow, { timeout: 10_000 }).not.toBeNull();
   await page.waitForTimeout(1500);

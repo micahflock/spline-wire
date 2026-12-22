@@ -110,7 +110,7 @@ export class FusionBridge {
   async status(): Promise<FusionStatus> {
     const r = await this.call("status", {});
     if (r.v !== FUSION_PROTOCOL) {
-      throw new FusionError("The splinelink add-in is older than this page: download it again from splinelink.com and restart Fusion.");
+      throw new FusionError("The splinelink add-in is older than this page. Download the current add-in from splinelink.com and restart Fusion.");
     }
     return { addin: typeof r.addin === "string" ? r.addin : "?", sketch: typeof r.sketch === "string" ? r.sketch : null };
   }
@@ -159,8 +159,8 @@ export class FusionBridge {
     } catch {
       // reported below
     }
-    if (!isObject(reply)) throw new FusionError("Fusion gave no answer: is the splinelink add-in running?");
-    if (reply.ok !== true) throw new FusionError(typeof reply.error === "string" ? reply.error : "The splinelink add-in refused.");
+    if (!isObject(reply)) throw new FusionError("Fusion didn't answer. Make sure the splinelink add-in is running.");
+    if (reply.ok !== true) throw new FusionError(typeof reply.error === "string" ? reply.error : "The splinelink add-in refused the request.");
     return reply;
   }
 }
@@ -221,8 +221,8 @@ export function markText(mark: InsertMark | undefined): string {
   switch (mark?.state) {
     case "inserting": return "Inserting…";
     case "inserted": return `Inserted into ${mark.sketch}`;
-    case "waiting": return "Not inserted: no sketch was open";
-    case "failed": return mark.cancelled ? "Not inserted: cancelled" : `Not inserted: ${mark.error}`;
+    case "waiting": return "Not inserted because no sketch was open";
+    case "failed": return mark.cancelled ? "Not inserted (canceled)" : `Not inserted. ${mark.error}`;
     default: return "";
   }
 }

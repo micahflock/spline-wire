@@ -66,8 +66,8 @@ describe("the send rule", () => {
     expect(delivery(s, [item("c1", "queued")], { state: "waiting", peers: 0 })).toBe("queued-offline");
     expect(delivery(s, [item("c1", "sent")], { state: "open", peers: 1 })).toBe("sent");
     expect(delivery(s, [], open)).toBe("delivered");
-    expect(deliveryText("queued-no-computer")).toMatch(/^Queued: the computer's page is not open. It goes/);
-    expect(deliveryText("queued-no-computer", 2)).toMatch(/The change goes/);
+    expect(deliveryText("queued-no-computer")).toMatch(/^Queued, because splinelink isn't open on the computer\. The curve is sent/);
+    expect(deliveryText("queued-no-computer", 2)).toMatch(/The change is sent/);
   });
 });
 

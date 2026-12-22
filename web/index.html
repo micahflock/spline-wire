@@ -10,11 +10,11 @@
      section 3, mitigation 4); the phone page has its own (phone/manifest.webmanifest). -->
 <link rel="manifest" href="manifest.webmanifest">
 <title>splinelink</title>
-<meta name="description" content="Measure a curve with a chain and your phone: wrap it round the object, take a photo, and the curve arrives in Fusion or as DXF and SVG, to within a millimetre.">
+<meta name="description" content="Measure an irregular curve with a chain and your phone. Wrap the chain around the object, take a photo, and bring the curve into Fusion or export it as DXF or SVG.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="splinelink">
 <meta property="og:title" content="splinelink">
-<meta property="og:description" content="Measure a curve with a chain and your phone: wrap it round the object, take a photo, and the curve arrives in Fusion or as DXF and SVG, to within a millimetre.">
+<meta property="og:description" content="Measure an irregular curve with a chain and your phone. Wrap the chain around the object, take a photo, and bring the curve into Fusion or export it as DXF or SVG.">
 <meta property="og:url" content="https://splinelink.com/">
 <!-- The desktop page of the hosted site, at its root (web-build.md, step 3):
      curves arrive here from a paired phone, and a photo dropped here is
@@ -38,17 +38,17 @@
   <button class="btn small" id="retry" type="button" hidden>Retry now</button>
   <label class="btn cap" id="pick-label" title="Or drop a photo anywhere on this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Measure a photo…<input type="file" id="pick" accept="image/*,.heic,.heif" hidden></label>
 </header>
-<p class="banner chk" id="storage-note" hidden>This browser isn't saving anything for this site (a private window?): the pairing and
-  the curves go when this tab closes. Open the page in a normal window to keep them.</p>
+<p class="banner chk" id="storage-note" hidden>This browser isn't saving anything for this site, possibly because this is a private
+  window. The pairing and the curves are lost when this tab closes. To keep them, open the page in a normal window.</p>
 <div class="fusion-bar" id="fusion-bar" hidden>
   <span id="fusion-sketch" role="status"></span>
   <label><input type="checkbox" id="auto-insert"> Put new curves into the open sketch</label>
 </div>
 <p class="banner bad" id="fusion-note" hidden></p>
-<p class="banner bad" id="relay-note" hidden>This build of the site has no relay address: phones can't send curves to it.</p>
+<p class="banner bad" id="relay-note" hidden>This build of the website has no relay address, so phones can't send curves to it.</p>
 
 <!-- in the tool's place until there is a phone, a curve or a photo (src/desktop/setup-view.ts) -->
-<section id="hello" class="hello" aria-label="What it is"></section>
+<section id="hello" class="hello" aria-label="What splinelink is"></section>
 <div class="layout">
   <aside class="log" aria-labelledby="list-title">
     <div class="sec"><h2 id="list-title">Curves</h2><span class="mono" id="count"></span></div>

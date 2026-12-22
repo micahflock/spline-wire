@@ -27,25 +27,28 @@ describe("setup card", () => {
   });
 
   it("says how to pair, more once it is next, and names the computer once paired", () => {
-    expect(row({}, "computer")).toMatchObject({ done: false, text: "Open splinelink.com on your computer and scan its code." });
+    expect(row({}, "computer")).toMatchObject({ done: false, text: "Open splinelink.com on your computer and scan the code shown there." });
     expect(row({ cal: { via: "card", pitch_mm: 13 } }, "computer")).toMatchObject({ title: "Open splinelink.com on your computer",
-      text: "Scan the code it shows, with Scan below or your camera app." });
+      text: "Scan the code shown there. Use the Scan button below or your phone's camera app." });
     expect(row({ computer: { name: "Chrome on Mac", linked: true } }, "computer")).toMatchObject({ done: true, text: "Linked · Chrome on Mac" });
     expect(row({ computer: { name: "", linked: false } }, "computer")).toMatchObject({ done: true, text: "Paired" });
   });
 
   it("asks for the chain's card, with the ways to a chain, to calibrate one and to its colours", () => {
     const chain = row({}, "chain");
-    expect(chain).toMatchObject({ done: false, title: "Scan your chain's card", text: "With Scan below, or your camera app." });
-    expect(chain.asks!.flatMap((q) => q.links.map((l) => [q.ask, l.label, l.href]))).toEqual([
-      ["No chain yet?", "Buy one", "../buy/"], ["No chain yet?", "Print one", "../print/"],
-      ["Printed one?", "Calibrate it", CALIBRATE_HREF], ["Not white on black?", "Set its colours", "#s-colours"],
+    expect(chain).toMatchObject({ done: false, title: "Scan your chain's card", text: "Use the Scan button below or your phone's camera app." });
+    expect(chain.asks!.map((ask) => ask.map((p) => (typeof p === "string" ? p : p.label)).join(""))).toEqual([
+      "If you don't have a chain yet, buy one or print one.", "If you printed your own chain, calibrate it before you use it.",
+      "If your chain isn't white on black, set its colors.",
+    ]);
+    expect(chain.asks!.flat().flatMap((p) => (typeof p === "string" ? [] : [[p.label, p.href]]))).toEqual([
+      ["buy one", "../buy/"], ["print one", "../print/"], ["calibrate it", CALIBRATE_HREF], ["set its colors", "#s-colours"],
     ]);
   });
 
   it("ticks the chain from a card, a typed pitch or the phone", () => {
     expect(row({ cal: { via: "card", pitch_mm: 12.94 } }, "chain")).toMatchObject({ done: true, text: "Set from its card · pitch 12.94 mm" });
-    expect(row({ cal: { via: "typed", pitch_mm: 12.987 } }, "chain")).toMatchObject({ done: true, text: "Typed in · pitch 12.987 mm" });
+    expect(row({ cal: { via: "typed", pitch_mm: 12.987 } }, "chain")).toMatchObject({ done: true, text: "Entered by hand · pitch 12.987 mm" });
     expect(row({ cal: { via: "phone", pitch_mm: 13 } }, "chain")).toMatchObject({ done: true, text: "From the phone · pitch 13 mm" });
     const done = row({ cal: { via: "card", pitch_mm: 12.94 } }, "chain");
     expect(done.asks).toBeUndefined();
@@ -53,7 +56,9 @@ describe("setup card", () => {
 
   it("asks for a photo from the camera app while the lens is not known", () => {
     expect(row({}, "focal")).toMatchObject({
-      label: "Lens", done: false, text: "Take any photo with your camera app, then choose it here.", action: { id: "teach", label: "Choose photo" },
+      label: "Lens", done: false, action: { id: "teach", label: "Choose photo" },
+      text: "Take any photo with your phone's camera app, then choose that photo here. splinelink reads the lens's focal length from the photo, "
+        + "which makes measurements more accurate. You only need to do this once per phone.",
     });
   });
 

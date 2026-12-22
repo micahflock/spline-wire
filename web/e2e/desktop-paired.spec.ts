@@ -142,7 +142,7 @@ test("the desktop page paired with a test phone: a Python measurement received, 
       await expect(desktop.locator('[data-step="pair"]')).toHaveCount(0);
       const row = (name: string) => desktop.locator(`[data-row="${name}"] td`);
       await expect(row("Phone")).toHaveText("Test phone");
-      await expect(row("Its page")).toHaveText("open now");
+      await expect(row("Phone's page")).toHaveText("open now");
       // The design's numbers, and no lens known: a step for each.
       await phone.evaluate(`say(${JSON.stringify({ type: "chain", link: null })})`);
       await phone.evaluate(`say(${JSON.stringify({ type: "focal", known: false })})`);
@@ -260,8 +260,8 @@ test("the desktop page paired with a test phone: a Python measurement received, 
       await expect(tiles.first()).toHaveAttribute("title", photo("IMG_0004.jpg"));
       await tiles.first().click();                               // the keys above were a pick: it holds
       await expect(view).toHaveAttribute("aria-label", "IMG_0004.jpg");
-      expect(await desktop.locator(".note.warn b").allTextContents(), "warnings").toEqual(["2 pins not found", "Focal length estimated"]);
-      expect(await desktop.locator(".note.info b").allTextContents(), "notes").toEqual(["3 stray rims ignored"]);
+      expect(await desktop.locator(".note.warn b").allTextContents(), "warnings").toEqual(["2 pins weren't found, so the curve is estimated across the gap", "Focal length estimated"]);
+      expect(await desktop.locator(".note.info b").allTextContents(), "notes").toEqual(["3 round marks ignored"]);
       expect(await desktop.locator("#list > li:first-child > .tile[data-id] .dot.chk").count(), "the tile's Check dot").toBe(1);
       // The tile draws the spline as the big drawing has it, not straight from point to point.
       const drawn = (await desktop.locator("#list > li:first-child path.cv").getAttribute("d"))!.match(/[A-Za-z]/g)!.length;

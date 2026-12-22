@@ -299,7 +299,7 @@ export class StreamControl {
     torch.setAttribute("aria-pressed", String(this.torchOn));
     torch.textContent = this.torchOn ? "Light on" : "Light";
     dim.hidden = !(this.meter.dim && !this.torchLit);
-    dim.textContent = this.torchCan ? "Low light" : "Low light: add light";
+    dim.textContent = "Low light";
     live.dataset.dim = String(this.meter.dim);
   }
 

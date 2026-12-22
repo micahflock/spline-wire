@@ -6,7 +6,7 @@ import { HERO_CHAIN, HERO_PINS, HERO_STEPS, THINGS, heroFrames, layChain, startH
 describe("the demo's things", () => {
   it("are the five, each with what is made to fit it", () => {
     expect(THINGS.map((t) => `${t.name}: ${t.makes}`)).toEqual(
-      ["Shoulder: armour", "Dashboard: a gauge pod", "Canoe: a drink holder", "Forearm: a brace", "Moulding: a matching piece"]);
+      ["Shoulder: armor", "Dashboard: a gauge pod", "Canoe: a drink holder", "Forearm: a brace", "Molding: a matching piece"]);
   });
 
   it("are drawn with the snap-fit chain as it is", () => {
@@ -59,9 +59,9 @@ describe("running it", () => {
 
   it("goes through the four steps of each thing in turn; one that is picked stays", () => {
     startHero(demo(), false);
-    expect([makes(), on()]).toEqual(["Shoulder → armour", 0]);
+    expect([makes(), on()]).toEqual(["Shoulder → armor", 0]);
     vi.advanceTimersByTime(3 * 1800);
-    expect([makes(), on()]).toEqual(["Shoulder → armour", 3]);
+    expect([makes(), on()]).toEqual(["Shoulder → armor", 3]);
     vi.advanceTimersByTime(1800);
     expect([makes(), on()]).toEqual(["Dashboard → a gauge pod", 0]);
     demo().querySelector<HTMLElement>('[data-thing="Forearm"]')!.click();

@@ -122,14 +122,14 @@ export function delivery(sync: CurveSync, outbox: readonly OutboxItem[], link: L
 }
 
 export function deliveryText(d: Delivery, rev = 1): string {
-  const it = rev > 1 ? "The change" : "It";
+  const it = rev > 1 ? "The change" : "The curve";
   switch (d) {
     case "queued-no-computer":
-      return `Queued: the computer's page is not open. ${it} goes when you open it.`;
+      return `Queued, because splinelink isn't open on the computer. ${it} is sent when you open it.`;
     case "queued-offline":
-      return `Queued: can't reach the relay. ${it} goes when the connection is back.`;
+      return `Queued, because the relay can't be reached. ${it} is sent when the connection is back.`;
     case "sent":
-      return "Sent, waiting for the computer to confirm.";
+      return "Sent. Waiting for the computer to confirm.";
     case "delivered":
       return rev > 1 ? "Delivered to the computer, with your changes." : "Delivered to the computer.";
   }

@@ -123,8 +123,8 @@ Before the first run the owner sets up, once:
 3. **Variable** (same page, Variables): `RELAY_URL = wss://relay.splinelink.com`, no trailing slash.
    The build bakes it into the pages as `VITE_RELAY_URL` (`src/relay/config.ts`). It is not a secret:
    every page carries it. Without it the pages say they have no relay.
-   `BUY_URL`, optional: the open run's checkout link (https), baked into `/buy/` as `VITE_BUY_URL`
-   (`src/buy/buy.ts`). Unset, the page says no run is open. A new run changes the variable and is
+   `BUY_URL`, optional: the Stripe payment link's address (https), baked into `/buy/` as `VITE_BUY_URL`
+   (`src/buy/buy.ts`). Unset, the page's Buy button is off. A new payment link changes the variable and is
    deployed again; nothing is committed.
 
 The relay accepts pages from `ALLOWED_ORIGINS` in `relay/wrangler.toml` only (`https://splinelink.com`,

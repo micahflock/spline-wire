@@ -11,10 +11,10 @@ describe("what the camera view says", () => {
   it("names the most important problem in a person's words", () => {
     expect(sayFor(state({ problems: ["too-far", "moving"] }), ready).title).toBe("Move closer");
     expect(sayFor(state({ problems: ["moving"] }), ready).title).toBe("Hold still");
-    expect(sayFor(state({ problems: ["tilted"] }), ready).title).toBe("Tilt the phone flatter over the chain");
-    expect(sayFor(state({ problems: ["pins-missing"] }), ready).title).toBe("Fiducial tracking lost: check for glare");
+    expect(sayFor(state({ problems: ["tilted"] }), ready).title).toBe("Tilted too far");
+    expect(sayFor(state({ problems: ["pins-missing"] }), ready).title).toBe("Some rims can't be read");
     expect(sayFor(state({ problems: ["blurred"] }), ready).title).toBe("Too blurry");
-    expect(sayFor(state({ phase: "searching", problems: ["no-chain"] }), ready)).toEqual({ title: "Point camera at chain", detail: "" });
+    expect(sayFor(state({ phase: "searching", problems: ["no-chain"] }), ready)).toEqual({ title: "Point the camera at the chain", detail: "" });
     for (const w of Object.values(PROBLEM_WORDS)) expect(w.title.length).toBeLessThan(40);
   });
 

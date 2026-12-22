@@ -57,7 +57,7 @@ async function main(): Promise<void> {
     sendChain();                      // a link that opened before the presets were in
     refresh("photos");                // the drawings, now with their chains
   });
-  void startPairing().catch((e: Error) => toast(`Pairing: ${e.message}`));
+  void startPairing().catch((e: Error) => toast(`The phone couldn't be paired. ${e.message}`));
   void startEngine();
   await loadPhotos();
   for (const p of state.computers) sendFullState(p);

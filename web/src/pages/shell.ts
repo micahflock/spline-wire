@@ -27,7 +27,7 @@ export function pageHeader(here: SmallPage): string {
   // On the phone's own wizard the name goes back to the phone page, and there is nowhere else to go.
   const phone = here === "phone/calibrate";
   return `<header class="top">
-  <a class="mark" href="../" aria-label="splinelink, ${phone ? "back to the phone page" : "the tool"}">spline<span>·</span>link</a>
+  <a class="mark" href="../" aria-label="splinelink, ${phone ? "back to the phone page" : "the home page"}">spline<span>·</span>link</a>
   <div class="strip">${strip()}</div>${phone ? "" : `
   <nav aria-label="Pages">${link(here, "print", "Print")}${link(here, "buy", "Buy")}</nav>
   <a class="btn" href="../">Your curves</a>`}

@@ -61,15 +61,15 @@ export function describe(h: Hit | null): string {
   const m = h.marker as Marker;
   switch (h.kind) {
     case "pin":
-      return `Pin ${m.k! + 1}. Tap to remove it.`;
+      return `Pin ${m.k! + 1}. Tap the pin to remove it.`;
     case "mine":
       return m.k === undefined
-        ? "Your pin doesn't fit the chain (it must be about one link from its neighbours). Tap to delete it."
-        : `Pin ${m.k + 1}, added by you${m.snapped ? "" : "; no rim to snap to, so it is where you tapped"}. Tap to delete it.`;
+        ? "This pin doesn't fit the chain. Each pin must be about one link away from the next pin and in line with the chain. Tap the pin to delete it."
+        : `Pin ${m.k + 1}, which you added.${m.snapped ? "" : " There was no rim to snap to, so the pin is where you tapped."} Tap the pin to delete it.`;
     case "unused":
-      return "A round mark that isn't on the chain. Tap to use it as a pin.";
+      return "This round mark doesn't look like part of the chain. If the mark is a pin, tap it to add it.";
     case "removed":
-      return "A pin you removed. Tap to bring it back.";
+      return "You removed this pin. Tap the pin to bring it back.";
   }
 }
 

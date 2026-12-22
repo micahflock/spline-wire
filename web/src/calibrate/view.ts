@@ -52,7 +52,7 @@ export function runWizard(page: WizardPage): () => void {
   const draw = () => {
     const design = page.design();
     if (!design) {
-      render(html`<p class="error" role="alert">The chain's design didn't load. Reload the page.</p>`, page.root);
+      render(html`<p class="error" role="alert">The chain's design couldn't be loaded. Reload the page.</p>`, page.root);
       return;
     }
     const bar = html`<ol class="bar">${STEPS.map((s, i) => html`<li class=${i === w.step ? "on" : i < w.step ? "done" : ""}
@@ -92,7 +92,7 @@ export function runWizard(page: WizardPage): () => void {
             data-count>${rimsOf(w)}</b>${rims(1, "One rim more", "+")}${rims(-1, "One rim fewer", "−")}</div>` : nothing}
         </div>
         <div class="read">${s.field === "widths" ? html`<span class="lg">Half width</span><b>${mm(halfSoFar(w, design))} mm</b><span
-          class="small">${widths.length ? "Where the chain touches the object." : "The design's, until you type one."}</span>` : pitchRead(pitchSoFar(w, design), design)}</div>
+          class="small">${widths.length ? "Half the average width." : "The design's half width, until you enter a measurement."}</span>` : pitchRead(pitchSoFar(w, design), design)}</div>
       </div>
       <div class="nav">
         ${w.step > 0 ? backKey() : nothing}
@@ -114,9 +114,9 @@ export const resultPitch = (r: Calibrated): TemplateResult =>
 export function resultNumbers(r: Calibrated, design: Design, pins?: number): TemplateResult {
   const off = (r.pitch_mm / design.pitch_mm - 1) * 100;
   return html`<table class="kv"><tbody>
-      <tr><th scope="row">Half width</th><td>${r.half_width_mm !== undefined ? `${mm(r.half_width_mm)} mm` : html`${mm(design.half_width_mm)} mm<small>the design's</small>`}</td></tr>
+      <tr><th scope="row">Half width</th><td>${r.half_width_mm !== undefined ? `${mm(r.half_width_mm)} mm` : html`${mm(design.half_width_mm)} mm<small>from the design</small>`}</td></tr>
       ${pins !== undefined ? html`<tr><th scope="row">Pins</th><td data-result-pins>${pins}</td></tr>` : nothing}
-      <tr><th scope="row">Pitch, against the design</th><td>${off < 0 ? "−" : off > 0 ? "+" : ""}${Math.abs(off).toFixed(1)}%</td></tr>
+      <tr><th scope="row">Difference from the design pitch</th><td>${off < 0 ? "−" : off > 0 ? "+" : ""}${Math.abs(off).toFixed(1)}%</td></tr>
     </tbody></table>
     ${r.notes.length ? html`<ul class="notes">${r.notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}`;
 }

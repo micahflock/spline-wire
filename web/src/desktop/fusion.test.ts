@@ -63,11 +63,11 @@ describe("FusionBridge", () => {
 
   it("says so when Fusion answers nothing, garbage, throws, or speaks another version", async () => {
     for (const send of [() => Promise.resolve(""), () => "not json", () => Promise.resolve(undefined)] as Send[]) {
-      await expect(new FusionBridge(send, () => {}).status()).rejects.toThrow(/is the splinelink add-in running/);
+      await expect(new FusionBridge(send, () => {}).status()).rejects.toThrow(/Make sure the splinelink add-in is running/);
     }
     await expect(new FusionBridge(() => Promise.reject(new Error("gone")), () => {}).status()).rejects.toThrow(/didn't answer \(gone\)/);
     const { send } = addin(() => ({ ok: true, v: 2 }));
-    await expect(new FusionBridge(send, () => {}).status()).rejects.toThrow(/download it again/);
+    await expect(new FusionBridge(send, () => {}).status()).rejects.toThrow(/Download the current add-in/);
   });
 
   it("passes on what the add-in pushes about an insert, and ignores anything else", () => {
@@ -130,8 +130,8 @@ describe("InsertLog", () => {
 
   it("puts marks in words", () => {
     expect(markText({ state: "inserted", sketch: "Sketch3", at: "" })).toBe("Inserted into Sketch3");
-    expect(markText({ state: "failed", error: "Open a design.", cancelled: false })).toBe("Not inserted: Open a design.");
-    expect(markText({ state: "failed", error: "x", cancelled: true })).toBe("Not inserted: cancelled");
+    expect(markText({ state: "failed", error: "Open a design.", cancelled: false })).toBe("Not inserted. Open a design.");
+    expect(markText({ state: "failed", error: "x", cancelled: true })).toBe("Not inserted (canceled)");
     expect(markText({ state: "waiting" })).toMatch(/no sketch was open/);
     expect(markText(undefined)).toBe("");
   });

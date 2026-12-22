@@ -13,7 +13,7 @@ describe("the print page's chain length", () => {
     expect(l.overall).toBeCloseTo(164.79, 6);
     expect(l.measures).toBe(156);
     expect([cm(l.overall), cm(l.measures)]).toEqual(["16.5 cm", "15.6 cm"]);
-    expect(readFileSync(new URL("../../buy/index.html", import.meta.url), "utf8")).toContain("13 rims, about 16.5 cm");
+    expect(readFileSync(new URL("../../buy/index.html", import.meta.url), "utf8")).toContain("13 pins, about 16.5 cm long");
   });
   it("each pin more adds a pitch, and is one link more", () => {
     expect(chainLength(20, SNAP).overall - chainLength(19, SNAP).overall).toBeCloseTo(13, 6);

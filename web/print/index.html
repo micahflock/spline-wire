@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Print your own chain · splinelink</title>
-<meta name="description" content="The splinelink chain is free to print: the files, how to print it and snap it together, and the calibration that makes it measure.">
+<meta name="description" content="The splinelink chain is free to print. This page has the files, the print settings, the assembly steps and the calibration.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="splinelink">
 <meta property="og:title" content="Print your own chain · splinelink">
-<meta property="og:description" content="The splinelink chain is free to print: the files, how to print it and snap it together, and the calibration that makes it measure.">
+<meta property="og:description" content="The splinelink chain is free to print. This page has the files, the print settings, the assembly steps and the calibration.">
 <meta property="og:url" content="https://splinelink.com/print/">
 <!-- Print your own chain (/print/, D39): how long a chain and its files (src/print/main.ts), what it takes, the
-     parts, the colour change, how they snap together, and the calibration wizard (src/calibrate/computer.ts); a phone gets its own (/phone/calibrate/, whose
-     chain is saved in the phone page's storage). The pictures are renders of models/ (web/README.md, Pictures). -->
+     parts, the color change, how they snap together, and the calibration wizard (src/calibrate/computer.ts); a phone gets its own (/phone/calibrate/, whose
+     chain is saved in the phone page's storage). The pictures are renders of models/ (web/README.md, Pictures).
+     PLACEHOLDER: replace the render at the top with a photograph of a real chain (docs/open-items.md, 4b). -->
 <!-- The header and footer: src/pages/shell.ts. -->
 <link rel="stylesheet" href="../src/pages/pages.css">
 <link rel="stylesheet" href="../src/print/print.css">
@@ -26,18 +27,20 @@
   <div class="hero">
     <div>
       <h1>Print your own chain</h1>
-      <p class="lede">Free. No screws, no glue: printed parts that snap together, as many as you need.</p>
+      <p class="lede">The chain is free to print. The parts snap together without screws or glue, and you can make the chain as long as you need.</p>
       <div class="size">
         <div role="group" aria-labelledby="pins-label"><span class="lg" id="pins-label">Pins</span>
           <div class="pins"><input id="pins" type="number" inputmode="numeric" min="7" max="100" value="13" aria-label="Pins in the chain"><button
             type="button" data-step="1" aria-label="One pin more">+</button><button type="button" data-step="-1" aria-label="One pin fewer">−</button></div></div>
-        <div aria-live="polite"><span class="lg">Length</span><b id="length">16.5 cm</b><span class="small">measures up to <span id="measures">15.6 cm</span> of curve</span></div>
+        <div aria-live="polite"><span class="lg">Length</span><b id="length">16.5 cm</b><span class="small">Measures curves up to <span id="measures">15.6 cm</span> long</span></div>
       </div>
+      <!-- PLACEHOLDER: the ready-to-print 3MF is still to come, and is to be the main download. Once it is in models/ and
+           scripts/assets.py copies it, point this button (and the 13-pin file's link below) at it and say 3MF beside it. -->
       <div class="keys" id="plate"><a class="btn heavy" data-file="plate" href="../models/3DP_Link_Ver_MF_deskew_13_pins.step" download>Download the print file</a>
-        <span class="small">STEP<span data-size="plate"></span><br>all 13 parts, laid out</span></div>
+        <span class="small">STEP<span data-size="plate"></span><br>All 13 parts, arranged on one plate</span></div>
       <!-- Any other number of pins: each part's own file, to lay out as many as it takes. -->
       <div class="own" id="own" hidden>
-        <p>Download each part and set how many in your slicer.</p>
+        <p>Download each part, then set the number of copies in your slicer.</p>
         <ul>
           <li><b data-count="start">1×</b><span>start link</span><a class="btn" data-file="start" href="../models/3DP_Link_Ver_MF_deskew_start_link.step"
             download aria-label="Download the start link">Download</a><span class="small">STEP<span data-size="start"></span></span></li>
@@ -46,18 +49,17 @@
           <li><b data-count="end">1×</b><span>end pin</span><a class="btn" data-file="end" href="../models/3DP_Link_Ver_MF_deskew_end_pin.step"
             download aria-label="Download the end pin">Download</a><span class="small">STEP<span data-size="end"></span></span></li>
         </ul>
-        <p class="small" id="extra">Or print the <a href="../models/3DP_Link_Ver_MF_deskew_13_pins.step" download>13-pin file</a> and <span id="extra-links">1 more link</span>.</p>
+        <p class="small" id="extra">You can also print the <a href="../models/3DP_Link_Ver_MF_deskew_13_pins.step" download>13-pin file</a> and <span id="extra-links">1 more link</span>.</p>
       </div>
-      <p class="small">Pre-release: the chain works, but the tuned print profile and a ready-to-print 3MF are still to come.</p>
     </div>
-    <div class="pic"><img src="../src/pages/img/flat.webp" width="1538" height="488" alt="The chain, thirteen black links with white rims, holding a moulding's shape"></div>
+    <div class="pic"><img src="../src/pages/img/flat.webp" width="1538" height="488" alt="The chain, thirteen black links with white rims, holding the shape of a molding"></div>
   </div>
 
   <h2 id="need">You need</h2>
   <div class="facts">
     <div><span class="lg">Nozzle</span><b>0.4 mm</b></div>
     <div><span class="lg">Filament</span><b>PETG</b><span class="small">black and white</span></div>
-    <div><span class="lg">Colour changes</span><b>1</b><span class="small">multi-material, or pause and swap</span></div>
+    <div><span class="lg">Color changes</span><b>1</b><span class="small">multi-material, or pause and swap</span></div>
     <div><span class="lg">Calipers</span><b>once</b><span class="small">to calibrate it</span></div>
   </div>
 
@@ -72,33 +74,38 @@
       <tr><th scope="row">Layer height</th><td>0.2 mm</td></tr>
       <tr><th scope="row">Links</th><td>black PETG</td></tr>
       <tr><th scope="row">Rims</th><td>white PETG<small>the top 0.4 mm</small></td></tr>
-      <tr><th scope="row">Change to white at</th><td>12.65 mm<small>check it in your slicer's preview</small></td></tr>
+      <tr><th scope="row">Change to white at</th><td>12.65 mm<small>check the height in your slicer's preview</small></td></tr>
+      <!-- PLACEHOLDER: the walls, infill, temperatures and print orientation, once known (docs/open-items.md, 4b), a row each. -->
     </tbody></table>
-    <div class="pic"><svg viewBox="0 0 300 176" role="img" aria-label="A link from the side: the rim, the top 0.4 mm, is white">
+    <div class="pic"><svg viewBox="0 0 300 176" role="img" aria-label="A link from the side. The rim, which is the top 0.4 mm, is white.">
       <image href="../src/print/img/side.webp" x="60" y="22" width="222"/>
       <path d="M8 27H292" stroke="#c9420a" stroke-width="1.5" stroke-dasharray="4 3"/><text x="8" y="17" font-size="10.5" fill="#151515">white above 12.65 mm</text>
       <path d="M8 155H292" stroke="#6a6a64"/><text x="8" y="168" font-size="10.5" fill="#4a4a46">print bed</text></svg></div>
   </div>
-  <p class="small">This is the one recipe we test. Other materials and colours may work: if yours isn't white on black, set its <b>Colours</b> on the phone.</p>
+  <p class="small">Only these materials and settings have been tested. Others may work. If your chain isn't white on black, choose its colors in the
+    phone settings.</p>
 
   <h2 id="assemble">Snap it together</h2>
   <div class="join">
-    <figure><div class="pic"><img src="../src/print/img/snap-a.webp" width="914" height="429" alt="Two links apart"></div><figcaption>Push each link's clip onto the next link's pin, under its head.</figcaption></figure>
-    <figure><div class="pic"><img src="../src/print/img/snap-b.webp" width="739" height="378" alt="Two links joined"></div><figcaption>Start link first, end pin last. Every rim faces up.</figcaption></figure>
+    <figure><div class="pic"><img src="../src/print/img/snap-a.webp" width="914" height="429" alt="Two links apart"></div><figcaption>Push the clip on each link onto the pin of the next link, just below the head of the pin.</figcaption></figure>
+    <figure><div class="pic"><img src="../src/print/img/snap-b.webp" width="739" height="378" alt="Two links joined"></div><figcaption>Begin with the start link and finish with the end pin.</figcaption></figure>
   </div>
 
-  <h2 id="calibrate">Calibrate it</h2>
-  <p>A printer gets the pitch, from one pin to the next, slightly wrong, and every curve is measured by it. Lay the chain straight and get your
-    calipers. Once per chain.<span class="for-screen"> It ends in a code that sets the chain on your phone and pairs it.</span></p>
+  <h2 id="calibrate">Calibrate the chain</h2>
+  <p>Every printer produces a slightly different pitch, which is the distance from one pin to the next. The pitch sets the scale of every
+    measurement, so measure your chain with calipers once before you use it.</p>
+  <p class="for-screen">Lay the chain straight and follow the steps below. When you finish, scan the code on this page with your phone. The code
+    loads your chain's measurements and pairs the phone with this computer.</p>
   <div class="for-screen" id="wizard"></div>
-  <p class="for-phone"><a class="btn cap" href="../phone/calibrate/" data-act="calibrate">Calibrate it on this phone</a></p>
-  <p class="for-phone small" id="phone-pins" hidden>Then set Pins to <span id="phone-pins-n">13</span> at the top of the phone page.</p>
+  <p class="for-phone"><a class="btn cap" href="../phone/calibrate/" data-act="calibrate">Calibrate the chain on this phone</a></p>
+  <p class="for-phone small" id="phone-pins" hidden>After you calibrate the chain, set Pins to <span id="phone-pins-n">13</span> at the top of the phone page.</p>
 
   <h2 id="remix">Remix it</h2>
   <div class="keys"><a class="btn" data-file="reference" href="../models/3DP_Link_Ver_MF.step" download>Download the reference link</a>
-    <span class="small">STEP<span data-size="reference"></span> · the sleeve not tilted for printing</span></div>
-  <p>Print it, change it, use it at work. Don't sell prints, kits or the files, or call yours splinelink.
-    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> plus an extra permission: <a href="../models/LICENSE.txt" id="license-link">full licence</a>.</p>
+    <span class="small">STEP<span data-size="reference"></span> · the sleeve isn't tilted for printing</span></div>
+  <p>You can print the chain, modify the design and use the chain at work. You can't sell prints, kits or the files, and you can't call your
+    version splinelink. The license is <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> with an additional
+    permission. Read the <a href="../models/LICENSE.txt" id="license-link">full license</a>.</p>
 </main>
 <!--footer-->
 <div class="print-card" id="print-card"></div>

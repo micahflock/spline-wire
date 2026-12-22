@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Privacy · splinelink</title>
-<meta name="description" content="Your photo never leaves the device that measures it. No accounts, no cookies, no analytics.">
+<meta name="description" content="Your photos never leave the device they're taken on. No accounts, no cookies and no analytics.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="splinelink">
 <meta property="og:title" content="Privacy · splinelink">
-<meta property="og:description" content="Your photo never leaves the device that measures it. No accounts, no cookies, no analytics.">
+<meta property="og:description" content="Your photos never leave the device they're taken on. No accounts, no cookies and no analytics.">
 <meta property="og:url" content="https://splinelink.com/privacy/">
 <!-- Privacy (/privacy/, D39): what goes where, kept in step with what the pages do (relay/messages.ts lists what the
      phone sends). The header and footer: src/pages/shell.ts. -->
@@ -20,33 +20,38 @@
 <!--header-->
 <main class="doc">
   <h1>Privacy</h1>
-  <p class="lede">Your photo never leaves the device that measures it. No accounts, no cookies, no analytics.</p>
+  <p class="lede">Your photos never leave the device they're taken on. The phone that takes the photo also measures the curve. If you open a
+    photo on your computer instead, the photo is measured there and isn't sent anywhere. The website has no accounts, no cookies and no
+    analytics.</p>
   <table class="go">
     <thead><tr><th class="lg" scope="col">What</th><th class="lg" scope="col">Where it goes</th><th class="lg" scope="col">Who can read it</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Photo</th><td>Nowhere. It's measured in your browser.</td><td>You</td></tr>
-      <tr><th scope="row">Curve</th><td>Phone → the computer you paired, encrypted</td><td>You</td></tr>
-      <tr><th scope="row">Settings, pairing</th><td>Kept in each browser. The chain's numbers and the lens go to your computer too.</td><td>You</td></tr>
-      <tr><th scope="row">Your visit</th><td>Cloudflare, our web host</td><td>Cloudflare</td></tr>
+      <tr><th scope="row">Photo</th><td>Nowhere. The photo is measured in your browser and is never sent.</td><td>You</td></tr>
+      <tr><th scope="row">Curve</th><td>The curve's coordinates go from the phone to the computer you paired. They are encrypted and pass through a relay that doesn't store them.</td><td>You</td></tr>
+      <tr><th scope="row">Settings, pairing</th><td>Kept in each browser. The chain's measurements and the lens's focal length are also sent to your computer.</td><td>You</td></tr>
+      <tr><th scope="row">Your visit</th><td>Cloudflare, the web host</td><td>Cloudflare</td></tr>
     </tbody>
   </table>
 
   <h2 id="curve">What the phone sends</h2>
-  <p>Only to the computer you paired, and only this:</p>
+  <p>Your photo is never sent. The phone sends the coordinates that define the curve, plus a few details the computer needs. This data goes only
+    to the computer you paired. The full list is:</p>
   <ul>
-    <li>the curve: its points and files, the corners you mark, its name</li>
+    <li>the curve, which is its points, its files, the corners you mark and its name</li>
     <li>later changes, such as a star, a new name or a deletion, so both lists match</li>
-    <li>the chain's numbers, and measurement details such as the camera's tilt and focal length</li>
-    <li>the photo's file name, to tell curves apart</li>
-    <li>whether the phone knows its lens, and whether its camera is open, so the computer can say what's next</li>
+    <li>the chain's measurements, and details of the curve's measurement, such as the camera's tilt and focal length</li>
+    <li>the photo's file name, so you can tell the curves apart</li>
+    <li>whether the phone's lens is set and whether the camera is open, so the computer can show the next step</li>
     <li>the kind of phone and browser, such as "iPhone, Safari"</li>
   </ul>
 
   <h2 id="encrypted">How it's encrypted</h2>
-  <p>The QR code carries a random secret made on your computer. It sits after the <code>#</code> in the link, which browsers never send to
-    a server. Both ends turn it into an AES-GCM key.</p>
-  <p>A small relay passes the messages on. It can't read them, stores none and keeps no logs of its own. A curve your computer hasn't
-    received waits on the phone. A phone can pair with the website and the Fusion add-in at once, each with its own secret.</p>
+  <p>The QR code contains a random secret generated on your computer. The secret comes after the <code>#</code> in the link, and browsers never
+    send that part of a link to a server. The phone and the computer each turn the secret into an AES-GCM key.</p>
+  <p>A small relay passes encrypted messages between the phone and the computer. The messages hold the curve's coordinates and the details
+    listed above, never the photo. The relay can't read the messages, doesn't store them and keeps no logs of its own. If the computer hasn't
+    received a curve yet, the curve waits on the phone. A phone can be paired with the website and the Fusion add-in at the same time, and each
+    pairing has its own secret.</p>
 
   <h2 id="device">What's kept, and how to clear it</h2>
   <table class="kv"><tbody>
@@ -54,19 +59,19 @@
     <tr><th scope="row">Phone: a paired computer</th><td>Forget this computer</td></tr>
     <tr><th scope="row">Computer: a curve</th><td>Delete…</td></tr>
     <tr><th scope="row">Computer: the pairing</th><td>Unpair…</td></tr>
-    <tr><th scope="row">Everything, settings too</th><td>Clear this site's data in the browser</td></tr>
+    <tr><th scope="row">Everything, including settings</th><td>Clear this site's data in the browser</td></tr>
   </tbody></table>
-  <p>A curve already on the computer stays there until you delete it there.</p>
+  <p>A curve that is already on the computer stays there until you delete it on the computer.</p>
 
   <h2 id="fusion">The add-ins</h2>
-  <p>The Fusion add-in shows this same site, paired and encrypted the same way. The add-ins send nothing themselves: they draw the curves
-    you give them. What Fusion or Onshape collect is up to them; Onshape keeps the points in your document.</p>
+  <p>The Fusion add-in shows this same website, with the same pairing and encryption. The add-ins don't send anything themselves. They only
+    draw the curves you give them. splinelink doesn't control what Fusion or Onshape collect. Onshape stores the curve's points in your document.</p>
 
-  <h2 id="host">What our host sees</h2>
-  <p>Cloudflare runs the site and the relay. Like any host, it sees your IP address, your browser and the page asked for; for the relay,
-    also when you connect and how big the encrypted messages are. It may keep records under
-    <a href="https://www.cloudflare.com/privacypolicy/">its own policy</a>. We don't use them to track anyone. Buying a chain happens on our
-    payment provider's page, under its policy.</p>
+  <h2 id="host">What the web host sees</h2>
+  <p>Cloudflare hosts the website and the relay. Like any web host, Cloudflare sees your IP address, your browser and the page you request. For
+    the relay, Cloudflare also sees when you connect and the size of the encrypted messages. Cloudflare may keep records under
+    <a href="https://www.cloudflare.com/privacypolicy/">its own policy</a>. splinelink doesn't use those records to track anyone. Chain purchases
+    are handled on Stripe's checkout page, under Stripe's privacy policy.</p>
 
   <h2 id="contact">Check it yourself</h2>
   <p>The code is open: <a href="https://github.com/micahflock/spline-wire">github.com/micahflock/spline-wire</a>. Questions:

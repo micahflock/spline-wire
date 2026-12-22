@@ -52,8 +52,12 @@ export function renderSetup(): void {
 function helloView(): TemplateResult {
   return html`<div class="hero">
     <div><h2 class="hero-title">A ruler for <em>curves</em>.</h2>
-      <p class="lede">For the shapes calipers can't measure: a shoulder, a dashboard, a moulding. Wrap the chain along it, photograph the
-        chain, and the curve lands <b>in your CAD sketch</b>.</p></div>
+      <p class="lede">Trace an irregular shape, like a banister or a handlebar, and bring it into CAD as a reference curve. Then model your
+        part against that curve.</p>
+      <p>Wrap the chain along the edge you want to measure, lift the chain off, and photograph it with your phone. The phone measures the
+        curve and sends it to your computer.</p>
+      <p>The website is free to use. You can print the chain yourself or buy one that is already calibrated. There are no accounts, and your
+        photos never leave the device they're taken on.</p></div>
     <div class="demo">
       <div class="things" role="group" aria-label="Example">${THINGS.map((t) => html`<button type="button" data-thing=${t.name}>${t.name}</button>`)}</div>
       <div class="pic"><div data-hero="picture"></div><span class="makes" data-hero="makes"></span></div>
@@ -162,25 +166,25 @@ const rows = (all: readonly (readonly [string, string])[]) =>
 function pairCode(): TemplateResult {
   const url = pairUrl();
   return html`<div class="qr-row">${unsafeSVG(qrSvg(url, "QR code: the phone page, paired with this computer"))}
-    <div><p>Scan it with the phone's camera app, or with <b>Scan</b> on the phone page.</p>
+    <div><p>Scan this code with your phone's camera app, or with the <b>Scan</b> button on the phone page.</p>
       <div class="url" data-pair-link ?hidden=${!page.linkShown}>${url}</div>
       <button type="button" class="btn small" data-act="copy-link" @click=${() => void copyLink()}>Copy link instead</button></div></div>`;
 }
 
-const SET_BY = { phone: "the phone", wizard: "calibration on this computer", card: "its card", earlier: "an earlier phone" } as const;
+const SET_BY = { phone: "the phone", wizard: "calibration on this computer", card: "the chain's card", earlier: "an earlier phone" } as const;
 
 function chainColumn(i: SetupInput): TemplateResult {
   const { chain, phone } = i, to = chainStep(i);
   const get = html`<div class="acts"><a class="btn" href="buy/">Buy a chain</a><a class="btn" href="print/">Print your own</a></div>`;
   return html`
     ${to === "get" ? step("get", 1, "Get a chain", html`${get}
-      <p>Got one? Scan the code on its card with your phone. It ticks here ${phone ? "by itself" : "once the phone is paired"}.</p>
-      <p class="quiet">Printed, but no card yet? <a href="print/#calibrate">Calibrate it</a></p>`) : nothing}
+      <p>If you already have a chain, scan the code on its card with your phone. This step is ${phone ? "then marked done" : "marked done once the phone is paired"}.</p>
+      <p class="quiet">If you printed your own chain, <a href="print/#calibrate">calibrate it</a> before you use it.</p>`) : nothing}
     ${to === "calibrate" ? step("calibrate", 1, "Calibrate your chain", html`
-      <p>The phone is using the design's ${fmtMm(chain!.pitch_mm)} mm pitch. Scan the code on the chain's card with it, or calibrate the chain with calipers.</p>
-      <div class="acts"><a class="btn" href="print/#calibrate">Calibrate it</a></div>
-      <p class="quiet">No chain yet? <a href="buy/">Buy one</a> or <a href="print/">print your own</a>.</p>`) : nothing}
-    ${to === "send" ? step("send", 1, "Send it to your phone", pairCode()) : nothing}
+      <p>The phone is using the design pitch of ${fmtMm(chain!.pitch_mm)} mm. Scan the code on the chain's card with the phone, or calibrate the chain with calipers.</p>
+      <div class="acts"><a class="btn" href="print/#calibrate">Calibrate the chain</a></div>
+      <p class="quiet">If you don't have a chain yet, <a href="buy/">buy one</a> or <a href="print/">print your own</a>.</p>`) : nothing}
+    ${to === "send" ? step("send", 1, "Send the calibration to your phone", pairCode()) : nothing}
     ${chain && chain.from !== "design" ? html`${rows([["Pitch", `${fmtMm(chain.pitch_mm)} mm`], ["Half width", `${fmtMm(chain.half_width_mm)} mm`],
         ["Set by", SET_BY[chain.from]]])}
       <div class="acts more"><a class="btn small" href="print/#calibrate">Calibrate again</a><a class="btn small plain" href="buy/">Buy another</a><a
@@ -190,27 +194,27 @@ function chainColumn(i: SetupInput): TemplateResult {
 
 function phoneColumn(i: SetupInput): TemplateResult {
   const { phone, lens } = i, to = phoneStep(i);
-  const its = !lens ? "not known yet: open the phone's page" : !lens.known ? "not set" : lens.focal35 === null ? "set" : `${lensText(lens.focal35)} (35 mm equiv.)`;
+  const its = !lens ? "not known until the phone's page is open" : !lens.known ? "not set" : lens.focal35 === null ? "set" : `${lensText(lens.focal35)} (35 mm equiv.)`;
   return html`
     ${to === "pair" ? step("pair", 2, "Pair your phone", pairCode()) : nothing}
-    ${to === "lens" ? step("lens", 2, "Teach it your lens", html`
-      <p>On the phone, take any photo with its own camera app. Then ${page.inbox.curves.length ? html`in the splinelink page's <b>Settings</b>, tap <b>Choose photo</b>`
-        : html`tap <b>Choose photo</b> on the splinelink page`} and pick it.</p>
-      <p class="quiet">Once per phone. It ticks here by itself.</p>`) : nothing}
-    ${phone ? html`${rows([["Phone", phone.device || "paired"], ["Its page", page.phoneHere ? "open now" : "closed"], ["Lens", its]])}
+    ${to === "lens" ? step("lens", 2, "Set your phone's lens", html`
+      <p>Take any photo with your phone's camera app. Then ${page.inbox.curves.length ? html`tap <b>Choose photo</b> in the splinelink page's <b>Settings</b>`
+        : html`tap <b>Choose photo</b> on the splinelink page`} and select that photo. You only need to do this once per phone.</p>`) : nothing}
+    ${phone ? html`${rows([["Phone", phone.device || "paired"], ["Phone's page", page.phoneHere ? "open now" : "closed"], ["Lens", its]])}
       ${fold("phone-pair", "Pair another phone", html`<div class="code">${pairCode()}</div>`)}
-      ${fold("phone-unpair", "Unpair", html`<p>Every phone paired with this computer has to scan a new code. Your curves stay.</p>
+      ${fold("phone-unpair", "Unpair", html`<p>Every phone paired with this computer will have to scan a new code. Curves already on this computer are kept.</p>
         <button type="button" class="btn small" data-act="unpair" @click=${() => void unpair()}>Unpair…</button>`)}` : nothing}
     ${fold("phone-more", "Advanced", html`<table class="rows"><tbody>${focalRow()}
         <tr data-row="Relay"><th scope="row">Relay</th><td>${relayUrl ? new URL(relayUrl).host : "none"}</td></tr></tbody></table>
-      <p class="quiet">Camera choice, live view and stored photos are in the phone's own Settings.</p>`, true)}`;
+      <p class="quiet">The camera, the live view and the stored photos have their settings on the phone's own page.</p>`, true)}`;
 }
 
 function cadColumn({ cad }: SetupInput): TemplateResult {
   // The chips stay the same elements as the step goes, so a chip pressed keeps the focus.
   return html`
     <div class=${cad.length ? "picked" : "step"} data-step="cad">${cad.length ? nothing
-      : html`<h3><i>3</i>Pick your CAD</h3><p>It sets the export keys beside each curve.</p>`}${cadChips(cad)}</div>
+      : html`<h3><i>3</i>Pick your CAD</h3><p>Your choice sets which export buttons appear beside each curve.</p>`}${cadChips(cad)}</div>
     ${cad.map(programHelp)}
-    ${fold("cad-other", "Not listed?", html`<p>Most CAD opens the <b>DXF</b>. It's in mm. <b>More exports</b> beside each curve has SVG, CSV and the rest.</p>`, true)}`;
+    ${fold("cad-other", "If your CAD isn't listed", html`<p>Most CAD programs can open the <b>DXF</b>, which is in millimeters. SVG, CSV and other formats are under
+      <b>More exports</b> beside each curve.</p>`, true)}`;
 }

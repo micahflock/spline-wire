@@ -134,7 +134,7 @@ function keepForVisit(why: VisitOnly, detail?: string): void {
 }
 
 export function persist(r: PhotoRecord): void {
-  state.photos?.put(r).catch((e: Error) => toast(`Couldn't save the photo's state: ${e.message}`));
+  state.photos?.put(r).catch((e: Error) => toast(`The changes to the photo couldn't be saved. ${e.message}`));
 }
 
 /** The photos the last visit kept (or none: in memory for this visit), and those it left half measured measured again. */
@@ -188,7 +188,7 @@ export async function addFiles(files: File[], via: PhotoRecord["via"], still: St
         kept = true;
       } catch (e) {
         // A stalled store has said so (keepForVisit).
-        if (!(e instanceof StoreStalled)) toast(`Couldn't keep the photo on the phone (${(e as Error).message}). It is measured for this visit only.`);
+        if (!(e instanceof StoreStalled)) toast(`The photo couldn't be saved on the phone (${(e as Error).message}). The photo is measured for this visit only.`);
       }
     }
     if (!kept) for (const [k, b] of Object.entries(blobs)) if (b) state.memBlobs.set(`${id}:${k}`, b);
@@ -237,8 +237,8 @@ function learnFrom(exif: Exif, size: { width: number; height: number } | null, s
     const f = cam.focal35 ? `${cam.focal35} mm` : `${cam.focalMm} mm lens`;
     setSettings({ ...state.settings, camera: null });
     toast(cameraView.rearCount > 1
-      ? `That photo came from the ultra-wide camera (${f}). It is measured, but the camera will open on another back camera next time.`
-      : `That photo came from an ultra-wide camera (${f}), which distorts more. It is measured all the same.`, 7000);
+      ? `That photo came from the ultra-wide camera (${f}). The photo is still measured, but the camera will open on another back camera next time.`
+      : `That photo came from an ultra-wide camera (${f}), which distorts more. The photo is still measured.`, 7000);
   }
   if (still?.kind === "frame") {
     const f = still.frameFocal;
@@ -340,17 +340,17 @@ export async function freeSpace(): Promise<void> {
   const plan = cleanupPlan(all, 0, KEEP_CURVES);
   const n = plan.photos.length, failed = plan.whole.length;
   if (!n && !failed) {
-    toast(all.some((r) => !r.photoDeleted) ? "Wait for the photos being measured." : "No photos left to delete: only curves.");
+    toast(all.some((r) => !r.photoDeleted) ? "Wait until the photos have been measured." : "There are no photos left to delete, only curves.");
     return;
   }
   const what = [n ? `Delete ${n === 1 ? "1 photo" : `${n} photos`} and keep ${n === 1 ? "its curve" : "their curves"}?` : "",
-    n ? "The curves can still be copied, downloaded and sent, but their pins can no longer be fixed." : "",
+    n ? "You can still copy, download and send the curves, but you can no longer correct their pins." : "",
     failed ? `${failed === 1 ? "1 photo that gave no curve is" : `${failed} photos that gave no curve are`} deleted${n ? " too" : ""}.` : ""];
   if (!confirm(what.filter(Boolean).join(" "))) return;
   const t = await tidy(0, new Set());
-  toast([t.photos ? `Deleted ${t.photos === 1 ? "1 photo" : `${t.photos} photos`}, kept the curves.` : "",
+  toast([t.photos ? `Deleted ${t.photos === 1 ? "1 photo" : `${t.photos} photos`} and kept the curves.` : "",
     t.whole ? `Deleted ${t.whole === 1 ? "1 photo" : `${t.whole} photos`} without a curve.` : "",
-    t.failed ? `${t.failed === 1 ? "1 photo was" : `${t.failed} photos were`} kept: ${t.failed === 1 ? "its" : "their"} curve's files couldn't be made.` : ""]
+    t.failed ? `${t.failed === 1 ? "1 photo was" : `${t.failed} photos were`} kept because ${t.failed === 1 ? "its curve's" : "their curves'"} files couldn't be made.` : ""]
     .filter(Boolean).join(" ") || "Nothing deleted.");
 }
 
@@ -359,9 +359,9 @@ export async function clearAll(): Promise<void> {
   const n = state.order.length;
   if (!n) return;
   const sent = paired() && allRecords().some((r) => syncsOf(r).length > 0);
-  if (!confirm(`Delete all ${n === 1 ? "1 photo and its curve" : `${n} photos and curves`} from this phone?${sent ? " Curves sent to the computer stay there." : ""}`)) return;
+  if (!confirm(`Delete all ${n === 1 ? "1 photo and its curve" : `${n} photos and curves`} from this phone?${sent ? " Curves already sent to the computer are kept." : ""}`)) return;
   await tidyChain;
-  await state.photos?.clear().catch((e: Error) => toast(`Couldn't clear the phone's storage: ${e.message}`));
+  await state.photos?.clear().catch((e: Error) => toast(`The phone's storage couldn't be cleared. ${e.message}`));
   for (const id of [...state.order]) {
     drop(id);
     void core.call("close", { photo: id }).catch(() => {});

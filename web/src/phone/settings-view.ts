@@ -27,7 +27,8 @@ import {
 import { allRecords, core, focalKey, onRefresh, photosGrey, presetsIn, refresh, state, store, toast } from "./state";
 import { askPersist, isStandalone, persistText, readStorage, storageText } from "./storage";
 import type { Toast } from "../ui/toast";
-import { focalStatus, keptText, spaceText } from "./wording";
+import { cardErrorText, typedErrorText } from "./card-error";
+import { FOCAL_ERROR, focalStatus, keptText, spaceText } from "./wording";
 
 // ---- changing them ----
 
@@ -53,8 +54,8 @@ function pitchText(): string {
  * cannot change the chain unnoticed. `from`: where it came from, when that isn't what the person just did. */
 function sayChain(before: Settings, say: Toast = toast, from = ""): void {
   const cal = activeChain(state.settings, state.chains);
-  say([before.cal ? "New chain in use." : "Chain set.", cal ? pitchText() : `${settingsChainLabel(state.settings, state.chains)}.`, from,
-    !from && state.computers.some(linked) ? "Your computer has it too." : ""].filter(Boolean).join(" "), 10000,
+  say([before.cal ? "The chain was changed." : "The chain is set.", cal ? pitchText() : `${settingsChainLabel(state.settings, state.chains)}.`, from,
+    !from && state.computers.some(linked) ? "Your computer uses this chain too." : ""].filter(Boolean).join(" "), 10000,
   { label: "Undo", run: () => { setSettings(before); say("Undone. New photos are measured as before."); } });
 }
 
@@ -75,12 +76,12 @@ export async function readCard(hash: string, say: Toast = toast): Promise<void> 
     link = parseLink(hash, state.chains);
   } catch (err) {
     if (!(err instanceof ChainLinkError)) throw err;
-    say(err.message, 8000);
+    say(cardErrorText(err, state.settings.debug), 8000);
     return;
   }
   const before = state.settings;
   if (before.cal !== null && before.cal === calKey(link, state.chains)) {
-    say(`Already the chain in use. ${pitchText()}`.trim());
+    say(`This chain is already in use. ${pitchText()}`.trim());
     return;
   }
   setSettings(useChain(before, { ...link, via: "card", at: Date.now() }, state.chains));
@@ -111,7 +112,7 @@ export function restoreChainNow(value: string, say: Toast = toast): void {
   }
   const before = state.settings;
   setSettings(useChain(before, { ...card, via: "card", at: Date.now() }, state.chains));
-  sayChain(before, say, "From your computer.");
+  sayChain(before, say, "The chain came from your computer.");
 }
 
 /** The chain the computer's calibration wizard put in its pairing code (`use=`, relay/pairing.ts, D37): made the one
@@ -140,7 +141,7 @@ export function useComputerChainNow(value: string, say: Toast = toast): void {
   const next = withComputerChain(before, link, state.chains);
   if (!next) return;
   setSettings(next);
-  sayChain(before, say, "From your computer.");
+  sayChain(before, say, "The chain came from your computer.");
 }
 
 /** HELL MODE in this colour, or off (hell.ts). */
@@ -175,7 +176,7 @@ export function scannedDebug(on: boolean, say: Toast = toast): void {
   setDebug(on);
   say(on ? "Debug mode is on (Settings, Debug)." : "Debug mode is off.", 10000, {
     label: "Undo",
-    run: () => { setDebug(before); say(before ? "Undone: debug mode is on as before." : "Undone: debug mode is off as before."); },
+    run: () => { setDebug(before); say(before ? "Undone. Debug mode is on, as before." : "Undone. Debug mode is off, as before."); },
   });
 }
 
@@ -184,11 +185,11 @@ export function scannedDebug(on: boolean, say: Toast = toast): void {
 async function teach(file: File): Promise<void> {
   const exif = await exifOfFile(file);
   if (isFront(exif)) {
-    toast("That photo is from the front camera. Pick one the back camera took.", 6000);
+    toast("That photo is from the front camera. Choose a photo taken with the back camera.", 6000);
     return;
   }
   if (exif.focal35 === null || exif.focalMm === null && !exif.lens) {
-    toast("That photo doesn't say which lens took it. Pick one your camera app took, not a screenshot or a shared copy.", 7000);
+    toast("That photo doesn't include the lens's focal length. Choose a photo taken with your phone's camera app, not a screenshot or a shared copy.", 7000);
     return;
   }
   // The photo's size, upright: from the browser, or for a HEIC it cannot decode, from the engine.
@@ -205,7 +206,7 @@ async function teach(file: File): Promise<void> {
     }
   }
   if (!pixels) {
-    toast("This browser can't read that photo, so the lens can't be learned from it.", 7000);
+    toast("This browser can't read that photo, so splinelink can't set the lens from it.", 7000);
     return;
   }
   const before = focalKey();
@@ -244,7 +245,7 @@ function updateCameraChoice(): void {
   const at = chosen ? list.find((d) => d.deviceId === chosen.deviceId) ?? list.find((d) => d.label === chosen.label) : undefined;
   render(optionsOf([["", "Automatic (the main lens)"], ...list.map((d, i) => [d.deviceId, d.label || `Camera ${i + 1}`] as const)]), select);
   select.value = at?.deviceId ?? "";
-  $("s-cam-note").textContent = phoneCameras.length ? "" : "The phone lists its cameras once Scan has opened the camera.";
+  $("s-cam-note").textContent = phoneCameras.length ? "" : "The other cameras are listed here after Scan has opened the camera once.";
 }
 
 // ---- drawing ----
@@ -296,7 +297,7 @@ function update(): void {
   if (settings.debug) void updateStorage();
   const leftovers = settings.debug ? [] : debugLeftovers(settings);
   $("debug-note").hidden = !leftovers.length;
-  $("debug-note").textContent = leftovers.length ? `Debug settings still on: ${leftovers.join(", ")}. Open the page with ?debug to change them.` : "";
+  $("debug-note").textContent = leftovers.length ? `Some debug settings are still on: ${leftovers.join(", ")}. To change them, open the page with ?debug.` : "";
   document.documentElement.classList.toggle("photos-grey", photosGrey());
   $<HTMLSelectElement>("s-keep").value = String(settings.keepPhotos);
   settingsPins.value = String(defaultPins(settings, chains));
@@ -353,14 +354,14 @@ export function mountSettings(): void {
       sayChain(before);
     } catch (err) {
       if (!(err instanceof ChainLinkError)) throw err;
-      toast(err.message, 8000);
+      toast(typedErrorText(err, presetKey(state.chains, s().chain), state.chains), 8000);
     }
   };
   $("s-cal-forget").onclick = () => {
     const c = activeChain(s(), state.chains);
     if (!c) return;
     setSettings({ ...s(), chains: forgetChain(s().chains, calKeyOf(c), state.chains), cal: null });
-    toast(`Forgotten: ${calLabel(c, state.chains)}. Photos measured with it keep its numbers.`);
+    toast(`${calLabel(c, state.chains)} was removed. Photos already measured with this chain don't change.`);
   };
 
   // Rims and Channel in Settings are for the photos taken from now on (as Chain and the pin
@@ -375,17 +376,17 @@ export function mountSettings(): void {
       return;
     }
     setSettings({ ...s(), shade: n.shade, channel: n.channel });
-    toast(`New photos: ${coloursText(n)}.`);
+    toast(`New photos are read as ${coloursText(n)}.`);
   };
   $<HTMLSelectElement>("s-shade").onchange = (e) => {
     const shade = value(e) as Shade;
     setSettings({ ...s(), shade });
-    toast(shade === "dark" ? "New photos: dark rims on light links." : "New photos: light rims on dark links.");
+    toast(shade === "dark" ? "New photos are read as dark rims on light links." : "New photos are read as light rims on dark links.");
   };
   $<HTMLSelectElement>("s-channel").onchange = (e) => {
     const channel = value(e) as GrayChannel;
     setSettings({ ...s(), channel });
-    toast(channel === "luma" ? "New photos are read in grey." : `New photos are read through their ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
+    toast(channel === "luma" ? "New photos are read in gray." : `New photos are read through the ${CHANNEL_TEXT[channel].toLowerCase()} channel only.`);
   };
 
   $<HTMLSelectElement>("s-cam").onchange = (e) => {
@@ -400,16 +401,16 @@ export function mountSettings(): void {
     const liveSize = value(e) === "full" ? "full" : "fast";
     // Asked for again: a camera whose still came back small is tried at the fast size again.
     setSettings({ ...s(), liveSize, fullStreamCameras: [] });
-    toast(liveSize === "fast" ? "The live camera reads a smaller picture once the lens is known: faster, for close-up shots."
-      : "The live camera reads the full picture: slower, but reaches a chain farther away.");
+    toast(liveSize === "fast" ? "The live camera reads a smaller picture once the lens is set. This is faster and suits close-up shots."
+      : "The live camera reads the full picture. This is slower, but the camera can read a chain farther away.");
   };
   $<HTMLSelectElement>("s-work").onchange = (e) => {
     const v = value(e);
     const liveWork = isWorkSize(v) ? v : "standard";
     setSettings({ ...s(), liveWork });
     toast(liveWork === "standard" ? "The live view reads its regions at the standard size."
-      : liveWork === "auto" ? "The live view reads smaller regions if its detector is slow on this phone (the camera's info line says which)."
-        : `The live view reads its regions at ×${WORK_SIZES[liveWork]} the standard size: faster, but reaches less far.`);
+      : liveWork === "auto" ? "The live view reads smaller regions if its detector is slow on this phone. The camera's info line shows the size in use."
+        : `The live view reads its regions at ×${WORK_SIZES[liveWork]} the standard size. This is faster, but the camera can't read a chain as far away.`);
   };
   $<HTMLSelectElement>("s-view").onchange = (e) => {
     const v = value(e);
@@ -428,7 +429,7 @@ export function mountSettings(): void {
     if (!(KEEP_PHOTO_CHOICES as readonly number[]).includes(keepPhotos)) return;
     setSettings({ ...s(), keepPhotos });
     void tidy(keepPhotos, new Set(state.selected ? [state.selected] : [])).then((t) => {
-      if (t.photos) toast(`Deleted the ${t.photos === 1 ? "photo" : `${t.photos} photos`} past the newest ${keepPhotos}, kept the curves.`);
+      if (t.photos) toast(`Deleted the ${t.photos === 1 ? "photo" : `${t.photos} photos`} older than the newest ${keepPhotos} and kept the curves.`);
     }, () => {});
   };
   $("free-space").onclick = () => void freeSpace();
@@ -440,7 +441,7 @@ export function mountSettings(): void {
     input.onchange = () => {
       const v = parseFocal(input.value);
       if (v === "invalid") {
-        $("s-error").textContent = "A focal length is a number of millimetres between 5 and 500 (35 mm equivalent), or empty.";
+        $("s-error").textContent = FOCAL_ERROR;
         return;
       }
       $("s-error").textContent = "";
@@ -465,7 +466,7 @@ export function mountSettings(): void {
   };
   $("debug-off").onclick = () => {
     setDebug(false);
-    toast("Debug mode is off. Open the page with ?debug, or scan a debug code with Scan, to turn it on again.");
+    toast("Debug mode is off. To turn it on again, open the page with ?debug or scan a debug code.");
   };
   onRefresh(["settings"], update);
   onRefresh(["photos"], updatePhotos);

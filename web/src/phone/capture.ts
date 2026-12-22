@@ -33,12 +33,12 @@ export function mountCapture(): void {
     // it needs no measuring engine, so coaching starts with the first frame.
     engineReady: () => true,
     analyse: (points) => live.analyse(points),
-    still: (still) => void addFiles([still.file], "camera", still).catch((e: Error) => toast(`Couldn't add the photo: ${e.message}`)),
+    still: (still) => void addFiles([still.file], "camera", still).catch((e: Error) => toast(`The photo couldn't be added. ${e.message}`)),
     systemCamera: () => $("take").click(),
     upload: () => $("choose").click(),
     teach: () => $("s-teach").click(),
     // Said, so that a camera view that closes unexpectedly tells the person (and us) why.
-    closedBy: (why) => toast(`The camera closed: ${why}.`, 6000),
+    closedBy: (why) => toast(`The camera closed because ${why}.`, 6000),
     opened: (open) => {
       state.cameraOpen = open;
       sendActivity();
@@ -73,7 +73,7 @@ export function mountCapture(): void {
     input.onchange = () => {
       const files = [...(input.files ?? [])];
       input.value = "";                             // the same photo can be picked again
-      if (files.length) void addFiles(files, via).catch((e: Error) => toast(`Couldn't add the photo: ${e.message}`));
+      if (files.length) void addFiles(files, via).catch((e: Error) => toast(`The photo couldn't be added. ${e.message}`));
     };
   }
 }

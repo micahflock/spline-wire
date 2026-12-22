@@ -62,11 +62,11 @@ const QUOTE_CHARS = 60;
 export function unusedCodeText(text: string, here: string): string {
   try {
     const url = new URL(text), page = new URL(here);
-    if (url.origin === page.origin) return `A link to this site (${url.host}${url.pathname}) with no pairing, chain or debug setting in it: nothing to do.`;
+    if (url.origin === page.origin) return `That code is a link to this website (${url.host}${url.pathname}) without a pairing, a chain or a debug setting, so nothing was done.`;
   } catch {
     /* not a link: quoted below */
   }
   const flat = text.replace(/\s+/g, " ").trim();
   const quote = flat.length > QUOTE_CHARS ? `${flat.slice(0, QUOTE_CHARS - 1)}…` : flat;
-  return `Not a splinelink code, so nothing was done. It reads “${quote}”.`;
+  return `That isn't a splinelink code, so nothing was done. The code reads “${quote}”.`;
 }

@@ -46,10 +46,10 @@ describe("the phone's calibrated chains", () => {
     expect(typedChain("snap", "12,98", "", chains, 5)).toEqual({ base: "snap", pitch_mm: 12.98, via: "typed", at: 5 });
     expect(typedChain("snap", " 12.9874 ", "4.4", chains, 5)).toEqual({ base: "snap", pitch_mm: 12.987, half_width_mm: 4.4, via: "typed", at: 5 });
     const refused = (p: string, h = "") => { try { typedChain("snap", p, h, chains, 0); } catch (e) { return (e as ChainLinkError).message; } return null; };
-    expect(refused("")).toBe("Type the chain's pitch in mm, measured over several links.");
+    expect(refused("")).toBe("Enter the chain's pitch in millimeters, measured over several links.");
     expect(refused("14")).toMatch(/^The pitch, 14 mm, is more than 2% from the snap chain's 13 mm/);
     expect(refused("13", "5")).toMatch(/^The half width, 5 mm, is more than 10%/);
-    expect(refused("13 mm")).toBe("The pitch (13 mm) is not a number of millimetres, such as 12.987.");
+    expect(refused("13 mm")).toBe("The pitch (13 mm) isn't a number of millimeters, such as 12.987.");
   });
 
   it("are read back from storage only if whole", () => {

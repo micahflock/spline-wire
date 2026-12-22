@@ -133,8 +133,8 @@ ${points.filter((p) => !layer?.corners.some((c) => c.at[0] === p[0] && c.at[1] =
     .map((p) => `<circle class="pt" cx="${n(p[0])}" cy="${n(p[1])}" r="${n(g.r * 1.1)}"/>`).join("")}
 ${layer ? layer.corners.map((c) => `<rect class="corner" x="${n(c.at[0] - g.r * 1.6)}" y="${n(c.at[1] - g.r * 1.6)}" width="${n(g.r * 3.2)}" height="${n(g.r * 3.2)}" transform="rotate(45 ${n(c.at[0])} ${n(c.at[1])})"/>`).join("") : ""}
 ${layer ? layer.targets.map((p, i) => (i === 0 || i === layer.targets.length - 1 ? "" :
-    `<circle class="hit" data-act="corner" data-i="${i}" cx="${n(p[0])}" cy="${n(p[1])}" r="${n(g.r * 3)}"><title>${layer.corners.some((c) => c.source === i) || layer.replaced.includes(i) ? "Sharp corner: click to make it smooth" : "Click to make a sharp corner here"}</title></circle>`)).join("") : ""}
-${layer ? layer.corners.map((c) => `<circle class="hit" data-act="corner" data-i="${c.source}" cx="${n(c.at[0])}" cy="${n(c.at[1])}" r="${n(g.r * 3)}"><title>Sharp corner: click to make it smooth</title></circle>`).join("") : ""}
+    `<circle class="hit" data-act="corner" data-i="${i}" cx="${n(p[0])}" cy="${n(p[1])}" r="${n(g.r * 3)}"><title>${layer.corners.some((c) => c.source === i) || layer.replaced.includes(i) ? "Click this sharp corner to make the curve smooth here" : "Click to make a sharp corner here"}</title></circle>`)).join("") : ""}
+${layer ? layer.corners.map((c) => `<circle class="hit" data-act="corner" data-i="${c.source}" cx="${n(c.at[0])}" cy="${n(c.at[1])}" r="${n(g.r * 3)}"><title>Click this sharp corner to make the curve smooth here</title></circle>`).join("") : ""}
 <line class="bar" x1="${n(g.bar.x1)}" y1="${n(g.bar.y)}" x2="${n(g.bar.x2)}" y2="${n(g.bar.y)}"/>
 </g>
 <text class="bar-label" x="${n((g.bar.x1 + g.bar.x2) / 2)}" y="${n(-(g.bar.y + 2 * g.r))}" text-anchor="middle" font-size="${n(g.r * 3.4)}">${g.bar.label}</text>

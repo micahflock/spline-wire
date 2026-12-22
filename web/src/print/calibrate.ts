@@ -15,7 +15,8 @@
 // Errors for people are returned, not thrown: the form shows them beside the
 // field they name.
 
-import { ChainLinkError, linkUrl, PHONE_PAGE, type PresetNumbers } from "../pipeline/chainlink";
+import { typedErrorText } from "../phone/card-error";
+import { ChainLinkError, fmtMm, linkUrl, PHONE_PAGE, type PresetNumbers } from "../pipeline/chainlink";
 
 /** What the calculator needs of the chain's design: its preset's numbers. */
 export interface Design {
@@ -99,17 +100,17 @@ export function calibrate(typed: CalipersText, design: Design): Calibrated | Ref
   const rimsText = typed.rims.trim();
   const rims = /^[0-9]+$/.test(rimsText) ? Number(rimsText) : NaN;
   if (!(Number.isInteger(rims) && rims >= 2 && rims <= MAX_RIMS)) {
-    return refuse("rims", "Count the rims the calipers span: a whole number, 2 or more (10 is a good span).");
+    return refuse("rims", "Count the rims between the jaws. Enter a whole number, 2 or more. A span of 10 rims works well.");
   }
   const outside = readMm(typed.outside);
-  if (outside === null) return refuse("outside", "Type the outside span in mm: from the outer edge of the first rim to the outer edge of the last.");
-  if (!Number.isFinite(outside) || outside <= 0) return refuse("outside", `The outside span (${typed.outside.trim()}) is not a number of mm, such as 125.16.`);
+  if (outside === null) return refuse("outside", "Enter the outside span in millimeters, measured from the outer edge of the first rim to the outer edge of the last rim.");
+  if (!Number.isFinite(outside) || outside <= 0) return refuse("outside", `The outside span (${typed.outside.trim()}) isn't a number of millimeters, such as 125.16.`);
   const inside = readMm(typed.inside);
   if (inside !== null && (!Number.isFinite(inside) || inside <= 0)) {
-    return refuse("inside", `The inside span (${typed.inside.trim()}) is not a number of mm, such as 107.74.`);
+    return refuse("inside", `The inside span (${typed.inside.trim()}) isn't a number of millimeters, such as 107.74.`);
   }
   if (inside !== null && inside >= outside) {
-    return refuse("inside", "The inside span must be shorter than the outside span: it runs between the rims' facing edges.");
+    return refuse("inside", "The inside span must be shorter than the outside span, because it runs between the facing edges of the same two rims.");
   }
 
   const gaps = rims - 1;
@@ -119,13 +120,13 @@ export function calibrate(typed: CalipersText, design: Design): Calibrated | Ref
     pitchRaw = (outside + inside) / (2 * gaps);
     rim = (outside - inside) / 2;
     if (Math.abs(rim - design.rim_mm) > RIM_TOLERANCE_MM) {
-      notes.push(`The rims come out ${fmt(rim)} mm across, against the design's ${fmt(design.rim_mm)} mm: check the outer jaws were on the `
-        + "rims' outer edges and the inner jaws on their facing edges.");
+      notes.push(`The rims measure ${fmt(rim)} mm across, but the design's rims are ${fmt(design.rim_mm)} mm. Make sure the large jaws were on `
+        + "the outer edges of the two rims, and the small jaws on their facing edges.");
     }
   } else {
     pitchRaw = (outside - design.rim_mm) / gaps;
-    notes.push(`Without the inside span, the rims are taken as the design's ${fmt(design.rim_mm)} mm across: each 0.1 mm a printed rim is off `
-      + `moves the pitch ${fmt(0.1 / gaps, 3)} mm. Measuring the inside span too takes the rim out.`);
+    notes.push(`Without the inside span, splinelink assumes that the rims are ${fmt(design.rim_mm)} mm across, as designed. Each 0.1 mm of error `
+      + `in a printed rim changes the pitch by ${fmt(0.1 / gaps, 3)} mm. Measure the inside span too to remove this error.`);
   }
   if (!(pitchRaw > 0)) return refuse("outside", `The outside span is too short for ${rims} rims.`);
 
@@ -136,31 +137,33 @@ export function calibrate(typed: CalipersText, design: Design): Calibrated | Ref
       const p = inside !== null ? (outside + inside) / (2 * (n - 1)) : (outside - design.rim_mm) / (n - 1);
       return Math.abs(p - design.pitch_mm) <= 0.02 * design.pitch_mm;
     });
-    const hint = counts.length > 0 ? ` Were there ${counts[0]} rims? Count them again.` : " Check the spans and the number of rims.";
-    return refuse(counts.length > 0 ? "rims" : "outside",
-      `That makes the pitch ${fmt(pitchRaw, 3)} mm, more than 2% from the design's ${fmt(design.pitch_mm)} mm.${hint}`);
+    const one = inside === null;
+    const hint = counts.length > 0 ? `Count the rims again, because ${counts[0]} rims would fit ${one ? "this reading" : "these readings"}.`
+      : one ? "Check the reading and the number of rims." : "Check both readings and the number of rims.";
+    return refuse(counts.length > 0 ? "rims" : "outside", `${one ? "This reading gives" : "These readings give"} a pitch of ${fmtMm(pitchRaw)} mm, `
+      + `which is more than 2% off the design pitch of ${fmtMm(design.pitch_mm)} mm. ${hint}`);
   }
   if (Math.abs(off) > PITCH_NOTE) {
-    notes.push(`The pitch is ${fmt(Math.abs(off) * 100, 1)}% ${off < 0 ? "under" : "over"} the design's ${fmt(design.pitch_mm)} mm, `
-      + "more than a good print usually is: worth measuring again.");
+    notes.push(`The pitch is ${fmt(Math.abs(off) * 100, 1)}% ${off < 0 ? "under" : "over"} the design pitch of ${fmtMm(design.pitch_mm)} mm, `
+      + "which is more than usual for a good print. Measure the chain again to make sure.");
   }
 
   const result: Calibrated = { ok: true, pitch_mm: hundredths(pitchRaw), pitch_raw_mm: pitchRaw, method: inside !== null ? "spans" : "outside", notes };
   if (rim !== undefined) result.rim_mm = rim;
 
   const widths = readWidths(typed.widths);
-  if (widths.bad !== undefined) return refuse("widths", `"${widths.bad}" is not a number of mm: type each width, such as 8.89, on its own line.`);
+  if (widths.bad !== undefined) return refuse("widths", `"${widths.bad}" isn't a number of millimeters. Enter each width, such as 8.89, on its own line.`);
   if (widths.values.length > 0) {
     const n = widths.values.length;
     const mean = widths.values.reduce((a, b) => a + b, 0) / n;
     const spread = Math.max(...widths.values) - Math.min(...widths.values);
     const half = mean / 2;
     if (Math.abs(half - design.half_width_mm) > 0.1 * design.half_width_mm) {
-      return refuse("widths", `The widths average ${fmt(mean)} mm, so a half width of ${fmt(half)} mm, more than 10% from the design's `
-        + `${fmt(design.half_width_mm)} mm: measure across the sleeve or the head, at its widest, with the outside jaws.`);
+      return refuse("widths", `The widths average ${fmt(mean)} mm, which gives a half width of ${fmt(half)} mm. That is more than 10% off the design's `
+        + `${fmt(design.half_width_mm)} mm. Measure across the chain at its widest point with the large jaws.`);
     }
     if (n > 1 && spread > WIDTH_SPREAD_MM) {
-      notes.push(`The widths differ by ${fmt(spread)} mm: measure the widest of each joint again, or leave the widths out.`);
+      notes.push(`The widths differ by ${fmt(spread)} mm. Measure each joint again at its widest point, or leave the widths out.`);
     }
     result.half_width_mm = hundredths(half);
     result.widths = { n, mean_mm: mean, spread_mm: spread };
@@ -180,7 +183,7 @@ export function cardLink(c: Calibrated, design: Design, presets: PresetNumbers, 
       }, presets, page),
     };
   } catch (e) {
-    if (e instanceof ChainLinkError) return { error: e.message };
+    if (e instanceof ChainLinkError) return { error: typedErrorText(e, design.base, presets) };
     throw e;
   }
 }

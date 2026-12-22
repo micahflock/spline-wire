@@ -94,7 +94,7 @@ function typedNumber(text: string, what: string): number | null {
   const t = text.trim().replace(",", ".");
   if (!t) return null;
   if (!/^[0-9]+(\.[0-9]*)?$|^\.[0-9]+$/.test(t)) {
-    throw new ChainLinkError("number", `The ${what} (${text.trim()}) is not a number of millimetres, such as 12.987.`);
+    throw new ChainLinkError("number", `The ${what} (${text.trim()}) isn't a number of millimeters, such as 12.987.`);
   }
   return Math.floor(Number(t) * 1000 + 0.5) / 1000;
 }
@@ -103,7 +103,7 @@ function typedNumber(text: string, what: string): number | null {
  * as a card's are. Throws ChainLinkError with a message for the person. */
 export function typedChain(base: string, pitchText: string, halfWidthText: string, presets: PresetNumbers, now: number): Calibration {
   const pitch = typedNumber(pitchText, "pitch");
-  if (pitch === null) throw new ChainLinkError("missing", "Type the chain's pitch in mm, measured over several links.");
+  if (pitch === null) throw new ChainLinkError("missing", "Enter the chain's pitch in millimeters, measured over several links.");
   const half = typedNumber(halfWidthText, "half width");
   const link: ChainLink = { base, pitch_mm: pitch, ...(half !== null ? { half_width_mm: half } : {}) };
   checkLink(link, presets);

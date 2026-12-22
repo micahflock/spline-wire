@@ -8,13 +8,13 @@ describe("coach", () => {
   it("asks for the phone's page first while it is closed", () => {
     const steps = coachSteps({ ...base, phone: { device: "iPhone, Safari", here: false }, chain: undefined });
     expect(steps.map((s) => s.state)).toEqual(["now", "todo", "todo", "todo"]);
-    expect(steps[0]!.text).toContain("Paired with iPhone, Safari");
-    expect(steps[1]!.text).toContain("hasn't said");
+    expect(steps[0]!.text).toBe("Paired with iPhone, Safari. On the phone, open the splinelink page that appeared when you scanned the code.");
+    expect(steps[1]!.text).toContain("hasn't reported");
   });
 
   it("asks for the chain's card while the phone uses the design's numbers", () => {
     expect(states(base)).toEqual({ phone: "done", chain: "now", photo: "todo", curve: "todo" });
-    expect(coachSteps(base)[1]!.text).toContain("the design's 13 mm pitch");
+    expect(coachSteps(base)[1]!.text).toContain("splinelink is using the design pitch of 13 mm. Scan the chain's card with the phone");
   });
 
   it("ticks a calibrated chain and moves on to the photo", () => {
@@ -26,7 +26,7 @@ describe("coach", () => {
   it("follows the camera: the photo is the step while it is open, chain or not", () => {
     const i = { ...base, camera: true };
     expect(states(i)).toEqual({ phone: "done", chain: "todo", photo: "now", curve: "todo" });
-    expect(coachSteps(i)[2]!.text).toContain("The camera is open");
+    expect(coachSteps(i)[2]!.text).toBe("Hold the phone over the chain at a slight angle. The phone takes the photo automatically.");
   });
 
   it("names a phone that hasn't said its name as the phone", () => {

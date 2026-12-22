@@ -12,11 +12,11 @@
      opens it at /phone/ (never with ?debug or a #pair= or #cal= link) and gives Android and Chrome its icons. -->
 <link rel="manifest" href="manifest.webmanifest">
 <title>splinelink</title>
-<meta name="description" content="Photograph the splinelink chain and measure the curve on your phone. The photo stays on the phone; only the curve goes to your computer.">
+<meta name="description" content="Photograph the splinelink chain and measure the curve on your phone. The photo stays on the phone. Only the curve is sent to your computer.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="splinelink">
 <meta property="og:title" content="splinelink on the phone">
-<meta property="og:description" content="Photograph the splinelink chain and measure the curve on your phone. The photo stays on the phone; only the curve goes to your computer.">
+<meta property="og:description" content="Photograph the splinelink chain and measure the curve on your phone. The photo stays on the phone. Only the curve is sent to your computer.">
 <meta property="og:url" content="https://splinelink.com/phone/">
 <!-- The phone page (web-build.md, step 2; layout and look from for UI review/phone/BRIEF.md): take a
      photo of the chain, measure it here with the core worker, fix it by touch, then copy, download or send the curve. -->
@@ -43,7 +43,7 @@
        while the history is empty; over it, until then, what the page is for. -->
   <section class="intro" id="intro" hidden>
     <h2>A ruler for <em>curves</em></h2>
-    <p>Wrap the chain along it, photograph the chain, and the curve lands in your CAD sketch.</p>
+    <p>Wrap the chain along the edge you want to measure, then photograph the chain. The curve is ready to bring into CAD.</p>
   </section>
   <section class="setup" id="setup" hidden aria-labelledby="setup-title">
     <h2 class="setup-h" id="setup-title">Set up</h2>
@@ -113,31 +113,31 @@
     <!-- HELL MODE (src/phone/hell.ts): shown only while it is on; 666 as the pins turns it on. -->
     <div class="grp" id="hell-box" hidden>
       <h3>666</h3>
-      <div class="row"><label for="s-hell">Colour</label><select id="s-hell"></select></div>
+      <div class="row"><label for="s-hell">Color</label><select id="s-hell"></select></div>
     </div>
 
     <div class="grp">
       <h3>Chain</h3>
       <div class="row"><label for="s-chain">Chain</label><select id="s-chain"></select></div>
-      <div class="row"><label for="s-cal-pitch">Type a pitch, mm</label><span class="cal-type">
+      <div class="row"><label for="s-cal-pitch">Enter a pitch, mm</label><span class="cal-type">
         <input id="s-cal-pitch" class="num" inputmode="decimal" placeholder="pitch" aria-label="Pitch, mm">
         <input id="s-cal-half" class="num" inputmode="decimal" placeholder="½ width" aria-label="Half width, mm (optional)">
         <button type="button" class="btn" id="s-cal-add">Use</button></span></div>
-      <p class="small">What <a href="calibrate/">calibrating it</a> gave: its pitch and, if you have it, its half width. The code
-        on a chain's card sets both.</p>
+      <p class="small">Enter the pitch you got from <a href="calibrate/">calibrating your chain</a>, and the half width if you
+        measured it. Scanning the code on a chain's card fills in both.</p>
       <div class="acts"><button type="button" class="btn" id="s-cal-forget" hidden>Forget this chain</button></div>
-      <div class="row"><label for="s-colours">Colours</label><select id="s-colours"></select></div>
+      <div class="row"><label for="s-colours">Colors</label><select id="s-colours"></select></div>
       <div id="s-colours-other" hidden>
         <div class="row"><label for="s-shade">Rims</label><select id="s-shade">
           <option value="light">Light rims on dark links</option>
           <option value="dark">Dark rims on light links</option></select></div>
         <div class="row" id="s-channel-row"><label for="s-channel">Channel</label><select id="s-channel">
-          <option value="luma">Grey</option>
+          <option value="luma">Gray</option>
           <option value="r">Red</option>
           <option value="g">Green</option>
           <option value="b">Blue</option></select></div>
       </div>
-      <p class="small">Not sure of your chain's colours? Open a photo of it and tap <b>Find colours</b>.</p>
+      <p class="small">If you aren't sure which colors to choose, open a photo of your chain and tap <b>Find colors</b>.</p>
     </div>
 
     <div class="grp">
@@ -145,18 +145,18 @@
       <div class="row"><label for="s-cam">Camera</label><select id="s-cam"></select></div>
       <p class="small" id="s-cam-note"></p>
       <div class="row"><label for="s-view">Live view</label><select id="s-view">
-        <option value="grey">Grey, dimmed</option>
-        <option value="color">In colour</option>
+        <option value="grey">Gray, dimmed</option>
+        <option value="color">In color</option>
         <option value="chain" id="s-view-chain">Only the chain, no video</option></select></div>
     </div>
 
     <div class="grp">
       <h3>Lens</h3>
-      <div class="row"><span>Known</span><span class="v cam-v" id="s-camera" role="status"></span></div>
-      <div class="row"><label for="s-focal">Or type its focal length, mm <small class="mono muted">(35 mm eq.)</small></label>
+      <div class="row"><span>Detected camera</span><span class="v cam-v" id="s-camera" role="status"></span></div>
+      <div class="row"><label for="s-focal">Or enter the focal length, mm <small class="mono muted">(35 mm eq.)</small></label>
         <input id="s-focal" class="num" inputmode="decimal" placeholder="none"></div>
       <p class="small" id="s-focal-status" role="status"></p>
-      <div class="row"><span>Any photo from your camera app</span><label class="btn">Choose photo<input type="file" accept="image/*" id="s-teach" class="file"></label></div>
+      <div class="row"><span>A photo from your camera app</span><label class="btn">Choose photo<input type="file" accept="image/*" id="s-teach" class="file"></label></div>
       <p class="small bad-text" id="s-error" role="alert"></p>
     </div>
 
@@ -169,13 +169,13 @@
         <option value="30">the newest 30 curves</option></select></div>
       <div class="row"><span>Stored</span><span class="v" id="kept" role="status"></span></div>
       <p class="small" id="kept-note" hidden></p>
-      <div class="row"><span>Room used</span><span class="v" id="space" role="status"></span></div>
+      <div class="row"><span>Space used</span><span class="v" id="space" role="status"></span></div>
       <div class="acts">
         <button type="button" class="btn" id="free-space">Delete photos, keep curves</button>
         <button type="button" class="btn" id="clear-all">Clear history</button>
       </div>
-      <p class="small">An older photo is deleted and its curve kept: it can still be copied, downloaded and sent, but its pins
-        can no longer be fixed. Photos never leave this phone; only the curve is sent.</p>
+      <p class="small">Photos older than this limit are deleted, but their curves are kept. You can still copy, download and send
+        those curves, but you can no longer correct their pins. Photos never leave this phone. Only the curve is sent.</p>
     </div>
 
     <div class="grp debug" id="debug-box" hidden>
@@ -190,22 +190,24 @@
         <option value="auto">Auto (smaller when slow)</option></select></div>
       <div class="row"><label for="s-override">Focal override, mm</label>
         <input id="s-override" class="num" inputmode="decimal" placeholder="off"></div>
-      <p class="small">The override is used for every photo, over its camera data: for a lens whose EXIF is off. Live view
-        above also offers the chain only, and the camera shows its diagnostics under the view.</p>
+      <p class="small">The override replaces the focal length in every photo's camera data. Use the override for a lens whose
+        camera data is wrong. In debug mode, Live view above can also show only the chain, and the camera shows diagnostics under the view.</p>
       <div class="row"><span>Storage</span><span class="v" id="storage" role="status"></span></div>
       <div class="acts"><button type="button" class="btn" id="keep-data">Keep this phone's data</button></div>
-      <p class="small" id="keep-note" role="status" aria-live="polite">Asks the browser not to clear this site's data
-        (pairing, chains, settings, photos). It answers by itself, without asking you.</p>
+      <p class="small" id="keep-note" role="status" aria-live="polite">This asks the browser not to clear this site's data:
+        the pairing, chains, settings and photos. The browser decides without asking you.</p>
       <div class="acts"><button type="button" class="btn" id="debug-off">Leave debug mode</button></div>
     </div>
 
     <details class="grp tips">
       <summary>For a good photo</summary>
       <ul>
-        <li>Straight down, at 1×.</li>
-        <li>Fill the frame with the whole chain, rims up.</li>
-        <li>Gentle bends: under about 105° at each pin.</li>
-        <li>A plain surface and even light, with no glare or hard shadow.</li>
+        <li>Hold the phone over the chain at a slight angle, about 15 to 25 degrees from straight down, and use the 1× camera. Pointing
+          straight down can cause glare from overhead lights or the phone's light.</li>
+        <li>Lay the chain with its rims facing up, and fill the frame with the whole chain.</li>
+        <li>Keep the bend at each pin under about 105°.</li>
+        <li>Use a plain surface, and shade the chain from direct light with your hand. Dim light is fine. Glare from bright light causes
+          the most problems.</li>
       </ul>
     </details>
     <p class="small" id="debug-note" hidden></p>
@@ -240,20 +242,20 @@
       <span class="spacer"></span>
       <button type="button" class="btn plain danger" id="delete">Delete</button>
     </div>
-    <p class="hint" id="hint">Tap a pin to remove it, a rim to add one. Drag to move, pinch to zoom, double-tap to fit.</p>
+    <p class="hint" id="hint">Tap a pin to remove it, or tap a rim to add a pin. Drag to move around the photo, pinch to zoom, and double-tap to see the whole photo.</p>
     <div class="row"><label for="r-chain">Chain style</label><select id="r-chain"></select></div>
     <div class="row"><span>Pins in this photo</span>
       <div class="pins" id="r-pins" role="group" aria-label="Pins in this photo"><input type="number" inputmode="numeric" min="3" max="999"
         aria-label="Pins in this photo"><button type="button" class="k" data-step="1" aria-label="One pin more">+</button><button
         type="button" class="k" data-step="-1" aria-label="One pin fewer">−</button></div></div>
-    <div class="row"><label for="r-colours">Colours</label><span class="colours"><select id="r-colours"></select><button
-      type="button" class="btn" id="r-find">Find colours</button></span></div>
+    <div class="row"><label for="r-colours">Colors</label><span class="colours"><select id="r-colours"></select><button
+      type="button" class="btn" id="r-find">Find colors</button></span></div>
     <div id="r-colours-other" hidden>
       <div class="row"><label for="r-shade">Rims</label><select id="r-shade">
         <option value="light">Light rims on dark links</option>
         <option value="dark">Dark rims on light links</option></select></div>
       <div class="row" id="r-channel-row"><label for="r-channel">Channel</label><select id="r-channel">
-        <option value="luma">Grey</option>
+        <option value="luma">Gray</option>
         <option value="r">Red</option>
         <option value="g">Green</option>
         <option value="b">Blue</option></select></div>
@@ -287,14 +289,14 @@
     </div>
     <div class="cam-bottom">
       <div class="cam-say" role="status" aria-live="polite"><b id="cam-say-title"></b><span id="cam-say-detail"></span></div>
-      <button type="button" class="cam-teach" id="cam-teach" hidden>Lens not known: teach it from a photo</button>
+      <button type="button" class="cam-teach" id="cam-teach" hidden>Set your phone's lens from a photo</button>
     </div>
     <div class="cam-note" id="cam-note" role="status" aria-live="polite" hidden><b id="cam-note-title"></b><ul id="cam-note-lines"></ul></div>
     <!-- Offered when the live view half-locks with the focal length unknown (camera/nudge.ts). -->
     <div class="cam-nudge" id="cam-nudge" role="alertdialog" aria-labelledby="cam-nudge-title" aria-describedby="cam-nudge-text" hidden>
-      <b id="cam-nudge-title">Can't lock on? Teach it your lens</b>
-      <p id="cam-nudge-text">This lens isn't known yet, so the live view works it out from the chain each time: slowly, and only with
-        every pin in view. Take any photo with your camera app, then choose it here. Once per phone.</p>
+      <b id="cam-nudge-title">Set your phone's lens for faster detection</b>
+      <p id="cam-nudge-text">splinelink doesn't know this lens yet, so detection is slow and works only when every pin is in view.
+        Take any photo with your phone's camera app, then choose that photo here. You only need to do this once per phone.</p>
       <div class="cam-nudge-keys">
         <button type="button" id="cam-nudge-later">Not now</button>
         <button type="button" id="cam-nudge-teach">Choose photo</button>
@@ -306,8 +308,8 @@
   <div class="cam-fail" id="cam-fail" hidden>
     <b id="cam-fail-title"></b>
     <p id="cam-fail-text"></p>
-    <p id="cam-fail-lens">The system camera works too, but on iPhone and Pixel phones its photos don't say which lens took them. The lens
-      then comes from Settings, or is worked out from the chain, which is less accurate.</p>
+    <p id="cam-fail-lens">You can also use the system camera. On iPhone and Pixel phones, photos taken this way don't include the lens's
+      focal length. splinelink then uses the focal length in Settings, or estimates it from the chain, which is less accurate.</p>
     <a class="ck scan" id="cam-fail-https" hidden><b>Open the https:// page</b></a>
     <button type="button" class="ck scan" id="cam-fail-system"><b>Use the system camera</b></button>
     <button type="button" class="btn" id="cam-fail-upload">Upload a photo instead</button>

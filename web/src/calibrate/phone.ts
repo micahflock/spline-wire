@@ -26,7 +26,7 @@ function result(r: Calibrated, design: Design, back: TemplateResult): TemplateRe
   }
   return html`<div class="res"><div>${resultPitch(r)}
     <h2 tabindex="-1">Saved on this phone</h2>
-    <p>New photos are measured with it.</p>
+    <p>New photos use this calibration.</p>
     ${resultNumbers(r, design)}
     <a class="btn cap" href="../" data-act="done">Done</a>${back}</div></div>`;
 }

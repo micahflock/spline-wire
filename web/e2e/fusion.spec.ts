@@ -87,7 +87,7 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
   await page.goto(`./?fusion&relay=${encodeURIComponent(relay.url)}`);
   await expect(page.locator("body")).toHaveClass(/fusion/);
   await expect(page.getByRole("heading", { name: "Pair your phone" })).toBeVisible();
-  await expect(page.locator("#fusion-sketch")).toHaveText("No sketch open: new curves wait here");
+  await expect(page.locator("#fusion-sketch")).toHaveText("No sketch is open. New curves wait here.");
   await expect(page.locator("#addin-name")).toHaveText("add-in 0.2.0");
   await expect(page.locator("#pick-label")).toBeHidden();
   await expect(page.getByRole("button", { name: "Copy link" })).toHaveCount(0);
@@ -159,7 +159,7 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
   const again = await phoneFrom(link);
   const calls0 = (await calls(page)).length;
   await again.send({ ...second, rev: 2, object_side: "outside" });
-  await expect(page.locator("#toast")).toContainText("Sketch3 has the earlier curve");
+  await expect(page.locator("#toast")).toContainText("Sketch3 still has the earlier curve.");
   await expect(page.locator(`[data-id="${second.id}"] .tag-in`)).toHaveCount(0);
   expect((await calls(page)).length).toBe(calls0);
   await again.send({ ...third, rev: 2, object_side: "outside" });
@@ -169,7 +169,7 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
 
   // A renamed curve's new sketch takes the name, whole (a dot in it is not an extension).
   await page.locator(`[data-id="${first.id}"]`).click();
-  await page.getByRole("button", { name: "Favourite" }).click();     // the star offers a name, as on the phone
+  await page.getByRole("button", { name: "Favorite" }).click();     // the star offers a name, as on the phone
   await page.getByRole("textbox", { name: "Name of the curve" }).fill("Pipe 1.5in");
   await page.keyboard.press("Enter");
   await expect(page.locator(`[data-id="${first.id}"] .tl`)).toHaveText("Pipe 1.5in");
@@ -182,7 +182,7 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
 test("opened outside Fusion, the page says where it belongs", async ({ page }) => {
   test.setTimeout(30_000);
   await page.goto(`./?fusion&relay=${encodeURIComponent(relay.url)}`);
-  await expect(page.locator("#fusion-note")).toContainText("Open it there: the splinelink logo", { timeout: 10_000 });
+  await expect(page.locator("#fusion-note")).toContainText("To open the palette, click the splinelink logo", { timeout: 10_000 });
   await expect(page.locator("#fusion-bar")).toBeHidden();
 });
 

@@ -13,15 +13,15 @@ import { onRefresh, state, type Pairing } from "./state";
 
 /** How one pairing is: the lamp's class, the pill's few words and the sentence in its details. */
 export function pairingState(p: Pairing | undefined, relay = !!relayUrl): [string, string, string] {
-  if (!relay) return ["bad", "No relay", "Paired, but this build of the site has no relay address, so curves can't be sent. Copy points, Share and the downloads still work."];
+  if (!relay) return ["bad", "No relay", "Paired, but this build of the website has no relay address, so curves can't be sent. Copy points, Share and the downloads still work."];
   if (!p) return ["", "Connecting…", "Paired. Connecting to the relay…"];
   const s = p.status;
   const queued = p.outbox.items.length;
   const waiting = queued ? ` · ${queued === 1 ? "1 curve" : `${queued} curves`} queued` : "";
   const at = p.lastSent ? ` · sent ${new Date(p.lastSent).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}` : "";
-  return linked(p) ? ["ok", `Linked${waiting || at}`, "Paired. The computer's page is open: each photo's curve goes there once measured, and your changes follow."]
-    : s.state === "open" ? ["chk", `Off${waiting}`, "Paired. The computer's page is not open: curves wait here until it is."]
-    : s.state === "waiting" ? ["bad", `Can't reach the relay${waiting}`, `Paired, but the relay can't be reached${s.problem ? ` (${s.problem})` : ""}. Curves wait here and go when it is back.`]
+  return linked(p) ? ["ok", `Linked${waiting || at}`, "Paired. splinelink is open on the computer. Each curve is sent there once it is measured, and so are your changes."]
+    : s.state === "open" ? ["chk", `Off${waiting}`, "Paired. splinelink isn't open on the computer. Curves wait on this phone until it is."]
+    : s.state === "waiting" ? ["bad", `Can't reach the relay${waiting}`, `Paired, but the relay can't be reached${s.problem ? ` (${s.problem})` : ""}. Curves wait on this phone until the relay is back.`]
     : ["", "Connecting…", "Paired. Connecting to the relay…"];
 }
 
@@ -62,7 +62,7 @@ function update(): void {
   if (!first) {
     lamp.className = "lamp";
     chip.textContent = "Not paired · tap to pair a computer";
-    $("pair-text").textContent = "Not paired. To send curves to a computer, open the splinelink site on the computer and point Scan (or the phone's Camera app) at the code it shows. Pairing is done once per phone. Copy points, Share and the downloads work without it.";
+    $("pair-text").textContent = "Not paired. To send curves to a computer, open splinelink.com on the computer. Then scan the code shown there with the Scan button or your phone's camera app. You only need to pair each phone once. Copy points, Share and the downloads work without pairing.";
   } else {
     const states = pairings.map((e) => pairingState(livePairing(e)));
     const [cls, short, long] = states[0]!;

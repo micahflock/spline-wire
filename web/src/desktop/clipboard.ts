@@ -24,8 +24,8 @@ export async function copyPoints(): Promise<void> {
   const s = shapedOf(c);
   const ok = await putOnClipboard(pointsTsv(s.points, s.corners));
   const sharp = s.corners.length ? ` and ${plural(s.corners.length, "sharp corner")}` : "";
-  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion: Insert → Paste from splinelink.`
-    : "Couldn't copy. Use Save as TSV instead.");
+  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion, choose Insert → Paste from splinelink.`
+    : "The points couldn't be copied. Use Save as TSV instead.");
   if (ok) intoCadDone();
 }
 
@@ -37,21 +37,21 @@ export async function copyAs(kind: "svg" | "scad"): Promise<void> {
   const name = page.inbox.nameOf(c.id);
   const ok = kind === "svg" ? await putOnClipboard(curveSvg(s.points, s.corners, name), true)
     : await putOnClipboard(curveScad(s.points, s.corners, name));
-  toast(!ok ? "Couldn't copy. Use Save as instead."
-    : kind === "scad" ? "Copied the curve as OpenSCAD: its points, and the curve as a list. Paste it into your .scad file."
-    : svgTypeOnClipboard() ? "Copied the curve as SVG, 1:1 in mm. In Inkscape: Edit → Paste."
-    : "Copied the SVG as text: drawing programs may not paste it from this browser. Save as SVG 1:1 instead, or copy from Chrome or Edge.");
+  toast(!ok ? "The curve couldn't be copied. Use Save as instead."
+    : kind === "scad" ? "Copied the points and the curve as OpenSCAD lists. Paste the lists into your .scad file."
+    : svgTypeOnClipboard() ? "Copied the curve as SVG, 1:1 in mm. In Inkscape, choose Edit → Paste."
+    : "Copied the SVG as text, which some drawing programs can't paste. Save the curve as SVG 1:1 instead, or copy it from Chrome or Edge.");
   if (ok) intoCadDone();
 }
 
 export async function copyLink(): Promise<void> {
   try {
     await navigator.clipboard.writeText(pairUrl());
-    toast("Link copied. Open it on the phone.");
+    toast("Link copied. Open the link on the phone.");
   } catch {
     page.linkShown = true;
     refresh();
-    toast("Couldn't copy the link. It's beside the button: copy it by hand.");
+    toast("The link couldn't be copied. Copy the link beside the button by hand.");
   }
 }
 

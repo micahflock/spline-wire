@@ -2,7 +2,7 @@
   "id": "/",
   "name": "splinelink",
   "short_name": "splinelink",
-  "description": "Measure a curve with a chain and your phone: wrap it round the object, take a photo, and the curve arrives in Fusion or as DXF and SVG, to within a millimetre.",
+  "description": "Measure an irregular curve with a chain and your phone. Wrap the chain around the object, take a photo, and bring the curve into Fusion or export it as DXF or SVG.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

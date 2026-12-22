@@ -507,11 +507,11 @@ export class CameraView {
     // No camera at all (a computer, or one the browser hides): the system camera would find none either.
     const none = why === "error" && (e?.name === "NotFoundError" || e?.name === "OverconstrainedError");
     const [title, text] = why === "insecure"
-      ? ["This page can't use the camera here.", "The live camera needs the site's https:// address."]
+      ? ["This page can't use the camera here.", "The camera works only on the website's https:// address."]
       : e?.name === "NotAllowedError" || e?.name === "SecurityError"
-        ? ["The camera wasn't allowed.", "To allow it: on iPhone, the aA button in the address bar, Website Settings, Camera; on Android, the icon left of the address, Permissions, Camera. Then open the camera again."]
-        : none ? ["No camera here.", "This device has no camera the page can use. Upload a photo of the chain instead."]
-        : ["The camera couldn't be opened.", `${e?.name ?? "Error"}: ${e?.message ?? ""}. Another app may be using it.`];
+        ? ["splinelink doesn't have permission to use the camera.", "On iPhone, tap the aA button in the address bar, then Website Settings, then Camera. On Android, tap the icon to the left of the address, then Permissions, then Camera."]
+        : none ? ["No camera was found.", "This device has no camera that splinelink can use. Upload a photo of the chain instead."]
+        : ["The camera couldn't be opened.", `${e?.name ?? "Error"}: ${e?.message ?? ""}. Another app may be using the camera.`];
     this.el["cam-fail-title"]!.textContent = title;
     this.el["cam-fail-text"]!.textContent = text;
     // A page opened over plain http (the address typed without https://): the same page at https:// is the
@@ -542,7 +542,7 @@ export class CameraView {
       if (gen !== this.live.gen) return;         // closed meanwhile: nothing to say on a closed view
       this.live.shooting = false;
       this.setReady(true);
-      this.say("Couldn't take the photo.", (e as Error).message);
+      this.say("The photo couldn't be taken.", (e as Error).message);
     } finally {
       this.el["cam"]?.classList.remove("flash");
     }

@@ -12,6 +12,9 @@ export interface Reading {
   text: string;
 }
 
+/** Where a person can write to. */
+export const CONTACT = "contact@splinelink.com";
+
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 /** How the photo is edited: a tap on the phone, a click on the desktop page. */
@@ -22,8 +25,9 @@ const Tap = (input: Input) => (input === "mouse" ? "Click" : "Tap");
 export function readNote(n: string, input: Input = "touch"): Reading {
   const m = n.match(/^ignored (\d+) look-alike/);
   if (m) {
-    return { title: `${plural(+m[1]!, "stray rim")} ignored`,
-      text: `Round marks that aren't on the chain, such as washers or a patterned table. ${Tap(input)} one to use it as a pin.` };
+    const k = +m[1]!;
+    return { title: `${plural(k, "round mark")} ignored`,
+      text: `${k === 1 ? "This mark doesn't" : "These marks don't"} look like part of the chain. ${k === 1 ? "If the mark" : "If one of them"} is a pin, ${tap(input)} the mark to add it.` };
   }
   return { title: "Note", text: n };
 }
@@ -33,28 +37,33 @@ export function readWarning(w: string, input: Input = "touch"): Reading {
   if ((m = w.match(/^(\d+) pin\(s\) you added were left out/))) {
     const k = +m[1]!;
     return { title: `${plural(k, "pin")} you added ${k === 1 ? "doesn't" : "don't"} fit the chain`,
-      text: `Each pin must be about one link from its neighbours, in line with the chain. ${Tap(input)} it to delete it.` };
+      text: `Each pin must be about one link away from the next pin and in line with the chain. ${Tap(input)} the pin to delete it.` };
   }
   if ((m = w.match(/^(\d+) pin\(s\) you added have no fiducial/))) {
     return { title: `${plural(+m[1]!, "pin")} placed where you ${input === "mouse" ? "clicked" : "tapped"}`,
-      text: `There was no rim under the ${tap(input)}, so the pin was fitted to the links around it. Zoom in and ${tap(input)} the middle of the rim if you can see it.` };
+      text: `There was no rim at that spot, so splinelink fitted the pin to the links around it. If you can see the rim, zoom in and ${tap(input)} the middle of the rim.` };
   }
   if ((m = w.match(/^(\d+) pin\(s\) not detected/))) {
-    return { title: `${plural(+m[1]!, "pin")} not found`, text: `The curve bridges the gap. ${Tap(input)} the missing rim on the photo to add it.` };
+    const k = +m[1]!;
+    return { title: `${plural(k, "pin")} ${k === 1 ? "wasn't" : "weren't"} found, so the curve is estimated across the gap`,
+      text: `To add a pin, ${tap(input)} the missing rim on the photo.` };
   }
   if ((m = w.match(/^the chain seems to go on past its end \((\d+) more/))) {
-    return { title: "The chain seems to go on past its end", text: `${plural(+m[1]!, "more rim")} about one link on. Is the pin count right?` };
+    return { title: "Your chain may have more pins than the pin count",
+      text: `splinelink found ${plural(+m[1]!, "more rim")} past the last pin. Check the pin count.` };
   }
   if ((m = w.match(/^found (\d+) pins on the chain(?:,| but)[^\d]*(\d+)/))) {
-    return { title: `Found ${m[1]} pins, expected ${m[2]}`,
-      text: "Is the whole chain in the photo, with no glare on the links? If the chain has a different number of pins, change Pins below." };
+    return { title: `Found ${plural(+m[1]!, "pin")}, but expected ${m[2]}`,
+      text: "Make sure the whole chain is in the photo and the links have no glare. If your chain has a different number of pins, change the pin count below." };
   }
   if (/^no focal length/.test(w)) {
     return { title: "Focal length estimated",
-      text: "The photo had no camera data, so the focal length was worked out from the chain, which is unreliable for a nearly straight chain. Teach it your lens in Settings." };
+      text: "The photo had no camera data, so splinelink estimated the focal length from the chain. The estimate is unreliable when the chain is nearly straight. "
+        + (input === "mouse" ? "For a better result, enter the camera's focal length." : "For a better result, set your phone's lens in Settings.") };
   }
   if ((m = w.match(/^link lengths deviate from the pitch by up to ([\d.]+) mm/))) {
-    return { title: `A link is ${m[1]} mm off its length`, text: "Check the pins on the photo. A pin on the wrong rim, or a badly printed rim, does this." };
+    return { title: `One link measures ${m[1]} mm off its expected length`,
+      text: "A pin on the wrong rim or a badly printed rim can cause this. Check the pins on the photo." };
   }
   return { title: "Check this measurement", text: w };
 }
@@ -75,18 +84,18 @@ export function errorTitle(message: string): string {
 /** What to do about it, for the commonest person's errors. */
 export function errorAdvice(message: string, fixable: boolean, input: Input = "touch"): string {
   if (/is not a photo|could not read the photo/.test(message)) {
-    return input === "mouse" ? "Use the chain's photo as the phone saved it, a JPEG or HEIC file."
-      : "Take it again with the camera button, or pick a JPEG from the library.";
+    return input === "mouse" ? "Use the photo as the phone saved it, which is a JPEG or HEIC file."
+      : "Take the photo again with the camera, or choose a JPEG from the photo library.";
   }
-  const byHand = fixable ? ` Or ${tap(input)} each pin on the photo.` : "";
+  const byHand = fixable ? ` You can also ${tap(input)} each pin on this photo.` : "";
   if (/fiducials|detections to find a chain/.test(message)) {
-    return "Get the whole chain in the frame with the rims facing up, in focus and without glare, and take the photo again." + byHand
-      + ` If the chain's rims are darker than its links, choose Dark rims on light links under Colours${input === "mouse" ? "" : " in the expanded photo, and in Settings for new photos"}.`;
+    return "Take the photo again with the whole chain in view, in focus and without glare. Make sure the rims face up." + byHand
+      + ` If the rims are darker than the links, choose Dark rims on light links under Colors${input === "mouse" ? "" : " in the expanded photo, and in Settings for new photos"}.`;
   }
   if (/pins in a row|links to rectify/.test(message)) {
-    return "Glare or a shadow may be hiding some rims: move the lamp or turn the chain and take it again." + byHand;
+    return "Some rims can't be read, usually because of glare. Shade the chain with your hand, then take the photo again." + byHand;
   }
-  if (/could not fit a plane/.test(message)) return `Check the pins on the photo, and the ${input === "mouse" ? "focal length" : "lens in Settings"}.`;
+  if (/could not fit a plane/.test(message)) return `Check the pins on the photo and the ${input === "mouse" ? "focal length" : "lens in Settings"}.`;
   return fixable ? "Check the pins on the photo." : "";
 }
 
@@ -119,7 +128,7 @@ export function photoFocalText(f: { why: "lens" | "frame"; lens: string | null }
 export function numbers(r: MeasurementResult, expectedPins: number, focalDetail?: string): [string, string, string, boolean][] {
   const found = r.pins;
   return [
-    ["Pins", `${found} of ${expectedPins}`, r.missing_pins ? `${r.missing_pins} missing, bridged` : "found on the chain",
+    ["Pins", `${found} of ${expectedPins}`, r.missing_pins ? `${r.missing_pins} missing, estimated` : "found on the chain",
       found + r.missing_pins !== expectedPins || r.missing_pins > 0],
     ["Tilt", `${r.tilt_deg.toFixed(1)}°`, "camera to table", false],
     ["Focal length", `${r.focal_35mm.toFixed(1)} mm`, focalDetail ?? FOCAL_SOURCE[r.focal_source], r.focal_source === "estimated"],
@@ -135,7 +144,7 @@ export function numbers(r: MeasurementResult, expectedPins: number, focalDetail?
 export function measurementRows(r: MeasurementResult, expectedPins: number, focalDetail?: string): [string, string, string, boolean][] {
   const found = r.pins;
   return [
-    ["Pins found", `${found} / ${expectedPins}`, r.missing_pins ? `${r.missing_pins} missing, bridged` : "",
+    ["Pins found", `${found} / ${expectedPins}`, r.missing_pins ? `${r.missing_pins} missing, estimated` : "",
       found + r.missing_pins !== expectedPins || r.missing_pins > 0],
     ["Camera tilt", `${r.tilt_deg.toFixed(1)}°`, "camera to table", false],
     ["Link length error", `${r.link_residual_rms_mm.toFixed(3)} mm`, `rms · max ${r.link_residual_max_mm.toFixed(3)}`,
@@ -154,41 +163,46 @@ export function spaceText(photos: number, bytes: number, curvesOnly: number): st
   return kept || "Nothing yet";
 }
 
+/** What a focal length field takes. */
+export const FOCAL_ERROR = "Enter a focal length between 5 and 500 millimeters (35 mm equivalent), or leave the field empty.";
+
 /** Why the phone keeps its photos for this visit only. */
 export type VisitOnly = "private" | "stalled" | "unavailable";
+
+const SENT = "Curves already sent to the computer are kept.";
+const PRIVATE = `This looks like a private tab. When you close the tab, the phone loses its photos, curves and pairing. ${SENT}`;
 
 /** Settings, Photos, Stored: the value, and the sentence under it (null when photos are kept across visits). */
 export function keptText(why: VisitOnly | null): { value: string; note: string | null } {
   if (why === null) return { value: "On this phone only", note: null };
-  const sent = "Curves sent to the computer stay there.";
   const note = why === "private"
-    ? `This looks like a private tab: it forgets the photos, the curves and the pairing when it is closed. ${sent}`
+    ? PRIVATE
     : why === "stalled"
-      ? `The phone's storage stopped answering (a private tab does this), so photos from now on are kept until the page is closed or reloaded. ${sent}`
-      : `This browser won't let the page keep photos, so they are kept until the page is closed or reloaded. ${sent}`;
+      ? `The phone's storage stopped responding, which can happen in a private tab. New photos are kept only until you close or reload the page. ${SENT}`
+      : `This browser doesn't let the page store photos. Photos are kept only until you close or reload the page. ${SENT}`;
   return { value: "This visit only", note };
 }
 
 /** The line over the history when it lasts for this visit only. */
 export function visitNote(why: VisitOnly): string {
-  return why === "private" ? "Private tab: these are forgotten when it closes. Curves sent to the computer stay there."
-    : "Kept for this visit only. Curves sent to the computer stay there.";
+  return why === "private" ? `This is a private tab, so these photos are lost when you close the tab. ${SENT}`
+    : `These photos are kept for this visit only. ${SENT}`;
 }
 
 /** Said once a tab, when the page finds its photos can't be kept past the visit. */
 export function visitToast(why: VisitOnly): string {
-  return why === "private"
-    ? "This looks like a private tab: photos, curves and the pairing are forgotten when it closes. Curves sent to the computer stay there."
+  return why === "private" ? PRIVATE
     : why === "stalled"
-      ? "The phone's storage stopped answering (a private tab?): photos are kept for this visit only. Curves sent to the computer stay there."
-      : "Photos can't be kept on this phone: they last for this visit. Curves sent to the computer stay there.";
+      ? `The phone's storage stopped responding, which can happen in a private tab. Photos are kept for this visit only. ${SENT}`
+      : `This browser doesn't let the page store photos. Photos are kept for this visit only. ${SENT}`;
 }
 
 /** Settings, Lens: where the value for photos without camera data comes from. */
 export function focalStatus(saved: { focal35: number; lens: { name: string } | null } | null, learned: { name: string; focal35: number } | null): string {
-  const use = "Used for photos without camera data, which iPhones often strip.";
-  if (saved?.lens) return `The detected camera's. ${use} Type another to override it.`;
-  if (saved) return `Typed. ${use} Clear it to use ${learned ? `the detected camera's ${learned.focal35} mm` : "one taught from a photo"}.`;
-  return "Not known yet: for photos without camera data, which iPhones often strip, it is worked out from the chain, which is less "
-    + "accurate. Teach it from a photo, or type its focal length: 24 mm on iPhone 14 Pro, 15 and later; 26 mm on earlier models.";
+  const use = "splinelink uses the focal length for photos without camera data. iPhones often remove that data.";
+  if (saved?.lens) return `The focal length comes from the detected camera. ${use} To override the focal length, enter another value.`;
+  if (saved) return `You entered the focal length. ${use} ${learned ? `To use the detected camera's ${learned.focal35} mm instead, clear the value.` : "To set it from a photo instead, clear the value and choose a photo."}`;
+  return "The focal length isn't set yet. iPhones often remove the camera data from photos. Without that data, splinelink estimates the focal length "
+    + "from the chain, which is less accurate. Choose a photo from your camera app, or enter the focal length: 24 mm on iPhone 14 Pro, 15 and later, "
+    + "or 26 mm on earlier models.";
 }

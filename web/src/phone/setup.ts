@@ -20,11 +20,14 @@ export interface SetupInput {
   focal: SavedFocal | null;
 }
 
-/** Links under a row, after the question they answer. */
-export interface SetupAsk {
-  ask: string;
-  links: { id: "buy" | "print" | "calibrate" | "colours"; label: string; href: string }[];
+export interface SetupLink {
+  id: "buy" | "print" | "calibrate" | "colours";
+  label: string;
+  href: string;
 }
+
+/** A sentence under a row, with links in it. */
+export type SetupAsk = readonly (string | SetupLink)[];
 
 export interface SetupRow {
   key: "chain" | "computer" | "focal";
@@ -58,14 +61,14 @@ function computerRow({ computer }: SetupInput, next: boolean): SetupRow {
     return { ...row, done: true, text: computer.name ? `${state} · ${computer.name}` : state };
   }
   return next
-    ? { ...row, done: false, title: "Open splinelink.com on your computer", text: "Scan the code it shows, with Scan below or your camera app." }
-    : { ...row, done: false, text: "Open splinelink.com on your computer and scan its code." };
+    ? { ...row, done: false, title: "Open splinelink.com on your computer", text: "Scan the code shown there. Use the Scan button below or your phone's camera app." }
+    : { ...row, done: false, text: "Open splinelink.com on your computer and scan the code shown there." };
 }
 
 /** How the chain in use was set, as its row says it. */
 const CHAIN_VIA: Record<Calibration["via"], string> = {
   card: "Set from its card",
-  typed: "Typed in",
+  typed: "Entered by hand",
   calibrated: "Calibrated",
   phone: "From the phone",
 };
@@ -77,14 +80,18 @@ function chainRow({ cal }: SetupInput, next: boolean): SetupRow {
   const row = { key: "chain", label: "Chain", next } as const;
   if (cal) return { ...row, done: true, text: `${CHAIN_VIA[cal.via]} · pitch ${fmtMm(cal.pitch_mm)} mm` };
   return {
-    ...row, done: false, title: "Scan your chain's card", text: "With Scan below, or your camera app.",
+    ...row, done: false, title: "Scan your chain's card", text: "Use the Scan button below or your phone's camera app.",
     asks: [
-      { ask: "No chain yet?", links: [{ id: "buy", label: "Buy one", href: "../buy/" }, { id: "print", label: "Print one", href: "../print/" }] },
-      { ask: "Printed one?", links: [{ id: "calibrate", label: "Calibrate it", href: CALIBRATE_HREF }] },
-      { ask: "Not white on black?", links: [{ id: "colours", label: "Set its colours", href: "#s-colours" }] },
+      ["If you don't have a chain yet, ", { id: "buy", label: "buy one", href: "../buy/" }, " or ", { id: "print", label: "print one", href: "../print/" }, "."],
+      ["If you printed your own chain, ", { id: "calibrate", label: "calibrate it", href: CALIBRATE_HREF }, " before you use it."],
+      ["If your chain isn't white on black, ", { id: "colours", label: "set its colors", href: "#s-colours" }, "."],
     ],
   };
 }
+
+const LENS_HOW = "Take any photo with your phone's camera app, then choose that photo here";
+const LENS_WHY = "splinelink reads the lens's focal length from the photo, which makes measurements more accurate. "
+  + "You only need to do this once per phone.";
 
 function focalRow({ focal }: SetupInput, next: boolean): SetupRow {
   const row = { key: "focal", label: "Lens", next } as const;
@@ -94,8 +101,7 @@ function focalRow({ focal }: SetupInput, next: boolean): SetupRow {
     return { ...row, done: true, text: focal.lens ? `${shown.focal} · ${shown.camera}` : shown.focal };
   }
   return {
-    ...row, done: false, ...(next ? { title: "Take any photo with your camera app" } : {}),
-    text: next ? "Then choose it here. Once per phone." : "Take any photo with your camera app, then choose it here.",
+    ...row, done: false, ...(next ? { title: `${LENS_HOW}.` } : {}), text: next ? LENS_WHY : `${LENS_HOW}. ${LENS_WHY}`,
     action: { id: "teach", label: "Choose photo" },
   };
 }
@@ -118,4 +124,4 @@ export function focalReporter(first: number | null): (now: number | null) => boo
 }
 
 /** The line under the rows, once the chain is set: how to measure. */
-export const SETUP_NEXT = "Wrap the chain round the object, lift it off, lay it flat, then Scan.";
+export const SETUP_NEXT = "Wrap the chain around the object. Lift the chain off, lay it flat, and tap Scan.";

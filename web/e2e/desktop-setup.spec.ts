@@ -46,7 +46,7 @@ test("a first visit: the demo, the strip and all three steps on one screen", asy
   for (const p of ["fusion", "openscad"]) await col(page, "cad").locator(`.chip[data-prog="${p}"]`).click();
   await expect(cell(page, "cad")).toHaveAttribute("aria-label", "CAD: Fusion, OpenSCAD");
   await expect(col(page, "cad").locator(".step")).toHaveCount(0);
-  await expect(col(page, "cad").locator(".fold summary")).toHaveText(["Fusion", "OpenSCAD", "Not listed?"]);
+  await expect(col(page, "cad").locator(".fold summary")).toHaveText(["Fusion", "OpenSCAD", "If your CAD isn't listed"]);
   await page.reload();
   await expect(cell(page, "cad")).toHaveAttribute("aria-label", "CAD: Fusion, OpenSCAD");
   await expect(col(page, "cad").locator(".fold[open]")).toHaveCount(0);

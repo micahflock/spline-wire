@@ -187,7 +187,7 @@ test("a picked photo: the pins as native Python finds them", async () => {
   const px = await pinPositions();
   const worst = Math.max(...px.map((p, i) => Math.hypot(p[0] - pipe.pins_px[i]![0], p[1] - pipe.pins_px[i]![1])));
   expect(worst).toBeLessThan(PX_TOLERANCE);
-  await expect(page.locator(".here [data-out=status]")).toHaveText(/^Measured: \d+ points\.$/);
+  await expect(page.locator(".here [data-out=status]")).toHaveText(/^Measured \d+ points\.$/);
   await expect(page.locator(".here .nums")).toContainText("13 of 13");
   await expect(page.locator(".here [data-here=add]")).toBeEnabled();
   const js = await scripts();
@@ -237,7 +237,7 @@ test("the mouse: a click removes a pin and Undo brings it back; the wheel zooms 
   // While the photo is open its settings are beside it, and not under Advanced too.
   const advanced = page.locator('[data-fold="chain-more"]');
   await advanced.locator("summary").click();
-  await expect(advanced).toContainText("Beside the photo you're measuring.");
+  await expect(advanced).toContainText("These settings are beside the photo you're measuring.");
   await expect(page.locator("#columns [data-set]")).toHaveCount(0);
   await advanced.locator("summary").click();
   await page.evaluate(() => scrollTo(0, 0));
@@ -327,7 +327,7 @@ test("Into CAD at the first curve while nothing is picked: the CAD pick; Done en
   const panel = page.locator(".into-cad");
   await expect(panel).toBeVisible();
   await expect(panel.locator("#into-cad-title")).toHaveText("Into CAD");
-  await expect(panel.locator("p")).toHaveText("Pick the software you'll use. It decides which export buttons you see.");
+  await expect(panel.locator("p")).toHaveText("Pick the CAD software you use. Your choice sets which export buttons appear.");
   await expect(panel.locator(".chip")).toHaveText(["Fusion", "Onshape", "FreeCAD", "Blender", "SOLIDWORKS", "AutoCAD", "NX", "Creo",
     "Inkscape", "OpenSCAD"]);
   await expect(panel.locator('.chip[aria-pressed="true"]')).toHaveCount(0);
@@ -369,7 +369,7 @@ test("Swap side, Undo and Reset on a curve in the list; the star names it", asyn
   await expect(swap).toHaveAttribute("aria-pressed", "true");
   // The files are made here from the other side's points; the JSON, the measurement of the side measured, goes.
   await expect(page.locator("#exp a[data-kind]")).toHaveCount(5);
-  await expect(page.locator("#exp")).toContainText("Swapped here, so no JSON");
+  await expect(page.locator("#exp")).toContainText("The side was swapped on this computer, so there is no JSON file.");
   const other = await page.locator('#exp a[data-kind="csv"]').evaluate(async (a: HTMLAnchorElement) => (await fetch(a.href)).text());
   expect(other.split("\r\n").length).toBe(measured.split("\r\n").length);
   expect(other).not.toBe(measured);
@@ -387,7 +387,7 @@ test("Swap side, Undo and Reset on a curve in the list; the star names it", asyn
   expect(await page.locator('#exp a[data-kind="csv"]').evaluate(async (a: HTMLAnchorElement) => (await fetch(a.href)).text())).toBe(measured);
 
   // The star opens the name field beside it; the name then sits there and on the tile, and renames when clicked.
-  await page.getByRole("button", { name: "Favourite" }).click();
+  await page.getByRole("button", { name: "Favorite" }).click();
   await page.getByRole("textbox", { name: "Name of the curve" }).fill("Pipe 1.5in");
   await page.keyboard.press("Enter");
   await expect(page.locator(".view .nm")).toHaveText("Pipe 1.5in");
@@ -398,7 +398,7 @@ test("Swap side, Undo and Reset on a curve in the list; the star names it", asyn
   await page.keyboard.press("Enter");
   await expect(page.locator(".view .nm")).toHaveText("Pipe");
   // Un-starring clears the name, as on the phone.
-  await page.getByRole("button", { name: "Favourite" }).click();
+  await page.getByRole("button", { name: "Favorite" }).click();
   await expect(page.locator(".view .nm")).toHaveCount(0);
   await expect(page.locator(".tile[data-id] .tl")).toHaveCount(0);
 });
@@ -433,7 +433,7 @@ test("the CAD column: the add-in's steps copy Fusion's add-ins folder, for this 
   await expect(addin).toHaveAttribute("open", "");
   await expect(addin.locator("ol")).toContainText("Win+R");
   await addin.locator('[data-act="copy-path"]').click();
-  await expect(page.locator("#toast")).toContainText("Folder copied");
+  await expect(page.locator("#toast")).toContainText("Folder path copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("%APPDATA%\\Autodesk\\Autodesk Fusion 360\\API\\AddIns");
   await addin.locator('[data-act="addin-os"]').click();
   await expect(addin.locator("ol")).toContainText("Go to Folder");
@@ -477,9 +477,9 @@ test("the CAD programs picked choose the hints and exports beside Copy points; M
   await expect(more).toHaveAttribute("open", "");
   // Fusion and OpenSCAD: their hints, in the programs' order, and Copy as OpenSCAD beside the DXF and SVG (not Copy as SVG).
   await expect(hints).toHaveCount(2);
-  await expect(page.locator('.out .hints li[data-hint="fusion"]')).toHaveText("Copy points, then in Fusion: Insert → Paste from splinelink. "
-    + "Or pair the splinelink add-in with your phone and each curve goes straight into the open sketch.");
-  await expect(page.locator('.out .hints li[data-hint="openscad"]')).toHaveText("Copy as OpenSCAD, then paste it into your file.");
+  await expect(page.locator('.out .hints li[data-hint="fusion"]')).toHaveText("Click Copy points. In Fusion, choose Insert → Paste from splinelink. "
+    + "You can also pair the splinelink add-in with your phone, and each curve goes straight into the open sketch.");
+  await expect(page.locator('.out .hints li[data-hint="openscad"]')).toHaveText("Click Copy as OpenSCAD. In OpenSCAD, paste the curve into your file.");
   await expect(main).toHaveText(["DXF", "SVG 1:1", "Copy as OpenSCAD"]);
   await expect(page.locator('.main-exp [data-act="copy-svg"]')).toHaveCount(0);
   await page.locator('.main-exp [data-act="copy-scad"]').click();
@@ -538,7 +538,7 @@ test("dropped files: one that is not a photo, and a photo with too few pins, sho
   const notPhoto = (await timings()).at(-1)!;
 
   await drop("crop.jpg", fs.readFileSync(broken), "image/jpeg");
-  await expect(page.locator("#toast")).toContainText("notes.txt was not added");
+  await expect(page.locator("#toast")).toContainText("notes.txt wasn't added.");
   await expect(page.locator(".here .problem .raw")).toContainText("taking the perspective out needs at least", { timeout: 60_000 });
   await expect(page.locator(".here .problem b")).toContainText("pins in a row");
   await expect(page.locator(".here .problem .advice")).toContainText("click each pin");
@@ -595,7 +595,7 @@ test("Colours: orange rims on off-white links are not found in gray; Find colour
 test("a chain card's link: Measure a photo uses its chain, and offers the presets beside it", async () => {
   const chainStyle = page.locator(".here [data-field=chain]");
   await page.goto("./#cal=1;base=snap;p=13.2;k=t");
-  await expect(page.locator("#toast")).toContainText("Calibrated snap-fit chain set up · pitch 13.2 mm: Measure a photo uses it.");
+  await expect(page.locator("#toast")).toContainText("Calibrated snap-fit chain set up · pitch 13.2 mm. Photos measured on this computer use this chain.");
   await expect(page).toHaveURL(/\/$/);
   await page.setInputFiles("#pick", pipe.photo);
   await expect(pins()).toHaveCount(13, { timeout: 120_000 });
@@ -603,7 +603,7 @@ test("a chain card's link: Measure a photo uses its chain, and offers the preset
   await expect(chainStyle.locator("option")).toHaveText(["Snap-fit chain", "O-ring chain", "Calibrated snap-fit chain · pitch 13.2 mm"]);
   // A damaged link says so, and changes nothing.
   await page.goto("./#cal=1;base=snap;p=13.3;k=t");
-  await expect(page.locator("#toast")).toContainText("This chain card's code is damaged (check character)");
+  await expect(page.locator("#toast")).toContainText("splinelink couldn't read this chain card.");
   // Back to the preset for what follows.
   await page.setInputFiles("#pick", pipe.photo);
   await expect(pins()).toHaveCount(13, { timeout: 120_000 });

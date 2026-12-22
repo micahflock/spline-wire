@@ -29,25 +29,25 @@ function addinSteps(): TemplateResult {
     @click=${() => void copyPath(path)}>Copy</button></span>`;
   const download = html`<a href="splinelink-fusion-addin.zip" download>Download the add-in</a>`;
   const steps = mac ? html`
-    <li>${download}. Safari unzips it into a <b>splinelink</b> folder in Downloads (with another browser, double-click the zip).</li>
-    <li>In Finder: <b>Go</b> → <b>Go to Folder…</b> (<kbd>⇧⌘G</kbd>), paste ${folder} and press <b>Return</b> to open Fusion's add-ins folder.</li>
+    <li>${download}. Safari unzips the download into a <b>splinelink</b> folder in Downloads. With another browser, double-click the zip to unzip it.</li>
+    <li>In Finder, choose <b>Go</b> → <b>Go to Folder…</b> (<kbd>⇧⌘G</kbd>). Paste ${folder} and press <b>Return</b> to open Fusion's add-ins folder.</li>
     <li>Drag the <b>splinelink</b> folder into that folder.</li>` : html`
     <li>${download}.</li>
-    <li>Press <kbd>Win</kbd>+<kbd>R</kbd>, paste ${folder} and press <b>Enter</b> to open Fusion's add-ins folder.</li>
+    <li>Press <kbd>Win</kbd>+<kbd>R</kbd>. Paste ${folder} and press <b>Enter</b> to open Fusion's add-ins folder.</li>
     <li>Double-click the downloaded zip to open it, and drag the <b>splinelink</b> folder inside it into the add-ins folder.</li>`;
   return html`<ol>${steps}
-    <li>Restart Fusion. The splinelink icon is on the <b>Solid</b> and <b>Sketch</b> toolbars.</li></ol>
+    <li>Restart Fusion. The splinelink icon appears on the <b>Solid</b> and <b>Sketch</b> toolbars.</li></ol>
   <button type="button" class="btn small" data-act="addin-os" @click=${() => { addinMac = !addinMac; refresh(); }}>Steps for ${mac ? "Windows" : "Mac"}</button>
-  <p>Folder not found? Your Fusion may name it <code>${other}</code>. Fusion shows its folder in <b>Preferences</b> → <b>General</b> → <b>API</b>.</p>
-  <p>No icon after the restart? <b>Utilities</b> → <b>Add-Ins</b>: select <b>splinelink</b>, tick <b>Run on Startup</b>, click <b>Run</b>.</p>`;
+  <p>If that folder isn't there, your version of Fusion may use <code>${other}</code> instead. To check, open <b>Preferences</b> → <b>General</b> → <b>API</b> in Fusion.</p>
+  <p>If the icon doesn't appear after the restart, open <b>Utilities</b> → <b>Add-Ins</b>. Select <b>splinelink</b>, check <b>Run on Startup</b>, and click <b>Run</b>.</p>`;
 }
 
 async function copyPath(path: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(path);
-    toast(addinMac ? "Folder copied. Paste it in Go to Folder." : "Folder copied. Paste it in Win+R's box.");
+    toast(addinMac ? "Folder path copied. Paste the path into Go to Folder." : "Folder path copied. Paste the path into the Win+R box.");
   } catch {
-    toast("Couldn't copy the folder. Select it and copy it by hand.");
+    toast("The folder path couldn't be copied. Select the path and copy it by hand.");
   }
 }
 
@@ -55,12 +55,13 @@ async function copyPath(path: string): Promise<void> {
 const ONCE: Partial<Record<ProgramKey, () => TemplateResult>> = {
   fusion: addinSteps,
   onshape: () => html`<ol><li><a href="splinelink-onshape.fs" download>Download the curve feature</a>.</li>
-    <li>In a document, make a Feature Studio, replace its text with the file's, and commit.</li></ol>`,
+    <li>In an Onshape document, create a Feature Studio. Replace the text in the Feature Studio with the contents of the file, then commit.</li></ol>`,
   freecad: () => html`<ol><li><a href="splinelink-freecad-addon.zip" download>Download the add-on</a>.</li>
-    <li>Put its <b>splinelink</b> folder in FreeCAD's <b>Mod</b> folder. In FreeCAD's Python console, <code>App.getUserAppDataDir()</code> shows where that is.</li>
+    <li>Unzip the download and copy the <b>splinelink</b> folder into FreeCAD's <b>Mod</b> folder. To find the <b>Mod</b> folder, run
+      <code>App.getUserAppDataDir()</code> in FreeCAD's Python console. <b>Mod</b> is inside the folder that appears.</li>
     <li>Restart FreeCAD.</li></ol>`,
   blender: () => html`<ol><li><a href="splinelink-blender-extension.zip" download>Download the extension</a>.</li>
-    <li>Drag the zip onto Blender's window.</li></ol>`,
+    <li>Drag the zip onto the Blender window.</li></ol>`,
 };
 
 /** One picked program's heading in the CAD column: what to do once, where there is an add-on, and with each curve. */
@@ -75,7 +76,7 @@ export function intoCad(): TemplateResult {
   return html`<div class="into-cad" role="region" aria-labelledby="into-cad-title">
     <div class="head"><b id="into-cad-title">Into CAD</b><button type="button" class="btn small plain" data-act="into-cad-done"
       @click=${intoCadDone}>Done</button></div>
-    <p>Pick the software you'll use. It decides which export buttons you see.</p>
+    <p>Pick the CAD software you use. Your choice sets which export buttons appear.</p>
     ${cadChips([])}
   </div>`;
 }
@@ -83,17 +84,17 @@ export function intoCad(): TemplateResult {
 /** What to do with each curve, beside the exports (curve-view.ts) and in the program's steps: from the export it uses (cad.ts HINT_USES) to
  * the curve in the program. */
 const HINTS: Record<ProgramKey, () => TemplateResult> = {
-  fusion: () => html`<b>Copy points</b>, then in Fusion: <b>Insert</b> → <b>Paste from splinelink</b>. Or pair the splinelink add-in with your
-    phone and each curve goes straight into the open sketch.`,
-  freecad: () => html`<b>Copy points</b>, then in FreeCAD: <b>Edit</b> → <b>Paste from splinelink</b>.`,
-  blender: () => html`<b>Copy points</b>, then in Blender: <b>Add</b> → <b>Curve</b> → <b>splinelink curve</b>.`,
-  onshape: () => html`<b>Copy points</b>, then in Onshape: <b>Custom features</b> → <b>splinelink curve</b>, and paste into <b>Points</b>.`,
-  solidworks: () => html`Save the <b>DXF</b>, then in SOLIDWORKS: select a plane, <b>Insert</b> → <b>DXF/DWG</b>, and import it as a 2D sketch in millimetres.`,
-  autocad: () => html`Save the <b>DXF</b>, then in AutoCAD: open it, or <b>INSERT</b> it as a block.`,
-  nx: () => html`Save the <b>DXF</b>, then in NX: <b>File</b> → <b>Import</b> → <b>AutoCAD DXF/DWG</b>.`,
-  creo: () => html`Save the <b>DXF</b>, then in Creo: in a sketch, <b>Get Data</b> → <b>File System</b>, scale 1.`,
-  inkscape: () => html`<b>Copy as SVG</b>, then in Inkscape: <b>Edit</b> → <b>Paste</b>.`,
-  openscad: () => html`<b>Copy as OpenSCAD</b>, then paste it into your file.`,
+  fusion: () => html`Click <b>Copy points</b>. In Fusion, choose <b>Insert</b> → <b>Paste from splinelink</b>. You can also pair the splinelink
+    add-in with your phone, and each curve goes straight into the open sketch.`,
+  freecad: () => html`Click <b>Copy points</b>. In FreeCAD, choose <b>Edit</b> → <b>Paste from splinelink</b>.`,
+  blender: () => html`Click <b>Copy points</b>. In Blender, choose <b>Add</b> → <b>Curve</b> → <b>splinelink curve</b>.`,
+  onshape: () => html`Click <b>Copy points</b>. In Onshape, choose <b>Custom features</b> → <b>splinelink curve</b>, and paste the points into <b>Points</b>.`,
+  solidworks: () => html`Save the <b>DXF</b>. In SOLIDWORKS, select a plane, choose <b>Insert</b> → <b>DXF/DWG</b>, and import the file as a 2D sketch in millimeters.`,
+  autocad: () => html`Save the <b>DXF</b>. In AutoCAD, open the file, or use <b>INSERT</b> to add the file as a block.`,
+  nx: () => html`Save the <b>DXF</b>. In NX, choose <b>File</b> → <b>Import</b> → <b>AutoCAD DXF/DWG</b>, and import the file.`,
+  creo: () => html`Save the <b>DXF</b>. In Creo, open a sketch, choose <b>Get Data</b> → <b>File System</b>, and import the file at a scale of 1.`,
+  inkscape: () => html`Click <b>Copy as SVG</b>. In Inkscape, choose <b>Edit</b> → <b>Paste</b>.`,
+  openscad: () => html`Click <b>Copy as OpenSCAD</b>. In OpenSCAD, paste the curve into your file.`,
 };
 
 /** A picked program's hint beside the exports. */

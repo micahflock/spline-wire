@@ -9,6 +9,7 @@ import { RelayLink, type LinkStatus } from "../relay/link";
 import type { Curve, Message } from "../relay/messages";
 import { forgetPairing, desktopSecret, hashWithout, storedSecret } from "../relay/pairing";
 import { ChainLinkError, hasLink, linkValue, parseLink } from "../pipeline/chainlink";
+import { cardErrorText } from "../phone/card-error";
 import { loadSettings, saveSettings, settingsChainLabel, useChain, withPhoneChain } from "../phone/settings";
 import { $ } from "../ui/dom";
 import { confirmBox } from "./confirm";
@@ -16,7 +17,7 @@ import { AUTO_KEY, autoInsert } from "./fusion";
 import { insertCurve } from "./fusion-ui";
 import { flashTile } from "./list-view";
 import {
-  APP, BUILD, CAD_KEY, FUSION, INTO_CAD_KEY, PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, PHONE_KEY, PREFIX, USE_CHAIN_KEY, edits, ids, lastPhone,
+  APP, BUILD, CAD_KEY, DEBUG, FUSION, INTO_CAD_KEY, PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, PHONE_KEY, PREFIX, USE_CHAIN_KEY, edits, ids, lastPhone,
   loadPresets, marks, page, refresh, relayUrl, selection, store, title, toast, unseen,
 } from "./state";
 import { reportsUseChain } from "./use-chain";
@@ -38,7 +39,7 @@ export async function connect(): Promise<void> {
     const note = $("relay-note");
     note.textContent = window.isSecureContext
       ? `Pairing doesn't work in this browser: ${(e as Error).message}.`
-      : "Pairing needs a secure address: open this page at https://… (or http://localhost) to pair a phone. Measuring a photo here still works.";
+      : "Pairing only works on a secure address. To pair a phone, open this page at an address that starts with https:// (or at http://localhost). You can still measure a photo on this page.";
     note.hidden = false;
     return;
   }
@@ -58,7 +59,7 @@ export async function connect(): Promise<void> {
 function loadInbox(): void {
   page.inbox = new Inbox(store, { send: (m) => page.link?.send(m) ?? Promise.resolve(false) }, {
     arrived, removed: removedOnPhone, edited: editedOnPhone,
-    unstored: (c) => toast(`This browser's storage for the site is full: ${title(c)} could not be kept. Delete curves you no longer need; the phone sends it again.`, 10000),
+    unstored: (c) => toast(`The browser's storage for this site is full, so ${title(c)} couldn't be saved. Delete curves you no longer need, and the phone will send the curve again.`, 10000),
   });
 }
 
@@ -112,7 +113,7 @@ function arrived(curve: Curve, updated: boolean): void {
     void insertCurve(curve, "auto");
     return;
   }
-  toast(shown ? `New curve: ${title(curve)}` : `New curve: ${title(curve)}, at the top of the list`);
+  toast(shown ? `New curve: ${title(curve)}` : `New curve: ${title(curve)}. The curve is at the top of the list.`);
 }
 
 /** A newer revision of a curve in the list: the person changed it on the phone (a pin, the side). */
@@ -126,7 +127,7 @@ function changedOnPhone(curve: Curve): void {
       // The sketch keeps what was inserted; this revision is not in it.
       marks.forget(curve.id);
       refresh();
-      toast(`Changed on the phone: ${title(curve)}. ${mark.sketch} has the earlier curve; Insert puts this one in.`, 6000);
+      toast(`${title(curve)} changed on the phone. ${mark.sketch} still has the earlier curve. Click Insert to add this one.`, 6000);
       return;
     }
     if (page.bridge && autoInsert(store) && mark?.state !== "inserting") {
@@ -134,7 +135,7 @@ function changedOnPhone(curve: Curve): void {
       return;
     }
   }
-  toast(`Changed on the phone: ${title(curve)}`);
+  toast(`${title(curve)} changed on the phone.`);
 }
 
 /** The phone deleted these. */
@@ -143,7 +144,7 @@ function removedOnPhone(curves: Curve[]): void {
   selection.keepIn(ids());
   refresh();
   // Their names went with them (the inbox forgets a deleted curve's name): the photos' names.
-  toast(curves.length === 1 ? `Deleted on the phone: ${curves[0]!.photo}` : `${curves.length} curves deleted on the phone`);
+  toast(curves.length === 1 ? `${curves[0]!.photo} was deleted on the phone.` : `${curves.length} curves were deleted on the phone.`);
 }
 
 function editedOnPhone(changed: string[]): void {
@@ -168,9 +169,9 @@ async function readCard(hash: string): Promise<void> {
     const next = useChain(loadSettings(store), { ...parseLink(hash, all), via: "card", at: Date.now() }, all);
     saveSettings(store, next);
     refresh();
-    toast(`${settingsChainLabel(next, all).replace(" · ", " set up · ")}: Measure a photo uses it.`, 8000);
+    toast(`${settingsChainLabel(next, all).replace(" · ", " set up · ")}. Photos measured on this computer use this chain.`, 8000);
   } catch (e) {
-    toast(e instanceof ChainLinkError ? e.message : `Chain card: ${(e as Error).message}`, 8000);
+    toast(e instanceof ChainLinkError ? cardErrorText(e, DEBUG) : `The chain card couldn't be loaded. ${(e as Error).message}`, 8000);
   }
 }
 
@@ -195,7 +196,7 @@ async function phoneChainArrived(link: string | null): Promise<void> {
     store.set(PHONE_CHAIN_KEY, value);
     saveSettings(store, next);
     refresh();                      // the header's chain, and the pairing code, which carries the phone's chain
-    if (link !== null) toast(`The phone's chain, ${settingsChainLabel(next, all).replace(" · from the phone", "")}: Measure a photo uses it.`, 6000);
+    if (link !== null) toast(`Photos measured on this computer use the phone's chain: ${settingsChainLabel(next, all).replace(" · from the phone", "")}.`, 6000);
   } catch (e) {
     // A chain this build cannot read (a newer phone's preset): Measure a photo keeps its own.
     console.warn("the phone's chain:", (e as Error).message);
@@ -212,7 +213,7 @@ function phoneFocalArrived(known: boolean, focal35?: number): void {
 
 export async function unpair(): Promise<void> {
   const sure = await confirmBox("Unpair every phone?",
-    "This computer gets a new pairing code. Phones paired with the old one can't send curves here until they scan the new code. The curves already here stay.",
+    "This computer gets a new pairing code. Phones that used the old code can't send curves here until they scan the new one. Curves already on this computer are kept.",
     "Unpair");
   if (!sure) return;
   forgetPairing(store);
@@ -224,7 +225,7 @@ export async function unpair(): Promise<void> {
   page.secret = desktopSecret(store);
   await connect();
   refresh();
-  toast("Unpaired. Scan the new code with the phone to pair it again.");
+  toast("Unpaired. To pair a phone again, scan the new code with the phone.");
 }
 
 /** The page-wide events of the link: a chain card's link, the network and the tab coming back, Retry now, and

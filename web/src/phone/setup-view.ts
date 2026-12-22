@@ -23,8 +23,8 @@ const teach = (): void => $("s-teach").click();
 export const setupRow = (r: SetupRow) => html`<li class=${r.done ? "done" : r.next ? "todo next" : "todo"} data-row=${r.key}><span
   class="lg">${r.label}</span><span class="tx">${r.title ? html`<b>${r.title}</b>` : nothing}${r.text}</span><span class="mk">${r.done ? "✓" : ""}</span>${r.action
   ? html`<button type="button" class="btn" data-act=${r.action.id} @click=${teach}>${r.action.label}</button>` : nothing}${
-  (r.asks ?? []).map((q) => html`<span class="ask"><span>${q.ask}</span>${q.links.map((l) => html`<a data-link=${l.id} href=${l.href}
-    @click=${l.id === "colours" ? setColours : nothing}>${l.label}</a>`)}</span>`)}</li>`;
+  (r.asks ?? []).map((q) => html`<span class="ask">${q.map((p) => typeof p === "string" ? p : html`<a data-link=${p.id} href=${p.href}
+    @click=${p.id === "colours" ? setColours : nothing}>${p.label}</a>`)}</span>`)}</li>`;
 
 function update(): void {
   const box = $("setup");

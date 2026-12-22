@@ -191,7 +191,7 @@ export class PhotoStore {
         else done(resolve)(new PhotoStore(req.result, opts));
       };
       req.onerror = () => done(reject)(req.error ?? new Error("could not open the photo store"));
-      req.onblocked = () => done(reject)(new Error("the photo store is open in an older tab: close it and reload"));
+      req.onblocked = () => done(reject)(new Error("the photo store is open in an older tab. Close that tab and reload the page"));
     });
   }
 

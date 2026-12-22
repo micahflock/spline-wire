@@ -21,9 +21,9 @@ export interface Step {
 }
 
 export const STEPS: readonly Step[] = [
-  { field: "outside", tab: "Outside", label: "Outside span", hint: "Big jaws, on the outer edges of the first and last rims.", skippable: false },
-  { field: "inside", tab: "Inside", label: "Inside span", hint: "Small jaws, between the same two rims.", skippable: true },
-  { field: "widths", tab: "Width", label: "Width at the joints", hint: "Across the chain at its widest, at a few joints. One per line.",
+  { field: "outside", tab: "Outside", label: "Outside span", hint: "Use the large jaws to measure across the outer edges of the first and last rims.", skippable: false },
+  { field: "inside", tab: "Inside", label: "Inside span", hint: "Use the small jaws to measure the space between the same two rims.", skippable: true },
+  { field: "widths", tab: "Width", label: "Width at the joints", hint: "Measure across the chain at its widest point, at a few different joints. Enter one measurement per line.",
     skippable: true, multiline: true },
 ];
 

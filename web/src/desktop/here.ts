@@ -28,7 +28,7 @@ import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, t
 import { CHANNEL_TEXT, GRAY_CHANNELS, SHADE_TEXT, chainLabel, chainSpec, defaultPins, loadSettings,
   newPhotoChain, parseFocal, parsePins, saveSettings, type GrayChannel, type Settings, type Shade } from "../phone/settings";
 import type { PhotoCalibration } from "../phone/calibration";
-import { errorAdvice, errorTitle, failureText, numbers, readNote, readWarning } from "../phone/wording";
+import { CONTACT, FOCAL_ERROR, errorAdvice, errorTitle, failureText, numbers, readNote, readWarning } from "../phone/wording";
 import { greyCopy, previews, type Previews } from "../photo/preview";
 import { PhotoEditor } from "../photo/view";
 import { pack } from "../relay/files";
@@ -37,7 +37,7 @@ import type { KeyValueStore } from "../relay/store";
 import { html, live, noChange, nothing, render, unsafeSVG, type TemplateResult } from "../ui/html";
 import { cadPick } from "./cad-pick";
 import { programHint } from "./help";
-import { FOCAL_ERROR, chainChoices, withChain } from "./measure-settings";
+import { chainChoices, withChain } from "./measure-settings";
 import { SWAP_SVG } from "./svg";
 
 // ---- the engine: one per page, loaded on the first photo ----------------
@@ -295,7 +295,7 @@ export class Draft {
   private async findColours(): Promise<void> {
     if (this.finding) return;
     const before = this.colours();
-    this.finding = "Trying other colours…";
+    this.finding = "Trying other colors…";
     this.render();
     let found = null;
     try {
@@ -307,22 +307,22 @@ export class Draft {
           { name: this.name, bytes: () => this.file.arrayBuffer() });
       }, before, this.options().chain.n_pins, (i, n) => {
         if (this.closed) return;
-        this.finding = `Trying other colours: ${i + 1} of ${n}…`;
+        this.finding = `Trying other colors: ${i + 1} of ${n}…`;
         this.render();
       }));
     } catch (e) {
-      if (!(e instanceof Closed)) this.host.toast(`Find colours: ${(e as Error).message}`);
+      if (!(e instanceof Closed)) this.host.toast(`The colors couldn't be found. ${(e as Error).message}`);
     } finally {
       this.finding = null;
     }
     if (this.closed) return;
     if (!found) {
       this.remeasure();                     // the engine last measured a trial: measure as before again
-      this.host.toast("No other colours find the chain in this photo. Check the whole chain is in view, sharp and on a plain surface.");
+      this.host.toast("splinelink couldn't find the chain with any other color setting. Make sure the whole chain is in view, in focus and on a plain surface.");
       return;
     }
     this.setColours(found.colours);
-    this.host.toast(`Found: ${coloursText(found.colours)}. Used for this photo and the next.`);
+    this.host.toast(`Found the chain as ${coloursText(found.colours)}. This photo and new photos use this setting.`);
   }
 
   private tap(p: Pt, slack: number): void {
@@ -376,7 +376,7 @@ export class Draft {
       this.close();
       this.host.add(curve);
     } catch (e) {
-      this.host.toast(`Couldn't add it: ${(e as Error).message}`);
+      this.host.toast(`The curve couldn't be added. ${(e as Error).message}`);
     } finally {
       this.adding = false;
       if (!this.closed) this.render();
@@ -511,7 +511,7 @@ export class Draft {
       <div class="engine-text"><span data-out="stage">${this.engineError ? "Couldn't load the measuring engine." : "Getting the measuring engine ready…"}</span></div>
       <div class="bar"></div>
       <p data-out="engine-note">${this.engineError ? `${this.engineError}. Check the connection and try again.`
-        : "The photo is measured in this browser: it is not uploaded anywhere."}</p>
+        : "The photo is measured in this browser and isn't sent anywhere."}</p>
       <button type="button" class="btn small" data-here="retry" ?hidden=${!this.engineError} @click=${act(() => void this.startEngine())}>Try again</button>
     </div>
     ${this.problemView()}
@@ -527,7 +527,7 @@ export class Draft {
         @click=${act(this.undo)}>Undo</button>
       <button type="button" class="btn small" data-here="reset" aria-label="Remove all pin changes" ?disabled=${busy || !v || !hasEdits(v.edits)}
         @click=${act(this.reset)}>Reset</button>
-      <span class="hint" data-out="hint">${v ? "Click a pin to remove it, a rim to add one. Drag to move, wheel to zoom." : ""}</span>
+      <span class="hint" data-out="hint">${v ? "Click a pin to remove it, or click a rim to add a pin. Drag to move around the photo, and scroll to zoom." : ""}</span>
       <span class="spacer"></span>
       <button type="button" class="btn small" data-here="fit" aria-label="Fit the chain to the view" @click=${() => this.editor.frame()}>Fit</button>
     </div>
@@ -535,15 +535,15 @@ export class Draft {
   <aside class="read" aria-label="Measurement">
     <div class="sec"><span>Measure a photo</span><span class="mono" data-out="status" role="status" aria-live="polite">${{
       loading: "Waiting for the measuring engine…", queued: "Waiting…", measuring: "Measuring…",
-      done: ok ? `Measured: ${res!.curve_points} points.` : "", error: "",
+      done: ok ? `Measured ${res!.curve_points} points.` : "", error: "",
     }[this.status]}</span></div>
     <div class="scroll">
       <label class="field"><span>Chain style</span><select data-field="chain" @change=${value(this.pickChain)}>${
         chainChoices(this.settings, this.chains, this.cal ? { base: this.chain, cal: this.cal } : undefined).map(([v, t]) => option(v, t, chain))}</select></label>
-      <label class="field"><span>Colours</span><select data-field="colours" ?disabled=${!!this.finding} @change=${value(this.pickColours)}>${
+      <label class="field"><span>Colors</span><select data-field="colours" ?disabled=${!!this.finding} @change=${value(this.pickColours)}>${
         NAMED.map((n) => option(n.key, n.label, colours))}${option(OTHER, OTHER_LABEL, colours)}</select></label>
       <div class="field"><button type="button" class="btn small" data-here="find" ?disabled=${!!this.finding || busy}
-        @click=${act(() => void this.findColours())}>${this.finding ? "Finding…" : "Find colours"}</button></div>
+        @click=${act(() => void this.findColours())}>${this.finding ? "Finding…" : "Find colors"}</button></div>
       <div data-out="colours-other" ?hidden=${!other}>
       <label class="field"><span>Rims</span><select data-field="shade" @change=${value((s) => {
         this.saveSettings({ shade: s as Shade });
@@ -560,7 +560,7 @@ export class Draft {
           .value=${typing("pins") ? noChange : live(String(this.pins))} @change=${value((p) => this.setPins(Number(p)))}><button
           type="button" data-here="more" aria-label="One pin more" @click=${act(() => this.setPins(this.pins + 1))}>+</button><button
           type="button" data-here="fewer" aria-label="One pin fewer" @click=${act(() => this.setPins(this.pins - 1))}>−</button></span></div>
-      <label class="field"><span>Focal length if the photo has none, mm (35 mm equiv.)</span>
+      <label class="field"><span>Focal length if the photo has no camera data (mm, 35 mm equiv.)</span>
         <input class="num" data-field="focal" inputmode="decimal" placeholder="none"
           .value=${typing("focal") ? noChange : live(this.settings.savedFocal35?.toString() ?? "")} @change=${value(this.setFocal)}></label>
       <p class="bad-text" data-out="focal-error" role="alert">${this.focalError
@@ -571,8 +571,8 @@ export class Draft {
     </div>
     <div class="out">
       <button type="button" class="copy" data-here="add" ?disabled=${!ok || busy || this.adding} @click=${act(() => void this.add())}><span>Add to the list</span></button>
-      ${pick.length ? html`<p class="then">Then, from the list:</p><ul class="hints">${pick.map((k) => html`<li data-hint=${k}>${programHint(k)}</li>`)}</ul>`
-        : html`<p class="then">Then, from the list: <b>Copy points</b>, or save the <b>DXF</b>.</p>`}
+      ${pick.length ? html`<p class="then">After you add the curve to the list:</p><ul class="hints">${pick.map((k) => html`<li data-hint=${k}>${programHint(k)}</li>`)}</ul>`
+        : html`<p class="then">After you add the curve to the list, click <b>Copy points</b> or save the <b>DXF</b>.</p>`}
     </div>
   </aside>`;
   }
@@ -584,13 +584,13 @@ export class Draft {
     if (this.failure) {
       const f = failureText(this.failure);
       body = html`<b>${f.title}</b><div class="raw">${f.text}</div>${
-        f.bug ? html`<div class="advice">Please report it with this text. Try the photo again.</div>` : nothing}`;
+        f.bug ? html`<div class="advice">Try the photo again or use another one. To report the problem, email this text to ${CONTACT}.</div>` : nothing}`;
     } else if (doc && !doc.ok && doc.error) {
       const fixable = !!doc.view && (doc.view.pins.length + doc.view.unused.length) > 0;
       const advice = errorAdvice(doc.error, fixable, "mouse");
       body = html`<b>${errorTitle(doc.error)}</b><div class="raw">${doc.error}</div>${
         advice ? html`<div class="advice">${advice}</div>` : nothing}<div class="acts"><button type="button" class="btn small" data-here="find"
-        ?disabled=${!!this.finding} @click=${() => void this.findColours()}>${this.finding ?? "Try other colours"}</button></div>`;
+        ?disabled=${!!this.finding} @click=${() => void this.findColours()}>${this.finding ?? "Try other colors"}</button></div>`;
     }
     return html`<div class="problem" data-out="problem" role="alert" ?hidden=${body === nothing}>${body}</div>`;
   }

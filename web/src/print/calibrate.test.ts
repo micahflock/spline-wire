@@ -82,11 +82,12 @@ describe("calibrate: what it refuses and notes", () => {
     // 10 rims' spans typed with 11 counted: (125.16 + 107.74) / 20 = 11.645.
     const r = calibrate(typed({ rims: "11", outside: "125.16", inside: "107.74" }), SNAP);
     expect(r).toMatchObject({ ok: false, field: "rims" });
-    if (!r.ok) expect(r.error).toMatch(/11\.645 mm.*Were there 10 rims\?/);
+    if (!r.ok) expect(r.error).toMatch(/^These readings give a pitch of 11\.645 mm, which is more than 2% off the design pitch of 13 mm\. Count the rims again, because 10 rims/);
   });
   it("a pitch far off that no count explains points at the spans", () => {
     const r = calibrate(typed({ outside: "60", inside: "50" }), SNAP);
     expect(r).toMatchObject({ ok: false, field: "outside" });
+    if (!r.ok) expect(r.error).toMatch(/off the design pitch of 13 mm\. Check both readings and the number of rims\.$/);
   });
   it("notes a rim far from the design's (the jaws on the wrong edges)", () => {
     // An inside span 2 mm long (the inner jaws not on the facing edges): the rims come out 7.71 mm.

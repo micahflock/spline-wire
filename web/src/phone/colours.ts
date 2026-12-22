@@ -61,7 +61,7 @@ export const FILAMENTS: Readonly<Record<string, { label: string; rgb: readonly [
   white: { label: "White", rgb: [240, 240, 240] },
   natural: { label: "Off-white or natural", rgb: [235, 230, 214] },   // experiments/colour_channel's links
   black: { label: "Black", rgb: [35, 35, 35] },
-  gray: { label: "Grey", rgb: [128, 128, 128] },
+  gray: { label: "Gray", rgb: [128, 128, 128] },
   red: { label: "Red", rgb: [200, 30, 35] },
   orange: { label: "Orange", rgb: [240, 122, 35] },                 // experiments/colour_channel's rims
   yellow: { label: "Yellow", rgb: [245, 215, 40] },

@@ -8,7 +8,7 @@ describe("the live view's info", () => {
     st.size = "0×0";
     st.focal = "focal estimated";
     expect(infoLines(st, { fast: false, sharpness: null, grab: null })).toEqual([
-      "Chrome 140 · Android 15 · Pixel 8 · build 12", "camera", "open –", "0×0, video grey", "focal estimated",
+      "Chrome 140 · Android 15 · Pixel 8 · build 12", "camera", "open –", "0×0, video gray", "focal estimated",
       "frame –", "region –", "analysis –", "sharpness –", "holds broken –", "light –, torch –", "qr –", "grab –"]);
   });
 

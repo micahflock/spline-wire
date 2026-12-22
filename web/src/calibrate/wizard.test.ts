@@ -28,11 +28,11 @@ describe("the calibration wizard", () => {
   it("stops on a step with its problem, and goes back to the step a problem is about", () => {
     let w = next(startWizard(), SNAP);                          // no outside span yet
     expect(w.step).toBe(0);
-    expect(w.error).toMatch(/Type the outside span/);
+    expect(w.error).toMatch(/^Enter the outside span/);
     // Eleven rims' span typed for ten: the count is on the same step.
     w = next(typeIn(w, "138.16"), SNAP);
     expect(w.step).toBe(0);
-    expect(w.error).toMatch(/Were there 11 rims\?/);
+    expect(w.error).toMatch(/Count the rims again, because 11 rims would fit this reading\./);
     w = next(countRims(w, 1), SNAP);
     expect(w).toMatchObject({ step: 1, error: null });
     // An inside span that makes no sense is the inside step's problem; one that gives away a miscount goes back.

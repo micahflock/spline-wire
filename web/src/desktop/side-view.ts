@@ -51,7 +51,7 @@ export function renderPairing(): void {
     <div class="body">
       ${phone?.device ? html`<p>Paired with ${phone.device}.</p>` : nothing}
       ${unsafeSVG(qrSvg(url, "QR code: the phone page, paired with this computer"))}
-      <p>Scan with the phone's Camera app. Any number of phones can pair.</p>
+      <p>Scan this code with your phone's camera app. You can pair any number of phones.</p>
       <div class="url" data-pair-link>${url}</div>
       ${now ? html`<div class="row"><button type="button" class="btn small plain" data-act="unpair" @click=${() => void unpair()}>Unpair…</button></div>` : nothing}
     </div>

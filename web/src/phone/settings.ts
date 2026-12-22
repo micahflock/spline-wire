@@ -273,7 +273,7 @@ export type GrayChannel = NonNullable<ChainSpec["gray_channel"]>;
 export const GRAY_CHANNELS: readonly GrayChannel[] = ["luma", "r", "g", "b"];
 
 /** How the channels are called on the page. */
-export const CHANNEL_TEXT: Record<GrayChannel, string> = { luma: "Grey", r: "Red", g: "Green", b: "Blue" };
+export const CHANNEL_TEXT: Record<GrayChannel, string> = { luma: "Gray", r: "Red", g: "Green", b: "Blue" };
 
 function isChannel(v: unknown): v is GrayChannel {
   return (GRAY_CHANNELS as readonly unknown[]).includes(v);

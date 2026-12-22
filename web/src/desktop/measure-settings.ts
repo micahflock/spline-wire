@@ -8,6 +8,7 @@ import { calLabel, findChain, photoCalibration, type PhotoCalibration } from "..
 import { NAMED, OTHER, OTHER_LABEL, named, namedKey } from "../phone/colours";
 import { CHANNEL_TEXT, GRAY_CHANNELS, SHADE_TEXT, chainLabel, defaultPins, loadSettings, newPhotoChain, parseFocal, parsePins, saveSettings,
   useChain, type GrayChannel, type Settings, type Shade } from "../phone/settings";
+import { FOCAL_ERROR } from "../phone/wording";
 import { html, live, noChange, nothing, type TemplateResult } from "../ui/html";
 import { page, refresh, store } from "./state";
 
@@ -28,8 +29,6 @@ export function withChain(s: Settings, value: string, chains: Record<string, Cha
   return c ? useChain(s, c, chains) : { ...s, chain: value, cal: null, pins: null };
 }
 
-export const FOCAL_ERROR = "A focal length is a number of millimetres between 5 and 500 (35 mm equivalent), or empty.";
-
 // ---- the fields under Advanced ------------------------------------------------------------------------------------
 
 /** Other chosen in Colours: Rims and Channel stay shown. */
@@ -47,7 +46,7 @@ const select = (field: string, label: string, choices: readonly (readonly [strin
   html`<tr><th scope="row">${label}</th><td><select data-set=${field} aria-label=${label} @change=${change(fn)}>${choices.map(([v, t]) =>
     html`<option value=${v} .selected=${live(v === chosen)}>${t}</option>`)}</select></td></tr>`;
 
-const besidePhoto = html`<p class="quiet">Beside the photo you're measuring.</p>`;
+const besidePhoto = html`<p class="quiet">These settings are beside the photo you're measuring.</p>`;
 
 /** The chain's, in the Chain column. */
 export function chainFields(): TemplateResult {
@@ -57,11 +56,11 @@ export function chainFields(): TemplateResult {
   const s = loadSettings(store);
   const { chain, cal } = newPhotoChain(s, chains);
   const colours = otherOpen ? OTHER : namedKey(s);
-  return html`<p class="quiet">For photos you measure on this computer.</p>
+  return html`<p class="quiet">These settings are for photos you measure on this computer.</p>
     <table class="rows"><tbody>
       ${select("chain", "Chain style", chainChoices(s, chains), cal ? `cal:${cal.key}` : chain,
         (v) => save(withChain(loadSettings(store), v, chains)))}
-      ${select("colours", "Colours", [...NAMED.map((n) => [n.key, n.label] as const), [OTHER, OTHER_LABEL]], colours, (v) => {
+      ${select("colours", "Colors", [...NAMED.map((n) => [n.key, n.label] as const), [OTHER, OTHER_LABEL]], colours, (v) => {
         const n = named(v);
         otherOpen = !n;
         save(n ? { shade: n.shade, channel: n.channel } : {});
@@ -78,7 +77,7 @@ export function chainFields(): TemplateResult {
 
 /** The focal length's row, in the Phone column's Advanced. */
 export function focalRow(): TemplateResult {
-  const label = "Focal length for photos measured on this computer that have none, mm (35 mm equiv.)";
+  const label = "Focal length for photos without camera data measured on this computer (mm, 35 mm equiv.)";
   return html`<tr><th scope="row">${label}</th><td>${page.draft ? "beside the photo" : html`<input data-set="focal" inputmode="decimal"
     placeholder="none" aria-label=${label} .value=${focalError ? noChange : live(loadSettings(store).savedFocal35?.toString() ?? "")} @change=${change((v) => {
       const focal = parseFocal(v);

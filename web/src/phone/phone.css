@@ -105,9 +105,9 @@ button { cursor: pointer; touch-action: manipulation; }
   font: 600 13px/1 var(--f-data); color: transparent; justify-self: end; }
 .setup-rows .done .mk { background: var(--link); border-color: var(--link); color: #fff; }
 .setup-rows .btn { grid-column: 2 / 4; justify-self: start; min-height: 40px; }
-.setup-rows .ask { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 14px; }
-.setup-rows .ask span { align-self: center; color: var(--muted); }
-.setup-rows .ask a { min-height: 40px; display: inline-flex; align-items: center; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
+/* A sentence each, its links padded to a finger's height without spreading the lines. */
+.setup-rows .ask { grid-column: 2 / 4; font-size: 14px; line-height: 1.5; color: var(--muted); padding: 4px 0; }
+.setup-rows .ask a { padding-block: 11px; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
 .setup-next { margin: 0; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); }
 .pill { margin-top: 10px; width: 100%; display: flex; align-items: center; gap: 9px; min-height: 44px; border: 1px solid var(--rule-2); border-radius: var(--radius-pill);
   background: var(--card); padding: 6px 14px; text-align: left; }

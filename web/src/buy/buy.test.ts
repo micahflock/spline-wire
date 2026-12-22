@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buyState } from "./buy";
+import { checkoutHref } from "./buy";
 
-describe("buyState", () => {
-  it("is open with an https checkout address", () => {
-    expect(buyState(" https://buy.stripe.com/test_abc ")).toEqual({ open: true, href: "https://buy.stripe.com/test_abc" });
+describe("checkoutHref", () => {
+  it("is the build's https checkout address", () => {
+    expect(checkoutHref(" https://buy.stripe.com/test_abc ")).toBe("https://buy.stripe.com/test_abc");
   });
-  it("is closed with no address, a blank one, or one that isn't https", () => {
-    expect(buyState(undefined)).toEqual({ open: false });
-    expect(buyState("")).toEqual({ open: false });
-    expect(buyState("http://example.com/pay")).toEqual({ open: false });
-    expect(buyState("javascript:alert(1)")).toEqual({ open: false });
-    expect(buyState("not a url")).toEqual({ open: false });
+  it("is null with no address, a blank one, or one that isn't https", () => {
+    for (const none of [undefined, "", "http://example.com/pay", "javascript:alert(1)", "not a url"]) expect(checkoutHref(none)).toBeNull();
   });
 });

@@ -29,7 +29,7 @@ export function wireFusion(): void {
 async function startFusion(): Promise<void> {
   const send = await waitForSend(window as { adsk?: { fusionSendData?: unknown } }, 5000);
   if (!send) {
-    page.fusionProblem = "This page belongs in Fusion's splinelink palette. Open it there: the splinelink logo on the Solid or Sketch toolbar.";
+    page.fusionProblem = "This page works only in the splinelink palette in Fusion. To open the palette, click the splinelink logo on the Solid or Sketch toolbar.";
     refresh();
     return;
   }
@@ -71,17 +71,17 @@ export async function insertCurve(c: Curve, how: How): Promise<void> {
     const named = page.inbox.nameOf(c.id);
     const s = shapedOf(c);
     if (s.corners.length && page.fusionStatus && !addinHasCorners(page.fusionStatus.addin)) {
-      toast("This add-in ignores sharp corners and puts in one smooth spline. Download the current add-in from splinelink.com.", 7000);
+      toast("This version of the add-in ignores sharp corners and inserts one smooth spline. Download the current add-in from splinelink.com.", 7000);
     }
     const shaped = { ...c, points_mm: s.points, corners: s.corners };
     if (await bridge.insert(named ? { ...shaped, photo: `${named}.` } : shaped, how) === "no-sketch") {
       marks.set(c.id, { state: "waiting" });
-      toast(`New curve: ${title(c)}. Open a sketch and press Insert to put it there.`, 5000);
+      toast(`New curve: ${title(c)}. Open a sketch and click Insert to add the curve.`, 5000);
     }
   } catch (e) {
     const error = (e as Error).message;
     marks.set(c.id, { state: "failed", error, cancelled: false });
-    toast(`Not inserted: ${error}`, 6000);
+    toast(`The curve wasn't inserted. ${error}`, 6000);
   }
   refresh();
 }
@@ -90,8 +90,8 @@ function onInserted(r: Inserted): void {
   marks.set(r.id, r.ok ? { state: "inserted", sketch: r.sketch, at: new Date().toISOString() }
     : { state: "failed", error: r.error, cancelled: r.cancelled });
   refresh();
-  if (r.ok) toast(`${plural(r.points, "point")} into ${r.sketch}. ${UNDO} undoes it.`, 5000);
-  else if (!r.cancelled) toast(`Not inserted: ${r.error}`, 6000);
+  if (r.ok) toast(`Inserted ${plural(r.points, "point")} into ${r.sketch}. Press ${UNDO} to undo.`, 5000);
+  else if (!r.cancelled) toast(`The curve wasn't inserted. ${r.error}`, 6000);
   void refreshStatus();
 }
 
@@ -106,7 +106,7 @@ async function pastePoints(): Promise<void> {
   try {
     await page.bridge!.paste();
   } catch (e) {
-    toast(`Not pasted: ${(e as Error).message}`, 6000);
+    toast(`The points weren't pasted. ${(e as Error).message}`, 6000);
   }
 }
 
@@ -118,7 +118,7 @@ export function renderFusionBar(): void {
   $("fusion-note").textContent = fusionProblem ?? "";
   $("fusion-bar").hidden = !bridge;
   const sketch = fusionStatus?.sketch ?? null;
-  $("fusion-sketch").textContent = sketch ? `Editing ${sketch}` : "No sketch open: new curves wait here";
+  $("fusion-sketch").textContent = sketch ? `Editing ${sketch}` : "No sketch is open. New curves wait here.";
   $<HTMLInputElement>("auto-insert").checked = autoInsert(store);
   $("addin-name").textContent = fusionStatus ? `add-in ${fusionStatus.addin}` : "";
 }
@@ -131,9 +131,9 @@ export function fusionOut(c: Curve): TemplateResult {
       <button type="button" class="copy" data-act="insert" ?disabled=${!page.bridge}
         @click=${() => { const now = current(); if (now) void insertCurve(now, "ask"); }}><span>${sketch ? `Insert into ${sketch}` : "Insert into a new sketch…"}</span></button>
       <div class="then" id="insert-hint">${markText(marks.get(c.id))
-        || (sketch ? `One undo step (${UNDO}).` : "Fusion asks for a plane or face (XY if you pick none).")}</div>
+        || (sketch ? `The curve is added as one undo step (${UNDO}).` : "Fusion asks for a plane or face. If you don't pick one, Fusion uses the XY plane.")}</div>
       <button type="button" class="btn paste" data-act="paste" ?hidden=${!paste} @click=${() => void pastePoints()}>Paste points</button>
-      <div class="then paste-hint" ?hidden=${!paste}>The points on the clipboard, from Copy points.</div>
+      <div class="then paste-hint" ?hidden=${!paste}>This pastes the points that Copy points put on the clipboard.</div>
     </div>`;
 }
 

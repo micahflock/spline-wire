@@ -33,7 +33,7 @@ import { clockTime, exactTime } from "./when";
 import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, plural, readNote, readWarning } from "./wording";
 
 /** Under the drawing: how to mark a corner (corners.ts). */
-const CORNER_HINT = "Step or ledge rounded off? Click the point at its corner to make it sharp.";
+const CORNER_HINT = "If the chain rounded off a sharp corner, click the point at that corner to make it sharp.";
 
 /** The draft last put on show: told when it is shown again (its sizes may have changed). */
 let draftOnShow: HTMLElement | null = null;
@@ -89,7 +89,7 @@ function plotOf(c: Curve): { svg: string; size: string } {
   const ys = [...spline, ...c.pins_mm].map((p) => p[1]);
   const size = `${Math.round(Math.max(...xs) - Math.min(...xs))} × ${Math.round(Math.max(...ys) - Math.min(...ys))} mm`;
   const sharp = s.corners.length ? `, ${plural(s.corners.length, "sharp corner")}` : "";
-  const svg = plotSvg(s.points, c.pins_mm, spline, `The measured curve, ${plural(s.points.length, "point")}${sharp}, ${size}, on a millimetre grid`, {
+  const svg = plotSvg(s.points, c.pins_mm, spline, `The measured curve, ${plural(s.points.length, "point")}${sharp}, ${size}, on a millimeter grid`, {
     pieces: splines, targets: c.points_mm, replaced: s.replaced,
     corners: s.corners.map((i, j) => ({ at: s.points[i]!, source: s.zones[j]!.source })),
   }, lookOf(c), aspect);
@@ -138,12 +138,12 @@ function curveView(c: Curve): TemplateResult {
     ["Measured", exactTime(t), mine ? "on this computer" : "", false],
     ...(DEBUG ? [["Id", c.id, "", false] as Row] : []),
   ];
-  const notes = [...c.warnings.map((w) => readWarning(w, mine)), ...c.notes.map(readNote)];
+  const notes = [...c.warnings.map((w) => readWarning(w, mine)), ...c.notes.map((n) => readNote(n, mine))];
   return html`<section class="view" aria-label=${title(c)}>
     <div class=${check ? "plot chk" : "plot"} ${ref(observePlot)} @click=${onPlotClick}>${unsafeSVG(plot)}
       <div class="fl tl">
-        <button type="button" class="star" data-act="star" aria-pressed=${String(starred)} aria-label="Favourite"
-          title=${`${starred ? "Unstar (clears the name)" : "Star and name it"}${mine ? "" : ", here and on the phone"}`}
+        <button type="button" class="star" data-act="star" aria-pressed=${String(starred)} aria-label="Favorite"
+          title=${`${starred ? "Unstar this curve and clear its name" : "Star and name this curve"}${mine ? "" : ", here and on the phone"}`}
           @click=${toggleStar}>${unsafeSVG(STAR_SVG)}</button>
         ${page.renaming === c.id ? html`<input id="rename-input" class="rename" value=${name} maxlength="100" aria-label="Name of the curve"
             placeholder="Name this curve" @keydown=${onRenameKey} @blur=${(ev: Event) => endRename(true, ev.target as HTMLInputElement)}>`
@@ -155,14 +155,14 @@ function curveView(c: Curve): TemplateResult {
         ? html`<span class="tag chk" title=${plural(c.warnings.length, "warning")}>CHECK</span>` : html`<span class="tag ok">OK</span>`}</div>
       <div class="fl bl">
         <button type="button" class="swap" data-act="swap" aria-pressed=${String(swappedHere)} ?disabled=${!canSwap}
-          title=${canSwap ? (swappedHere ? "Swapped here; the phone keeps its side. Click to swap back." : "Put the curve on the other side of the chain. Here only: the phone keeps its side.")
-            : "This curve's other side can't be worked out here: swap it on the phone"} @click=${swapSide}>${unsafeSVG(SWAP_SVG)}Swap side</button>
+          title=${canSwap ? (swappedHere ? "The side is swapped on this computer only. Click to swap it back." : "Put the curve on the other side of the chain. The curve on the phone doesn't change.")
+            : "The other side of this curve can't be worked out on this computer. Swap the side on the phone instead."} @click=${swapSide}>${unsafeSVG(SWAP_SVG)}Swap side</button>
       </div>
     </div>
     <div class="tools">
       <button type="button" class="btn" data-act="undo" ?disabled=${!edits.canUndo(c.id)}
         title=${`Undo the last sharp corner, swap or reset${FUSION ? "" : ` (${UNDO})`}`} @click=${undo}>Undo</button>
-      <button type="button" class="btn" data-act="reset" ?disabled=${!edits.canReset(c.id)} title="No sharp corners, the side as measured" @click=${reset}>Reset</button>
+      <button type="button" class="btn" data-act="reset" ?disabled=${!edits.canReset(c.id)} title="Remove the sharp corners and go back to the side as measured" @click=${reset}>Reset</button>
       <span class="spacer"></span>
       <button type="button" class="btn plain del" data-act="delete" @click=${() => void remove()}>Delete…</button>
     </div>
@@ -191,9 +191,9 @@ function curveView(c: Curve): TemplateResult {
 /** Each Copy as: its key's words beside the curve, its words in More exports' Copy as row, its title and what it copies. */
 const COPY_AS = {
   "copy-svg": { label: "Copy as SVG", short: "SVG", kind: "svg",
-    title: "The curve as an SVG path, 1:1 in mm: paste into Inkscape or another drawing program" },
+    title: "The curve as an SVG path, 1:1 in mm. Paste it into Inkscape or another drawing program." },
   "copy-scad": { label: "Copy as OpenSCAD", short: "OpenSCAD", kind: "scad",
-    title: "The points and the curve as OpenSCAD lists, with a module that draws the curve" },
+    title: "The points and the curve as OpenSCAD lists, with a module that draws the curve." },
 } as const;
 
 const copyAsKey = (key: keyof typeof COPY_AS, short = false) => {
@@ -382,9 +382,9 @@ async function makeDownloads(c: Curve): Promise<Pick<Made, "links" | "notes">> {
     url: URL.createObjectURL(new Blob([texts[d.kind]!], { type: "application/octet-stream" })),
   }));
   const notes = [
-    swappedHere ? "Swapped here, so no JSON: it is the phone's measurement of the other side." : "",
-    s.corners.length ? "Sharp corners, so no SVG or Fusion CSV: they hold one smooth spline." : "",
-    !swappedHere && !c.files?.json && !inbox.isLocal(c.id) ? "The phone sent this curve without its JSON file (too long for one message): the other files are made here from the points." : "",
+    swappedHere ? "The side was swapped on this computer, so there is no JSON file. The JSON holds the phone's measurement of the other side." : "",
+    s.corners.length ? "The curve has sharp corners, so there is no SVG or Fusion CSV. Those files can only hold one smooth spline." : "",
+    !swappedHere && !c.files?.json && !inbox.isLocal(c.id) ? "The curve's JSON file was too long for the phone to send. The other files are made on this computer from the points." : "",
   ].filter(Boolean);
   return { links, notes };
 }
@@ -397,10 +397,10 @@ function welcomeView(): TemplateResult {
   return html`<section class="welcome" aria-labelledby="welcome-title">
     ${unsafeSVG(qrSvg(link, "QR code: the phone page, paired with Fusion"))}
     <div><h2 id="welcome-title">Pair your phone</h2>
-      <ol><li>Scan this code with the phone's Camera app and open the page.</li>
-        <li>Open a sketch here, and photograph the chain on the phone.</li>
+      <ol><li>Scan this code with your phone's camera app and open the page.</li>
+        <li>Open a sketch in Fusion, then photograph the chain with the phone.</li>
         <li>The curve goes into the sketch as one undo step.</li></ol>
-      <p class="then">Done once per phone. The phone stays paired with the splinelink website too, if it is: each curve goes to both.</p>
+      <p class="then">You only need to pair each phone once. If the phone is also paired with the splinelink website, each curve goes to both places.</p>
       <div class="url" data-pair-link>${link}</div>
     </div>
   </section>`;
@@ -419,14 +419,14 @@ function coachView(): TemplateResult {
     <div><h2 id="welcome-title">Your first curve</h2>
       <ol class="steps">${steps.map((st) => html`<li class=${st.state} data-step=${st.key} aria-current=${st.state === "now" ? "step" : nothing}>
         <span class="mk" aria-hidden="true">${st.state === "done" ? "✓" : ""}</span><span class="lg">${st.label}</span><span class="tx">${st.text}</span></li>`)}</ol>
-      <p class="then">Curves measured while this page is closed arrive when it is next open.</p></div>
+      <p class="then">If you measure a curve while this page is closed, the curve arrives the next time you open the page.</p></div>
   </section>`;
 }
 
 function waitingView(): TemplateResult {
   return html`<section class="welcome waiting" aria-labelledby="welcome-title">
     <div><h2 id="welcome-title">Waiting for a curve</h2>
-      <p>Open a sketch, then measure the chain on the paired phone: the curve goes into the sketch.</p>
-      <p class="then">With no sketch open, curves wait here for Insert. Curves measured while Fusion is closed arrive when the palette is next open.</p></div>
+      <p>Open a sketch in Fusion, then measure a curve with the paired phone. The curve goes into the open sketch.</p>
+      <p class="then">If no sketch is open, curves wait here until you click <b>Insert</b>. Curves measured while Fusion is closed arrive the next time you open the palette.</p></div>
   </section>`;
 }

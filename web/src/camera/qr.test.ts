@@ -90,15 +90,15 @@ describe("debugMeaning", () => {
 describe("unusedCodeText", () => {
   it("says a link to this site has nothing in it for the phone", () => {
     expect(unusedCodeText("https://example.github.io/splinelink/print/", HERE))
-      .toBe("A link to this site (example.github.io/splinelink/print/) with no pairing, chain or debug setting in it: nothing to do.");
+      .toBe("That code is a link to this website (example.github.io/splinelink/print/) without a pairing, a chain or a debug setting, so nothing was done.");
   });
 
   it("quotes any other code, cut short, on one line", () => {
-    expect(unusedCodeText("WIFI:S:home;T:WPA;P:secret;;", HERE)).toBe("Not a splinelink code, so nothing was done. It reads “WIFI:S:home;T:WPA;P:secret;;”.");
+    expect(unusedCodeText("WIFI:S:home;T:WPA;P:secret;;", HERE)).toBe("That isn't a splinelink code, so nothing was done. The code reads “WIFI:S:home;T:WPA;P:secret;;”.");
     const long = `https://shop.example/item?id=${"9".repeat(80)}`;
     const said = unusedCodeText(long, HERE);
-    expect(said).toMatch(/^Not a splinelink code, so nothing was done\. It reads “https:\/\/shop\.example\/item\?id=9+…”\.$/);
-    expect(said.length).toBeLessThan(120);
+    expect(said).toMatch(/^That isn't a splinelink code, so nothing was done\. The code reads “https:\/\/shop\.example\/item\?id=9+…”\.$/);
+    expect(said.length).toBeLessThan(130);
     expect(unusedCodeText("line one\n  line two", HERE)).toContain("“line one line two”");
   });
 });

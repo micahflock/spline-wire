@@ -9,8 +9,8 @@ name: Deploy
 #
 # The site is built with the relay's address from the repository variable
 # RELAY_URL (wss://…; not a secret, every page carries it), and the /buy/ page's
-# checkout from BUY_URL (the open run's https checkout link; unset, the page says
-# no run is open). Both jobs need the
+# checkout from BUY_URL (the Stripe payment link's https address; unset, the page's
+# Buy button is off). Both jobs need the
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets; a run without them, or
 # without RELAY_URL, fails before it builds anything.
 

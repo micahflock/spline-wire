@@ -172,7 +172,7 @@ export async function findPhotoColours(r: PhotoRecord): Promise<void> {
     state.finding = { id: r.id, text };
     refresh("photo");
   };
-  finding("Trying other colours…");
+  finding("Trying other colors…");
   const here = () => state.records.get(r.id) === r && !r.photoDeleted;
   let found;
   try {
@@ -181,9 +181,9 @@ export async function findPhotoColours(r: PhotoRecord): Promise<void> {
       const o = here() ? measureOptions(r.id) : null;
       if (!o) throw new PhotoGone();                          // deleted while the colours were tried
       return core.measure(r.id, { ...o, chain: { ...o.chain, fiducial_shade: c.shade, gray_channel: c.channel } }, source(r.id));
-    }, before.photo, nPins, (i, n) => finding(`Trying other colours: ${i + 1} of ${n}…`)));
+    }, before.photo, nPins, (i, n) => finding(`Trying other colors: ${i + 1} of ${n}…`)));
   } catch (err) {
-    if (!(err instanceof PhotoGone)) toast(`Find colours: ${(err as Error).message}`, 8000);
+    if (!(err instanceof PhotoGone)) toast(`The colors couldn't be found. ${(err as Error).message}`, 8000);
     found = null;
   } finally {
     state.finding = null;
@@ -195,18 +195,18 @@ export async function findPhotoColours(r: PhotoRecord): Promise<void> {
   if (!found) {
     remeasure(r.id, true);                  // the worker last measured a trial: measure as before again
     refresh("photo");
-    toast("No other colours find the chain in this photo. Check the whole chain is in view, sharp and on a plain surface.", 9000);
+    toast("splinelink couldn't find the chain with any other color setting. Make sure the whole chain is in view, in focus and on a plain surface.", 9000);
     return;
   }
   setPhotoColours(r, found.colours);
   setSettings({ ...state.settings, shade: found.colours.shade, channel: found.colours.channel });
   const res = found.doc.result!;
   const all = whole(found.doc, nPins) ? "" : ` (${res.pins} pins, ${res.missing_pins} missing)`;
-  toast(`Found: ${coloursText(found.colours)}${all}. Used for this photo and new photos.`, 10000, {
+  toast(`Found the chain as ${coloursText(found.colours)}${all}. This photo and new photos use this setting.`, 10000, {
     label: "Undo", run: () => {
       setPhotoColours(r, before.photo);
       setSettings({ ...state.settings, ...before.settings });
-      toast("Undone: the colours are as before.");
+      toast("Undone. The colors are as before.");
     },
   });
 }
@@ -261,8 +261,8 @@ function chooseShade(shade: Shade): void {
   refresh("photos");
   const words = shade === "dark" ? "dark rims on light links" : "light rims on dark links";
   const same = state.settings.shade === shade;
-  toast(`This photo: ${words}.`, same ? 3500 : 8000, same ? undefined
-    : { label: "New photos too", run: () => { setSettings({ ...state.settings, shade }); toast(`New photos: ${words}.`); } });
+  toast(`This photo is read as ${words}.`, same ? 3500 : 8000, same ? undefined
+    : { label: "New photos too", run: () => { setSettings({ ...state.settings, shade }); toast(`New photos are read as ${words}.`); } });
 }
 
 /** As Rims, this photo's colour channel. */
@@ -274,7 +274,7 @@ function chooseChannel(channel: GrayChannel): void {
   clearTimeout(pinsTimer);
   remeasure(r.id, true);
   refresh("photo");
-  toast(channel === "luma" ? "This photo is read in grey." : `This photo is read through its ${CHANNEL_TEXT[channel].toLowerCase()} alone.`);
+  toast(channel === "luma" ? "This photo is read in gray." : `This photo is read through the ${CHANNEL_TEXT[channel].toLowerCase()} channel only.`);
 }
 
 /** This photo's colours by name; Other shows Rims and Channel themselves. */
@@ -289,8 +289,8 @@ function chooseColours(key: string): void {
   }
   setPhotoColours(r, n);
   const s = state.settings, same = s.shade === n.shade && s.channel === n.channel;
-  toast(`This photo: ${coloursText(n)}.`, same ? 3500 : 8000, same ? undefined
-    : { label: "New photos too", run: () => { setSettings({ ...state.settings, shade: n.shade, channel: n.channel }); toast(`New photos: ${coloursText(n)}.`); } });
+  toast(`This photo is read as ${coloursText(n)}.`, same ? 3500 : 8000, same ? undefined
+    : { label: "New photos too", run: () => { setSettings({ ...state.settings, shade: n.shade, channel: n.channel }); toast(`New photos are read as ${coloursText(n)}.`); } });
 }
 
 // ---- drawing ----
@@ -311,8 +311,8 @@ function update(): void {
   $<HTMLButtonElement>("undo").disabled = busy || gone || !historyOf(r.id).canUndo;
   $<HTMLButtonElement>("reset").disabled = busy || gone || !(v && hasEdits(v.edits));
   $("hint").textContent = gone ? ""
-    : v ? "Tap a pin to remove it, a rim to add one. Drag to move, pinch to zoom, double-tap to fit."
-    : r.pixels ? "" : "This browser can't show this photo, but it can still measure it.";
+    : v ? "Tap a pin to remove it, or tap a rim to add a pin. Drag to move around the photo, pinch to zoom, and double-tap to see the whole photo."
+    : r.pixels ? "" : "This browser can't show this photo, but splinelink can still measure it.";
   // A count being typed is left as it is: a refresh for another photo's measurement must not overwrite it.
   if (document.activeElement !== photoPins) photoPins.value = String(r.pins);
   for (const c of $("r-pins").querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button")) c.disabled = gone;
@@ -328,7 +328,7 @@ function update(): void {
   $("r-colours-other").hidden = !other;
   const find = $<HTMLButtonElement>("r-find");
   find.disabled = gone || !!finding;
-  find.textContent = finding?.id === r.id ? "Finding…" : "Find colours";
+  find.textContent = finding?.id === r.id ? "Finding…" : "Find colors";
   const shade = $<HTMLSelectElement>("r-shade");
   shade.value = r.shade ?? "light";
   shade.disabled = gone;

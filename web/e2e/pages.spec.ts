@@ -1,5 +1,5 @@
 // The small pages beside the tool: /print/ (how many pins, the files, the guide and the calibration wizard, its pairing code and
-// its card), /phone/calibrate/ (the wizard on a phone), /buy/ (the run's checkout, or "no run is open") and /privacy/;
+// its card), /phone/calibrate/ (the wizard on a phone), /buy/ (the checkout's button, off when the build has none) and /privacy/;
 // the header and footer they share; the addresses that lead on (/start/, /calibrate/, and / on a phone); and the desktop
 // page's links to them (never in Fusion).
 //
@@ -17,7 +17,7 @@ test("/print/: the print file, the reference and the license; the wizard on the 
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.goto("./print/");
   await expect(page.locator('[data-size="plate"]')).toHaveText(/^ · \d+ KB$/);
-  for (const name of ["Download the print file", "Download the reference link", "full licence"]) {
+  for (const name of ["Download the print file", "Download the reference link", "full license"]) {
     const href = await page.getByRole("link", { name }).getAttribute("href");
     expect((await request.get(new URL(href!, page.url()).href)).status(), name).toBe(200);
   }
@@ -50,7 +50,7 @@ test("/print/: 13 pins as one file; any other count its length, and each part's 
   await expect(page.locator("#length")).toHaveText("17.8 cm");
   await expect(page.locator("#measures")).toHaveText("16.9 cm");
   await expect(plate).toBeHidden();
-  await expect(own).toContainText("Or print the 13-pin file and 1 more link.");
+  await expect(own).toContainText("You can also print the 13-pin file and 1 more link.");
   expect(await counts()).toBe("1× 12× 1×");
   // Typed, as it is typed.
   await pins.fill("20");
@@ -95,7 +95,7 @@ test("the wizard on /print/: one reading a step, the pitch as it is typed, a mis
   // Next with nothing typed: the step says so and stays.
   await next.click();
   await expect(wiz).toHaveAttribute("data-step", "1");
-  await expect(wiz.locator('[role="alert"]')).toContainText("Type the outside span");
+  await expect(wiz.locator('[role="alert"]')).toContainText("Enter the outside span in millimeters");
   await field.fill("125.16");
   await expect(pitch).toHaveText("12.93 mm");
   await expect(wiz.locator("svg.jaws")).toContainText("125.16");          // on the calipers' own screen
@@ -105,7 +105,7 @@ test("the wizard on /print/: one reading a step, the pitch as it is typed, a mis
   await expect(wiz.locator(".gauge")).toHaveClass(/bad/);
   await next.click();
   await expect(wiz).toHaveAttribute("data-step", "1");
-  await expect(wiz.locator('[role="alert"]')).toContainText("Were there 10 rims?");
+  await expect(wiz.locator('[role="alert"]')).toContainText("Count the rims again, because 10 rims would fit this reading.");
   await expect(wiz.locator(".field")).toHaveClass(/bad/);
   await wiz.locator('[data-rims="fewer"]').click();
   await page.screenshot({ path: path.join(SHOTS, "calibrate-1.png") });
@@ -121,7 +121,7 @@ test("the wizard on /print/: one reading a step, the pitch as it is typed, a mis
   await next.click();
   const result = page.locator("section.wizard[data-result]");
   await expect(result.locator("[data-result-pitch]")).toHaveText("12.94 mm");
-  await expect(result.locator("h2")).toHaveText("Scan it with your phone");
+  await expect(result.locator("h2")).toHaveText("Scan this code with your phone");
   await expect(result.locator("h2")).toBeFocused();
   await expect(result).toContainText("4.44 mm");
   await expect(result.locator("svg.qr")).toBeVisible();
@@ -172,7 +172,7 @@ test.describe("on a phone", () => {
   test("/print/ leads to the phone's own wizard, which makes the chain the phone's own: Calibrated", async ({ page }) => {
     await page.goto("./print/");
     await expect(page.locator("#wizard")).toBeHidden();
-    await page.getByRole("link", { name: "Calibrate it on this phone" }).tap();
+    await page.getByRole("link", { name: "Calibrate the chain on this phone" }).tap();
     await expect(page).toHaveURL(/\/phone\/calibrate\/$/);
     const wiz = page.locator("section.wizard"), next = wiz.locator('[data-act="next"]'), field = wiz.locator("[data-field]");
     await expect(field).toHaveAttribute("inputmode", "decimal");
@@ -202,8 +202,8 @@ test.describe("on a phone", () => {
     await page.goto("./print/");
     await expect(page.locator("#phone-pins")).toBeHidden();
     await page.locator("#pins").fill("20");
-    await expect(page.locator("#phone-pins")).toHaveText("Then set Pins to 20 at the top of the phone page.");
-    await page.getByRole("link", { name: "Calibrate it on this phone" }).tap();
+    await expect(page.locator("#phone-pins")).toHaveText("After you calibrate the chain, set Pins to 20 at the top of the phone page.");
+    await page.getByRole("link", { name: "Calibrate the chain on this phone" }).tap();
     const wiz = page.locator("section.wizard");
     await wiz.locator("[data-field]").fill("125.25");
     await wiz.locator('[data-act="next"]').tap();
@@ -238,11 +238,13 @@ test("a tablet keeps the computer's page at /", async ({ browser, baseURL }) => 
   await ctx.close();
 });
 
-test("/buy/: with no checkout in the build, no run is open", async ({ page }) => {
+test("/buy/: with no checkout in the build, the button is off, and nothing is said about stock", async ({ page }) => {
   await page.goto("./buy/");
-  await expect(page.locator("#run-closed")).toBeVisible();
-  await expect(page.locator("#run-open")).toBeHidden();
-  await expect(page.locator('#run-closed a[href^="mailto:contact@splinelink.com"]')).toBeVisible();
+  const button = page.locator("#buy-button");
+  await expect(button).toHaveText("Buy a chain");
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(await button.getAttribute("href")).toBeNull();
+  await expect(page.locator(".run")).toHaveText(/^\s*Buy a chain\s*The checkout page shows the price and the ship date\.\s*$/);
   await expect(page.locator("#card-code svg.qr")).toBeVisible();
   await page.screenshot({ path: path.join(SHOTS, "buy.png"), fullPage: true });
 });
@@ -285,7 +287,7 @@ test("the 404 page: a link missing, and two ways on", async ({ page }) => {
   await page.goto("./404.html");
   await expect(page.locator("h1")).toHaveText("Missing link");
   await expect(page.locator(".missing")).toBeVisible();
-  await expect(page.locator("main a")).toHaveText(["Open the tool", "Print a chain"]);
+  await expect(page.locator("main a")).toHaveText(["Open splinelink", "Print a chain"]);
   await page.screenshot({ path: path.join(SHOTS, "404.png") });
 });
 
@@ -296,7 +298,7 @@ test("the desktop page's links to the other pages: in its columns and its last l
   await expect(page.locator("#strip")).toBeHidden();
   await expect(page.locator("#columns")).toBeHidden();
   const chain = page.locator('[data-col="chain"]');
-  for (const [name, at] of [["Buy a chain", "buy"], ["Print your own", "print"], ["Calibrate it", "print/#calibrate"]] as const) {
+  for (const [name, at] of [["Buy a chain", "buy"], ["Print your own", "print"], ["calibrate it", "print/#calibrate"]] as const) {
     await page.goto("./");
     await chain.getByRole("link", { name }).click();
     await expect(page).toHaveURL(new RegExp(`/${at.includes("#") ? at : `${at}/`}$`));

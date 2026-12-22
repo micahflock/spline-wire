@@ -9,6 +9,7 @@
 
 import { ChainLinkError, linkUrl, type PresetNumbers } from "../pipeline/chainlink";
 import { qrSvg } from "./qr";
+import { typedErrorText } from "../phone/card-error";
 import { html, type TemplateResult, unsafeSVG } from "../ui/html";
 
 export const TEST_CARD = { base: "snap", pitch: "12.94", halfWidth: "4.44" };
@@ -19,11 +20,11 @@ export function testCardLink(base: string, pitch: string, halfWidth: string, pre
     { url: string } | { error: string } {
   const p = Number(pitch.trim().replace(",", "."));
   const h = halfWidth.trim() === "" ? undefined : Number(halfWidth.trim().replace(",", "."));
-  if (!Number.isFinite(p) || (h !== undefined && !Number.isFinite(h))) return { error: "Type the pitch (and half width) in mm." };
+  if (!Number.isFinite(p) || (h !== undefined && !Number.isFinite(h))) return { error: "Enter the pitch in millimeters, and the half width if you have it." };
   try {
     return { url: linkUrl({ base, pitch_mm: p, ...(h === undefined ? {} : { half_width_mm: h }) }, presets) };
   } catch (e) {
-    if (e instanceof ChainLinkError) return { error: e.message };
+    if (e instanceof ChainLinkError) return { error: typedErrorText(e, base, presets) };
     throw e;
   }
 }
@@ -58,11 +59,11 @@ export function testCardView(pitch: string, halfWidth: string, presets: PresetNu
         <label>Half width <input id="card-hw" class="mono" inputmode="decimal" size="6" value=${halfWidth} @input=${input}></label>
       </div>
       <div data-card-code>${testCardCode(pitch, halfWidth, presets)}</div>
-      <p>Scan it off the screen with the phone's Camera app or the page's Scan key, as a printed card.</p>
+      <p>Scan this code from the screen, as you would a printed card, with the phone's camera app or the Scan button on the phone page.</p>
       <div data-debug-code>
         <h3>Phone debug mode</h3>
         ${unsafeSVG(qrSvg(debugUrl, "QR code: phone debug mode"))}<div class="url" data-debug-link>${debugUrl}</div>
-        <p>Scan with the phone page's Scan key to turn its debug mode on (the Home Screen app has no address bar for ?debug).</p>
+        <p>Scan this code with the Scan button on the phone page to turn on debug mode. On the Home Screen, splinelink has no address bar for ?debug.</p>
       </div>
     </div>
   </details>`;

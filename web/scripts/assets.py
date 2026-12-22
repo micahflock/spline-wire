@@ -72,6 +72,8 @@ REFERENCE_FILE = "3DP_Link_Ver_MF.step"
 
 def models(dest: Path, pins: int) -> list[dict]:
     """The model files and their license in dest, and their list (files.json). `pins`: the default chain's."""
+    # PLACEHOLDER: the ready-to-print 3MF (docs/open-items.md, 4b) isn't in models/ yet. Once it is, copy it here as the
+    # reference is, list it, and point print/index.html's download at it.
     src = ROOT / "models"
     if dest.is_dir():
         shutil.rmtree(dest)

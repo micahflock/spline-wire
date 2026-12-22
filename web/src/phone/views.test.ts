@@ -88,7 +88,7 @@ describe("the setup card", () => {
     const box = document.createElement("ul");
     render([
       setupRow({ key: "chain", label: "Chain", done: false, next: true, title: "Scan your chain's card", text: "With Scan below.",
-        asks: [{ ask: "Printed one?", links: [{ id: "calibrate", label: "Calibrate it", href: "calibrate/" }] }] }),
+        asks: [["If you printed your own chain, ", { id: "calibrate", label: "calibrate it", href: "calibrate/" }, " before you use it."]] }),
       setupRow({ key: "computer", label: "Computer", done: true, next: false, text: "Linked" }),
       setupRow({ key: "focal", label: "Lens", done: false, next: false, text: "Choose a photo.", action: { id: "teach", label: "Choose photo" } }),
     ], box);
@@ -98,7 +98,8 @@ describe("the setup card", () => {
     expect(chain!.className).toBe("todo next");
     expect(chain!.querySelector(".tx b")!.textContent).toBe("Scan your chain's card");
     const calibrate = chain!.querySelector<HTMLAnchorElement>("a[data-link=calibrate]")!;
-    expect(calibrate.textContent).toBe("Calibrate it");
+    expect(calibrate.textContent).toBe("calibrate it");
+    expect(calibrate.parentElement!.textContent).toBe("If you printed your own chain, calibrate it before you use it.");
     expect(calibrate.getAttribute("href")).toBe("calibrate/");
     expect(focal!.className).toBe("todo");
     expect(focal!.dataset.row).toBe("focal");

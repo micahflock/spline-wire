@@ -71,15 +71,15 @@ export async function startPairing(hash = location.hash, chain: string | null = 
       toast("Not paired.");
     } else {
       if (!known) {
-        say("Paired with the computer. It receives the curves measured here.", 10000, {
+        say("Paired. Curves measured on this phone are sent to the computer.", 10000, {
           label: "Undo",
           run: () => {
             applyPairings(forgetPairingEntry(state.pairings, scanned));
             refresh("pairing");
-            say("Unpaired from that computer.");
+            say("This phone is no longer paired with that computer.");
           },
         });
-      } else if (!fromAddress) say(`Already paired with ${pairingName(scanned)}.`);
+      } else if (!fromAddress) say(`This phone is already paired with ${pairingName(scanned)}.`);
       applyPairings(addPairing(state.pairings, scanned));
       takeCodeChain(chain, use, say);
     }
@@ -186,7 +186,7 @@ function onState(m: Extract<Message, { type: "state" }>, p: Pairing): void {
     for (const x of computers) x.outbox.forget(id);
     for (const other of computers) if (other !== p) void other.link.send(phoneState(records.values(), [id], other.room, false, []));
     void removePhoto(r.id);
-    toast(`Deleted on ${computers.length > 1 && nameOfPairing(p) ? nameOfPairing(p) : "the computer"}: ${displayName(r)}`);
+    toast(`${displayName(r)} was deleted on ${computers.length > 1 && nameOfPairing(p) ? nameOfPairing(p) : "the computer"}.`);
   }
   if (changed.length || deleted.length) refresh("photos");
 }
@@ -235,7 +235,7 @@ async function syncCurveNow(r: PhotoRecord): Promise<SyncResult> {
     for (const { p, next } of going) await p.outbox.put({ ...curve, id, rev: next.rev });
     return "sent";
   } catch (e) {
-    toast(`Couldn't send: ${(e as Error).message}`);
+    toast(`The curve couldn't be sent. ${(e as Error).message}`);
     return "failed";
   } finally {
     refresh("pairing");
@@ -261,13 +261,13 @@ export function sendState(r: PhotoRecord): { shown: boolean; note: string } {
   const now = r.doc && curveKey(r.doc);
   const said = (p: Pairing, s: CurveSync): string =>
     now && now !== s.key && (r.status === "done" || r.status === "error")
-      ? "The computer has the last curve this photo gave."
+      ? "The computer has the last curve measured from this photo."
       : deliveryText(delivery(s, p.outbox.items, p.status), s.rev);
   const synced = (o: (typeof offers)[number]) => (o.offer as { sync: CurveSync }).sync;
   const note = toSend.length
     ? toSend.length === offers.length
-      ? "Taken before this phone was paired: send it, and the computer follows your changes from then on."
-      : `Not sent to ${toSend.map((o) => nameOfPairing(o.p) || "the other computer").join(" or ")} yet (taken before it was paired): send it, and it follows your changes from then on.`
+      ? "This photo was taken before the phone was paired. Send the curve, and later changes are sent to the computer too."
+      : `This photo was taken before the phone was paired with ${toSend.map((o) => nameOfPairing(o.p) || "the other computer").join(" or ")}. Send the curve, and later changes are sent there too.`
     : offers.length === 1 && offers[0]!.offer.kind === "synced" ? said(offers[0]!.p, synced(offers[0]!))
     : offers.length > 1 ? offers.filter((o) => o.offer.kind === "synced").map((o) => `${nameOfPairing(o.p) || "Computer"}: ${said(o.p, synced(o))}`).join(" ")
     : !paired() && r.status === "done" ? "No computer paired"
@@ -284,7 +284,7 @@ export async function sendNow(): Promise<void> {
   refresh("photo");
   try {
     // Said only when it went: a failure has said why (syncCurve), and nothing to send says nothing.
-    if ((await syncCurve(r)) === "sent") toast("Sent to the computer. Changes you make to it here follow.");
+    if ((await syncCurve(r)) === "sent") toast("Sent to the computer. Changes you make to the curve on this phone are sent too.");
   } finally {
     state.sending = null;
     refresh("photo");                                     // the keys as they now are
@@ -316,7 +316,7 @@ export function nameOfSent(id: string, photo = "a curve"): string {
 
 /** Forget one computer: its link stops and its queued curves are dropped. */
 export function forgetComputer(secret: string): void {
-  if (!confirm("Forget this computer? Curves not yet delivered are dropped. To pair again, scan the computer's code.")) return;
+  if (!confirm("Forget this computer? Curves that haven't been delivered yet won't be sent. To pair again, scan the code on the computer.")) return;
   applyPairings(forgetPairingEntry(state.pairings, secret));
   refresh("pairing");
 }
@@ -325,12 +325,12 @@ export function forgetComputer(secret: string): void {
 function pairAgain(hash: string, chain: string | null = null, use: string | null = null, say: Toast = toast): void {
   const scanned = secretFromHash(hash);
   if (scanned && state.computers.some((p) => p.secret === scanned)) {
-    say(`Already paired with ${pairingName(scanned)}.`);
+    say(`This phone is already paired with ${pairingName(scanned)}.`);
     if (hash === location.hash) history.replaceState(history.state, "", location.pathname + location.search + hashWithoutPairing(hash));
     takeCodeChain(chain, use, say);
     return;
   }
-  void startPairing(hash, chain, use, say).catch((e: Error) => say(`Pairing: ${e.message}`));
+  void startPairing(hash, chain, use, say).catch((e: Error) => say(`The phone couldn't be paired. ${e.message}`));
 }
 
 /** A paired computer as the phone calls it: its name, once its page has said it in a hello. */
@@ -366,10 +366,10 @@ function takeCodeChain(chain: string | null, use: string | null, say: Toast = to
 function pairQuestion(): string {
   const names = state.pairings.map((e) => e.name || "a computer");
   return paired()
-    ? `Pair this phone with another computer too?\n\nIt is paired with ${names.join(" and ")}. The computer whose code you `
-      + "opened will receive the curves you measure here as well (or in place of one of the same kind). Pair only with a code "
-      + "from your own computer's screen."
-    : "Pair this phone with the computer whose code you scanned?\n\nThat computer will receive the curves you measure here. "
+    ? `Pair this phone with another computer too?\n\nThis phone is paired with ${names.join(" and ")}. Curves you measure on `
+      + "this phone will also be sent to the computer whose code you opened. A phone pairs with one website and one Fusion palette, so a second "
+      + "one replaces the first. Pair only with a code from your own computer's screen."
+    : "Pair this phone with the computer whose code you scanned?\n\nCurves you measure on this phone will be sent to that computer. "
       + "Pair only with a code from your own computer's screen.";
 }
 
@@ -386,7 +386,7 @@ export function cameraCode(text: string, say: Toast = toast): void {
     pairAgain(`#pair=${m.secret}`, m.chain, m.use, say);
     if (!known) sayNameWhenKnown(m.secret, say);
   } else if (m.kind === "card") void readCard(m.hash, say);
-  else if (m.kind === "elsewhere") say(`That pairing code is for another copy of the site (${m.where}). Open the site at ${location.host} on the computer.`, 6000);
+  else if (m.kind === "elsewhere") say(`That pairing code is for another copy of the website (${m.where}). Open ${location.host} on the computer.`, 6000);
   else if (debugAsked === null) say(unusedCodeText(text, location.href));
 }
 

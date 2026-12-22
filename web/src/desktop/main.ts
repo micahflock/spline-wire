@@ -87,11 +87,11 @@ async function measureHere(files: File[]): Promise<void> {
   try {
     mod = await here();
   } catch (e) {
-    toast(`Couldn't load the measuring code: ${(e as Error).message}`);
+    toast(`The measuring code couldn't be loaded. ${(e as Error).message}`);
     return;
   }
-  if (files.length > 1) toast(`One photo at a time: measuring ${file.name}.`);
-  else if (page.draft) toast(`${page.draft.name} was not added; measuring ${file.name} instead.`);
+  if (files.length > 1) toast(`Only one photo can be measured at a time. Measuring ${file.name}.`);
+  else if (page.draft) toast(`${page.draft.name} wasn't added. Measuring ${file.name} instead.`);
   page.draft?.close();
   page.draft = mod.openDraft(file, draftHost);
   page.showingDraft = true;
@@ -156,7 +156,7 @@ document.addEventListener("drop", (ev) => {
   ev.preventDefault();
   dragDepth = 0;
   $("drop-hint").hidden = true;
-  if (FUSION) toast("Measure photos on the phone, or on the splinelink website on a computer.");
+  if (FUSION) toast("To measure a photo, use the phone or the splinelink website on this computer.");
   else void measureHere([...ev.dataTransfer!.files]);
 });
 window.addEventListener("resize", () => page.draft?.refit());

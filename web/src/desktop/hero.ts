@@ -96,7 +96,7 @@ const FOREARM: readonly Point[] = [[-12, 36], [16, 27], [42, 25], [70, 29], [96,
 
 export const THINGS: readonly Thing[] = [
   {
-    name: "Shoulder", makes: "armour", from: 41,
+    name: "Shoulder", makes: "armor", from: 41,
     edge: [[33, -8], [35, 8], [44, 20], [60, 27], [80, 30], [100, 31], [118, 34], [133, 42], [143, 55], [149, 72], [152, 92], [153, 118]],
     draw: (e) => `<path d="${e}H-6V-8Z" fill="${BODY}"/>` + line("M121 116C122 104 119 94 112 86", BODY_LINE, 1.6)
       + line("M-6 44C14 44 34 42 62 34", BODY_LINE, 1.4) + line(e, BODY_LINE, 1),
@@ -131,7 +131,7 @@ export const THINGS: readonly Thing[] = [
     part: (p) => plate(p, 5),
   },
   {
-    name: "Moulding", makes: "a matching piece", from: 31,
+    name: "Molding", makes: "a matching piece", from: 31,
     edge: [[14, 79], [31, 80], [44, 78], [54, 73], [61, 65], [66, 55], [73, 46], [84, 41], [95, 42], [104, 49], [110, 58], [117, 69], [128, 75],
       [139, 73], [150, 65], [166, 59], [184, 58]],
     draw: (e) => `<path d="${e}V104H14Z" fill="${WOOD}" stroke="${WOOD_LINE}" stroke-width="1"/>`

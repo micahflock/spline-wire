@@ -21,9 +21,9 @@ async function copyPoints(): Promise<void> {
   if (!doc?.ok || !doc.curve) return;
   try {
     await copyText(pointsTsv(doc.curve.points));
-    toast(`Copied ${doc.curve.points.length} points. In Fusion: Insert → Paste from splinelink.`);
+    toast(`Copied ${doc.curve.points.length} points. In Fusion, choose Insert → Paste from splinelink.`);
   } catch (e) {
-    toast(`Couldn't copy: ${(e as Error).message}`);
+    toast(`The points couldn't be copied. ${(e as Error).message}`);
   }
 }
 
@@ -60,7 +60,7 @@ async function download(id: string, kind: OutputKind): Promise<void> {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   } catch (e) {
-    toast(`Couldn't make the file: ${(e as Error).message}`);
+    toast(`The file couldn't be made. ${(e as Error).message}`);
   }
 }
 

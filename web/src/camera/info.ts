@@ -101,7 +101,7 @@ export function breaksText(breaks: Partial<Record<string, number>>): string {
  * `fast`: the stream is at the fast size; `sharpness`: the median of the last frame's blobs; `grab`: the
  * frame grab's own line (camera/grab.ts, FrameGrab.describe), null before there is one. */
 export function infoLines(st: CameraStats, o: { fast: boolean; sharpness: number | null; grab: string | null }): string[] {
-  const shows = st.shows === "chain" ? ", video hidden" : st.shows === "grey" ? ", video grey" : "";
+  const shows = st.shows === "chain" ? ", video hidden" : st.shows === "grey" ? ", video gray" : "";
   const frame = st.grabMs.length ? `${median(st.grabMs.slice(-30)).toFixed(0)}+${median(st.blobMs.slice(-30)).toFixed(0)} ms` : "–";
   return [st.browser, st.camera || "camera", `open ${st.opening || "–"}`,
     st.size + (o.fast || !st.stream ? "" : `, ${st.stream}`) + shows, st.focal,

@@ -134,7 +134,7 @@ describe("edits", () => {
     const v = view();
     expect(hitTest(v, { x: 1000, y: 1040 }, 5)).toBeNull();
     expect(hitTest(v, { x: 1000, y: 1040 }, 45)?.kind).toBe("pin");
-    expect(say(hitTest(v, { x: 1000, y: 1000 }, 5))).toBe("Pin 1. Tap to remove it.");
+    expect(say(hitTest(v, { x: 1000, y: 1000 }, 5))).toBe("Pin 1. Tap the pin to remove it.");
   });
 
   it("undoes in order and rolls back a failed send", () => {

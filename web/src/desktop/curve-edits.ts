@@ -20,7 +20,7 @@ export function reset(): void {
   const c = current();
   if (!c || !edits.reset(c.id)) return;
   refresh();
-  toast("Reset: no sharp corners, the side as measured.");
+  toast("Reset to the curve as measured, with no sharp corners.");
 }
 
 /** Swap side: the object on the other side of the chain. */
@@ -29,7 +29,7 @@ export function swapSide(): void {
   if (!c) return;
   const raw = page.inbox.curves.find((x) => x.id === c.id)!;
   if (!otherSide(raw)) {
-    toast("This curve's other side can't be worked out here: swap it on the phone.");
+    toast("The other side of this curve can't be worked out on this computer. Swap the side on the phone instead.");
     return;
   }
   edits.swap(c.id);
@@ -37,7 +37,7 @@ export function swapSide(): void {
   if (mark?.state === "inserted") {
     // The sketch keeps what was inserted, the other side.
     marks.forget(c.id);
-    toast(`${mark.sketch} has the other side; Insert puts this one in.`, 6000);
+    toast(`${mark.sketch} still has the other side. Click Insert to add this one.`, 6000);
   }
   refresh();
 }
@@ -51,7 +51,7 @@ export function toggleCorner(i: number): void {
   refresh();
   const after = shapedOf(c).corners.length;
   if (after !== before.corners.length) {
-    toast(after > before.corners.length ? "Sharp corner. Click it again to make the curve smooth there." : "Smooth again there.");
+    toast(after > before.corners.length ? "Sharp corner added. Click the point again to make the curve smooth there." : "The curve is smooth there again.");
   }
 }
 
@@ -60,8 +60,8 @@ export async function remove(): Promise<void> {
   const c = current();
   if (!c) return;
   const sure = await confirmBox(`Delete ${title(c)}?`, page.inbox.isLocal(c.id)
-    ? "Its points and files go from this computer. Save the files first if you need them."
-    : "Its points and files go from this computer, and the photo goes from the phone too (when the phone's page next opens). Save the files first if you need them.",
+    ? "This deletes the curve's points and files from this computer. If you need the files, save them first."
+    : "This deletes the curve's points and files from this computer. The photo is also deleted from the phone the next time you open splinelink there. If you need the files, save them first.",
     "Delete");
   if (!sure) return;
   const at = ids().indexOf(c.id);

@@ -20,7 +20,7 @@ import type { PhotoRecord } from "./photos";
 import { curveIdOf, nameOf, setName, setStar, starOf } from "./send";
 import { CHANNEL_TEXT } from "./settings";
 import { lookOf, onRefresh, photoChainLabel, refresh, selectedRecord, state } from "./state";
-import { errorAdvice, errorTitle, failureText, measurementRows, photoFocalText, readNote, readWarning } from "./wording";
+import { CONTACT, errorAdvice, errorTitle, failureText, measurementRows, photoFocalText, readNote, readWarning } from "./wording";
 
 type Where = "card" | "view";
 const IDS = {
@@ -120,7 +120,7 @@ function corners(r: PhotoRecord, where: Where, send: { shown: boolean; enabled: 
         aria-label=${named ? `Rename ${name}` : nothing} @click=${() => rename(where)} @keydown=${onEnter(() => rename(where))}
       >${renaming ? field() : name || nothing}</span>`,
     tr: html`<span class="time mono" id=${ids.time}>${timeOf(r)}</span><span class=${`tag ${tag}${opens ? " opens" : ""}`} id=${ids.tag}
-      role=${opens ? "button" : nothing} tabindex=${opens ? 0 : nothing} aria-label=${opens ? `${label}: open the photo to see why` : nothing}
+      role=${opens ? "button" : nothing} tabindex=${opens ? 0 : nothing} aria-label=${opens ? `${label}. Open the photo to see why.` : nothing}
       @click=${opens ? openFromTag : nothing} @keydown=${opens ? onEnter(openExpanded) : nothing}>${label}</span>`,
     bl: html`<button type="button" class="swap" id=${ids.swap} aria-label="Swap the curve to the other side of the chain"
         ?hidden=${failed} ?disabled=${gone} @click=${swapSide}>${SWAP} Swap side</button>${where === "card"
@@ -154,7 +154,7 @@ function problem(r: PhotoRecord) {
   if (r.failure) {
     const f = failureText(r.failure);
     return html`<b>${f.title}</b><div class="raw">${f.text}</div>${f.bug
-      ? html`<div class="advice">Please report it with this text. Try the photo again or take another.</div>` : nothing}`;
+      ? html`<div class="advice">Try the photo again or take another one. To report the problem, email this text to ${CONTACT}.</div>` : nothing}`;
   }
   if (!doc || doc.ok || !doc.error) return null;
   const fixable = !!doc.view && (doc.view.pins.length + doc.view.unused.length) > 0;
@@ -162,7 +162,7 @@ function problem(r: PhotoRecord) {
   const { finding } = state;
   return html`<b>${errorTitle(doc.error)}</b><div class="raw">${doc.error}</div>${advice ? html`<div class="advice">${advice}</div>` : nothing}${
     r.photoDeleted ? nothing : html`<div class="acts"><button type="button" class="btn small" id="try-colours" ?disabled=${!!finding}
-      @click=${() => void findPhotoColours(r)}>${finding?.id === r.id ? finding.text : "Try other colours"}</button></div>`}`;
+      @click=${() => void findPhotoColours(r)}>${finding?.id === r.id ? finding.text : "Try other colors"}</button></div>`}`;
 }
 
 /** The photo's details, in debug mode: its file, size, focal length, chain, camera and timings. */

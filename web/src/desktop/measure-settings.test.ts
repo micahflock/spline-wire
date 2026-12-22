@@ -72,5 +72,5 @@ it("none of them while a photo is open: they are beside it", () => {
   page.draft = {};
   draw();
   expect(box.querySelectorAll("[data-set]")).toHaveLength(0);
-  expect(box.textContent).toContain("Beside the photo you're measuring.");
+  expect(box.textContent).toContain("These settings are beside the photo you're measuring.");
 });
