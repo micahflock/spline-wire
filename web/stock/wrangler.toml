@@ -1,0 +1,15 @@
+# The stock count's Worker (worker.ts; D42 in docs/web-build.md). Steps: README.md in this folder.
+name = "splinelink-stock"
+main = "worker.ts"
+compatibility_date = "2026-11-01"
+# Only this path of splinelink.com. The site's own Worker (../wrangler.toml) has
+# the rest as its custom domain; a route goes before a custom domain, so the two
+# don't meet. The * lets an address with a query through; worker.ts checks the path.
+workers_dev = false
+routes = [{ pattern = "splinelink.com/api/stock*", zone_name = "splinelink.com" }]
+
+[vars]
+# PLACEHOLDER: the Stripe payment link's id, plink_… (not a secret; docs/open-items.md, 4b).
+# Until it and the secret STRIPE_KEY are set the Worker answers null, and /buy/
+# shows no count. Never put the key here: `wrangler secret put STRIPE_KEY`.
+PAYMENT_LINK_ID = ""

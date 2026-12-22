@@ -28,9 +28,11 @@
     <div>
       <h1>Buy a calibrated chain</h1>
       <p class="lede">Each chain arrives assembled and calibrated. Scan the included card with your phone to load the measurements for your chain.</p>
-      <!-- PLACEHOLDER: the Stripe payment link. The button is off until the build has one (src/buy/buy.ts). -->
+      <!-- PLACEHOLDER: the Stripe payment link. The button is off until the build has one (src/buy/buy.ts). Beside it, how
+           many are left (src/buy/stock.ts, web/stock/), or nothing when that can't be told. -->
       <div class="run">
-        <a class="btn heavy" id="buy-button" role="link" aria-disabled="true">Buy a chain</a>
+        <div class="now"><a class="btn heavy" id="buy-button" role="link" aria-disabled="true" aria-describedby="stock">Buy a chain</a><p
+          id="stock" role="status"></p></div>
         <p class="small">The checkout page shows the price and the ship date.</p>
       </div>
     </div>

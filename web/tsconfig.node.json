@@ -24,6 +24,7 @@
   "include": [
     "src/env.d.ts",
     "src/**/*.test.ts",
+    "stock/*.test.ts",
     "src/pipeline/golden/*.ts",
     "e2e/**/*.ts",
     "scripts/**/*.ts",

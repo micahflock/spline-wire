@@ -2,7 +2,8 @@ name: Deploy
 
 # Puts the site (web/dist, web/wrangler.toml) and the relay (web/relay/) on
 # Cloudflare Workers: the site at https://splinelink.com, the relay at
-# wss://relay.splinelink.com (D32, D35 in docs/web-build.md). Run by hand only
+# wss://relay.splinelink.com (D32, D35 in docs/web-build.md); and, once BUY_URL is
+# set, the stock count beside the Buy button (web/stock/, D42). Run by hand only
 # (Actions, Deploy, Run workflow), once the owner has set up what web/README.md,
 # "Deploying", lists. The Web workflow tests the same commit; run this after it
 # is green.
@@ -10,7 +11,7 @@ name: Deploy
 # The site is built with the relay's address from the repository variable
 # RELAY_URL (wss://…; not a secret, every page carries it), and the /buy/ page's
 # checkout from BUY_URL (the Stripe payment link's https address; unset, the page's
-# Buy button is off). Both jobs need the
+# Buy button is off, and the stock count isn't deployed). Every job needs the
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets; a run without them, or
 # without RELAY_URL, fails before it builds anything.
 
@@ -147,6 +148,30 @@ jobs:
       # goes with them.
       - name: Deploy the Worker
         run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+
+  # How many chains are left (web/stock/README.md). Only with a checkout to count for. Its Stripe key is
+  # a secret of the Worker's in Cloudflare, not of this repository; without it /buy/ shows no count.
+  stock:
+    if: ${{ vars.BUY_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web/stock
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Tested by the site job's npm test. Wrangler pinned as there.
+      - name: Deploy the Worker
+        run: npx --yes wrangler@4.163.0 deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

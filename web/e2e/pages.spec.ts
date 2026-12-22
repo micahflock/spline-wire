@@ -239,7 +239,10 @@ test("a tablet keeps the computer's page at /", async ({ browser, baseURL }) => 
   await ctx.close();
 });
 
-test("/buy/: with no checkout in the build, the button is off, and nothing is said about stock", async ({ page }) => {
+test("/buy/: with no checkout in the build, the button is off, and the stock is neither asked for nor shown", async ({ page }) => {
+  // With a checkout: src/buy/buy.test.ts.
+  let asked = 0;
+  await page.route("**/api/stock*", (r) => { asked++; return r.fulfill({ json: 12 }); });
   await page.goto("./buy/");
   const button = page.locator("#buy-button");
   await expect(button).toHaveText("Buy a chain");
@@ -247,6 +250,8 @@ test("/buy/: with no checkout in the build, the button is off, and nothing is sa
   expect(await button.getAttribute("href")).toBeNull();
   await expect(page.locator(".run")).toHaveText(/^\s*Buy a chain\s*The checkout page shows the price and the ship date\.\s*$/);
   await expect(page.locator("#card-code svg.qr")).toBeVisible();
+  await expect(page.locator("#stock")).toHaveText("");
+  expect(asked).toBe(0);
   await page.screenshot({ path: path.join(SHOTS, "buy.png"), fullPage: true });
 });
 

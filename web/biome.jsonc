@@ -3,7 +3,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    // The site's, the tests', the scripts' and the relay's TypeScript (and the spikes' scripts). Not
+    // The site's, the tests', the scripts' and the two Workers' (relay/, stock/) TypeScript (and the spikes' scripts). Not
     // public/ (made by npm run assets, or vendored), dist/ or the CSS and HTML.
     "includes": [
       "*.ts",
@@ -11,6 +11,7 @@
       "e2e/**/*.ts",
       "scripts/**/*.ts",
       "relay/**/*.ts",
+      "stock/**/*.ts",
       "spikes/**/*.ts",
       "spikes/**/*.mjs",
       "!**/node_modules",

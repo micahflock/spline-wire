@@ -134,7 +134,7 @@ From the owner, unless it says otherwise. The pages are written as they will be 
 - [ ] **The Stripe checkout page shows the ship date, shipping cost and return policy**, because the page says it does.
 - [ ] **The Stripe payment link**, with a payment limit equal to the stock, one chain per order (Stripe counts orders, not chains) and a custom sold-out message. Its address goes in the `BUY_URL` repository variable; until then the Buy button is turned off.
 - [ ] **A restricted, read-only Stripe key** for the stock count, stored as a secret in Cloudflare. Never in the repo.
-- [ ] **Build and deploy the stock count Worker.** Built (`web/stock/`, its README has the steps); to deploy once the payment link and the key are there.
+- [ ] **Deploy the stock count Worker.** Built (`web/stock/`, its README has the steps): the payment link's id (`plink_…`) goes in `web/stock/wrangler.toml`, and Deploy puts the Worker up once `BUY_URL` is set. Then check that `https://splinelink.com/api/stock` answers with the number: it has not been tried against Stripe itself.
 
 **Print page**
 

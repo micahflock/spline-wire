@@ -114,5 +114,5 @@ export default defineConfig({
     "import.meta.env.BUILD_ID": JSON.stringify(BUILD),
   },
   worker: { format: "es" },      // module workers: the engine loads libheif with import()
-  test: { include: ["src/**/*.test.ts", "relay/**/*.test.ts"], environment: "node" },
+  test: { include: ["src/**/*.test.ts", "relay/**/*.test.ts", "stock/*.test.ts"], environment: "node" },
 });
