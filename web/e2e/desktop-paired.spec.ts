@@ -119,7 +119,7 @@ test("the desktop page paired with a test phone: a Python measurement received, 
 
     await test.step("first visit: the opening words, the Phone column's QR code and link to /phone/ with the relay passed on; status \"connected, no phone\"; the footer", async () => {
       await desktop.goto(`./?relay=${encodeURIComponent(relay.url)}`);
-      await expect(desktop.locator("#hello .demo svg")).toBeVisible();             // on a first visit only
+      await expect(desktop.locator("#hello .demo svg").first()).toBeVisible();             // on a first visit only
       await expect(pairLink).toHaveText(/#pair=[A-Za-z0-9_-]{22}$/);
       await expect(linkText).toHaveText("Connected · no phone open");
       pairing = (await pairLink.textContent())!;

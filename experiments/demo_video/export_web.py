@@ -1,11 +1,14 @@
-"""The scene for the versions drawn in the browser (web/): one binary of small meshes and a JSON beside it.
+"""The site's live demo (web/src/opening/): the chain and each subject as small meshes, and what the pages need to pose them.
 
-    python export_web.py SUBJECT OUT --meshes DIR      (a Python with the bpy wheel; DIR as for render.py)
+    python export_web.py --meshes DIR [SUBJECT ...]      (a Python with the bpy wheel; DIR as for render.py, --coarse)
 
-The binary holds, for each mesh the JSON lists: positions (int16, x 1/50 mm), normals (int8), padding, indices (uint16)."""
+Writes web/src/opening/scenes/: NAME.json (the pins, the curve, the camera and a table of the meshes), NAME.mesh (those
+meshes, gzipped: for each, positions (int16, times its `scale` in mm), normals (int8), padding, indices (uint16)), and the chain's three
+parts the same way. Refuses a subject the chain can't be put on or taken off without passing through it."""
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -18,6 +21,9 @@ import motion as M  # noqa: E402
 from render import S, Shot  # noqa: E402
 
 Q = 50
+SCENES = Path(__file__).resolve().parents[2] / "web/src/opening/scenes"
+ON_THE_SITE = ("ukulele", "dashboard", "banister", "molding")
+CHAIN = (("start", 0), ("link", 1), ("end", M.PINS - 1))
 
 
 def corners(mesh, world):
@@ -37,62 +43,80 @@ def corners(mesh, world):
     return p, q / np.maximum(np.linalg.norm(q, axis=1), 1e-9)[:, None], np.repeat(mi, 3)
 
 
-def colour(mat):
+def colour(kit, mat):
     b = mat.node_tree.nodes["Principled BSDF"].inputs
-    linked = b["Base Color"].is_linked
-    c = mat.node_tree.nodes["Color Ramp"].color_ramp.elements[1].color if linked else b["Base Color"].default_value
-    return dict(colour=[round(x, 4) for x in c[:3]], rough=round(b["Roughness"].default_value, 2), metal=round(b["Metallic"].default_value, 2), wood=linked)
+    out = dict(colour=[round(x, 4) for x in b["Base Color"].default_value[:3]], rough=round(b["Roughness"].default_value, 2), metal=round(b["Metallic"].default_value, 2))
+    if grain := kit.grain.get(mat.name):
+        out |= {k: [round(x, 4) for x in v] if k != "ring" else v for k, v in grain.items()}
+    return out
 
 
-def main():
-    a = argparse.ArgumentParser()
-    a.add_argument("subject")
-    a.add_argument("out", type=Path)
-    a.add_argument("--meshes", required=True)
-    o = a.parse_args()
-    shot = Shot(o.subject, o.meshes, (320, 180), 1, light=True)
-    shot.pose("fit", M.T_END)
-    bpy.context.view_layer.update()
+def pack(kit, todo):
+    """The objects' meshes, one for each kind and material: a table of them, and their bytes."""
     graph = bpy.context.evaluated_depsgraph_get()
     groups: dict[tuple[str, str], list] = {}
-    todo = [("subject", x) for x in shot.cols["subject"].objects] + [("part", shot.part)]
-    todo += [(n, shot.links[j]) for n, j in (("start", 0), ("link", 1), ("end", M.PINS - 1))]
-    for kind, ob in todo:
+    for kind, ob, world in todo:
         ev = ob.evaluated_get(graph)
-        mesh = ev.to_mesh()
-        p, q, mi = corners(mesh, np.eye(4) if kind in ("start", "link", "end") else ob.matrix_world)
+        p, q, mi = corners(ev.to_mesh(), world)
         for i, slot in enumerate(ob.data.materials):
             if (mi == i).any():
                 groups.setdefault((kind, slot.name), []).append((p[mi == i], q[mi == i], slot))
         ev.to_mesh_clear()
-    blob, meshes = bytearray(), []
+    blob, table = bytearray(), []
     for (kind, name), bits in groups.items():
         p, q = np.vstack([b[0] for b in bits]), np.vstack([b[1] for b in bits])
-        key = np.c_[np.round(p * Q).astype(np.int16), np.round(q * 127).astype(np.int16)]
-        v, idx = np.unique(key, axis=0, return_inverse=True)
+        fine = min(Q, 32000 // np.abs(p).max())          # a rail 1.5 m long doesn't fit int16 at 1/50 mm
+        v, idx = np.unique(np.c_[np.round(p * fine).astype(np.int16), np.round(q * 127).astype(np.int16)], axis=0, return_inverse=True)
         assert len(v) < 65536, (kind, name, len(v))
-        meshes.append(dict(kind=kind, name=name, at=len(blob), verts=len(v), index=len(idx), **colour(bits[0][2])))
-        blob += v[:, :3].astype("<i2").tobytes()
-        blob += v[:, 3:].astype(np.int8).tobytes()
+        m = dict(kind=kind, name=name, at=len(blob), verts=len(v), index=len(idx), scale=1 / fine, **colour(kit, bits[0][2]))
+        blob += v[:, :3].astype("<i2").tobytes() + v[:, 3:].astype(np.int8).tobytes()
         blob += bytes(-len(blob) % 4)
-        meshes[-1]["indices"] = len(blob)
+        m["indices"] = len(blob)
         blob += idx.ravel().astype("<u2").tobytes()
         blob += bytes(-len(blob) % 4)
+        table.append(m)
+    return table, bytes(blob)
+
+
+def save(name, facts, blob):
+    (SCENES / f"{name}.json").write_text(json.dumps(facts, separators=(",", ":")) + "\n")
+    (SCENES / f"{name}.mesh").write_bytes(gzip.compress(blob, 9, mtime=0))
+    print(f"# {name}: {(SCENES / f'{name}.mesh').stat().st_size / 1024:.0f} KB, {sum(m['index'] for m in facts['meshes']) // 3} triangles")
+    for m in facts["meshes"]:
+        print("#  ", m["kind"], m["name"], m["verts"], m["index"] // 3)
+
+
+def possible(shot):
+    """The chain goes on and comes off without passing through the subject: the real one has to."""
     s = shot.s
-    o.out.mkdir(parents=True, exist_ok=True)
-    (o.out / f"{o.subject}.bin").write_bytes(blob)
-    outline, holes = s["part"](shot.touch)
+    on = min(M.clearance(M.wrap(shot.pins, k, s["away"], pivot=s.get("pivot", 0)), s["edge"]) for k in np.linspace(0, 1, 80))
+    off = M.comes_off(shot.pins, s["edge"], s["slide"])
+    assert on > -0.5, f"the chain passes {-on:.1f} mm into the {s['label']} as it is put on"
+    assert off < 0.1, f"the chain passes {off:.1f} mm into the {s['label']} as it is lifted off"
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("subject", nargs="*", default=ON_THE_SITE)
+    a.add_argument("--meshes", required=True)
+    o = a.parse_args()
+    SCENES.mkdir(parents=True, exist_ok=True)
     r = lambda p: [[round(float(x), 2), round(float(y), 2)] for x, y in p]
-    (o.out / f"{o.subject}.json").write_text(json.dumps(dict(
-        label=s["label"], makes=s["makes"], scale=1 / Q, pins=r(shot.pins), touch=r(shot.touch), curve=r(M.smooth(shot.touch, 8)),
-        outline=r(s["foot"]()[::6]), part=r(outline[::4]), holes=[r(h[::2]) for h in holes],
-        hole=s.get("hole"), height=s["height"], width=s["width"], tilt=s["tilt"], yaw=s.get("yaw", 0), look=s["look"], away=s["away"], pivot=s.get("pivot", 0), slide=s["slide"],
-        times=dict(wrap=M.T_WRAP, hold=M.T_HOLD, slide=M.T_SLIDE, photo=M.T_PHOTO, sketch=M.T_SKETCH, extrude=M.T_EXTRUDE, fit=M.T_FIT, end=M.T_END),
-        meshes=meshes), separators=(",", ":")))
-    tri = sum(m["index"] for m in meshes if m["kind"] in ("subject", "part")) // 3
-    print("#", o.subject, len(blob) // 1024, "KB,", tri, "triangles and", {m["kind"]: 0 for m in meshes})
-    for m in meshes:
-        print("#", m["kind"], m["name"], m["verts"], m["index"] // 3)
+    for name in o.subject:
+        shot = Shot(name, o.meshes, (320, 180), 1, light=True)
+        possible(shot)
+        shot.pose("fit", M.T_END)
+        bpy.context.view_layer.update()
+        s = shot.s
+        table, blob = pack(shot.k, [("subject", x, x.matrix_world) for x in shot.cols["subject"].objects] + [("part", shot.part, shot.part.matrix_world)])
+        facts = dict(label=s["label"], makes=s["makes"], pins=r(shot.pins), touch=r(shot.touch), curve=r(M.smooth(shot.touch, 8)),
+                     over=shot.over, depth=s.get("depth", 0), ground=s.get("table"), hole=s.get("hole"), height=s["height"], width=s["width"], tilt=s["tilt"], yaw=s.get("yaw", 0),
+                     look=s["look"], away=s["away"], pivot=s.get("pivot", 0), slide=s["slide"], foot=r(s["foot"]()[::6]) if "foot" in s else None)
+        if name == ON_THE_SITE[0]:                       # drawn flat too, for a device that can't do it in 3D
+            facts["part"] = r(s["part"](shot.touch)[0][::4])
+        save(name, {k: v for k, v in facts.items() if v is not None} | dict(meshes=table), blob)
+    table, blob = pack(shot.k, [(n, shot.links[j], np.eye(4)) for n, j in CHAIN])
+    save("chain", dict(meshes=table), blob)
 
 
 if __name__ == "__main__":

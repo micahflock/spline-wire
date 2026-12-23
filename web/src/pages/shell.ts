@@ -6,7 +6,7 @@
 
 import { chainArt, reachMm } from "../drawing/chain-art";
 import type { Point } from "../core/types";
-import { HERO_CHAIN, HERO_PINS } from "../opening/hero";
+import { HERO_CHAIN, HERO_PINS } from "../opening/motion";
 
 export const CONTACT = "contact@splinelink.com";
 export const SOURCE = "https://github.com/micahflock/spline-wire";

@@ -3,7 +3,8 @@
 
 import { reducedMotion } from "../ui/dom";
 import { html, type TemplateResult } from "../ui/html";
-import { HERO_STEPS, THINGS, startHero } from "./hero";
+import { THINGS, startHero } from "./hero";
+import { STEPS } from "./motion";
 
 export function openingView(): TemplateResult {
   return html`<div class="hero">
@@ -16,19 +17,20 @@ export function openingView(): TemplateResult {
         photos never leave the device they're taken on.</p></div>
     <div class="demo">
       <div class="things" role="group" aria-label="Example">${THINGS.map((t) => html`<button type="button" data-thing=${t.name}>${t.name}</button>`)}</div>
-      <div class="pic"><div data-hero="picture"></div><span class="makes" data-hero="makes"></span></div>
-      <div class="steps" data-hero="steps" aria-hidden="true">${HERO_STEPS.map((s) => html`<span><b>${s}</b></span>`)}</div>
+      <div class="pic"><div data-hero="picture" role="img" aria-label="The chain is wrapped on an object, lifted off and photographed, and its curve becomes a part that fits the object."></div>
+        <span class="makes" data-hero="makes"></span><button type="button" class="hold" data-hero="hold"></button></div>
+      <div class="steps" data-hero="steps" aria-hidden="true">${STEPS.map(([s]) => html`<span><b>${s}</b></span>`)}</div>
     </div>
   </div>`;
 }
 
-let running: Element | null = null;
+let running: { demo: Element; stop(): void } | null = null;
 
 /** Start the demo of the opening drawn in `box`, once for each time it is put on the page: its pictures are its own
- * from then on. */
-export function runOpening(box: HTMLElement): void {
-  const demo = box.querySelector<HTMLElement>(".demo")!;
-  if (demo === running) return;
-  running = demo;
-  startHero(demo, reducedMotion());
+ * from then on. With null the opening has left the page, and the demo stops. */
+export function runOpening(box: HTMLElement | null): void {
+  const demo = box?.querySelector<HTMLElement>(".demo") ?? null;
+  if (demo === (running?.demo ?? null)) return;
+  running?.stop();
+  running = demo && { demo, stop: startHero(demo, reducedMotion()) };
 }

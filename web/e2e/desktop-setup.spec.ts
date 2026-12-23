@@ -31,16 +31,20 @@ test("a first visit: the demo, the strip and all three steps on one screen", asy
   await expect(page.locator("#strip [data-cell]")).toHaveText([/Not set/, /Not paired/, /Not picked/]);
   await page.screenshot({ path: path.join(SHOTS, "first-visit.png") });
 
-  // The demo: another thing picked, its steps run to the sketch, and it stays on it.
+  // The demo, drawn here (no graphics hardware): one thing, its steps in turn and over again, and Pause holds it.
   const demo = page.locator("#hello .demo");
-  await demo.getByRole("button", { name: "Canoe" }).click();
-  await expect(demo.locator(".makes")).toHaveText("Canoe → a drink holder");
-  await expect(demo.locator(".steps .on")).toHaveText("Photograph", { timeout: 6000 });
-  await expect(demo.locator('path[stroke="var(--curve)"]').first()).toBeVisible();
-  await expect(demo.locator(".steps .on")).toHaveText("Into CAD", { timeout: 6000 });
-  await expect(demo.locator(".ghost")).toBeVisible();
-  await expect(demo.locator(".steps .on")).toHaveText("Wrap", { timeout: 6000 });
-  await expect(demo.locator(".makes")).toHaveText("Canoe → a drink holder");
+  await expect(demo).toHaveAttribute("data-look", "drawn");
+  await expect(demo.getByRole("button", { name: "Banister" })).toBeHidden();
+  await expect(demo.locator(".makes")).toHaveText("Ukulele → a stand");
+  await expect(demo.locator(".steps .on")).toHaveText("Photograph", { timeout: 8000 });
+  await expect(demo.locator(".found")).toBeVisible();
+  await expect(demo.locator(".steps .on")).toHaveText("Into CAD", { timeout: 8000 });
+  await expect(demo.locator(".steps .on")).toHaveText("Wrap", { timeout: 8000 });
+  await demo.getByRole("button", { name: "Pause" }).click();
+  const held = await demo.locator(".steps").innerHTML();
+  await page.waitForTimeout(500);
+  expect(await demo.locator(".steps").innerHTML()).toBe(held);
+  await expect(demo.getByRole("button", { name: "Play" })).toBeVisible();
 
   // CAD picked: its step goes, the cell fills, and the programs' steps are headings under the chips.
   for (const p of ["fusion", "openscad"]) await col(page, "cad").locator(`.chip[data-prog="${p}"]`).click();
@@ -50,6 +54,20 @@ test("a first visit: the demo, the strip and all three steps on one screen", asy
   await page.reload();
   await expect(cell(page, "cad")).toHaveAttribute("aria-label", "CAD: Fusion, OpenSCAD");
   await expect(col(page, "cad").locator(".fold[open]")).toHaveCount(0);
+});
+
+test("the demo in 3D: it takes the drawing's place, and shows the thing picked", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("./?demo=live");                               // as a device with graphics hardware would choose
+  const demo = page.locator("#hello .demo"), meshes: string[] = [];
+  page.on("request", (r) => { if (r.url().includes(".mesh")) meshes.push(r.url().replace(/.*\/([a-z]+)-.*/, "$1")); });
+  await expect(demo).toHaveAttribute("data-look", "live", { timeout: 60_000 });
+  await expect(demo.locator("canvas")).toBeVisible();
+  await demo.getByRole("button", { name: "Banister" }).click();
+  await expect(demo.locator(".makes")).toHaveText("Banister → a gate mount", { timeout: 30_000 });
+  expect(meshes).toContain("banister");
+  expect(meshes).not.toContain("molding");                       // a thing's shape comes when it is wanted
+  await demo.screenshot({ path: path.join(SHOTS, "demo-3d.png") });
 });
 
 test("with a phone: the tool fills the first screen, the strip leads down to the settings and back up", async ({ page }) => {

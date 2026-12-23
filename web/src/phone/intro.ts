@@ -70,7 +70,7 @@ function update(): void {
   render(show ? html`${openingView()}
     <div class="ways"><a class="btn" href="../print/">Print a chain</a><a class="btn" href="../buy/">Buy a chain</a></div>
     <button type="button" class="ck scan" id="intro-on" @click=${goOn}><b>Continue to setup</b></button>` : nothing, box);
-  if (show) runOpening(box);
+  runOpening(show ? box : null);
 }
 
 export function mountIntro(): void {

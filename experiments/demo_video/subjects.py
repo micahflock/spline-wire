@@ -49,16 +49,18 @@ def upright(half):
 
 
 # ---- banister: the rail's end towards us, the balusters under it ----------------------------------------------------
-RAIL = upright([(0, 0), (13, -1), (25, -6), (32.5, -15), (34, -26), (31.5, -37), (31, -47), (34, -58), (35, -66)])
+# A wide, loaf-shaped rail with no grip cut under its edges: the sides open a little on the way down, so a chain that
+# keeps its shape lifts straight off. One that closes in under its widest part would hold it (motion.comes_off).
+RAIL = upright([(0, 0), (14, -1), (27, -4.5), (37, -11.5), (43, -21.5), (46, -34), (48, -47), (50, -60), (51.5, -70)])
 
 
 def banister(K):
     top = smooth(RAIL, 24)
     oak, paint = K.timber("oak", "#cf9450", "#a3683a"), K.plastic("paint", "#f3f2ee", 0.4)
-    K.prism("rail", np.vstack([top, turned([(-33, -70), (33, -70)])]), -1500, 19, oak, bevel=1.2)
-    K.prism("fillet", K.box(turned((0, -76)), 34, 14), -1500, 4, paint)
+    K.prism("rail", np.vstack([top, turned([(-49, -76), (49, -76)])]), -1500, 19, oak, bevel=1.2)
+    K.prism("fillet", K.box(turned((0, -82)), 40, 14), -1500, 4, paint)
     for z in range(-40, -1500, -125):
-        K.prism("baluster", K.box(turned((0, -400)), 30, 650), z - 30, z, paint, bevel=1.5)
+        K.prism("baluster", K.box(turned((0, -400)), 34, 640), z - 30, z, paint, bevel=1.5)
 
 
 # ---- dashboard: the hood over the gauges -------------------------------------------------------------------------
@@ -221,15 +223,15 @@ def mate(curve):
 SUBJECTS = {
     "ukulele": dict(label="Ukulele", makes="a stand", edge=[(x, -w) for x, w in UKE_HALF[1:-1]], start=62, build=ukulele, part=cradle, foot=uke_body, hole=(152, 0, 23, 44),
                     height=26, width=350, tilt=33, look=(14, 52), away=0.2, slide=(0, -165)),
-    "banister": dict(label="Banister", makes="a gate mount", edge=RAIL, start=17, build=banister, part=gate, over=True, depth=-1500,
-                     table="#aebbbb", yaw=-24, height=19, width=290, tilt=27, look=(-8, 18), away=0.12, pivot=6, slide=(0, -60)),
+    "banister": dict(label="Banister", makes="a gate mount", edge=RAIL, start=32, build=banister, part=gate, over=True, depth=-1500,
+                     table="#aebbbb", yaw=-24, height=19, width=320, tilt=27, look=(-8, 18), away=0.12, pivot=6, slide=(0, -60)),
     "dashboard": dict(label="Dashboard", makes="a gauge pod", edge=HOOD, start=150, build=dashboard, part=pod, over=True, depth=-420,
                       height=24, width=380, tilt=24, yaw=-8, look=(4, 8), away=0.4, slide=(0, -90)),
     "helmet": dict(label="Helmet", makes="a camera mount", edge=CROWN, start=62, build=helmet, part=camera_mount, over=True, depth=-900,
                    height=13, width=440, tilt=20, yaw=-14, look=(4, 60), away=0.4, slide=(0, -90)),
     "handlebar": dict(label="Handlebar", makes="a grip", edge=None, start=176, build=handlebar, part=grip, over=True, depth=-900,
-                      height=14, width=300, tilt=24, yaw=-16, look=(60, 10), away=0.1, pivot=6, slide=(0, -60)),
-    "molding": dict(label="Molding", makes="a matching piece", edge=MOLDING, start=22, build=molding, part=mate,
+                      height=14, width=300, tilt=24, yaw=-16, look=(60, 10), away=0.1, pivot=6, slide=(-98, -50)),
+    "molding": dict(label="Molding", makes="a matching piece", edge=MOLDING, start=22, build=molding, part=mate, foot=lambda: np.vstack([smooth(MOLDING, 24), [(196, 78), (-34, 78)]]),
                     height=62, width=270, tilt=36, look=(6, 14), away=0.05, pivot=6, slide=(0, -130)),
 }
 # The bar's edge is its path moved out by the tape's radius, right side of travel.

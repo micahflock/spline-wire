@@ -34,6 +34,7 @@ class Kit:
 
     def __init__(self, light=False):
         self.mats, self.into, self.light = {}, None, light      # light: few triangles, for the browser
+        self.grain = {}                                         # the woods' colours, for the browser to draw them itself
 
     def _mat(self, name, make):
         if name not in self.mats:
@@ -68,6 +69,7 @@ class Kit:
 
     def wood(self, name, light, dark, axis=0, rough=0.32, scale=1.0):
         def make(t, b):
+            self.grain[name] = dict(light=rgb(light)[:3], dark=rgb(dark)[:3])
             g, mp, n, r = (t.nodes.new(x) for x in ("ShaderNodeNewGeometry", "ShaderNodeMapping", "ShaderNodeTexNoise", "ShaderNodeValToRGB"))
             stretch = [9.0 * scale] * 3
             stretch[axis] = 0.7 * scale
@@ -89,6 +91,7 @@ class Kit:
     def timber(self, name, light, dark, ring=5.0, rough=0.4):
         """Solid wood along z: growth rings on a cut end, long grain down the sides."""
         def make(t, b):
+            self.grain[name] = dict(light=rgb(light)[:3], dark=rgb(dark)[:3], ring=ring)
             g, mp, w, n, r, mx = (t.nodes.new(x) for x in ("ShaderNodeNewGeometry", "ShaderNodeMapping", "ShaderNodeTexWave", "ShaderNodeTexNoise",
                                                              "ShaderNodeValToRGB", "ShaderNodeMath"))
             mp.inputs["Location"].default_value, mp.inputs["Scale"].default_value = (0.35, -0.75, 0), (1, 1, 0.12)

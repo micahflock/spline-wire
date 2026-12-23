@@ -1,7 +1,7 @@
 """The demo's motion, without Blender: the chain laid along a subject's edge, wrapped on, slid off, and the camera.
 
 Millimetres, x right, y up, z towards the camera's side. The subject lies above its edge (larger y), the chain below
-it, nearest the camera; edges run left to right. Used by render.py (Blender) and export_web.py (the live versions)."""
+it, nearest the camera; edges run left to right. Used by render.py (films) and export_web.py (the site)."""
 from __future__ import annotations
 
 import numpy as np
@@ -42,9 +42,10 @@ def offset(p, r):
 
 def lay(edge, start):
     """Pins a pitch apart along the edge, half a width off it, from arc length `start`; and the points they touch."""
-    e = resample(smooth(edge))
+    step = 0.01                                          # finer than it shows: what a pin is over adds up along the chain
+    e = resample(smooth(edge), step)
     q = offset(e, HALF)
-    i = int(start / 0.1)
+    i = int(start / step)
     pins, touch = [q[i]], [e[i]]
     for a, b in zip(q[i:], e[i:], strict=True):
         if np.hypot(*(a - pins[-1])) >= PITCH and len(pins) < PINS:
@@ -84,3 +85,11 @@ def clearance(p, edge):
         v = q - e[i]
         out.append(np.hypot(*v) * np.sign(v @ np.array([d[i, 1], -d[i, 0]])) - HALF)
     return min(out)
+
+
+def comes_off(pins, edge, slide):
+    """Whether the chain, keeping its shape, gets away along `slide` without passing through the subject: how much
+    nearer than at rest it comes on the way (mm; the real one can only do it at about 0)."""
+    both = np.vstack([pins, (pins[1:] + pins[:-1]) / 2])
+    rest = clearance(both, edge)
+    return max(rest - clearance(both + np.asarray(slide, float) * u, edge) for u in np.linspace(0, 1, 120))

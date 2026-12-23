@@ -19,10 +19,11 @@ test("a phone that has nothing yet: the home page's opening and demo, then buy o
   await expect(intro.getByRole("heading", { name: "A ruler for curves." })).toBeVisible();
   const said = await words(page, "#intro");
   expect(said).toHaveLength(4);
-  // The demo runs, and shows the thing picked.
-  await expect(intro.locator(".demo svg")).toBeVisible();
-  await intro.getByRole("button", { name: "Canoe" }).tap();
-  await expect(intro.locator(".makes")).toHaveText("Canoe → a drink holder");
+  // The demo runs, and a tap holds it.
+  await expect(intro.locator(".demo svg").first()).toBeVisible();
+  await expect(intro.locator(".makes")).toHaveText("Ukulele → a stand");
+  await intro.getByRole("button", { name: "Pause" }).tap();
+  await expect(intro.getByRole("button", { name: "Play" })).toBeVisible();
   // Nothing of the tool, but the site's other pages.
   for (const part of [".capture", "#setup", "#link-chip", "#s-pins", "#chain-strip", "#settings-title", "#s-chain"]) await expect(page.locator(part)).toBeHidden();
   await expect(page.locator("nav.site a")).toHaveText(["Print a chain", "Buy a chain", "Privacy", "Contact"]);

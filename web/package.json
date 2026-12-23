@@ -23,6 +23,7 @@
     "@biomejs/biome": "2.6.11",
     "@playwright/test": "1.63.0",
     "@types/node": "22.20.5",
+    "@types/three": "0.180.0",
     "esbuild": "0.25.12",
     "fake-indexeddb": "6.2.8",
     "happy-dom": "21.0.4",
@@ -36,6 +37,7 @@
     "jsqr": "1.4.0",
     "libheif-js": "1.23.5",
     "lit-html": "3.3.3",
-    "qrcode-generator": "2.0.4"
+    "qrcode-generator": "2.0.4",
+    "three": "0.180.0"
   }
 }

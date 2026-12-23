@@ -16,6 +16,9 @@ test("the built pages run under the site's content security policy", async ({ pa
     expect(res!.headers()["x-content-type-options"]).toBe("nosniff");
     await page.waitForLoadState("networkidle");
   }
+  // The demo in 3D: its shapes, and pictures it draws for itself.
+  await page.goto("./?demo=live");
+  await expect(page.locator(".demo")).toHaveAttribute("data-look", "live", { timeout: 60_000 });
   // The engine (a module worker) and WebAssembly, as libheif needs it.
   await page.goto("./");
   await page.evaluate(async () => {

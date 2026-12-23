@@ -33,7 +33,7 @@ export function renderSetup(): void {
   const hello = showsHello({ paired: i.phone !== null, curves: page.inbox.curves.length, draft: page.draft !== null });
   document.body.classList.toggle("first-visit", hello);
   render(hello ? openingView() : nothing, $("hello"));
-  if (hello) runOpening($("hello"));
+  runOpening(hello ? $("hello") : null);
   render(html`${all.map(cellView)}<button type="button" class="updown" data-act="updown" @click=${() => go(atSettings() ? 0 : settingsTop())}></button>`, $("strip"));
   flashChanged(all);
   const shown = openColumn === undefined ? firstToDo(all) : openColumn;

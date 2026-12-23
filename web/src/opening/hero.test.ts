@@ -1,82 +1,178 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SNAP } from "../drawing/test-looks";
-import { HERO_CHAIN, HERO_PINS, HERO_STEPS, THINGS, heroFrames, layChain, startHero } from "./hero";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Pace, THINGS, startHero } from "./hero";
+import type { LiveKey } from "./live";
+import { STEPS } from "./motion";
+import banister from "./scenes/banister.json";
+import dashboard from "./scenes/dashboard.json";
+import molding from "./scenes/molding.json";
+import ukulele from "./scenes/ukulele.json";
+
+/** Stands in for the 3D scene, which needs graphics: what it was asked to draw, and when it is there. */
+const fake = vi.hoisted(() => ({
+  drawn: [] as string[], stopped: 0, fails: false, lighter: true, lost: null as (() => void) | null, open: null as (() => void) | null,
+}));
+vi.mock("./live", () => ({
+  Live: {
+    open: async (_box: unknown, first: LiveKey, lost: () => void) => {
+      await new Promise<void>((go) => fake.open = go);
+      if (fake.fails) throw new Error("no graphics");
+      fake.lost = lost;
+      const there = new Set([first]);
+      return {
+        has: (k: LiveKey) => there.has(k), load: async (k: LiveKey) => void there.add(k), draw: (k: LiveKey, next: LiveKey) => void fake.drawn.push(`${k} ${next}`),
+        lighter: () => fake.lighter && !(fake.lighter = false), stop: () => void fake.stopped++,
+      };
+    },
+  },
+}));
 
 describe("the demo's things", () => {
-  it("are the five, each with what is made to fit it", () => {
-    expect(THINGS.map((t) => `${t.name}: ${t.makes}`)).toEqual(
-      ["Shoulder: armor", "Dashboard: a gauge pod", "Canoe: a drink holder", "Forearm: a brace", "Molding: a matching piece"]);
-  });
-
-  it("are drawn with the snap-fit chain as it is", () => {
-    expect(HERO_CHAIN).toEqual(SNAP);
-  });
-
-  it.each(THINGS.map((t) => [t.name, t] as const))("%s: the whole chain lies along it, a pitch a link, in the picture, no sharper than it bends", (_name, t) => {
-    const { pins, touch } = layChain(t.edge, t.from);
-    expect(pins).toHaveLength(HERO_PINS);
-    const heading: number[] = [];
-    for (let i = 1; i < pins.length; i++) {
-      const [a, b] = [pins[i - 1]!, pins[i]!];
-      expect(Math.abs(Math.hypot(b[0] - a[0], b[1] - a[1]) - HERO_CHAIN.pitch_mm)).toBeLessThan(0.05);
-      heading.push(Math.atan2(b[1] - a[1], b[0] - a[0]));
-    }
-    for (let i = 1; i < heading.length; i++) {
-      const turn = Math.abs(Math.atan2(Math.sin(heading[i]! - heading[i - 1]!), Math.cos(heading[i]! - heading[i - 1]!))) * 180 / Math.PI;
-      expect(turn).toBeLessThan(60);
-    }
-    pins.forEach((p, i) => expect(Math.hypot(p[0] - touch[i]![0], p[1] - touch[i]![1])).toBeCloseTo(HERO_CHAIN.half_width_mm, 1));
-    const [x, y, w, h] = t.view ?? [0, 0, 196, 110];
-    for (const [px, py] of pins) {
-      expect(px - 5.2).toBeGreaterThanOrEqual(x);
-      expect(px + 5.2).toBeLessThanOrEqual(x + w);
-      expect(py - 5.2).toBeGreaterThanOrEqual(y);
-      expect(py + 5.2).toBeLessThanOrEqual(y + h);
-    }
-  });
-
-  it.each(THINGS.map((t) => [t.name, t] as const))("%s: the curve from the photograph on, and the thing faded behind the sketch", (_name, t) => {
-    const [wrap, lift, photo, cad] = heroFrames(t);
-    for (const s of [wrap, lift]) expect(s).not.toContain("--curve");
-    for (const s of [photo, cad]) expect(s).toContain("--curve");
-    expect(photo!.match(/stroke="var\(--link\)"/g)).toHaveLength(HERO_PINS);
-    expect(cad).toContain('class="ghost"');
-    for (const s of [wrap, lift, photo, cad]) expect(s).not.toMatch(/NaN|undefined/);
+  it("are named as their scenes are", () => {
+    const scenes = { ukulele, dashboard, banister, molding };
+    for (const t of THINGS) expect([t.name, t.makes]).toEqual([scenes[t.key].label, scenes[t.key].makes]);
+    expect(THINGS).toHaveLength(4);
   });
 });
 
 describe("running it", () => {
+  let now = 0, frames = new Map<number, FrameRequestCallback>(), id = 0, see: (on: boolean) => void = () => undefined, stop: () => void = () => undefined;
   beforeEach(() => {
-    vi.useFakeTimers();
+    Object.assign(fake, { drawn: [], stopped: 0, fails: false, lighter: true, lost: null, open: null });
+    [now, id, frames] = [1000, 0, new Map()];
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => (frames.set(++id, f), id));
+    vi.stubGlobal("cancelAnimationFrame", (i: number) => frames.delete(i));
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(f: (e: { isIntersecting: boolean }[]) => void) { see = (on) => f([{ isIntersecting: on }]); }
+      observe() {}
+      disconnect() {}
+    });
     document.body.innerHTML = `<div id="demo">${THINGS.map((t) => `<button data-thing="${t.name}"></button>`).join("")}<div data-hero="picture"></div>
-      <span data-hero="makes"></span><div data-hero="steps">${HERO_STEPS.map(() => "<span></span>").join("")}</div></div>`;
-    return () => vi.useRealTimers();
+      <span data-hero="makes"></span><button data-hero="hold"></button><div data-hero="steps">${STEPS.map(() => "<span></span>").join("")}</div></div>`;
+  });
+  afterEach(() => {
+    stop();
+    vi.unstubAllGlobals();
   });
   const demo = () => document.getElementById("demo")!;
-  const makes = () => demo().querySelector('[data-hero="makes"]')!.textContent;
-  const on = () => [...demo().querySelector('[data-hero="steps"]')!.children].findIndex((s) => s.className === "on");
+  const part = (s: string) => demo().querySelector<HTMLElement>(`[data-hero="${s}"]`)!;
+  const step = () => [...part("steps").children].findIndex((s) => s.className === "on");
+  const look = () => [demo().dataset["look"], demo().classList.contains("flat")];
+  const run = (seconds: number, ms = 40) => {
+    for (const end = now + seconds * 1000; now < end;) {
+      now += ms;
+      const due = [...frames.values()];
+      frames.clear();
+      due.forEach((f) => f(now));
+    }
+  };
+  const settle = () => new Promise((r) => setTimeout(r));
+  const ready = async () => {
+    await vi.waitFor(() => expect(fake.open).not.toBeNull());
+    fake.open!();
+    await settle();
+  };
 
-  it("goes through the four steps of each thing in turn; one that is picked stays", () => {
-    startHero(demo(), false);
-    expect([makes(), on()]).toEqual(["Shoulder → armor", 0]);
-    vi.advanceTimersByTime(3 * 1800);
-    expect([makes(), on()]).toEqual(["Shoulder → armor", 3]);
-    vi.advanceTimersByTime(1800);
-    expect([makes(), on()]).toEqual(["Dashboard → a gauge pod", 0]);
-    demo().querySelector<HTMLElement>('[data-thing="Forearm"]')!.click();
-    vi.advanceTimersByTime(4 * 1800);
-    expect([makes(), on()]).toEqual(["Forearm → a brace", 0]);
+  it("drawn alone: one thing, no keys for others, its four steps over and over", () => {
+    stop = startHero(demo(), false, false);
+    expect(look()).toEqual(["drawn", true]);
+    expect([part("makes").textContent, step()]).toEqual(["Ukulele → a stand", 0]);
+    run(3);
+    expect(step()).toBe(1);
+    run(2);
+    expect(step()).toBe(2);
+    run(2);
+    expect(step()).toBe(3);
+    run(3);
+    expect([part("makes").textContent, step()]).toEqual(["Ukulele → a stand", 0]);
+    expect(part("picture").innerHTML).not.toMatch(/NaN|undefined/);
   });
 
-  it("stands still at the sketch with reduced motion, and stops once it has left the page", () => {
-    startHero(demo(), true);
-    expect(on()).toBe(3);
-    expect(vi.getTimerCount()).toBe(0);
-    startHero(demo(), false);
-    expect(vi.getTimerCount()).toBe(1);
-    document.body.innerHTML = "";
-    vi.advanceTimersByTime(1800);
-    expect(vi.getTimerCount()).toBe(0);
+  it("live: takes over from the first picture, and goes on to the next thing", async () => {
+    stop = startHero(demo(), false, true);
+    run(1);
+    expect(part("steps").children[0]!.getAttribute("style")).toContain("--k: 0");       // waiting
+    await ready();
+    expect(look()).toEqual(["live", false]);
+    run(9.5);
+    await settle();
+    expect(fake.drawn.at(-1)).toBe("ukulele dashboard");
+    run(0.5);
+    expect(part("makes").textContent).toBe("Dashboard → a gauge pod");
   });
+
+  it("live, but late: the drawing runs, and the live one takes over where its next round begins", async () => {
+    stop = startHero(demo(), false, true);
+    run(5);
+    await ready();
+    expect([...look(), step()]).toEqual(["drawn", false, 1]);
+    run(8);
+    expect(look()).toEqual(["live", false]);
+  });
+
+  it("a thing that is picked comes at once and stays", async () => {
+    stop = startHero(demo(), false, true);
+    await ready();
+    run(1);
+    demo().querySelector<HTMLElement>('[data-thing="Banister"]')!.click();
+    await settle();
+    expect(part("makes").textContent).toBe("Banister → a gate mount");
+    run(20);
+    expect(fake.drawn.at(-1)).toBe("banister banister");
+    expect(demo().querySelector('[aria-pressed="true"]')!.getAttribute("data-thing")).toBe("Banister");
+  });
+
+  it("falls back to the drawing if the live one fails, is too slow even with less work, or loses its graphics", async () => {
+    fake.fails = true;
+    stop = startHero(demo(), false, true);
+    await ready();
+    expect(look()).toEqual(["drawn", true]);
+    stop();
+
+    Object.assign(fake, { fails: false, open: null });
+    demo().className = "";
+    part("picture").innerHTML = "";
+    stop = startHero(demo(), false, true);
+    await ready();
+    run(4, 90);
+    expect([fake.lighter, ...look()]).toEqual([false, "live", false]);                  // less work first
+    run(4, 90);
+    expect([fake.stopped, ...look()]).toEqual([1, "drawn", true]);
+    stop();
+
+    fake.open = null;
+    demo().className = "";
+    stop = startHero(demo(), false, true);
+    await ready();
+    fake.lost!();
+    expect(look()).toEqual(["drawn", true]);
+  });
+
+  it("stands still with reduced motion until Play, and Pause holds it", () => {
+    stop = startHero(demo(), true, false);
+    expect([frames.size, step(), part("hold").textContent]).toEqual([0, 3, "Play"]);
+    part("hold").click();
+    run(1);
+    expect([step(), part("hold").textContent]).toEqual([0, "Pause"]);
+    part("hold").click();
+    expect(frames.size).toBe(0);
+  });
+
+  it("rests while it is out of sight, and is over once stopped", async () => {
+    stop = startHero(demo(), false, true);
+    await ready();
+    see(false);
+    expect(frames.size).toBe(0);
+    see(true);
+    expect(frames.size).toBe(1);
+    stop();
+    expect([frames.size, fake.stopped]).toEqual([0, 1]);
+  });
+});
+
+it("a pace of 30 a second is fine, 20 is not, and the first pictures don't count", () => {
+  const p = new Pace(), frames = (n: number, ms: number) => Array.from({ length: n }, () => p.slow(ms)).some(Boolean);
+  expect(frames(5, 900)).toBe(false);
+  expect(frames(200, 1000 / 30)).toBe(false);
+  expect(frames(200, 1000 / 20)).toBe(true);
 });
