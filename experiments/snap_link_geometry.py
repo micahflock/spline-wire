@@ -33,8 +33,9 @@ import trimesh
 STEP = Path(__file__).resolve().parent.parent / "models" / "3DP_Link_Ver_MF.step"
 
 
-def load(path: Path) -> trimesh.Trimesh:
-    """The STEP solid as a fine triangle mesh (OpenCascade, via cadquery-ocp)."""
+def load(path: Path, sag_mm: float = 0.005, step_rad: float = 0.05) -> trimesh.Trimesh:
+    """The STEP solid as a fine triangle mesh (OpenCascade, via cadquery-ocp): its triangles at most `sag_mm` off the
+    surface, and turning at most `step_rad` from one to the next on a curved one."""
     from OCP.BRep import BRep_Tool
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.STEPControl import STEPControl_Reader
@@ -47,7 +48,7 @@ def load(path: Path) -> trimesh.Trimesh:
     reader.ReadFile(str(path))
     reader.TransferRoots()
     shape = reader.OneShape()
-    BRepMesh_IncrementalMesh(shape, 0.005, False, 0.05, True)
+    BRepMesh_IncrementalMesh(shape, sag_mm, False, step_rad, True)
     verts, faces = [], []
     explorer = TopExp_Explorer(shape, TopAbs_FACE)
     while explorer.More():
@@ -134,16 +135,22 @@ def joint_range(mesh: trimesh.Trimesh, pin: np.ndarray, sleeve: np.ndarray) -> t
     return limit(+1), limit(-1)
 
 
-def export_mesh(mesh: trimesh.Trimesh, out: Path) -> None:
-    """The link, pin axis on the origin, sleeve axis on -x, foot on z = 0, as a gzipped binary STL."""
-    import gzip
-
+def place(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
+    """The link with its pin axis on the origin, its sleeve axis on -x and its foot on z = 0."""
     pin, sleeve = axes(mesh)
     d = (sleeve - pin) / np.linalg.norm(sleeve - pin)
     turn = np.arctan2(-d[1], -d[0])                 # bring the sleeve onto -x
     placed = mesh.copy()
     placed.apply_translation([-pin[0], -pin[1], -mesh.bounds[0, 2]])
     placed.apply_transform(trimesh.transformations.rotation_matrix(-turn, [0, 0, 1]))
+    return placed
+
+
+def export_mesh(mesh: trimesh.Trimesh, out: Path) -> None:
+    """The link, placed, as a gzipped binary STL."""
+    import gzip
+
+    placed = place(mesh)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(gzip.compress(placed.export(file_type="stl"), 9, mtime=0))
     print(f"wrote {out}: {len(placed.faces)} faces, {out.stat().st_size // 1024} KB")

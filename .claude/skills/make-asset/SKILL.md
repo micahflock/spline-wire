@@ -17,7 +17,7 @@ Most pictures here are made by code. Change the maker, not its output.
 | The calibration wizard's drawings | `web/src/calibrate/jaws.ts`, one SVG string a step (the chain, and where the jaws go), and `calipers.ts`, the calipers in mm | Edit them |
 | The opening's four things and the chain on them | `web/src/opening/things.ts` (each drawn once, in mm), `drawn.ts` | Edit them. Their edges are `scenes/*.json`, written by `uv run python experiments/demo_video/export_web.py`: never edit those by hand |
 | Phone page tiles and strip; the curve's drawing; QR codes | `web/src/phone/drawings.ts`; `web/src/desktop/plot.ts`; `web/src/desktop/qr.ts` | Edit them |
-| Renders of the parts on `/print/` and `/buy/` | `web/src/print/img/*.webp`, `web/src/pages/img/*.webp`. **The script that rendered these is not in the repo** | See *Renders*, below |
+| Renders of the parts on `/print/` and `/buy/` | `experiments/site_renders.py`, from `models/`, into `web/src/print/img/` and `web/src/pages/img/` | See *Renders*, below |
 | Every icon (favicons, add-in buttons, stores) | `brand/logo.svg` and `brand/logo-dark.svg`, by `npm run icons` in `web/` | Replace the two masters, run it, commit what changed (`brand/README.md`). The Paste icon is drawn in `web/scripts/icons.ts` |
 | `web/public/models/`, `chains.json`, the zips | `npm run assets` in `web/` | Not in git: change `models/`, `data/` or the add-on |
 | Figures in `docs/img/` | Two have a script: `environments.jpg` (`experiments/contact_sheet.py`) and `fiducials-printed.png` (`experiments/fiducial_study.py --figure`) | Run the script |
@@ -126,10 +126,23 @@ From `web/`, for a change to the site: `npx vitest run src/<folder>` while worki
 
 ## Renders
 
-The eight webps are orthographic renders of the link: near-black parts, white rims, thin gray lines on the edges, a soft
-shadow to the lower right, transparent background. No script for them was committed, so one picture can't be redone to match
-exactly. If one has to change, write the renderer into `experiments/`, redo the whole set with it, and record the command in
-`web/README.md`, *Pictures*. To start from: `models/snap-link.stl.gz` (the main link alone), or all three parts by
-`experiments/demo_video/meshes.py`, and that folder's `render.py` (Blender, about 1.1 GB; its README has the setup).
+The eight webps are orthographic renders of the parts in `models/`: near-black parts, white rims, thin gray lines on the
+edges, a soft shadow to the lower right, transparent background. One script makes them, without Blender; the same input
+gives the same bytes:
 
-In the page, set the `<img>`'s `width` and `height` to the new file's size, so that nothing moves as it loads.
+```bash
+uv run --with cadquery-ocp python experiments/site_renders.py snap-a wrap --out out/renders    # look at these first
+uv run --with cadquery-ocp python experiments/site_renders.py                                  # all eight, into the site (~1 min)
+```
+
+- **Change one:** `PICTURES` holds each picture's scene, the eye's height, the scale and the light; the scenes are the
+  functions above it, in mm. The chain's pose is `S_HEADINGS`, one heading a link.
+- **Add one:** write a scene that returns `Solid`s (`parts()` has the link, the start link and the end pin; `.at(heading, x, y)`
+  places one; `solid()` takes any trimesh mesh) and add it to `PICTURES`.
+- **Change the look** (`ALBEDO`, `LINE`, the light): redo all eight, so that they stay one set.
+- **After a change to `models/`:** run it again.
+
+In the page, set the `<img>`'s `width` and `height` to the size the script prints, so that nothing moves as it loads;
+`tests/test_site_renders.py` fails if they differ. `side` is drawn to scale under the print bed's line, so it is cut to the
+part exactly. For a film or a scene with a real material, `experiments/demo_video/render.py` uses Blender (about 1.1 GB; its
+README has the setup).

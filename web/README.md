@@ -198,8 +198,15 @@ The site needs no server configuration:
 ## Pictures
 
 The pictures on `/print/` and `/buy/` (`src/print/img/`, `src/pages/img/`) are renders of the link's own files in
-`models/`, not photographs: the three parts, the side view, the snap and the chain flat and wrapped. Replace them with
-photographs of a real chain when there are some (docs/open-items.md), keeping each `<img>`'s `width` and `height` to the
-new file's. Everything else drawn on the pages is SVG made in code, most of it from the chain's numbers
+`models/`, not photographs: the three parts, the side view, the snap and the chain flat and wrapped. One script makes
+them all, in about a minute, from the repository's root (run it again after a change to `models/`):
+
+```bash
+uv run --with cadquery-ocp python experiments/site_renders.py                             # all eight, into the site
+uv run --with cadquery-ocp python experiments/site_renders.py side wrap --out out/renders  # some, to look at first
+```
+
+It prints each picture's size: set the `<img>`'s `width` and `height` to it (`tests/test_site_renders.py` checks). Replace
+them with photographs of a real chain when there are some (docs/open-items.md). Everything else drawn on the pages is SVG made in code, most of it from the chain's numbers
 (`src/drawing/chain-art.ts`; the wizard's chain and calipers, `src/calibrate/`). To make or replace a picture, follow the
 `make-asset` skill (`.claude/skills/make-asset/`), whose `preview.mjs` shows one at the widths it has on the page.

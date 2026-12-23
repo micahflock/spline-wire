@@ -44,7 +44,7 @@ What changed from the first link: the rim is wider (8.79 mm, was 7.2) and as wid
 - Website: the default chain on the phone and desktop pages. CLI: the default, or `--chain data/chain-snap.yaml`.
 - Measure a printed sleeve across with calipers and put half of it in as the half width, and measure the pitch over several links; give both to the phone by a chain card, or enter them in Settings, Chain. The calibration wizard on `/print/` does the arithmetic (*The owner's print, measured*, below, is a worked example).
 - The pin count is the number of rims: one per link (the start link's included) plus the end pin's. The default, 13, is the start link, 11 main links and the end pin.
-- To check a new version of the link: `uv run --with cadquery-ocp python experiments/snap_link_geometry.py new-link.step`, then put its pitch, rim, widest radius and joint range in `data/chain-snap.yaml` and its heights in `synthetic.py` (`SNAP_*`).
+- To check a new version of the link: `uv run --with cadquery-ocp python experiments/snap_link_geometry.py new-link.step`, then put its pitch, rim, widest radius and joint range in `data/chain-snap.yaml` and its heights in `synthetic.py` (`SNAP_*`). Then redo the site's pictures of it: `uv run --with cadquery-ocp python experiments/site_renders.py` (`web/README.md`, *Pictures*).
 
 ## The owner's print, measured (2026-11-30)
 
