@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Design } from "../print/calibrate";
+import { MAX_RIMS, type Design } from "../print/calibrate";
 import { jawsAt, jawsSvg } from "./jaws";
 import { STEPS, back, countRims, halfSoFar, next, pitchSoFar, rimsOf, skip, startWizard, stepOf, typeIn } from "./wizard";
 
@@ -81,9 +81,35 @@ describe("the calibration wizard", () => {
       expect(((b - a) - (d - c)) / 2).toBeCloseTo(SNAP.rim_mm, 9);
     }
     for (const s of STEPS) expect(jawsSvg(s.field, s.hint, 10, null)).toMatch(/^<svg class="jaws"/);
-    expect(jawsSvg("outside", "x", 10, 125.16)).toContain(">125.16<");
-    expect(jawsSvg("outside", "x", 10, null)).toContain(">0.00<");
-    expect(jawsSvg("outside", "x", 12, null)).toContain(">12<");
-    expect(jawsSvg("outside", "x", 40, null)).not.toContain(">40<");    // too many to number
+    // The calipers are open by that much, in the drawing's mm.
+    const open = (svg: string) => Number(svg.match(/data-part="moving" transform="translate\(([\d.]+) 0\)"/)![1]);
+    for (const n of [2, 4, 10]) {
+      for (const field of ["outside", "inside"] as const) {
+        const [a, b] = jawsAt(field, n);
+        expect(open(jawsSvg(field, "x", n, null)), `${field}, ${n} rims`).toBeCloseTo(b - a, 1);
+      }
+    }
+    expect(open(jawsSvg("widths", "x", 10, null))).toBeCloseTo(2 * SNAP.half_width_mm, 1);
+    // More rims than there is room for at that size: drawn smaller, as wide as ten.
+    for (const n of [11, 13, MAX_RIMS]) expect(open(jawsSvg("outside", "x", n, null))).toBeCloseTo(open(jawsSvg("outside", "x", 10, null)), 1);
+  });
+
+  it("numbers the rims, up to as many as have room", () => {
+    const numbers = (n: number) => [...jawsSvg("outside", "x", n, null).split('data-part="rims"')[1]!.matchAll(/>(\d+)</g)].map((m) => Number(m[1]));
+    expect(numbers(12)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+    expect(numbers(40)).toEqual([]);
+  });
+
+  it("shows what is typed on the calipers' display, and nothing until then", () => {
+    const reading = (r: number | null) => jawsSvg("outside", "x", 10, r).match(/data-reading="([^"]*)"/)![1];
+    expect(reading(125.16)).toBe("125.16");
+    expect(reading(8.9)).toBe("8.90");
+    expect(reading(null)).toBe("");
+    expect(reading(9999.99)).toBe("9999.99");
+    expect(reading(9999.999)).toBe("----");                      // more than its six digits
+    // The digits are segments: 2 for the 1s, 5 for 2 and 5, 6 for the 6, and the point.
+    const lit = (r: number | null) => (jawsSvg("outside", "x", 10, r).match(/<path d="([^"]*)" fill="#1d262c"/)![1]!.match(/Z/g) ?? []).length;
+    expect(lit(125.16)).toBe(2 + 5 + 5 + 1 + 2 + 6);
+    expect(lit(null)).toBe(0);
   });
 });

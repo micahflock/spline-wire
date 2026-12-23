@@ -1,31 +1,42 @@
-// The wizard's drawings (D37, D39): the snap-fit chain laid straight, seen from above and drawn to its own
-// proportions (drawing/chain-art.ts), and the calipers on it where they go: the faces that touch in orange, the
-// screen showing what is typed. They follow the number of rims between the jaws. Fixed colours whatever the page's
-// theme, since they show a printed chain and steel.
+// The wizard's drawings (D37, D39): the snap-fit chain seen from above, drawn to its link's own outline, and the
+// calipers (calipers.ts) on it where they go: the faces that touch in orange, the display showing what is typed, blank
+// until then. Both are drawn to scale, in mm. The calipers keep one size, so that their display can be read: with more
+// rims than fit beside it, the chain and the opening are drawn smaller. Fixed colours whatever the page's theme, since
+// they show a printed chain and steel.
 //
 // Pure: an SVG string per step.
 
-import type { Point } from "../core/types";
-import { chainArt } from "../drawing/chain-art";
 import { HERO_CHAIN } from "../opening/motion";
+import { calipers, CALIPERS_DEFS, JAWS } from "./calipers";
 import type { Reading } from "./wizard";
 
-const W = 480, H = 176;
-const PITCH = HERO_CHAIN.pitch_mm, RIM = HERO_CHAIN.fiducial_mm / 2;
-const STEEL = "#e4e4e1", LINE = 'stroke="#55554f" stroke-width="1"', TOUCH = 'stroke="#ff5a14" stroke-width="3.5"';
+const W = 480, H = 192;
+const PITCH = HERO_CHAIN.pitch_mm, RIM = HERO_CHAIN.fiducial_mm / 2, HOLE = HERO_CHAIN.ring_inner_mm / 2;
 /** More rims than this and their numbers run into each other. */
 const NUMBERED = 16;
+/** The room left of the calipers and right of their wheel, mm. */
+const MARGIN = 4.5;
 
-const f = (n: number) => (Math.round(n * 10) / 10).toString();
-const straight = (n: number, s: number, x0: number, y: number) => Array.from({ length: n }, (_, k): Point => [x0 + k * PITCH * s, y]);
+const f = (n: number) => (Math.round(n * 100) / 100).toString();
 
-const chain = (n: number, s: number, x0: number, y: number) =>
-  `<g style="--ca-link:#1e1e1e;--ca-low:#3b3b3b;--ca-mark:#fff">${chainArt(HERO_CHAIN, straight(n, s, x0, y), s)}</g>`;
+/** The link from above (models/snap-link.stl.gz), mm: x from its head to the next one, y down. Its arm's top is level
+ * with the head, then steps down steeply, across, to the sleeve under the next head; the corner beside it is open. */
+const ARM = { top: "M0 -2.5H4.27L8.42 1.66L8.34 2.5H0Z", slope: "M4.27 -2.5H7.64L11.5 1.36L10.14 1.46L8.42 1.66Z", foot: "M8.42 1.66L10.14 1.46L11.5 1.36V2.5H8.34Z" };
 
-/** The calipers' screen, with a reading in mm on it. */
-function screen(x: number, y: number, reading: number | null): string {
-  return `<rect x="${f(x)}" y="${f(y)}" width="74" height="26" rx="2" fill="#b9c4ac" ${LINE}/>`
-    + `<text x="${f(x + 68)}" y="${f(y + 18)}" text-anchor="end" font-size="14" fill="#151515">${(reading ?? 0).toFixed(2)}</text>`;
+const CHAIN_DEFS = `<linearGradient id="cal-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f4f4f1"/><stop offset="1" stop-color="#d5d5cf"/></linearGradient>`
+  + `<linearGradient id="cal-hole" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#151517"/><stop offset=".3" stop-color="#28282b"/><stop offset="1" stop-color="#36363a"/></linearGradient>`
+  + `<g id="cal-arm" stroke="#5d5d61" stroke-width=".1" stroke-linejoin="round"><path d="${ARM.top}" fill="#2f2f32"/><path d="${ARM.slope}" fill="#1d1d20"/><path d="${ARM.foot}" fill="#121214"/></g>`
+  + `<g id="cal-head-top"><circle r="${RIM}" fill="url(#cal-rim)" stroke="#77776f" stroke-width=".14"/><circle r="${HOLE}" fill="url(#cal-hole)" stroke="#8f8f88" stroke-width=".14"/></g>`;
+
+/** `n` pins of the chain laid straight from the point (x, y), to the right or, turned, down the picture. In mm. */
+function chain(n: number, x: number, y: number, turned = false): string {
+  const at = Array.from({ length: n }, (_, k) => (turned ? [x, y + k * PITCH] : [x + k * PITCH, y]) as [number, number]);
+  const each = (id: string, pins: typeof at, turn = "") => pins.map(([a, b]) => `<use href="#${id}" transform="translate(${f(a)} ${f(b)})${turn}"/>`).join("");
+  const [x1, y1] = at.at(-1)!;
+  // The chain is 13 mm tall, so its shadow falls well clear of it.
+  return `<g transform="translate(1.7 2.5)" opacity=".4" filter="url(#cal-soft)"><path d="M${f(x)} ${f(y)}L${f(x1)} ${f(y1)}" stroke="#000" stroke-width="5"/>`
+    + `${at.map(([a, b]) => `<circle cx="${f(a)}" cy="${f(b)}" r="${RIM}"/>`).join("")}</g>`
+    + each("cal-arm", at.slice(0, -1), turned ? " rotate(90)" : "") + each("cal-head-top", at);
 }
 
 /** Where the jaws' faces are for a span, in mm from the first pin: on the rims' outer edges, or on their facing ones. */
@@ -34,30 +45,36 @@ export function jawsAt(field: "outside" | "inside", rims: number): [number, numb
   return field === "outside" ? [-RIM, last + RIM] : [RIM, last - RIM];
 }
 
-/** The calipers along the chain: the big jaws outside the end rims, or the small ones between them. */
+/** The stretches of the jaws that touch, orange. `y`: the middle of the contact. */
+const touch = (faces: readonly [number, number], y: number, half: number, width: number) => {
+  const d = faces.map((x) => `M${f(x)} ${f(y - half)}V${f(y + half)}`).join("");
+  return `<g fill="none" stroke="#ff5a14" stroke-linecap="round"><path d="${d}" stroke-width="${f(3 * width)}" opacity=".28"/><path d="${d}" stroke-width="${f(width)}"/></g>`;
+};
+
+/** The calipers along the chain: the large jaws outside the end rims below the beam, or the small ones between them above it. */
 function span(field: "outside" | "inside", rims: number, reading: number | null): string {
-  const big = field === "outside", s = Math.min(2.75, 330 / ((rims - 1) * PITCH + 2 * RIM)), y = 132;
-  const x0 = 200 - ((rims - 1) * PITCH * s) / 2, [a, b] = jawsAt(field, rims).map((x) => x0 + x * s) as [number, number];
-  // The big jaws reach past the rims' middle; the small ones' points stop just past it.
-  const tip = y + (big ? RIM * s + 4 : 3), wide = big ? 18 : 10, shoulder = big ? 88 : 96, face = big ? 2 * RIM * s + 6 : 12;
-  const jaw = (x: number, out: 1 | -1) => `<path d="M${f(x)} 36V${f(tip)}H${f(x + out * 5)}L${f(x + out * wide)} ${shoulder}V36Z" fill="${STEEL}" ${LINE}/>`
-    + `<path d="M${f(x)} ${f(tip - face)}V${f(tip)}" ${TOUCH}/>`;
-  const left = big ? a - 18 : a, head = b - (big ? 0 : 10);
-  return `<rect x="${f(left)}" y="26" width="${f(470 - left)}" height="20" fill="${STEEL}" ${LINE}/>${chain(rims, s, x0, y)}`
-    + jaw(a, big ? -1 : 1) + jaw(b, big ? 1 : -1)
-    + `<rect x="${f(head)}" y="16" width="92" height="40" rx="3" fill="#d0d0cb" ${LINE}/>${screen(head + 9, 23, reading)}`
-    + (rims <= NUMBERED ? straight(rims, s, x0, y).map(([x], i) => `<text x="${f(x)}" y="166" text-anchor="middle" font-size="11" fill="#33332f">${i + 1}</text>`).join("") : "");
+  const large = field === "outside", [a, b] = jawsAt(field, rims);
+  // The calipers' size: what 10 rims leave room for. A longer opening is drawn as long as that one.
+  const [a10, b10] = jawsAt("outside", 10), room = b10 - a10;
+  const c = W / (room + JAWS.left + JAWS.right + 2 * MARGIN), k = Math.min(1, room / (b - a)), open = (b - a) * k;
+  // The middle of the chain, from the beam's top edge, and the calipers' own place in the picture.
+  const y = large ? 50 : -17.6, top = large ? 23 : 30.5, x0 = JAWS.left + MARGIN, face = large ? 0 : JAWS.small;
+  const numbers = rims <= NUMBERED ? Array.from({ length: rims }, (_, i) =>
+    `<text x="${f((x0 + face + (i * PITCH - a) * k) * c)}" y="${f((top + (large ? 60.7 : -24.6)) * c)}">${i + 1}</text>`).join("") : "";
+  return `<g transform="scale(${f(c)}) translate(${f(x0)} ${f(top)})"><g transform="translate(${f(face - a * k)} ${y}) scale(${k.toFixed(4)})">${chain(rims, 0, 0)}</g>`
+    + `${calipers(open, reading, k)}${touch([face, face + open], y, large ? 3.6 : 2.2, 1)}</g>`
+    + `<g data-part="rims" text-anchor="middle" font-size="11" font-weight="500" fill="#33332f">${numbers}</g>`;
 }
 
-/** The big jaws across the chain at a joint, where it is widest. */
+/** The large jaws across the chain at a joint, where it is widest: nearer, the chain running under the beam. */
 function across(reading: number | null): string {
-  const s = 7.5, y = 88, x = 180, r = HERO_CHAIN.half_width_mm * s;
-  const jaw = (way: 1 | -1) => `<path d="M388 ${f(y + way * r)}H${x - 14}V${f(y + way * (r + 7))}L${x + 30} ${f(y + way * (r + 20))}H388Z" fill="${STEEL}" ${LINE}/>`;
-  return `${chain(5, s, x - 2 * PITCH * s, y)}<rect x="376" y="4" width="20" height="168" fill="${STEEL}" ${LINE}/>${jaw(-1)}${jaw(1)}`
-    + `<path d="M${x - 14} ${f(y - r)}H${x + 34}M${x - 14} ${f(y + r)}H${x + 34}" ${TOUCH}/>${screen(400, 75, reading)}`;
+  const c = 2.8, x0 = 35, top = 10.2, y = 49;
+  return `<g transform="scale(${c}) translate(${x0} ${top})">${chain(7, RIM, y - 5 * PITCH, true)}${calipers(2 * HERO_CHAIN.half_width_mm, reading)}`
+    + `${touch([0, 2 * HERO_CHAIN.half_width_mm], y, 3.6, 0.9)}</g>`;
 }
 
 /** The drawing for a step: `rims` between the jaws, `reading` what is typed (null for none); `label` is its accessible name. */
 export function jawsSvg(field: Reading, label: string, rims: number, reading: number | null): string {
-  return `<svg class="jaws" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${field === "widths" ? across(reading) : span(field, rims, reading)}</svg>`;
+  return `<svg class="jaws" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}"><defs>${CALIPERS_DEFS}${CHAIN_DEFS}</defs>`
+    + `${field === "widths" ? across(reading) : span(field, rims, reading)}</svg>`;
 }

@@ -98,7 +98,7 @@ test("the wizard on /print/: one reading a step, the pitch as it is typed, a mis
   await expect(wiz.locator('[role="alert"]')).toContainText("Enter the outside span in millimeters");
   await field.fill("125.16");
   await expect(pitch).toHaveText("12.93 mm");
-  await expect(wiz.locator("svg.jaws")).toContainText("125.16");          // on the calipers' own screen
+  await expect(wiz.locator("svg.jaws [data-reading]")).toHaveAttribute("data-reading", "125.16");   // on the calipers' own display
   // Eleven rims counted: far off the scale, and Next says which count fits.
   await wiz.locator('[data-rims="more"]').click();
   await expect(wiz.locator("[data-count]")).toHaveText("11");
