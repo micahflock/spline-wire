@@ -11,7 +11,7 @@
 .demo .things button:last-child { border-right: 0; }
 .demo .things button:hover { background: var(--key); color: var(--ink); }
 .demo .things button:focus-visible { outline-offset: -2px; }
-.demo .things [aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.demo .things button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
 .demo .pic { position: relative; }
 /* Where only the drawn demo runs it has one thing (hero.ts). */
 .demo.flat .things { display: none; }
