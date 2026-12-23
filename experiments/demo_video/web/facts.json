@@ -8,6 +8,13 @@
    "makes": "a stand",
    "kb": 220,
    "size": "800 \u00d7 450, 24 frames a second"
+  },
+  {
+   "name": "banister",
+   "label": "Banister",
+   "makes": "a gate mount",
+   "kb": 231,
+   "size": "800 \u00d7 450, 24 frames a second"
   }
  ],
  "compare": [
@@ -54,7 +61,7 @@
    "facts": [
     [
      "First visit",
-     "220 KB, for the one that is playing"
+     "220 to 231 KB, for the one that is playing"
     ],
     [
      "Each further subject",
