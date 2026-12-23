@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "../core/types";
 import { SNAP } from "../drawing/test-looks";
-import { HERO_CHAIN, HERO_PINS, STEPS, T, layers, moment, wrap, type Scene } from "./motion";
-import banister from "./scenes/banister.json";
-import dashboard from "./scenes/dashboard.json";
-import molding from "./scenes/molding.json";
-import ukulele from "./scenes/ukulele.json";
+import { HERO_CHAIN, HERO_PINS, STEPS, T, moment, wrap } from "./motion";
+import { DRAW } from "./things";
 
-const SCENES = Object.entries({ ukulele, dashboard, banister, molding }).map(([k, s]) => [k, s as unknown as Scene] as const);
+const SCENES = Object.entries(DRAW).map(([k, d]) => [k, d().scene] as const);
 const HALF = HERO_CHAIN.half_width_mm;
 
 /** How far a point is outside the thing: from the nearest stretch of its measured edge, which runs left to right (as
@@ -77,25 +74,15 @@ it("a rail that closes in under its widest part would be caught", () => {
   expect(nearest([[-31 - HALF, 24]], edge)).toBeLessThan(HALF - 0.6);
 });
 
-describe("the shot", () => {
-  const uke = SCENES[0]![1], rail = SCENES[2]![1];
-  const at = (s: Scene, t: number) => {
-    const { from, to } = layers(s, uke, t);
-    return to ? `${from.view} > ${to.view}` : from.view;
-  };
-
-  it("goes through its pictures in order, a thing without a table fading as the chain leaves it", () => {
-    expect([0, 2, 3, 3.8, 5, 6, 7, 7.7, 8.8, 9.4].map((t) => at(uke, t))).toEqual(
-      ["real", "real", "real", "real > bare", "bare", "bare > sketch", "cad", "cad > fit", "fit", "fit > real"]);
-    expect([2, 2.9, 3.4, 5].map((t) => at(rail, t))).toEqual(["real", "real > bare", "bare", "bare"]);
+describe.each(SCENES)("the shot of the %s", (_name, s) => {
+  it("never jumps, not even where the photo's view becomes the sketch's", () => {
+    for (let t = 0; t < T.end; t += 0.02) {
+      const a = moment(s, t), b = moment(s, t + 0.02), from = (m: typeof a) => [m.centre[0] - m.by[0], m.centre[1] - m.by[1], m.width];
+      from(b).forEach((v, i) => expect(Math.abs(v - from(a)[i]!), `at ${t.toFixed(2)} s`).toBeLessThan(5));
+    }
   });
+});
 
-  it("ends turning into the next thing's first picture", () => {
-    expect(layers(rail, uke, 9.4).to).toEqual({ scene: uke, view: "real", t: 0 });
-  });
-
-  it("is straight over the chain when it is photographed, and its steps end in turn", () => {
-    expect([moment(rail, 4).tilt, moment(rail, 4).yaw]).toEqual([0, -0]);
-    expect(STEPS.map(([, end]) => end)).toEqual([T.hold, T.slide, T.photo, T.end]);
-  });
+it("the steps end in turn with the shot", () => {
+  expect(STEPS.map(([, end]) => end)).toEqual([T.hold, T.slide, T.photo, T.end]);
 });

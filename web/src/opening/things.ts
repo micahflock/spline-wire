@@ -125,7 +125,7 @@ function rings(g: SVGElement, clip: string, pith: Point, from: number, to: numbe
 /** The scene's points for a thing whose top is measured (stored turned half round), and its edge from left to right. */
 const turned = (p: Point): Point => [-p[0], p[1]];
 const across = (s: Scene): Point[] => s.edge.map(turned).reverse();
-const sceneOf = (s: unknown, own: Partial<Scene> = {}): Scene => ({ ...(s as Scene), ...own });
+const sceneOf = (s: unknown, view: Pick<Scene, "width" | "look"> & Partial<Scene>): Scene => ({ ...(s as Scene), ...view });
 
 // ---- the ukulele, from above: the light comes from the upper left, so shadows fall to the lower right ----------------
 
@@ -135,7 +135,7 @@ function drawUkulele(): Drawing {
     scene, flip,
     behind: (p, d) => [p[0] + 0.12 * d, p[1] + 0.36 * d], behindBy: (d) => `translate(${0.12 * d} ${0.36 * d})`,
     back(uke) {
-      const body = pathOf(scene.foot!.map(flip), true);
+      const body = pathOf((ukulele.body as Point[]).map(flip), true);
       defs(uke, `<linearGradient id="d-koa" x1="0" y1="0" x2="0.25" y2="1">${stops([0, "#dba35c"], [0.55, "#c0813f"], [1, "#96592a"])}</linearGradient>
         <radialGradient id="d-hole">${stops([0, "#1a0d07"], [0.8, "#2b170d"], [1, "#4a2917"])}</radialGradient><clipPath id="d-body"><path d="${body}"/></clipPath>`);
       for (const [d, o] of [[14, 0.07], [10, 0.09], [6, 0.12], [3, 0.16]]) svgEl("path", { d: body, transform: `translate(${d} ${d})`, opacity: o! }, uke);

@@ -1,8 +1,8 @@
-"""The chain's three parts as STLs for render.py and export_web.py, from the print page's STEP files.
+"""The chain's three parts as STLs for render.py, from the print page's STEP files.
 
-    uv run --no-project --python 3.12 --with cadquery-ocp python experiments/demo_video/meshes.py OUT [--coarse]
+    uv run --no-project --python 3.12 --with cadquery-ocp python experiments/demo_video/meshes.py OUT
 
---coarse is for the browser (about 1,400 triangles a link). The STEP files come from `npm run assets`."""
+The STEP files come from `npm run assets`."""
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ from OCP.STEPControl import STEPControl_Reader
 from OCP.StlAPI import StlAPI_Writer
 
 MODELS = Path(__file__).resolve().parents[2] / "web/public/models"
-out, coarse = Path(sys.argv[1]), "--coarse" in sys.argv
+out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 for name in ("link", "start_link", "end_pin"):
     step = MODELS / f"3DP_Link_Ver_MF_deskew_{name}.step"
@@ -21,7 +21,7 @@ for name in ("link", "start_link", "end_pin"):
     r.ReadFile(str(step))
     r.TransferRoots()
     shape = r.OneShape()
-    BRepMesh_IncrementalMesh(shape, 0.06 if coarse else 0.02, False, 0.42 if coarse else 0.2, True)
+    BRepMesh_IncrementalMesh(shape, 0.02, False, 0.2, True)
     w = StlAPI_Writer()
     w.ASCIIMode = False
     w.Write(shape, str(out / f"{name.split('_')[0]}.stl"))

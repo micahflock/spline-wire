@@ -12,12 +12,9 @@
 .demo .things button:hover { background: var(--key); color: var(--ink); }
 .demo .things button:focus-visible { outline-offset: -2px; }
 .demo .things button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
-.demo .pic { position: relative; }
-.demo .pic { aspect-ratio: 16 / 9; background: #dddbd6; overflow: hidden; }
-/* The drawing, and the live one over it once that runs, each with the phone's part of it on top. */
-.demo .pic > div, .demo .pic > div > div, .demo .pic svg, .demo .pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.demo .pic > div > div:last-child { opacity: 0; transition: opacity .3s; }
-.demo[data-look="live"] .pic > div > div:last-child { opacity: 1; }
+.demo .pic { position: relative; aspect-ratio: 16 / 9; background: #dddbd6; overflow: hidden; }
+/* A drawing for each thing, each with the phone's part of it on top. */
+.demo .pic div, .demo .pic svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .demo .makes, .demo .hold { position: absolute; bottom: 7px; font-size: 13px; line-height: 1.4; background: var(--card); color: var(--ink); padding: 3px 7px;
   border: 1px solid var(--rule-2); border-radius: var(--radius); }
 .demo .makes { left: 8px; }

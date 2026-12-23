@@ -31,9 +31,8 @@ test("a first visit: the demo, the strip and all three steps on one screen", asy
   await expect(page.locator("#strip [data-cell]")).toHaveText([/Not set/, /Not paired/, /Not picked/]);
   await page.screenshot({ path: path.join(SHOTS, "first-visit.png") });
 
-  // The demo, drawn here (no graphics hardware): a thing's steps in turn, then the next thing, and Pause holds it.
+  // The demo: a thing's steps in turn, then the next thing, and Pause holds it.
   const demo = page.locator("#hello .demo");
-  await expect(demo).toHaveAttribute("data-look", "drawn");
   await expect(demo.locator(".makes")).toHaveText("Ukulele → a stand");
   await expect(demo.locator(".steps .on")).toHaveText("Photograph", { timeout: 8000 });
   await expect(demo.locator(".found")).toBeVisible();
@@ -56,20 +55,6 @@ test("a first visit: the demo, the strip and all three steps on one screen", asy
   await page.reload();
   await expect(cell(page, "cad")).toHaveAttribute("aria-label", "CAD: Fusion, OpenSCAD");
   await expect(col(page, "cad").locator(".fold[open]")).toHaveCount(0);
-});
-
-test("the demo in 3D: it takes the drawing's place, and shows the thing picked", async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto("./?demo=live");                               // as a device with graphics hardware would choose
-  const demo = page.locator("#hello .demo"), meshes: string[] = [];
-  page.on("request", (r) => { if (r.url().includes(".mesh")) meshes.push(r.url().replace(/.*\/([a-z]+)-.*/, "$1")); });
-  await expect(demo).toHaveAttribute("data-look", "live", { timeout: 60_000 });
-  await expect(demo.locator("canvas")).toBeVisible();
-  await demo.getByRole("button", { name: "Banister" }).click();
-  await expect(demo.locator(".makes")).toHaveText("Banister → a gate mount", { timeout: 30_000 });
-  expect(meshes).toContain("banister");
-  expect(meshes).not.toContain("molding");                       // a thing's shape comes when it is wanted
-  await demo.screenshot({ path: path.join(SHOTS, "demo-3d.png") });
 });
 
 test("with a phone: the tool fills the first screen, the strip leads down to the settings and back up", async ({ page }) => {

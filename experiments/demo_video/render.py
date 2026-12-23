@@ -32,9 +32,8 @@ def rgb(h):
 class Kit:
     """What the subjects are built from. Everything made goes in the current collection."""
 
-    def __init__(self, light=False):
-        self.mats, self.into, self.light = {}, None, light      # light: few triangles, for the browser
-        self.grain = {}                                         # the woods' colours, for the browser to draw them itself
+    def __init__(self):
+        self.mats, self.into = {}, None
 
     def _mat(self, name, make):
         if name not in self.mats:
@@ -69,7 +68,6 @@ class Kit:
 
     def wood(self, name, light, dark, axis=0, rough=0.32, scale=1.0):
         def make(t, b):
-            self.grain[name] = dict(light=rgb(light)[:3], dark=rgb(dark)[:3])
             g, mp, n, r = (t.nodes.new(x) for x in ("ShaderNodeNewGeometry", "ShaderNodeMapping", "ShaderNodeTexNoise", "ShaderNodeValToRGB"))
             stretch = [9.0 * scale] * 3
             stretch[axis] = 0.7 * scale
@@ -91,7 +89,6 @@ class Kit:
     def timber(self, name, light, dark, ring=5.0, rough=0.4):
         """Solid wood along z: growth rings on a cut end, long grain down the sides."""
         def make(t, b):
-            self.grain[name] = dict(light=rgb(light)[:3], dark=rgb(dark)[:3], ring=ring)
             g, mp, w, n, r, mx = (t.nodes.new(x) for x in ("ShaderNodeNewGeometry", "ShaderNodeMapping", "ShaderNodeTexWave", "ShaderNodeTexNoise",
                                                              "ShaderNodeValToRGB", "ShaderNodeMath"))
             mp.inputs["Location"].default_value, mp.inputs["Scale"].default_value = (0.35, -0.75, 0), (1, 1, 0.12)
@@ -146,21 +143,17 @@ class Kit:
         c = bpy.data.curves.new(name, "CURVE")
         c.dimensions, c.fill_mode = "2D", "BOTH"
         for ring in (outline, *holes):
-            if self.light:
-                from shapely.geometry import LinearRing
-                ring = np.array(LinearRing(ring).simplify(0.1).coords)[:-1]
             sp = c.splines.new("POLY")
             sp.points.add(len(ring) - 1)
             sp.points.foreach_set("co", np.c_[np.asarray(ring) * S, np.zeros(len(ring)), np.ones(len(ring))].ravel())
             sp.use_cyclic_u = True
         c.extrude = ((z1 - z0) / 2 - bevel) * S
-        c.bevel_depth, c.bevel_resolution, c.offset = bevel * S, 1 if self.light else 3, -bevel * S
+        c.bevel_depth, c.bevel_resolution, c.offset = bevel * S, 3, -bevel * S
         o = self.add(name, c, mat)
         o.location.z = (z0 + z1) / 2 * S
         return o
 
     def tube(self, name, pts, r, mat, cyclic=False, bevel=6):
-        bevel = min(bevel, 2) if self.light else bevel
         c = bpy.data.curves.new(name, "CURVE")
         c.dimensions, c.bevel_depth, c.bevel_resolution, c.use_fill_caps = "3D", r * S, bevel, True
         sp = c.splines.new("POLY")
@@ -205,13 +198,13 @@ def chain_part(path, k):
 
 
 class Shot:
-    def __init__(self, subject, meshes, size, samples, light=False):
+    def __init__(self, subject, meshes, size, samples):
         self.s = s = SUBJECTS[subject]
         self.over = s.get("over", False)
         self.pins, self.touch = M.lay(s["edge"], s["start"])
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sc = self.scene = bpy.context.scene
-        self.k = k = Kit(light)
+        self.k = k = Kit()
         self.cols = {}
         for n in ("subject", "chain", "sketch", "part", "edge", "ground", "table", "paper"):
             self.cols[n] = bpy.data.collections.new(n)

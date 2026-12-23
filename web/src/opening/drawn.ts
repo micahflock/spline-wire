@@ -1,5 +1,4 @@
-// The demo as drawings: a shaded SVG for each thing (things.ts) that moves as the shot says (motion.ts). It is on the
-// page from the start, and stays where the live one (live.ts) can't run or would run badly (hero.ts).
+// The demo as drawings: a shaded SVG for each thing (things.ts) that moves as the shot says (motion.ts).
 
 import type { Point } from "../core/types";
 import { HERO_CHAIN, HERO_PINS, T, clamp, ease, mix, moment } from "./motion";
@@ -96,7 +95,7 @@ function drawShot(box: Element, key: ThingKey): { layer: HTMLElement; draw(t: nu
   const trace = svgEl("g", {}, svg), curve = svgEl("path", { class: "found", d: pathOf(s.curve.map(it.flip)), fill: "none", stroke: BLUE, "stroke-width": 1.9, "stroke-linecap": "round", pathLength: 1 }, trace);
   const dots = svgEl("g", {}, trace);
   for (const p of s.touch) svgEl("circle", { cx: it.flip(p)[0], cy: it.flip(p)[1], r: 2.4, fill: BLUE }, dots);
-  const phone = phoneOverlay(layer, false);
+  const phone = phoneOverlay(layer);
 
   return {
     layer,
