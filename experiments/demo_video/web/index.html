@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Demo looks</title>
+<meta name="claude:search" content="Comparison of ways to redraw the short demo on splinelink's home page: today's drawing, a shaded moving drawing, live 3D and a rendered film, switchable in one player. Below it, demo subjects such as a banister, a dashboard and a ukulele, with pictures and keep, maybe or drop choices to copy.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="page.css"></head><body><main>
+<header><h1>Four ways to show the demo</h1>
+<p>Switch while it plays: each version picks up at the same moment. The first is on the site now. The other three show a ukulele and the real chain at true scale.</p></header>
+<section class="play" aria-label="The demo">
+  <div class="seg" id="looks" role="group" aria-label="Version"></div>
+  <div class="demo" id="demo">
+    <div class="things" id="things" role="group" aria-label="Subject"></div>
+    <div class="pic"><div id="stage"></div><span class="makes" id="makes"></span></div>
+    <div class="steps" id="steps" aria-hidden="true"><span>Wrap</span><span>Lift off</span><span>Photograph</span><span>Into CAD</span></div>
+  </div>
+  <div class="tools"><button type="button" id="pause">Pause</button><button type="button" id="small" aria-pressed="false">Size on the site</button><span id="read" role="status"></span></div>
+</section>
+<section class="cmp" id="cmp" aria-label="How they compare"></section>
+<section><h2>What to show</h2>
+<p>The home page says “like a banister or a handlebar”, and the demo has neither. A good subject is recognizable at 400 pixels wide, suits a 16 cm chain, and has a part that plainly needs the curve.</p>
+<div class="cards" id="cards"></div></section>
+<section><h2>Your picks</h2><p>Copy these into the chat and I'll build from them.</p>
+<textarea id="out" readonly aria-label="Your picks" rows="12"></textarea><button type="button" class="main" id="copy">Copy my picks</button></section>
+</main><script type="module" src="page.js"></script></body></html>
