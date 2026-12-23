@@ -39,6 +39,8 @@ as a photograph, or make up a number that a picture shows; what is missing is ma
   uv run --with cadquery-ocp python experiments/snap_link_geometry.py                # radii by height (downloads ~200 MB)
   ```
 
+  The links snap together only folded, the next link's pin pointing into the opening of the hook with its arm straight behind
+  (`docs/snap-chain.md`, *Snapping together*): don't show two links in a straight line about to join.
   Draw from the untilted reference link. `3DP_Link_Ver_MF_deskew.step` is tilted 1° for the printer and looks twisted.
 - **Something else** (a tool, a phone, an object): find the maker's dimension drawing or data sheet and read lengths off
   it against one known length. If no source is found, say so and ask for one or call the drawing approximate.

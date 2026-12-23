@@ -18,6 +18,7 @@ A chain of one printed part per link, with no hardware: the links snap together 
 | Contact with the target | the sleeves (4.393 mm) and the heads' top edges (4.395 mm), both round about the pin; `half_width_mm: 4.39`. The arm between them is 5 mm wide |
 | Fiducial | a rim round the head's top edge, 8.79 mm outside, 7.07 mm inside (0.80; 0.86 mm wide, two perimeters), 0.4 mm tall, printed in white |
 | Joint range | +102° / −127° before the links collide (two copies of the solid turned about the pin) |
+| Snapping together | only folded: the next link lies folded back 135° from a straight chain, its pin pointing into the opening of the hook (the split sleeve) and its arm straight behind the pin, and is pushed in along its own length. Less of the hook is in the pin's way there than at any other turn: 17 mm³ of overlap at the most on the way in, against 27 at 120°, 60 at 150° and 69 with the chain straight; 10° off the pin's own line makes it 24 to 32. The joint stops at 127°, so the two are still folded when they have snapped, and are then unfolded. The owner's photos show it (2026-12-23): 146° on the way in, 131° once joined, read off the photos to a few degrees |
 | Start link | the first link: its pin end is a plain column of radius 4.395 mm from the rim down to the table (no head cone, no bare pin), so the first pin touches the target as the others do |
 | End pin | a lone pin and head with its rim, no arm, clipped into the last link's sleeve, so the last sleeve has a rim and is measured |
 

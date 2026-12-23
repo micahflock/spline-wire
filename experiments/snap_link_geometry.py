@@ -4,8 +4,10 @@ The link is designed by hand in Fusion; data/chain-snap.yaml and the snap
 renderer (synthetic.render_snap_photo) take their numbers from it. This
 reads the solid and prints what they need: the pitch, the rim, the heights
 of the head and the sleeve below the rim, the radius that touches the
-target at the pin (the head) and at the sleeve, and the joint's range, found
-by turning a second link about the pin until the two solids overlap.
+target at the pin (the head) and at the sleeve, the joint's range, found
+by turning a second link about the pin until the two solids overlap, and
+how the links snap together: the turn at which the least of the hook is in
+the pin's way.
 
     uv run --with cadquery-ocp python experiments/snap_link_geometry.py [file.step]
     uv run --with cadquery-ocp python experiments/snap_link_geometry.py [file.step] --mesh models/snap-link.stl.gz
@@ -135,6 +137,24 @@ def joint_range(mesh: trimesh.Trimesh, pin: np.ndarray, sleeve: np.ndarray) -> t
     return limit(+1), limit(-1)
 
 
+def overlap(placed: trimesh.Trimesh, turn: float, away: float, off: float = 0.0) -> float:
+    """How much of two links is in one place (mm3), one of them (placed) with its pin at the hook of the other. The other
+    is turned `turn` degrees about that pin from a straight chain, with joint_range's sign, and its hook is still `away` mm
+    from the pin, straight ahead of the pin's own link, or `off` degrees to the side."""
+    t, o = np.radians(turn), np.radians(off)
+    other = placed.copy()
+    other.apply_transform(trimesh.transformations.rotation_matrix(t, [0, 0, 1]))
+    pitch = np.linalg.norm(axes(placed)[1])
+    other.apply_translation([pitch * np.cos(t) + away * np.cos(o), pitch * np.sin(t) + away * np.sin(o), 0])
+    both = trimesh.boolean.intersection([placed, other], engine="manifold")
+    return float(both.volume) if len(both.vertices) else 0.0
+
+
+def in_the_way(placed: trimesh.Trimesh, turn: float, off: float = 0.0) -> float:
+    """The most that overlaps while the pin goes in (mm3): what the hook has to spring aside for."""
+    return max(overlap(placed, turn, away, off) for away in np.arange(0.5, 11, 0.75))
+
+
 def place(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
     """The link with its pin axis on the origin, its sleeve axis on -x and its foot on z = 0."""
     pin, sleeve = axes(mesh)
@@ -195,6 +215,14 @@ def main() -> None:
 
     plus, minus = joint_range(mesh, pin, sleeve)
     print(f"joint range: +{plus:.1f} / -{minus:.1f} degrees before the links overlap")
+
+    placed = place(load(path, 0.03, 0.2))           # coarser: the overlaps are of mm3
+    way = {turn: in_the_way(placed, turn) for turn in (0, -90, -105, -120, -130, -135, -140, -150)}
+    best = min(way, key=way.__getitem__)
+    print("snapping on, the most of the hook in the pin's way, by the turn from straight: "
+          + ", ".join(f"{t}: {v:.0f} mm3" for t, v in way.items()))
+    print(f"easiest at {best}, straight along the pin's own link; 10 degrees off that line: "
+          f"{in_the_way(placed, best, -10):.0f} and {in_the_way(placed, best, 10):.0f} mm3")
 
 
 if __name__ == "__main__":

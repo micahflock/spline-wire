@@ -106,7 +106,12 @@ def parts() -> dict[str, Solid]:
 # ---- the scenes ----------------------------------------------------------------------------------------------------
 
 HEADING = -28.0                 # the parts, turned so that the pin is nearer the eye than the sleeve
-APART = 24.0                    # the two links before they snap: pin to pin, mm
+# The snap. A link goes on folded back, its pin ahead of it into the opening of the hook: turned SNAP_IN degrees from a
+# straight chain the least of the hook is in the way (snap_link_geometry.py; the owner's photos show the same). The joint
+# stops at 127 degrees, so the two are still folded when they have snapped.
+SNAP_IN, SNAPPED = -135.0, -125.0
+SNAP_HEADING = 200.0            # the link pushed in: from the right and a little towards the eye, so that its head hides no hook
+SNAP_AWAY = 13.0                # before: how far its pin is from its place in the hook, mm
 
 # The chain along a molding's S: each link's heading, from the end pin on the left to the start link on the right.
 S_HEADINGS = (34.2, 26.6, -17.2, -55.8, -56.4, -32.7, -2.2, 26.6, 51.6, 63.7, 40.5, 11.2)
@@ -150,9 +155,22 @@ def molding() -> Solid:
     return solid(trimesh.creation.extrude_polygon(molding_outline(), BOARD_MM), lambda z: np.full(len(z), WOOD))
 
 
-def snap(apart: float) -> list[Solid]:
-    a, link = np.radians(HEADING), parts()["link"]
-    return [link.at(HEADING), link.at(HEADING, apart * np.cos(a), apart * np.sin(a))]
+def ahead(heading: float, far: float) -> np.ndarray:
+    return far * np.array([np.cos(np.radians(heading)), np.sin(np.radians(heading))])
+
+
+def snap(turn: float, away: float) -> list[Solid]:
+    """The link pushed in, its pin on the origin, and the link whose hook takes it: turned by `turn`, its hook `away` mm on."""
+    link, other = parts()["link"], SNAP_HEADING + turn
+    return [link.at(SNAP_HEADING), link.at(other, *(ahead(SNAP_HEADING, away) + ahead(other, PITCH)))]
+
+
+def push() -> np.ndarray:
+    """The arrow on the table beside the link pushed in, along it: its corners, mm."""
+    along, across = ahead(SNAP_HEADING, 1), ahead(SNAP_HEADING + 90, 1)
+    x = np.array([-16, -4.2, -4.2, 0, -4.2, -4.2, -16]) + 2.0
+    y = np.array([-0.55, -0.55, -1.8, 0, 1.8, 0.55, 0.55]) + 9.0
+    return x[:, None] * along + y[:, None] * across
 
 
 @dataclass
@@ -163,6 +181,7 @@ class Picture:
     scale: float                # pixels to a mm
     key: tuple[float, float, float] = (-0.62, 0.16, 1.0)       # towards the main light: from the left, a little behind
     shadow: bool = True         # on the table, and the main light's on the parts
+    arrow: Callable[[], np.ndarray] | None = None       # drawn flat on the table, under the parts
 
 
 PICTURES = {
@@ -171,14 +190,15 @@ PICTURES = {
     "p-end": Picture(PRINT_IMG, lambda: [parts()["end"].at(HEADING)], 32, 26),
     # Level with the table, and nothing round it: /print/ draws the bed and the color change on it to scale.
     "side": Picture(PRINT_IMG, lambda: [parts()["link"]], 0, 52, key=(-0.7, -1.0, 0.8), shadow=False),
-    "snap-a": Picture(PRINT_IMG, lambda: snap(APART), 34, 18),
-    "snap-b": Picture(PRINT_IMG, lambda: snap(PITCH), 34, 18),
+    "snap-a": Picture(PRINT_IMG, lambda: snap(SNAP_IN, SNAP_AWAY), 50, 18, arrow=push),
+    "snap-b": Picture(PRINT_IMG, lambda: snap(SNAPPED, 0), 50, 18),
     "flat": Picture(PAGES_IMG, chain, 46, 11),
     # From higher up and not from behind, or the molding would shade the white rims.
     "wrap": Picture(PAGES_IMG, lambda: [molding(), *chain()], 46, 11, key=(-0.5, -0.02, 1.0)),
 }
+INK = 21                        # the arrow, as the words on the pages' pictures
 # Side by side on /print/, at one height on a wide screen: all as tall as the tallest, so that the parts are at one scale.
-SAME_HEIGHT = ("p-start", "p-link", "p-end")
+SAME_HEIGHT = (("p-start", "p-link", "p-end"), ("snap-a", "snap-b"))
 
 # ---- the light -----------------------------------------------------------------------------------------------------
 
@@ -377,8 +397,15 @@ def draw(picture: Picture) -> Image.Image:
         table = (SHADOW * (1 - got / (KEY_LIGHT + SKY_LIGHT))).reshape(gh, gw).astype(np.float32)
         table = cv2.resize(cv2.GaussianBlur(table, (0, 0), 0.9), (w, h), interpolation=cv2.INTER_CUBIC)
         table = ((table - 0.035) / 0.965).clip(0)                               # it ends, not far off
-    alpha = small[..., 3] + table * (1 - small[..., 3])
-    rgb = small[..., :3] / alpha[..., None].clip(1e-4)
+    ink = np.zeros((h, w), np.float32)
+    if picture.arrow:
+        corners_at = project(np.c_[picture.arrow(), np.zeros(len(picture.arrow()))])[:, :2]
+        fine = np.zeros((h * FINE, w * FINE), np.uint8)
+        cv2.fillPoly(fine, [np.round(corners_at * 16 - 8).astype(np.int32)], 255, cv2.LINE_AA, 4)
+        ink = fine.reshape(h, FINE, w, FINE).mean((1, 3)).astype(np.float32) / 255
+    under = 1 - small[..., 3]                                                   # how much of the table is seen
+    alpha = small[..., 3] + (ink + table * (1 - ink)) * under
+    rgb = (small[..., :3] + INK * (ink * under)[..., None]) / alpha[..., None].clip(1e-4)
     out = np.dstack([rgb, alpha * 255]).round().clip(0, 255).astype(np.uint8)
     out[out[..., 3] == 0] = 0
     ys, xs = np.nonzero(out[..., 3] > 3)
@@ -397,16 +424,16 @@ def main() -> None:
     if unknown := set(a.names) - set(PICTURES):
         ap.error(f"no such picture: {', '.join(sorted(unknown))}. There are {', '.join(PICTURES)}")
     names = a.names or list(PICTURES)
-    # The parts' pictures are made together, for their common height; the largest pictures come first.
-    todo = [n for n in reversed(PICTURES) if n in names or (n in SAME_HEIGHT and set(names) & set(SAME_HEIGHT))]
+    # Those of one height are made together; the largest pictures come first.
+    group = {n: g for g in SAME_HEIGHT for n in g}
+    todo = [n for n in reversed(PICTURES) if set(group.get(n, [n])) & set(names)]
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")            # for the processes: one picture each, not one matrix
     with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1), mp_context=get_context("spawn")) as pool:
         made = dict(pool.map(render, todo))
-    tallest = max((made[n].height for n in SAME_HEIGHT if n in made), default=0)
     for name in names:
         im = made[name]
-        if name in SAME_HEIGHT:
-            im = im.crop((0, im.height - tallest, im.width, im.height))
+        tallest = max(made[n].height for n in group.get(name, [name]))
+        im = im.crop((0, im.height - tallest, im.width, im.height))
         folder = a.out or PICTURES[name].folder
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{name}.webp"

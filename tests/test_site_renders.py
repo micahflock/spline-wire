@@ -1,6 +1,7 @@
 """The renders on /print/ and /buy/ (experiments/site_renders.py): the pages leave each the room it takes, the ones that
-are read to scale are to scale, and the chain in them could be the real one. OpenCascade isn't needed here: the pictures
+are read to scale are to scale, the chain in them could be the real one, and the links are shown the way they snap together. OpenCascade isn't needed here: the pictures
 are read as committed."""
+import gzip
 import importlib.util
 import re
 import sys
@@ -9,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import shapely
+import trimesh
 from PIL import Image
 
 ROOT = Path(__file__).parent.parent
@@ -48,8 +50,10 @@ def test_the_side_view_is_the_link_and_nothing_round_it(renders):
     assert white.max() + 1 == pytest.approx((LINK_MM[1] - renders.RIM_FOOT) / LINK_MM[1] * h, abs=2), FIX
 
 
-def test_the_three_parts_are_as_tall_so_that_they_show_at_one_scale(renders):
-    assert len({Image.open(renders.PRINT_IMG / f"{n}.webp").height for n in renders.SAME_HEIGHT}) == 1
+def test_pictures_side_by_side_are_as_tall_so_that_they_show_at_one_scale(renders):
+    for group in renders.SAME_HEIGHT:
+        assert len({Image.open(renders.PRINT_IMG / f"{n}.webp").height for n in group}) == 1, f"{group}: {FIX}"
+        assert len({renders.PICTURES[n].scale for n in group}) == 1
 
 
 def test_the_chain_is_13_pins_a_pitch_apart_and_touches_the_molding_at_each(renders):
@@ -60,3 +64,20 @@ def test_the_chain_is_13_pins_a_pitch_apart_and_touches_the_molding_at_each(rend
     assert face.is_valid
     gaps = [face.distance(shapely.Point(p)) for p in pins]
     assert gaps == pytest.approx([renders.HALF_WIDTH] * 13, abs=0.03)
+
+
+def test_the_links_are_shown_the_way_they_snap_together(renders):
+    """The pin goes into the hook's opening, its link straight behind it: at any other turn more of the hook is in its way."""
+    geometry = renders.snap_link_geometry
+    with gzip.open(ROOT / "models" / "snap-link.stl.gz") as f:
+        link = trimesh.load(f, file_type="stl")
+    assert geometry.overlap(link, renders.SNAP_IN, renders.SNAP_AWAY) == 0
+    assert geometry.overlap(link, renders.SNAPPED, 0) < 0.05           # mm3: they touch, no more
+    shown = geometry.in_the_way(link, renders.SNAP_IN)
+    others = {turn: geometry.in_the_way(link, turn) for turn in (0, renders.SNAP_IN - 15, renders.SNAP_IN + 15)}
+    assert shown < 0.7 * min(others.values()), others
+    assert shown < 0.8 * min(geometry.in_the_way(link, renders.SNAP_IN, off) for off in (-10, 10))
+    # The arrow lies along the link that is pushed, from its hook towards its pin.
+    corners = renders.push()
+    way = corners[3] - (corners[0] + corners[-1]) / 2
+    assert np.degrees(np.arctan2(way[1], way[0])) % 360 == pytest.approx(renders.SNAP_HEADING)
