@@ -118,7 +118,8 @@ From the owner, unless it says otherwise. The pages are written as they will be 
 **Photographs**
 
 - [ ] **Real photos of the chain**, for the home page, `/buy/` and `/print/`, in place of the renders (web/README.md, *Pictures*). Suggested: the chain wrapped on a real object such as a banister, the chain lying flat after it is lifted off, a finished part fitted to the object, and the chain with its card for `/buy/`.
-- [ ] **The opening's demo in 3D, on real devices** (D43; web-build.md Log, 2026-12-23). On the iPhone: all four things run smoothly, also in Low Power Mode (held to 30 pictures a second), and Continue to setup, then Scan, works as before. On an old or cheap phone: does the drawn one come up, and without a stutter first? `?demo=drawn` shows it anywhere.
+- [ ] **The opening's demo: keep the 3D, or only the drawings?** The owner's choice (2026-12-23). Without the 3D: `live.ts`, `layers()` in `motion.ts`, the meshes, three.js and its notice, and the choosing in `hero.ts` go.
+- [ ] **The opening's demo, on real devices** (D43; web-build.md Log, 2026-12-23). On the iPhone: all four things run smoothly, also in Low Power Mode (held to 30 pictures a second), and Continue to setup, then Scan, works as before. The four drawings: smooth. On an old or cheap phone: do the drawings come up, and without a stutter first? `?demo=drawn` shows it anywhere.
 
 **Buy page: Stripe, the Buy button and the stock count**
 

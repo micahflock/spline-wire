@@ -15,6 +15,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from shapely.geometry import LinearRing
 
 sys.path.insert(0, str(Path(__file__).parent))
 import motion as M  # noqa: E402
@@ -112,8 +113,9 @@ def main():
         facts = dict(label=s["label"], makes=s["makes"], pins=r(shot.pins), touch=r(shot.touch), curve=r(M.smooth(shot.touch, 8)),
                      over=shot.over, depth=s.get("depth", 0), ground=s.get("table"), hole=s.get("hole"), height=s["height"], width=s["width"], tilt=s["tilt"], yaw=s.get("yaw", 0),
                      look=s["look"], away=s["away"], pivot=s.get("pivot", 0), slide=s["slide"], foot=r(s["foot"]()[::6]) if "foot" in s else None)
-        if name == ON_THE_SITE[0]:                       # drawn flat too, for a device that can't do it in 3D
-            facts["part"] = r(s["part"](shot.touch)[0][::4])
+        # For the drawings of them (things.ts): the whole edge, and the part's outline and holes.
+        outline, holes = s["part"](shot.touch)
+        facts |= dict(edge=r(M.smooth(s["edge"], 6)), part=[r(np.array(LinearRing(q).simplify(0.04).coords)[:-1]) for q in (outline, *holes)])
         save(name, {k: v for k, v in facts.items() if v is not None} | dict(meshes=table), blob)
     table, blob = pack(shot.k, [(n, shot.links[j], np.eye(4)) for n, j in CHAIN])
     save("chain", dict(meshes=table), blob)

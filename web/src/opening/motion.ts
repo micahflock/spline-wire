@@ -49,8 +49,9 @@ export interface Scene {
   foot?: Point[];
   /** A soundhole: x, y, radius, z. */
   hole?: number[];
-  /** The part's outline, for the drawn demo. */
-  part?: Point[];
+  /** For drawing it: the whole of its edge, and the part's outline with its holes. */
+  edge: Point[];
+  part: Point[][];
   /** The part's height. */
   height: number;
   /** The camera at first: the millimetres it sees across, its tilt and turn in degrees, and where it looks from the chain's middle. */
@@ -133,12 +134,14 @@ export function moment(s: Scene, t: number): Moment {
   const lo: Point = [Math.min(...xs), Math.min(...ys)], hi: Point = [Math.max(...xs), Math.max(...ys)];
   const mid = between(lo, hi, 0.5), near: Point = [mid[0] + s.look[0]!, mid[1] + s.look[1]!];
   const seen = Math.max(hi[0] - lo[0] + 34, (hi[1] - lo[1] + 34) * 16 / 9);
+  // Over the table the chain is a little above the middle, clear of the caption.
+  const flat: Point = [mid[0], mid[1] + (s.over ? 0.03 : -0.03) * seen];
   // g: from the thing to straight over the chain on the table; in the sketch, k goes back to the thing's own view.
   const g = span(t, T.hold, T.slide), late = t >= T.sketch, k = late ? 1 - span(t, T.sketch, T.extrude) : g, u = t - T.slide;
   const by: Point = late ? [0, 0] : [s.slide[0]! * g, s.slide[1]! * g];
   return {
     pins: wrap(s, clamp(t / T.wrap)).map((p) => [p[0] + by[0], p[1] + by[1]]), by, z: late ? 0 : 16 * Math.sin(Math.PI * g),
-    centre: late ? between(near, mid, k) : between(near, [mid[0] + s.slide[0]!, mid[1] + s.slide[1]!], g), width: mix(s.width, seen, k), tilt: s.tilt * (1 - k), yaw: s.yaw * (1 - k),
+    centre: late ? between(near, flat, k) : between(near, [flat[0] + s.slide[0]!, flat[1] + s.slide[1]!], g), width: mix(s.width, seen, k), tilt: s.tilt * (1 - k), yaw: s.yaw * (1 - k),
     frame: ease(u / 0.3), flash: Math.max(0, 1 - Math.abs(u - 0.5) / 0.09) * 0.55, ring: (i) => ease((u - 0.62 - i * 0.04) / 0.16), curve: ease((u - 1.1) / 0.55),
     up: ease((t - T.sketch - 0.35) / 0.9), sketch: span(t, T.photo, T.sketch), fit: span(t, T.extrude, T.fit), out: span(t, T.end - 0.45, T.end),
   };

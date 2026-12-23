@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pace, THINGS, startHero } from "./hero";
 import type { LiveKey } from "./live";
-import { STEPS } from "./motion";
+import { STEPS, T } from "./motion";
 import banister from "./scenes/banister.json";
 import dashboard from "./scenes/dashboard.json";
 import molding from "./scenes/molding.json";
@@ -57,7 +57,7 @@ describe("running it", () => {
   const demo = () => document.getElementById("demo")!;
   const part = (s: string) => demo().querySelector<HTMLElement>(`[data-hero="${s}"]`)!;
   const step = () => [...part("steps").children].findIndex((s) => s.className === "on");
-  const look = () => [demo().dataset["look"], demo().classList.contains("flat")];
+  const look = () => demo().dataset["look"];
   const run = (seconds: number, ms = 40) => {
     for (const end = now + seconds * 1000; now < end;) {
       now += ms;
@@ -73,9 +73,9 @@ describe("running it", () => {
     await settle();
   };
 
-  it("drawn alone: one thing, no keys for others, its four steps over and over", () => {
+  it("drawn alone: a thing's four steps, then the next thing's", () => {
     stop = startHero(demo(), false, false);
-    expect(look()).toEqual(["drawn", true]);
+    expect(look()).toBe("drawn");
     expect([part("makes").textContent, step()]).toEqual(["Ukulele → a stand", 0]);
     run(3);
     expect(step()).toBe(1);
@@ -84,8 +84,19 @@ describe("running it", () => {
     run(2);
     expect(step()).toBe(3);
     run(3);
-    expect([part("makes").textContent, step()]).toEqual(["Ukulele → a stand", 0]);
+    expect([part("makes").textContent, step()]).toEqual(["Dashboard → a gauge pod", 0]);
+    run(3 * T.end);
+    expect(part("makes").textContent).toBe("Ukulele → a stand");
     expect(part("picture").innerHTML).not.toMatch(/NaN|undefined/);
+  });
+
+  it("drawn alone: a thing that is picked comes at once and stays", () => {
+    stop = startHero(demo(), false, false);
+    run(4);
+    demo().querySelector<HTMLElement>('[data-thing="Molding"]')!.click();
+    expect([part("makes").textContent, step()]).toEqual(["Molding → a matching piece", 0]);
+    run(20);
+    expect(part("makes").textContent).toBe("Molding → a matching piece");
   });
 
   it("live: takes over from the first picture, and goes on to the next thing", async () => {
@@ -93,7 +104,7 @@ describe("running it", () => {
     run(1);
     expect(part("steps").children[0]!.getAttribute("style")).toContain("--k: 0");       // waiting
     await ready();
-    expect(look()).toEqual(["live", false]);
+    expect(look()).toBe("live");
     run(9.5);
     await settle();
     expect(fake.drawn.at(-1)).toBe("ukulele dashboard");
@@ -105,9 +116,10 @@ describe("running it", () => {
     stop = startHero(demo(), false, true);
     run(5);
     await ready();
-    expect([...look(), step()]).toEqual(["drawn", false, 1]);
+    expect([look(), step()]).toEqual(["drawn", 1]);
+    await settle();
     run(8);
-    expect(look()).toEqual(["live", false]);
+    expect([look(), part("makes").textContent]).toEqual(["live", "Dashboard → a gauge pod"]);
   });
 
   it("a thing that is picked comes at once and stays", async () => {
@@ -126,26 +138,24 @@ describe("running it", () => {
     fake.fails = true;
     stop = startHero(demo(), false, true);
     await ready();
-    expect(look()).toEqual(["drawn", true]);
+    expect(look()).toBe("drawn");
     stop();
 
     Object.assign(fake, { fails: false, open: null });
-    demo().className = "";
     part("picture").innerHTML = "";
     stop = startHero(demo(), false, true);
     await ready();
     run(4, 90);
-    expect([fake.lighter, ...look()]).toEqual([false, "live", false]);                  // less work first
+    expect([fake.lighter, look()]).toEqual([false, "live"]);                            // less work first
     run(4, 90);
-    expect([fake.stopped, ...look()]).toEqual([1, "drawn", true]);
+    expect([fake.stopped, look()]).toEqual([1, "drawn"]);
     stop();
 
     fake.open = null;
-    demo().className = "";
     stop = startHero(demo(), false, true);
     await ready();
     fake.lost!();
-    expect(look()).toEqual(["drawn", true]);
+    expect(look()).toBe("drawn");
   });
 
   it("stands still with reduced motion until Play, and Pause holds it", () => {

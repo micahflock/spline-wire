@@ -1,24 +1,20 @@
-// The demo drawn flat: one thing, the ukulele, as a shaded SVG that moves as the live one does (motion.ts). It is there
-// from the start, and stays where the live one (live.ts) can't run or runs badly (hero.ts).
+// The demo as drawings: a shaded SVG for each thing (things.ts) that moves as the shot says (motion.ts). It is on the
+// page from the start, and stays where the live one (live.ts) can't run or would run badly (hero.ts).
 
 import type { Point } from "../core/types";
-import { HERO_CHAIN, T, mix, moment, type Scene } from "./motion";
+import { HERO_CHAIN, HERO_PINS, T, clamp, ease, mix, moment } from "./motion";
 import { pathOf, phoneOverlay, svgEl } from "./overlay";
-import ukulele from "./scenes/ukulele.json";
+import { DRAW, strips, type Drawing, type ThingKey } from "./things";
 
-const HALF = HERO_CHAIN.half_width_mm;
-// Seen flat, so a little nearer and higher up than the live one's camera.
-const SCENE: Scene = { ...(ukulele as unknown as Scene), look: [14, 36] };
-const NEARER = 0.94;
+const HALF = HERO_CHAIN.half_width_mm, BLUE = "#2456f0";
+const ALL = { x: -3000, y: -3000, width: 6000, height: 6000 };
 
-const DEFS = `<linearGradient id="d-koa" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#dba35c"/><stop offset=".55" stop-color="#c0813f"/><stop offset="1" stop-color="#96592a"/></linearGradient>
-<radialGradient id="d-hole"><stop offset="0" stop-color="#1a0d07"/><stop offset=".8" stop-color="#2b170d"/><stop offset="1" stop-color="#4a2917"/></radialGradient>
-<linearGradient id="d-table" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#efede8"/><stop offset="1" stop-color="#d3d0c9"/></linearGradient>
+/** What the drawings share, in an SVG of its own: what a hidden drawing defines may count for nothing in the others. */
+const DEFS = `<linearGradient id="d-table" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#efede8"/><stop offset="1" stop-color="#d3d0c9"/></linearGradient>
 <radialGradient id="d-head" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#4b4d52"/><stop offset=".6" stop-color="#222327"/><stop offset="1" stop-color="#111214"/></radialGradient>
 <linearGradient id="d-arm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3c41"/><stop offset="1" stop-color="#121316"/></linearGradient>
 <pattern id="d-mm" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M10 0V50M20 0V50M30 0V50M40 0V50M0 10H50M0 20H50M0 30H50M0 40H50" stroke="#ccd3de" stroke-width=".4"/><path d="M0 0H50V50H0Z" fill="none" stroke="#b3bccb" stroke-width=".7"/></pattern>`;
 
-const flip = (p: Point): Point => [p[0], -p[1]];
 const move = (e: Element, p: Point, more = "") => e.setAttribute("transform", `translate(${p[0]} ${p[1]})${more}`);
 const show = (e: Element, k: number) => {
   e.setAttribute("opacity", String(k));
@@ -26,46 +22,24 @@ const show = (e: Element, k: number) => {
 };
 const blend = (a: number[], b: number[], k: number) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i]!, k))).join()})`;
 
-/** The ukulele from above; the light comes from the upper left, so shadows fall to the lower right. */
-function drawUkulele(svg: SVGElement): SVGElement {
-  const uke = svgEl("g", {}, svg), body = pathOf(SCENE.foot!.map(flip), true);
-  for (const [d, o] of [[14, 0.07], [10, 0.09], [6, 0.12], [3, 0.16]]) svgEl("path", { d: body, transform: `translate(${d} ${d})`, opacity: o! }, uke);
-  svgEl("rect", { x: 228, y: -12, width: 260, height: 38, opacity: 0.16 }, uke);
-  svgEl("path", { d: body, fill: "url(#d-koa)" }, uke);
-  const wood = svgEl("g", { "clip-path": "url(#d-body)", fill: "none" }, uke);
-  let seed = 11;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 70; i++) {
-    const y = -88 + rnd() * 176, x = -20 + rnd() * 120, a = rnd() * 4 - 2;
-    svgEl("path", { d: `M${x} ${y}c40 ${a} 70 ${-a} ${90 + rnd() * 120} ${a}`, stroke: rnd() > 0.35 ? "#6e3d18" : "#f0c080", "stroke-width": 0.4 + rnd() * 1.6, opacity: 0.1 + rnd() * 0.22 }, wood);
-  }
-  for (const [stroke, w, o] of [["#5b3216", 13, 0.25], ["#5b3216", 7, 0.22], ["#f3e8cd", 5, 1], ["#8b5a30", 1.2, 1]] as const) svgEl("path", { d: body, stroke, "stroke-width": w, opacity: o }, wood);
-  svgEl("circle", { cx: 152, cy: 0, r: 27.5, fill: "none", stroke: "#f3e8cd", "stroke-width": 2.2 }, uke);
-  svgEl("circle", { cx: 152, cy: 0, r: 23, fill: "url(#d-hole)" }, uke);
-  svgEl("rect", { x: 61, y: -27, width: 16, height: 60, rx: 4, opacity: 0.25 }, uke);
-  svgEl("rect", { x: 58, y: -30, width: 16, height: 60, rx: 4, fill: "#2f1b12" }, uke);
-  svgEl("rect", { x: 65, y: -22, width: 2.4, height: 44, fill: "#f4efe2" }, uke);
-  svgEl("rect", { x: 183, y: -16, width: 300, height: 38, opacity: 0.22 }, uke);
-  svgEl("rect", { x: 181, y: -19, width: 300, height: 38, fill: "#33201a" }, uke);
-  for (let x = 192, gap = 9.2; x < 440; x += gap, gap *= 1.059) svgEl("path", { d: `M${x} -19V19`, stroke: "#d9d9d4", "stroke-width": 1.3 }, uke);
-  for (const y of [-13.5, -4.5, 4.5, 13.5]) {
-    svgEl("path", { d: `M66 ${y * 1.05 + 1.6}L480 ${y * 0.8 + 1.6}`, stroke: "#000", "stroke-width": 0.8, opacity: 0.25 }, uke);
-    svgEl("path", { d: `M66 ${y * 1.05}L480 ${y * 0.8}`, stroke: "#faf8f0", "stroke-width": 0.9 }, uke);
-  }
-  return uke;
+const SHADES = 12;
+/** A closed line, its first point again at the end, running clockwise in the picture, or the other way for a hole. */
+function clockwise(ring: readonly Point[], on: boolean): Point[] {
+  const p = [...ring, ring[0]!], area = p.slice(1).reduce((sum, b, i) => sum + p[i]![0] * b[1] - b[0] * p[i]![1], 0);
+  return area > 0 === on ? p : p.reverse();
 }
 
-/** The chain: every link's shadow, then the arms, then the heads and rims. */
-function drawChain(svg: SVGElement): { group: SVGElement; pose(pins: readonly Point[], z: number): void } {
+/** The chain: its links' shadow on the table, then the arms, then the heads and rims. */
+function drawChain(svg: SVGElement): { group: SVGElement; pose(pins: readonly Point[], z: number, table: number): string } {
   const group = svgEl("g", {}, svg), line = { fill: "none", stroke: "#000", "stroke-linecap": "round", "stroke-linejoin": "round" };
-  const near = svgEl("path", { ...line, "stroke-width": 8 }, group), soft = svgEl("path", { ...line, "stroke-width": 12, opacity: 0.12 }, group);
-  const arms = SCENE.pins.slice(1).map(() => {
+  const near = svgEl("path", { ...line, "stroke-width": 8 }, group), soft = svgEl("path", { ...line, "stroke-width": 12 }, group);
+  const arms = Array.from({ length: HERO_PINS - 1 }, () => {
     const g = svgEl("g", {}, group);
     svgEl("rect", { x: 0, y: -2.6, width: HERO_CHAIN.pitch_mm, height: 5.2, fill: "url(#d-arm)" }, g);
     svgEl("path", { d: "M4.2 -2.6L8.3 2.6", stroke: "#5b5e65", "stroke-width": 0.5 }, g);
     return g;
   });
-  const heads = SCENE.pins.map(() => {
+  const heads = Array.from({ length: HERO_PINS }, () => {
     const g = svgEl("g", {}, group);
     svgEl("circle", { r: HALF + 0.25, fill: "#0c0d0f" }, g);
     svgEl("circle", { r: HALF - 0.45, fill: "url(#d-head)", stroke: "#f6f6f2", "stroke-width": 0.95 }, g);
@@ -74,54 +48,114 @@ function drawChain(svg: SVGElement): { group: SVGElement; pose(pins: readonly Po
   });
   return {
     group,
-    pose(pins, z) {
-      const p = pins.map(flip), d = pathOf(p), lift = 1.6 + z * 0.55;
+    pose(p, z, table) {
+      const d = pathOf(p), lift = 1.6 + z * 0.55;
       near.setAttribute("d", d);
       soft.setAttribute("d", d);
-      near.setAttribute("opacity", String(0.3 - z * 0.008));
+      show(near, (0.3 - z * 0.008) * table);
+      show(soft, 0.12 * table);
       move(near, [lift, lift]);
       move(soft, [lift * 1.7, lift * 1.7]);
       heads.forEach((g, i) => move(g, p[i]!));
       arms.forEach((g, i) => move(g, p[i]!, ` rotate(${Math.atan2(p[i + 1]![1] - p[i]![1], p[i + 1]![0] - p[i]![0]) * 180 / Math.PI})`));
+      return d;
     },
   };
 }
 
-/** Draw it into `box`; call what comes back with the second of the shot to show. */
-export function drawnDemo(box: Element): (t: number) => void {
-  const svg = svgEl("svg", { "aria-hidden": "true" }, box), all = { x: -2000, y: -2000, width: 4000, height: 4000 };
-  svgEl("defs", {}, svg).innerHTML = `${DEFS}<clipPath id="d-body"><path d="${pathOf(SCENE.foot!.map(flip), true)}"/></clipPath>`;
-  svgEl("rect", { ...all, fill: "url(#d-table)" }, svg);
-  const uke = drawUkulele(svg);
-  // The sketch: its grid, the part swept up from its outline, the curve and its points.
+/** One thing's shot in an SVG of its own. `alone`: its end leads back to its start; else another thing's is laid over it. */
+function drawShot(box: Element, key: ThingKey): { layer: HTMLElement; draw(t: number, alone: boolean): void } {
+  const layer = box.appendChild(document.createElement("div")), svg = svgEl("svg", { "aria-hidden": "true" }, layer), it: Drawing = DRAW[key](), s = it.scene;
+  if (it.under) svgEl("defs", {}, svg).innerHTML = `<clipPath id="d-under-${key}"><path d="${it.under}"/></clipPath>`;
+  svgEl("rect", { ...ALL, fill: "url(#d-table)" }, svg);
+  const thing = svgEl("g", {}, svg);
+  it.back(thing);
+  // The chain's shadow on a thing it lies over, in the thing's own shape.
+  const cling = it.under ? svgEl("g", { "clip-path": `url(#d-under-${key})`, fill: "none", stroke: "#000", "stroke-linecap": "round", "stroke-linejoin": "round" }, thing) : null;
+  const clings = cling ? [[10, 9, 0.3], [24, 12, 0.14]].map(([d, w, o]) => svgEl("path", { transform: it.behindBy(d!), "stroke-width": w!, opacity: o! }, cling)) : [];
   const paper = svgEl("g", {}, svg);
-  svgEl("rect", { ...all, fill: "#f5f6f9" }, paper);
-  svgEl("rect", { ...all, fill: "url(#d-mm)" }, paper);
-  const outline = { d: pathOf(SCENE.part!.map(flip), true) }, N = 14, part = svgEl("g", {}, svg);
-  const cast = svgEl("path", { ...outline, opacity: 0.16 }, part), sides = Array.from({ length: N }, () => svgEl("path", outline, part)), face = svgEl("path", outline, part);
-  const sketch = svgEl("g", {}, svg);
-  svgEl("path", { d: pathOf(SCENE.curve.map(flip)), fill: "none", stroke: "#2456f0", "stroke-width": 2, "stroke-linecap": "round" }, sketch);
-  for (const p of SCENE.touch) svgEl("circle", { cx: p[0], cy: -p[1], r: 2.4, fill: "#2456f0" }, sketch);
-  const chain = drawChain(svg), phone = phoneOverlay(box);
+  svgEl("rect", { ...ALL, fill: "#f5f6f9" }, paper);
+  svgEl("rect", { ...ALL, fill: "url(#d-mm)" }, paper);
+  // The part: its face stays in the picture's plane, on the curve and level with the thing's front, and it grows away
+  // from the eye. Its walls are in SHADES paths, from the darkest to the lightest.
+  const loops = s.part.map((ring, i) => clockwise(ring.map(it.flip), i === 0)), part = svgEl("g", {}, svg);
+  const outline = { d: loops.map((ring) => pathOf(ring)).join(""), "fill-rule": "evenodd" }, cast = svgEl("path", outline, part);
+  const walls = Array.from({ length: SHADES }, () => svgEl("path", { "stroke-width": 0.35 }, part)), front = svgEl("g", {}, svg);
+  let built = 0;
+  const build = (tall: number) => {
+    if (tall === built) return;
+    built = tall;
+    const d = walls.map(() => "");
+    for (const ring of loops) for (const w of strips(ring, it.behind, 0, tall)) d[Math.round((w.light + 1) / 2 * (SHADES - 1))] += pathOf(w.quad, true);
+    walls.forEach((e, i) => e.setAttribute("d", d[i]!));
+  };
+  it.front?.(front);
+  const face = svgEl("path", outline, svg), rim = svgEl("path", { ...outline, fill: "none", stroke: "#fff", "stroke-width": 0.7 }, svg);
+  const chain = drawChain(svg);
+  // One line from the photo to the sketch: it is drawn along the chain, and stays as the photo turns into paper.
+  const trace = svgEl("g", {}, svg), curve = svgEl("path", { class: "found", d: pathOf(s.curve.map(it.flip)), fill: "none", stroke: BLUE, "stroke-width": 1.9, "stroke-linecap": "round", pathLength: 1 }, trace);
+  const dots = svgEl("g", {}, trace);
+  for (const p of s.touch) svgEl("circle", { cx: it.flip(p)[0], cy: it.flip(p)[1], r: 2.4, fill: BLUE }, dots);
+  const phone = phoneOverlay(layer, false);
 
-  return (t) => {
-    const m = moment(SCENE, t), late = t >= T.sketch, w = m.width * NEARER, h = w * 9 / 16, x = m.centre[0] - w / 2, y = -m.centre[1] - h / 2;
-    svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
-    show(uke, late ? m.fit : 1);
-    for (const e of [paper, sketch]) show(e, late ? 1 - m.fit : m.sketch);
-    // At the end the next round's chain comes in, where it will start.
-    show(chain.group, late ? m.out : 1 - m.sketch);
-    chain.pose(late ? moment(SCENE, 0).pins : m.pins, m.z);
-    show(part, late && m.up > 0 ? 1 - m.out : 0);
-    const tall = SCENE.height * m.up, raised = (k: number): Point => [-0.12 * tall * k, -0.36 * tall * k];
-    sides.forEach((e, i) => {
-      move(e, raised(i / N));
-      e.setAttribute("fill", blend([98, 124, 196], [196, 62, 8], m.fit));
-    });
-    move(face, raised(1));
-    face.setAttribute("fill", blend([158, 181, 240], [255, 104, 40], m.fit));
-    move(cast, [tall * 0.3, tall * 0.3]);
-    move(sketch, raised(1));
-    phone(SCENE, m, (q) => [(q[0] - x) / w * 160, (-q[1] - y) / h * 90]);
+  return {
+    layer,
+    draw(t, alone) {
+      const m = moment(s, t), late = t >= T.sketch, w = m.width, h = w * 9 / 16, c = it.flip(m.centre), x = c[0] - w / 2, y = c[1] - h / 2;
+      svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+      // A thing with a place of its own goes from under the chain as that leaves it for the table.
+      const gone = it.under ? ease((t - T.hold - 0.35) / 0.55) : 0, there = late ? m.fit : 1 - gone, again = alone ? m.out : 0;
+      show(thing, there);
+      show(front, there);
+      show(paper, late ? 1 - m.fit : m.sketch);
+      show(chain.group, late ? again : 1 - m.sketch);
+      const pins = (late ? moment(s, 0) : m).pins.map(it.flip), d = chain.pose(pins, m.z, it.under ? gone : 1);
+      for (const e of clings) e.setAttribute("d", d);
+      if (cling) show(cling, late ? 0 : clamp(t / T.wrap) ** 2 * (1 - ease((t - T.hold) / 0.5)));
+      show(trace, late ? 1 - m.fit : m.curve > 0 ? 1 : 0);
+      move(trace, it.flip(m.by));
+      curve.setAttribute("stroke-dasharray", late || m.curve >= 1 ? "none" : `${m.curve} 2`);
+      show(dots, late ? 1 : m.sketch);
+
+      const made = late && m.up > 0 ? 1 - again : 0, tall = s.height * m.up;
+      for (const e of [part, face]) show(e, made);
+      show(rim, made * 0.35);
+      if (!made) return phone(s, m, (q) => at(it.flip(q)));
+      build(tall);
+      walls.forEach((e, i) => {
+        const k = i / (SHADES - 1), c = blend([mix(70, 142, k), mix(94, 167, k), mix(166, 232, k)], [mix(156, 246, k), mix(44, 98, k), mix(2, 34, k)], m.fit);
+        e.setAttribute("fill", c);
+        e.setAttribute("stroke", c);
+      });
+      face.setAttribute("fill", blend([158, 181, 240], [255, 104, 40], m.fit));
+      show(cast, 0.17 * (it.under ? 1 - m.fit : 1));
+      cast.setAttribute("transform", `translate(${tall * 0.2} ${tall * 0.2}) ${it.behindBy(tall)}`);
+      phone(s, m, (q) => at(it.flip(q)));
+
+      function at(p: Point): Point {
+        return [(p[0] - x) / w * 160, (p[1] - y) / h * 90];
+      }
+    },
+  };
+}
+
+/** Draw them into `box`: call what comes back with a thing, the one after it, and the second of the shot to show. */
+export function drawnDemo(box: Element): (key: ThingKey, next: ThingKey, t: number) => void {
+  svgEl("defs", {}, svgEl("svg", { "aria-hidden": "true" }, box)).innerHTML = DEFS;
+  const shots = new Map<ThingKey, ReturnType<typeof drawShot>>();
+  const shot = (key: ThingKey) => {
+    let s = shots.get(key);
+    if (!s) shots.set(key, s = drawShot(box, key));
+    return s;
+  };
+  return (key, next, t) => {
+    const now = shot(key), after = next !== key && t > T.fit ? shot(next) : null, k = ease((t - T.end + 0.45) / 0.45);
+    now.draw(t, !after);
+    if (after && k > 0) after.draw(0, true);
+    for (const s of shots.values()) {
+      s.layer.style.display = s === now || (s === after && k > 0) ? "" : "none";
+      s.layer.style.zIndex = s === after ? "1" : "0";
+      s.layer.style.opacity = s === after ? String(k) : "1";
+    }
   };
 }

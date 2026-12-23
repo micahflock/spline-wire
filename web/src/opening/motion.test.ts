@@ -60,6 +60,15 @@ describe.each(SCENES)("%s", (_name, s) => {
   });
 });
 
+describe.each(SCENES)("the part for the %s", (_name, s) => {
+  it("lies against the edge and never over the thing", () => {
+    // Half a millimetre off it, for a printed part to go on.
+    const far = s.part[0]!.map((p) => outside(p, s.edge)).filter((d) => d !== null);
+    expect(Math.min(...far)).toBeGreaterThan(0.2);
+    expect(far.filter((d) => d < 0.8).length).toBeGreaterThan(10);
+  });
+});
+
 it("a rail that closes in under its widest part would be caught", () => {
   // The first banister: its sides came in by 3 mm below the widest part, and the chain was lifted through them.
   const half: Point[] = [[0, 0], [13, 1], [25, 6], [32.5, 15], [34, 26], [31.5, 37], [31, 47]];

@@ -31,15 +31,17 @@ test("a first visit: the demo, the strip and all three steps on one screen", asy
   await expect(page.locator("#strip [data-cell]")).toHaveText([/Not set/, /Not paired/, /Not picked/]);
   await page.screenshot({ path: path.join(SHOTS, "first-visit.png") });
 
-  // The demo, drawn here (no graphics hardware): one thing, its steps in turn and over again, and Pause holds it.
+  // The demo, drawn here (no graphics hardware): a thing's steps in turn, then the next thing, and Pause holds it.
   const demo = page.locator("#hello .demo");
   await expect(demo).toHaveAttribute("data-look", "drawn");
-  await expect(demo.getByRole("button", { name: "Banister" })).toBeHidden();
   await expect(demo.locator(".makes")).toHaveText("Ukulele → a stand");
   await expect(demo.locator(".steps .on")).toHaveText("Photograph", { timeout: 8000 });
   await expect(demo.locator(".found")).toBeVisible();
   await expect(demo.locator(".steps .on")).toHaveText("Into CAD", { timeout: 8000 });
   await expect(demo.locator(".steps .on")).toHaveText("Wrap", { timeout: 8000 });
+  await expect(demo.locator(".makes")).toHaveText("Dashboard → a gauge pod");
+  await demo.getByRole("button", { name: "Banister" }).click();
+  await expect(demo.locator(".makes")).toHaveText("Banister → a gate mount");
   await demo.getByRole("button", { name: "Pause" }).click();
   const held = await demo.locator(".steps").innerHTML();
   await page.waitForTimeout(500);

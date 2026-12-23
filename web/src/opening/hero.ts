@@ -1,6 +1,6 @@
 // The demo beside the page's opening words, on a first visit (opening.ts): the chain wrapped on a thing, lifted off,
-// photographed, and its curve in CAD with the part made from it, as one shot (motion.ts). It is live 3D (live.ts) with
-// four things in turn, or, where that can't run or would run badly, one drawn animation of the first (drawn.ts).
+// photographed, and its curve in CAD with the part made from it, as one shot (motion.ts) of four things in turn. It is
+// live 3D (live.ts) or, where that can't run or would run badly, drawn (drawn.ts).
 //
 // The drawing is on the page at once and waits a moment on its first picture; the live one, loaded after the page,
 // takes its place there, or where the next round begins if it comes later.
@@ -34,10 +34,12 @@ export function canLive(asked = askedFor()): boolean {
   return asked === "live" || !/swiftshader|llvmpipe|software|basic render/i.test(by);
 }
 
-/** Watches how fast the live one runs, a couple of seconds at a time: a phone slows down as it gets warm. */
+/** Watches how fast it runs, a couple of seconds at a time: a phone slows down as it gets warm. */
 export class Pace {
   private frames = -5;                 // the first few carry the loading
   private ms = 0;
+  /** `limit`: a picture that takes longer is too slow, ms. */
+  constructor(private readonly limit = SLOW_MS) {}
   /** One more picture, `dt` ms after the last: true when a stretch of them was too slow. */
   slow(dt: number): boolean {
     if (++this.frames <= 0) return false;
@@ -45,9 +47,12 @@ export class Pace {
     if (this.ms < 2000) return false;
     const each = this.ms / this.frames;
     this.frames = this.ms = 0;
-    return each > SLOW_MS;
+    return each > this.limit;
   }
 }
+
+/** The drawing goes at the screen's own rate, or evenly at 30 a second on a device that can't keep that up. */
+const STEADY_MS = 1000 / 45;
 
 const loaded = () => document.readyState === "complete" ? Promise.resolve() : new Promise((done) => addEventListener("load", done, { once: true }));
 
@@ -59,13 +64,12 @@ export function startHero(root: HTMLElement, reduced: boolean, live3d = canLive(
   const keys = [...root.querySelectorAll<HTMLButtonElement>("[data-thing]")], steps = [...part("steps").children] as HTMLElement[], hold = part("hold");
   const layer = () => part("picture").appendChild(document.createElement("div"));
   const drawn = drawnDemo(layer()), liveBox = layer();
-  let live: Live | null = null, pace = new Pace(), onLive = false, stopped = false;
-  let thing = 0, next = 0, wanted: number | null = null, t = reduced ? STILL : 0;
+  let live: Live | null = null, pace = new Pace(), onLive = false, half = false, stopped = false;
+  let thing = 0, next = 0, picked = false, wanted: number | null = null, t = reduced ? STILL : 0;
   let playing = !reduced, seen = true, waiting = live3d && !reduced, frame = 0, last = 0, since = 0;
 
   const show = () => {
-    if (onLive) live!.draw(THINGS[thing]!.key, THINGS[next]!.key, t);
-    else drawn(t);
+    (onLive ? live!.draw.bind(live) : drawn)(THINGS[thing]!.key, THINGS[next]!.key, t);
     let from = 0;
     STEPS.forEach(([, end], i) => {
       steps[i]!.className = t >= end ? "done" : t >= from ? "on" : "";
@@ -88,64 +92,66 @@ export function startHero(root: HTMLElement, reduced: boolean, live3d = canLive(
     onLive = true;
     waiting = false;
     root.dataset["look"] = "live";
+    pace = new Pace();
     show();
   };
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
     const dt = last ? now - last : 0;
-    if (!onLive && dt < 30 && last) return;                   // the drawing is for slow devices too: 30 a second will do
+    if (!onLive && half && dt < 30 && last) return;
     last = now;
     since += dt;
     if (waiting && since < WAIT_MS) return;
     waiting = false;
     t += Math.min(dt, 100) / 1000;
-    if (onLive && !picked && t > T.hold) prepare((thing + 1) % THINGS.length);
+    const after = picked ? thing : (thing + 1) % THINGS.length;
+    if (t > T.hold) prepare(after);
     if (t < T.fit) next = thing;
-    else if (onLive && !picked && next === thing && live!.has(THINGS[(thing + 1) % THINGS.length]!.key)) next = (thing + 1) % THINGS.length;
+    else if (!onLive || has(after)) next = after;
     if (t >= T.end) {
       t %= T.end;
-      if (live && !onLive) takeOver();
       if (next !== thing) {
         thing = next;
         label();
       }
+      if (!onLive && has(thing)) takeOver();
     }
     show();
-    if (onLive && dt && askedFor() !== "live" && pace.slow(dt) && !live!.lighter()) flat();
+    if (!dt || !pace.slow(dt)) return;
+    if (!onLive) half = true;
+    else if (askedFor() !== "live" && !live!.lighter()) flat();
   };
   const run = () => {
     cancelAnimationFrame(frame);
     last = 0;
-    pace = new Pace();
+    pace = new Pace(onLive ? SLOW_MS : STEADY_MS);
     if (playing && seen && !stopped) frame = requestAnimationFrame(tick);
   };
-  /** The drawing alone, and only its own thing. */
+  /** The drawing alone. */
   const flat = () => {
     if (stopped) return;
-    const was = live;
-    [live, onLive, waiting, picked] = [null, false, false, false];
+    const was = live, from = onLive ? wanted ?? thing : thing;
+    [live, onLive, waiting] = [null, false, false];
     was?.stop();
     root.dataset["look"] = "drawn";
-    root.classList.add("flat");
-    start(0);
+    pace = new Pace(STEADY_MS);
+    if (was) start(from);
   };
+  const has = (i: number) => !!live?.has(THINGS[i]!.key);
   const asked = new Set<number>();
   const prepare = (i: number) => {
-    if (asked.has(i)) return;
+    if (!live || asked.has(i)) return;
     asked.add(i);
-    live!.load(THINGS[i]!.key).catch(() => undefined);        // not there in time: this one plays again
+    live.load(THINGS[i]!.key).catch(() => undefined);         // not there in time: the one before plays again
   };
-  let picked = false;
   const pick = async (i: number) => {
-    [picked, wanted] = [true, i];
+    [picked, waiting] = [true, false];
+    if (!onLive) return start(i);                             // the live one takes over at its next round
+    wanted = i;
     label();
-    if (!live) return;                                        // as soon as it is there (open)
     try {
-      await live.load(THINGS[i]!.key);
-      if (wanted === i && live) {
-        if (!onLive) takeOver();
-        start(i);
-      }
+      await live!.load(THINGS[i]!.key);
+      if (wanted === i && live) start(i);
     } catch {
       if (wanted === i) wanted = null;
       label();
@@ -158,8 +164,7 @@ export function startHero(root: HTMLElement, reduced: boolean, live3d = canLive(
     const it = await Live.open(liveBox, THINGS[0]!.key, () => live && flat(), askedFor() === "live");
     if (stopped) return it.stop();
     live = it;
-    if (wanted !== null) void pick(wanted);
-    else if (waiting || !playing) takeOver();
+    if (waiting || (!playing && has(thing))) takeOver();
   };
 
   keys.forEach((k, i) => k.addEventListener("click", () => void pick(i)));
@@ -176,7 +181,6 @@ export function startHero(root: HTMLElement, reduced: boolean, live3d = canLive(
   watch.observe(root);
   root.dataset["look"] = "drawn";
   if (live3d) open().catch(flat);
-  else root.classList.add("flat");
   label();
   show();
   run();
