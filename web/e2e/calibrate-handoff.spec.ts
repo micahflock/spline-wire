@@ -24,11 +24,11 @@ test("the wizard's code pairs a phone that has another chain and makes the measu
   const relay = `?relay=${encodeURIComponent(demo.relay.url)}`;
   const desk = await browser.newContext({ viewport: { width: 1200, height: 900 } });
 
-  // The computer: a 20-pin chain picked, then the wizard, outside and inside spans, the widths skipped.
+  // The computer: the wizard, a 20-pin chain set in it, outside and inside spans, the widths skipped.
   const wizard = await desk.newPage();
   await wizard.goto(`calibrate/${relay}`);           // the old address, as old links have it: on to /print/, the relay kept
   await expect(wizard).toHaveURL(/\/print\/\?relay=[^#]+#calibrate$/);
-  await wizard.locator("#pins").fill("20");
+  await wizard.locator("#w-pins").fill("20");
   const wiz = wizard.locator("section.wizard"), field = wiz.locator("[data-field]"), next = wiz.locator('[data-act="next"]');
   await field.fill("125.16");
   await next.click();

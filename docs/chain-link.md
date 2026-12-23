@@ -31,7 +31,7 @@ check    = one of 0-9 a-z
 | `h` | half width (pin line to what touches the target), mm | digits with up to 3 decimals; within ±10% of the preset's | the preset's |
 | `shade` | the fiducials' shade against the links | `light`, `dark` | the preset's |
 | `ch` | the colour channel detection reads (the spec's `gray_channel`, work queue item 13) | `luma`, `r`, `g`, `b` | the preset's (`luma`) |
-| `n` | pins in the chain | a whole number, 3 to 200, no leading zero | the preset's |
+| `n` | pins in the chain (the calibration wizard always gives it) | a whole number, 3 to 200, no leading zero | the preset's |
 | `k` | the check character (last) | below | required |
 
 Everything else about the chain (the fiducial's kind and size, the contact model, the bend limit) is the preset's design and comes from `base`. **A preset named on a printed card is never changed in place**: a revised design takes a new name, since cards are permanent and the site is not. The ±2% band is around the named preset's pitch, so a run with another nominal pitch names its own preset.

@@ -254,12 +254,16 @@ export function withPhoneChain(s: Settings, link: ChainLink | null, chains: Reco
   return activeChain(s, chains)?.via === "phone" ? { ...s, cal: null } : s;
 }
 
+/** Whether `link` is the chain in use already, with the pins it gives, if it gives them (they can be changed in Settings since). */
+export function inUse(s: Settings, link: ChainLink, chains: Record<string, ChainSpec>): boolean {
+  return s.cal !== null && s.cal === calKey(link, chains) && (link.n_pins === undefined || link.n_pins === defaultPins(s, chains));
+}
+
 /** The phone: a chain measured with the computer's calibration wizard (a pairing code's `use=`, D37) made the one
  * new photos are measured with, marked as calibrated, whatever chains the phone holds; null when it already is that
  * one (the computer's code carries it until the phone reports it back, so the same code can come again). */
 export function withComputerChain(s: Settings, link: ChainLink, chains: Record<string, ChainSpec>, now = Date.now()): Settings | null {
-  const active = activeChain(s, chains);
-  if (active?.via === "calibrated" && calKey(active, chains) === calKey(link, chains)) return null;
+  if (activeChain(s, chains)?.via === "calibrated" && inUse(s, link, chains)) return null;
   return useChain(s, { ...link, via: "calibrated", at: now }, chains, now);
 }
 

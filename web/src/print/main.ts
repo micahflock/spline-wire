@@ -1,11 +1,13 @@
 // /print/: how many pins to print, with the length they make and the files that print them; the files' sizes
 // (public/models/files.json, written by npm run assets from models/); and, on a computer, the calibration wizard
-// (src/calibrate/computer.ts). A phone gets the key to its own (print.css).
+// (src/calibrate/computer.ts), which has the same count. A phone gets the key to its own (print.css), with the count
+// picked here.
 //
 // The default chain is one file, laid out to print. Any other count shows each part's own file instead.
 
 import { startCalibrating } from "../calibrate/computer";
 import { loadPresets, type Presets } from "../calibrate/design";
+import type { PinCount } from "../calibrate/view";
 import { $ } from "../ui/dom";
 import { chainLength, cm, nearestPins, partCounts, PINS, readPins } from "./length";
 
@@ -22,8 +24,8 @@ async function sizes(): Promise<void> {
   }
 }
 
-/** The picker: `changed` after each new count. Gives the count. */
-function pickPins({ design, chains }: Presets, changed: () => void): () => number {
+/** The picker: `changed` after each new count picked in it. Gives the count, and what sets it from the wizard. */
+function pickPins({ design, chains }: Presets, changed: () => void): PinCount {
   const usual = chains[design.base]!.n_pins;
   const input = $<HTMLInputElement>("pins");
   const keys = document.querySelectorAll<HTMLButtonElement>(".pins [data-step]");
@@ -38,10 +40,16 @@ function pickPins({ design, chains }: Presets, changed: () => void): () => numbe
     $("own").hidden = pins === usual;
     for (const k of keys) k.disabled = readPins(String(pins + Number(k.dataset.step))) === null;
   };
+  // A count picked here goes to the phone's wizard, in place of the phone's own; the usual one, untouched, does not.
+  const tell = () => { $<HTMLAnchorElement>("calibrate-phone").hash = `pins=${pins}`; };
+  const take = (n: number) => {
+    pins = n;
+    tell();
+    draw();
+  };
   const set = (n: number) => {
     if (n === pins) return;
-    pins = n;
-    draw();
+    take(n);
     changed();
   };
   for (const k of keys) {
@@ -59,8 +67,18 @@ function pickPins({ design, chains }: Presets, changed: () => void): () => numbe
   // A browser that reloads the page may have kept what was typed.
   pins = readPins(input.value) ?? usual;
   input.value = String(pins);
+  if (pins !== usual) tell();
   draw();
-  return () => pins;
+  return {
+    get: () => pins,
+    set: (n) => {
+      // The parts' files open and close above the wizard: keep it where it is on the screen.
+      const wizard = $("wizard"), at = wizard.getBoundingClientRect().top;
+      take(n);
+      input.value = String(pins);
+      scrollBy({ top: wizard.getBoundingClientRect().top - at, behavior: "instant" });
+    },
+  };
 }
 
 void sizes().catch((e: Error) => console.warn(e.message));
@@ -71,7 +89,7 @@ const presets = loadPresets(new URL("../chains.json", location.href)).catch((e: 
 });
 void presets.then((p) => {
   let redraw = () => {};
-  const pins = p ? pickPins(p, () => redraw()) : () => 0;
+  const pins = p ? pickPins(p, () => redraw()) : { get: () => 0, set: () => {} };
   redraw = startCalibrating($("wizard"), p, pins);
   // Opened at the wizard (/print/#calibrate): it has just been drawn, so the page is there again.
   if (location.hash === "#calibrate") $("calibrate").scrollIntoView();

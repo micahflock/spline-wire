@@ -22,8 +22,8 @@ export async function loadPresets(url: URL): Promise<Presets> {
   return { chains, design: { base: BASE, pitch_mm: snap.pitch_mm, half_width_mm: snap.half_width_mm, rim_mm: snap.fiducial_mm } };
 }
 
-/** The measured chain as a card's link says it; `pins`: its pin count, when it isn't the preset's own. */
-export function measuredLink(r: { pitch_mm: number; half_width_mm?: number }, pins?: number): ChainLink {
+/** The measured chain as a card's link says it, its pin count always given. */
+export function measuredLink(r: { pitch_mm: number; half_width_mm?: number }, pins: number): ChainLink {
   return { base: BASE, pitch_mm: r.pitch_mm, ...(r.half_width_mm !== undefined ? { half_width_mm: r.half_width_mm } : {}),
-    ...(pins !== undefined ? { n_pins: pins } : {}) };
+    n_pins: pins };
 }

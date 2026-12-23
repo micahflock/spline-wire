@@ -33,6 +33,8 @@ const RIMS = "10";
 const SHOWN = 0.2;
 
 export interface WizardState {
+  /** The pins in the chain, as the page has it (view.ts WizardPage): no more rims than these can be between the jaws. */
+  pins: number;
   /** 0 to 2: the step on show; 3: the result. */
   step: number;
   typed: CalipersText;
@@ -41,17 +43,17 @@ export interface WizardState {
   result: Calibrated | null;
 }
 
-export function startWizard(): WizardState {
-  return { step: 0, typed: { rims: RIMS, outside: "", inside: "", widths: "" }, error: null, result: null };
+export function startWizard(pins: number): WizardState {
+  return { pins, step: 0, typed: { rims: RIMS, outside: "", inside: "", widths: "" }, error: null, result: null };
 }
 
 /** The step a field is on: the rims are counted on the first. */
 export const stepOf = (field: Field): number => Math.max(0, STEPS.findIndex((s) => s.field === field));
 
-/** What was typed up to and including step `upTo`, the later fields blank: what can be judged so far. */
-function typedTo(typed: CalipersText, upTo: number): CalipersText {
-  const out = { ...typed };
-  for (const s of STEPS.slice(upTo + 1)) out[s.field] = "";
+/** What was typed up to and including the step on show, the later fields blank: what can be judged so far. */
+function typedSoFar(w: WizardState): CalipersText {
+  const out = { ...w.typed, rims: String(rimsOf(w)) };
+  for (const s of STEPS.slice(w.step + 1)) out[s.field] = "";
   return out;
 }
 
@@ -61,17 +63,20 @@ export function typeIn(w: WizardState, text: string): WizardState {
   return field ? { ...w, typed: { ...w.typed, [field]: text }, error: null } : w;
 }
 
-/** The rims between the jaws. */
-export const rimsOf = (w: WizardState): number => Number(w.typed.rims);
+/** The most rims that can be between the jaws: one on every pin. */
+const mostRims = (w: WizardState): number => Math.min(MAX_RIMS, w.pins);
+
+/** The rims between the jaws: as counted, or every one of a chain that has fewer. */
+export const rimsOf = (w: WizardState): number => Math.min(mostRims(w), Number(w.typed.rims));
 
 /** One rim more or fewer between the jaws. */
 export function countRims(w: WizardState, by: 1 | -1): WizardState {
-  return { ...w, typed: { ...w.typed, rims: String(Math.max(2, Math.min(MAX_RIMS, rimsOf(w) + by))) }, error: null };
+  return { ...w, typed: { ...w.typed, rims: String(Math.max(2, Math.min(mostRims(w), rimsOf(w) + by))) }, error: null };
 }
 
 /** The pitch what is typed so far gives, in mm, or null while it gives none (blank, or half typed). */
 export function pitchSoFar(w: WizardState, design: Design): number | null {
-  const typed = typedTo(w.typed, w.step), gaps = rimsOf(w) - 1;
+  const typed = typedSoFar(w), gaps = rimsOf(w) - 1;
   const outside = readMm(typed.outside), inside = readMm(typed.inside);
   if (!outside) return null;
   const pitch = inside ? (outside + inside) / (2 * gaps) : (outside - design.rim_mm) / gaps;
@@ -89,7 +94,7 @@ export function halfSoFar(w: WizardState, design: Design): number {
 export function next(w: WizardState, design: Design): WizardState {
   if (w.step >= STEPS.length) return w;
   const last = w.step === STEPS.length - 1;
-  const r = calibrate(typedTo(w.typed, w.step), design);
+  const r = calibrate(typedSoFar(w), design);
   if (!r.ok) return { ...w, step: Math.min(w.step, stepOf(r.field)), error: r.error, result: null };
   return last ? { ...w, step: STEPS.length, error: null, result: r } : { ...w, step: w.step + 1, error: null };
 }

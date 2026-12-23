@@ -7,7 +7,7 @@ import {
   type Calibration,
 } from "./calibration";
 import {
-  DEFAULT_SETTINGS, activeChain, chainSpec, debugLeftovers, loadSettings, newPhotoChain, saveSettings, settingsChainLabel, useChain,
+  DEFAULT_SETTINGS, activeChain, chainSpec, debugLeftovers, inUse, loadSettings, newPhotoChain, saveSettings, settingsChainLabel, useChain,
   withComputerChain, withPhoneChain,
 } from "./settings";
 
@@ -74,7 +74,7 @@ describe("settings with a calibrated chain", () => {
     expect(photo).toEqual({ chain: "snap", cal: { key: s.cal, pitch_mm: 13.2, half_width_mm: 4.4 } });
     expect(chainSpec(chains, photo.chain, 40, "dark", "b", photo.cal)).toEqual({ ...chains.snap, pitch_mm: 13.2, half_width_mm: 4.4,
       n_pins: 40, fiducial_shade: "dark", gray_channel: "b" });
-    expect(settingsChainLabel(s, chains)).toBe("Calibrated snap-fit chain · pitch 13.2 mm · half width 4.4 mm");
+    expect(settingsChainLabel(s, chains)).toBe("Calibrated snap-fit chain · pitch 13.2 mm · half width 4.4 mm · 40 pins");
   });
 
   it("leave the colours a card does not give, and bring the preset's pin count", () => {
@@ -128,6 +128,29 @@ describe("a chain from the computer's calibration (a pairing code's use=, D37)",
     expect(again.chains).toEqual([{ ...measured, via: "calibrated", at: 7 }]);
     // Other numbers: changed.
     expect(activeChain(withComputerChain(s, { ...measured, pitch_mm: 12.95 }, chains, 8)!, chains)?.pitch_mm).toBe(12.95);
+  });
+});
+
+describe("a chain's pins, which the calibration wizard's codes always give", () => {
+  const chain = (n_pins?: number) => ({ base: "snap", pitch_mm: 12.94, ...(n_pins !== undefined ? { n_pins } : {}) });
+
+  it("the design's own count is the same chain as none given; another count is another chain, and its label says so", () => {
+    expect(chains.snap!.n_pins).toBe(13);
+    expect(calKey(chain(13), chains)).toBe(calKey(chain(), chains));
+    expect(calKey(chain(15), chains)).not.toBe(calKey(chain(), chains));
+    expect(calLabel(chain(13), chains)).toBe("Calibrated snap-fit chain · pitch 12.94 mm");
+    expect(calLabel(chain(15), chains)).toBe("Calibrated snap-fit chain · pitch 12.94 mm · 15 pins");
+  });
+
+  it("are set again by the same code once they were changed in Settings", () => {
+    const s = withComputerChain(DEFAULT_SETTINGS, chain(15), chains, 5)!;
+    expect(s.pins).toBe(15);
+    expect(withComputerChain(s, chain(15), chains, 6)).toBeNull();
+    const changed = { ...s, pins: 12 };
+    expect(inUse(changed, chain(15), chains)).toBe(false);
+    expect(withComputerChain(changed, chain(15), chains, 6)).toMatchObject({ pins: 15, chains: [{ n_pins: 15 }] });
+    // The count changed in the wizard, back to the design's.
+    expect(withComputerChain(s, chain(13), chains, 7)).toMatchObject({ pins: 13 });
   });
 });
 

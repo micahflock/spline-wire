@@ -9,7 +9,7 @@ import { ChainLinkError, fmtMm, parseLink } from "../pipeline/chainlink";
 import { hashParam, hashWithout } from "../relay/pairing";
 import { $ } from "../ui/dom";
 import { html, render, unsafeSVG } from "../ui/html";
-import { calKey, calLabel, findChain, forgetChain, typedChain } from "./calibration";
+import { calLabel, findChain, forgetChain, typedChain } from "./calibration";
 import { cameras } from "./camera-view";
 import { cameraView } from "./capture";
 import { NAMED, OTHER, OTHER_LABEL, coloursText, named, namedKey } from "./colours";
@@ -21,7 +21,7 @@ import { clearAll, freeSpace, persist, remeasure, tidy } from "./library";
 import { linked, sendChain } from "./link";
 import { calKeyOf, chainChoices, optionsOf, reselect, stepper } from "./photo-edit";
 import {
-  CHANNEL_TEXT, KEEP_PHOTO_CHOICES, activeChain, chainSpec, debugFromQuery, debugLeftovers, defaultPins, parseFocal, presetKey, saveSettings, settingsChainLabel,
+  CHANNEL_TEXT, KEEP_PHOTO_CHOICES, activeChain, chainSpec, debugFromQuery, debugLeftovers, defaultPins, inUse, parseFocal, presetKey, saveSettings, settingsChainLabel,
   useChain, withComputerChain, type GrayChannel, type Settings, type Shade,
 } from "./settings";
 import { allRecords, core, focalKey, onRefresh, photosGrey, presetsIn, refresh, state, store, toast } from "./state";
@@ -44,10 +44,10 @@ export function setSettings(next: Settings, measureAgain = false): void {
   if (r && (r.status === "done" || r.status === "error")) remeasure(r.id, true);
 }
 
-/** The pitch of the calibrated chain in use, or "" for a design's own numbers. */
+/** The pitch of the calibrated chain in use, and the pins it came with, or "" for a design's own numbers. */
 function pitchText(): string {
   const c = activeChain(state.settings, state.chains);
-  return c ? `Pitch ${fmtMm(c.pitch_mm)} mm.` : "";
+  return c ? `Pitch ${fmtMm(c.pitch_mm)} mm${c.n_pins !== undefined ? `, ${c.n_pins} pins` : ""}.` : "";
 }
 
 /** A new chain is in use, however it came: said with its pitch, whether the computer has it too, and Undo, so a code
@@ -80,7 +80,7 @@ export async function readCard(hash: string, say: Toast = toast): Promise<void> 
     return;
   }
   const before = state.settings;
-  if (before.cal !== null && before.cal === calKey(link, state.chains)) {
+  if (inUse(before, link, state.chains)) {
     say(`This chain is already in use. ${pitchText()}`.trim());
     return;
   }

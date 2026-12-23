@@ -62,7 +62,7 @@ export interface ChainLink {
 }
 
 /** The numbers of a preset that a link is checked against (a ChainSpec has them). */
-export type PresetNumbers = Record<string, { pitch_mm: number; half_width_mm: number }>;
+export type PresetNumbers = Record<string, { pitch_mm: number; half_width_mm: number; n_pins?: number }>;
 
 // --- the check character ------------------------------------------------------
 

@@ -85,3 +85,13 @@ svg text { font-family: var(--f-data); }
   .foot #build { margin: 0; flex-basis: 100%; }
 }
 @media print { .top, .foot { display: none; } }
+/* A number of pins, typed or stepped (/print/ and the calibration wizard). */
+.pins { display: flex; }
+.pins input { width: 64px; min-height: 44px; padding: 0; text-align: center; font: 500 20px/1 var(--f-data); background: var(--well);
+  border: 1px solid var(--rule-2); border-right: 0; border-radius: var(--radius) 0 0 var(--radius); -moz-appearance: textfield; appearance: textfield; }
+.pins input::-webkit-inner-spin-button, .pins input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pins button { width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--rule-2); background: var(--key); font: 500 20px/1 var(--f-data); }
+.pins button + button { border-left: 0; border-radius: 0 var(--radius) var(--radius) 0; }
+.pins button:hover { background: var(--key-2); }
+.pins button:disabled { color: var(--muted); opacity: .5; cursor: default; }
+.pins :focus-visible { outline-offset: -2px; }

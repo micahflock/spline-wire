@@ -1,18 +1,27 @@
 // The calibration wizard's steps, drawn (wizard.ts the logic): the bar of steps, the calipers on the chain (jaws.ts),
 // the reading's field, on the first step the rims between the jaws, and beside them the pitch as it is typed, on a
-// scale 2% either side of the design's. The result's keys are the page's own (computer.ts, phone.ts).
+// scale 2% either side of the design's. Over them all, on the result too, the pins in the chain, which can be changed at
+// any point: the result carries the count. The result's keys are the page's own (computer.ts, phone.ts).
 
 import { readMm, readWidths, type Calibrated, type Design } from "../print/calibrate";
+import { nearestPins, PINS, readPins } from "../print/length";
 import { reducedMotion } from "../ui/dom";
 import { html, live, nothing, render, unsafeSVG, type TemplateResult } from "../ui/html";
 import { jawsSvg } from "./jaws";
 import { STEPS, back, countRims, halfSoFar, next, pitchSoFar, rimsOf, skip, startWizard, typeIn, type WizardState } from "./wizard";
+
+/** The pins in the chain, which the page keeps: /print/'s own picker, or what the phone starts from. */
+export interface PinCount {
+  get: () => number;
+  set: (n: number) => void;
+}
 
 export interface WizardPage {
   /** Where the wizard is drawn. */
   root: HTMLElement;
   /** The chain's design (the snap-fit preset), once chains.json is in; null if it could not be read. */
   design: () => Design | null;
+  pins: PinCount;
   /** The result screen: what it saves or shows, under and beside the pitch. */
   result: (r: Calibrated, design: Design, back: TemplateResult) => TemplateResult;
 }
@@ -33,7 +42,7 @@ function pitchRead(pitch: number | null, design: Design): TemplateResult {
 
 /** Run the wizard in `page.root`. Gives what draws it again, for a result that shows something changed outside it. */
 export function runWizard(page: WizardPage): () => void {
-  let w = startWizard();
+  let w = startWizard(page.pins.get());
   const set = (to: WizardState, focus = true) => {
     const moved = to.step !== w.step;
     w = to;
@@ -49,13 +58,32 @@ export function runWizard(page: WizardPage): () => void {
     if (d) set(f(w, d));
   };
 
+  /** The pins in the chain, on every step and the result: as typed, once it is a count in range; left as anything
+   * else, the nearest one. */
+  const pinCount = (): TemplateResult => {
+    const pins = page.pins.get();
+    const change = (n: number | null) => {
+      if (n !== null && n !== page.pins.get()) page.pins.set(n);
+      draw();
+    };
+    const key = (by: 1 | -1, label: string, sign: string) => html`<button type="button" data-pins=${by > 0 ? "more" : "fewer"} aria-label=${label}
+      ?disabled=${by > 0 ? pins >= PINS.max : pins <= PINS.min} @click=${() => change(nearestPins(String(pins + by)))}>${sign}</button>`;
+    return html`<div class="chain-pins"><label for="w-pins">Pins in the chain</label><div class="pins"><input id="w-pins" type="number"
+      inputmode="numeric" min=${PINS.min} max=${PINS.max} .value=${live(String(pins))}
+      @input=${(ev: Event) => {
+        const n = readPins((ev.target as HTMLInputElement).value);
+        if (n !== null) change(n);
+      }} @change=${(ev: Event) => change(nearestPins((ev.target as HTMLInputElement).value))}>${key(1, "One pin more", "+")}${key(-1, "One pin fewer", "−")}</div></div>`;
+  };
+
   const draw = () => {
     const design = page.design();
     if (!design) {
       render(html`<p class="error" role="alert">The chain's design couldn't be loaded. Reload the page.</p>`, page.root);
       return;
     }
-    const bar = html`<ol class="bar">${STEPS.map((s, i) => html`<li class=${i === w.step ? "on" : i < w.step ? "done" : ""}
+    w = { ...w, pins: page.pins.get() };
+    const bar = html`${pinCount()}<ol class="bar">${STEPS.map((s, i) => html`<li class=${i === w.step ? "on" : i < w.step ? "done" : ""}
       aria-current=${i === w.step ? "step" : nothing}>${s.tab}</li>`)}</ol>`;
     const backKey = (cls = "btn") => html`<button type="button" class=${cls} data-act="back" @click=${() => set(back(w))}>Back</button>`;
     if (w.result) {
@@ -79,7 +107,7 @@ export function runWizard(page: WizardPage): () => void {
       : html`<input id=${id} data-field=${s.field} inputmode="decimal" autocomplete="off" aria-invalid=${invalid}
           aria-describedby=${`${id}-hint`} .value=${live(typed)} @input=${onInput} @keydown=${onKey}>`;
     const rims = (by: 1 | -1, label: string, sign: string) =>
-      html`<button type="button" data-rims=${sign === "+" ? "more" : "fewer"} aria-label=${label} @click=${() => set(countRims(w, by), false)}>${sign}</button>`;
+      html`<button type="button" data-rims=${sign === "+" ? "more" : "fewer"} aria-label=${label} ?disabled=${rimsOf(countRims(w, by)) === rimsOf(w)} @click=${() => set(countRims(w, by), false)}>${sign}</button>`;
     render(html`${bar}<section class="wizard" data-step=${w.step + 1}>
       <div class="draw">${unsafeSVG(jawsSvg(s.field, s.hint, rimsOf(w), reading !== null && Number.isFinite(reading) ? reading : null))}</div>
       <div class="in">
@@ -110,12 +138,11 @@ export function runWizard(page: WizardPage): () => void {
 export const resultPitch = (r: Calibrated): TemplateResult =>
   html`<span class="lg">Your chain's pitch</span><div class="n" data-result-pitch>${mm(r.pitch_mm)} mm</div>`;
 
-/** The other numbers, and what is worth a second look. `pins`: the count the result's code sets, if it sets one. */
-export function resultNumbers(r: Calibrated, design: Design, pins?: number): TemplateResult {
+/** The other numbers, and what is worth a second look. */
+export function resultNumbers(r: Calibrated, design: Design): TemplateResult {
   const off = (r.pitch_mm / design.pitch_mm - 1) * 100;
   return html`<table class="kv"><tbody>
       <tr><th scope="row">Half width</th><td>${r.half_width_mm !== undefined ? `${mm(r.half_width_mm)} mm` : html`${mm(design.half_width_mm)} mm<small>from the design</small>`}</td></tr>
-      ${pins !== undefined ? html`<tr><th scope="row">Pins</th><td data-result-pins>${pins}</td></tr>` : nothing}
       <tr><th scope="row">Difference from the design pitch</th><td>${off < 0 ? "−" : off > 0 ? "+" : ""}${Math.abs(off).toFixed(1)}%</td></tr>
     </tbody></table>
     ${r.notes.length ? html`<ul class="notes">${r.notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}`;

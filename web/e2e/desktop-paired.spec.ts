@@ -327,8 +327,8 @@ test("the chain calibrated on /print/ in another tab: the pairing code carries i
   const errors: string[] = [];
   const chains = { snap: { pitch_mm: 13, half_width_mm: 4.39 } };
   const value = (l: Omit<ChainLink, "base">) => linkValue({ base: "snap", ...l }, chains);
-  /** The wizard's chain below (pitch 12.94 mm, half width 4.44 mm). */
-  const measured = value({ pitch_mm: 12.94, half_width_mm: 4.44 });
+  /** The wizard's chain below (pitch 12.94 mm, half width 4.44 mm), with the pins it always gives. */
+  const measured = value({ pitch_mm: 12.94, half_width_mm: 4.44, n_pins: 13 });
   const other = value({ pitch_mm: 12.9, half_width_mm: 4.4 });
   const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const phoneCtx = await browser.newContext();

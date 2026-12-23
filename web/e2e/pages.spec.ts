@@ -28,14 +28,14 @@ test("/print/: the print file, the reference and the license; the wizard on the 
     expect(await img.evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth)), (await img.getAttribute("src"))!).toBeGreaterThan(0);
   }
   await expect(page.locator("section.wizard")).toHaveAttribute("data-step", "1");
-  await expect(page.locator('[data-act="calibrate"]')).toBeHidden();
+  await expect(page.locator("#calibrate-phone")).toBeHidden();
   await page.screenshot({ path: path.join(SHOTS, "print.png"), fullPage: true });
 });
 
 test("/print/: 13 pins as one file; any other count its length, and each part's own file", async ({ page, request }) => {
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.goto("./print/");
-  const pins = page.locator("#pins"), more = page.getByRole("button", { name: "One pin more" }), fewer = page.getByRole("button", { name: "One pin fewer" });
+  const pins = page.locator("#pins"), more = page.locator(".size").getByRole("button", { name: "One pin more" }), fewer = page.locator(".size").getByRole("button", { name: "One pin fewer" });
   const plate = page.getByRole("link", { name: "Download the print file" }), own = page.locator("#own");
   const counts = async () => (await page.locator(".parts [data-count]").allTextContents()).join(" ");
   await expect(page.locator('[data-size="plate"]')).toHaveText(/KB$/);
@@ -126,18 +126,39 @@ test("the wizard on /print/: one reading a step, the pitch as it is typed, a mis
   // The code pairs with this computer's tool page and carries the chain as use=, not chain=; its address isn't shown.
   await expect(result.locator("[data-pair-link]")).toBeHidden();
   const pair = await result.locator("[data-pair-link]").textContent();
-  expect(pair).toMatch(/\/phone\/#pair=[A-Za-z0-9_-]{22}&use=1;base=snap;p=12\.94;h=4\.44;k=l$/);
+  expect(pair).toMatch(/\/phone\/#pair=[A-Za-z0-9_-]{22}&use=1;base=snap;p=12\.94;h=4\.44;n=13;k=.$/);
   const stored = await page.evaluate(() => [localStorage.getItem("splinelink-desktop:use-chain"),
     localStorage.getItem("splinelink-desktop:pairing")]);
-  expect(stored[0]).toBe("1;base=snap;p=12.94;h=4.44;k=l");
+  expect(stored[0]).toMatch(/^1;base=snap;p=12\.94;h=4\.44;n=13;k=.$/);
   expect(pair).toContain(`#pair=${stored[1]}&`);
-  await expect(result.locator("[data-result-pins]")).toHaveText("13");
-  // Another count picked: the code and the card carry it, at once; the design's own is left out of both.
+  // Another count picked at the top of the page: the wizard has it, and the code and the card carry it, at once.
+  const pins = page.locator("#w-pins");
+  await expect(pins).toHaveValue("13");
+  await expect(page.locator("#print-card")).toContainText("Snap-fit chain, 13 pins");
   await page.locator("#pins").fill("20");
-  await expect(result.locator("[data-result-pins]")).toHaveText("20");
+  await expect(pins).toHaveValue("20");
   await expect(result.locator("[data-pair-link]")).toHaveText(/&use=1;base=snap;p=12\.94;h=4\.44;n=20;k=.$/);
   await expect(page.locator("#print-card")).toContainText("Snap-fit chain, 20 pins");
-  await page.locator("#pins").fill("13");
+  // Or in the wizard, whose count is the page's: it stays where it is on the screen as the parts above it change.
+  const top = async () => Math.round((await pins.boundingBox())!.y);
+  await pins.scrollIntoViewIfNeeded();
+  const before = await top();
+  await pins.fill("13");
+  await expect(result.locator("[data-pair-link]")).toHaveText(pair!);
+  await expect(page.locator("#pins")).toHaveValue("13");
+  await expect(page.locator("#plate")).toBeVisible();
+  expect(await top()).toBe(before);
+  await page.locator('[data-pins="more"]').click();
+  await expect(result.locator("[data-pair-link]")).toHaveText(/;n=14;k=.$/);
+  await expect(page.locator("#own")).toBeVisible();
+  expect(await top()).toBe(before);
+  // Not a count in range: the nearest one, on leaving the field.
+  await pins.fill("3");
+  await expect(result.locator("[data-pair-link]")).toHaveText(/;n=14;k=.$/);
+  await pins.blur();
+  await expect(pins).toHaveValue("7");
+  await expect(page.locator('[data-pins="fewer"]')).toBeDisabled();
+  await pins.fill("13");
   await expect(result.locator("[data-pair-link]")).toHaveText(pair!);
   await page.screenshot({ path: path.join(SHOTS, "calibrate-result.png") });
   // Print a card: the chain card's own code, never the pairing, alone on the paper; the guide prints as itself again after.
@@ -192,15 +213,52 @@ test.describe("on a phone", () => {
     await expect(chain.locator(".tx")).toHaveText("Calibrated · pitch 12.94 mm");
   });
 
-  test("a longer chain: calibrating on the phone keeps the pins set there", async ({ page }) => {
+  test("a longer chain: the count picked on /print/ is the wizard's, can be changed in it, and is saved with the chain", async ({ page }) => {
+    const wiz = page.locator("section.wizard"), pins = page.locator("#w-pins");
+    const calibrateChain = async () => {
+      await wiz.locator("[data-field]").fill("125.25");
+      await wiz.locator('[data-act="next"]').tap();
+      await wiz.locator('[data-act="skip"]').tap();
+      await wiz.locator('[data-act="skip"]').tap();
+      await expect(page.locator("[data-result] h2")).toHaveText("Saved on this phone");
+    };
+    const saved = () => page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("splinelink-phone:phone-settings")!);
+      return [s.pins, s.chains.map((c: { n_pins?: number }) => c.n_pins)];
+    });
+    await page.goto("./print/");
+    await page.locator("#pins").fill("15");
+    await page.getByRole("link", { name: "Calibrate the chain on this phone" }).tap();
+    await expect(page).toHaveURL(/\/phone\/calibrate\/#pins=15$/);
+    await expect(pins).toHaveValue("15");
+    await page.locator('[data-pins="more"]').tap();
+    await calibrateChain();
+    await expect(pins).toHaveValue("16");
+    expect(await saved()).toEqual([16, [16]]);
+    // Changed on the result: the one chain, with that count.
+    await page.locator('[data-pins="more"]').tap();
+    await expect(pins).toHaveValue("17");
+    expect(await saved()).toEqual([17, [17]]);
+    await page.screenshot({ path: path.join(SHOTS, "calibrate-phone-pins.png") });
+    await page.getByRole("link", { name: "Done" }).tap();
+    await expect(page.locator("#s-pins input")).toHaveValue("17");
+    // From the phone page the wizard starts at the phone's own count; fewer pins than ten, and fewer rims between the jaws.
+    await page.goto("./phone/calibrate/");
+    await expect(pins).toHaveValue("17");
+    await pins.fill("8");
+    await expect(wiz.locator("[data-count]")).toHaveText("8");
+    await expect(wiz.locator('[data-rims="more"]')).toBeDisabled();
+  });
+
+  test("the count left as it is on /print/: calibrating on the phone keeps the pins set there", async ({ page }) => {
     await page.goto("./phone/");
     await page.getByRole("button", { name: "Continue to setup" }).tap();
     const pins = page.locator("#s-pins input");
     await pins.fill("20");
     await pins.blur();
     await page.goto("./print/");
-    await page.locator("#pins").fill("20");
     await page.getByRole("link", { name: "Calibrate the chain on this phone" }).tap();
+    await expect(page.locator("#w-pins")).toHaveValue("20");
     const wiz = page.locator("section.wizard");
     await wiz.locator("[data-field]").fill("125.25");
     await wiz.locator('[data-act="next"]').tap();

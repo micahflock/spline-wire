@@ -37,7 +37,7 @@ it("the chain: a style, or a calibrated one with its pins; the colours by name, 
   saveSettings(store, useChain(loadSettings(store), { base: "snap", pitch_mm: 12.94, n_pins: 15, via: "phone", at: 1 }, chains));
   draw();
   expect([...field("chain").querySelectorAll("option")].map((o) => o.textContent)).toEqual(
-    ["Snap-fit chain", "O-ring chain", "Calibrated snap-fit chain · pitch 12.94 mm · from the phone"]);
+    ["Snap-fit chain", "O-ring chain", "Calibrated snap-fit chain · pitch 12.94 mm · 15 pins · from the phone"]);
   // (Which one is chosen: desktop-paired.spec.ts; happy-dom's select does not follow its options as a browser's does.)
   expect(field<HTMLInputElement>("pins").value).toBe("15");
   set("chain", "oring");

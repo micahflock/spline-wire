@@ -36,11 +36,15 @@ export function chainLabel(key: string): string {
   return CHAIN_NAMES[key] ?? key;
 }
 
-/** The entry's identity: its preset and numbers (the half width resolved to the preset's when
- * not given), and the colours, channel and pins it sets. */
+/** The pins a chain says it has, when they aren't its preset's own. */
+const otherPins = (c: Pick<ChainLink, "base" | "n_pins">, presets: PresetNumbers): number | undefined =>
+  c.n_pins === presets[c.base]?.n_pins ? undefined : c.n_pins;
+
+/** The entry's identity: its preset and numbers (the half width resolved to the preset's when not given), the colours
+ * and channel it sets, and its pins (the preset's own count is the same as none given: a card without it is that chain). */
 export function calKey(c: ChainLink, presets: PresetNumbers): string {
   const h = c.half_width_mm ?? presets[c.base]?.half_width_mm;
-  return [c.base, fmtMm(c.pitch_mm), h === undefined ? "" : fmtMm(h), c.fiducial_shade ?? "", c.gray_channel ?? "", c.n_pins ?? ""].join("|");
+  return [c.base, fmtMm(c.pitch_mm), h === undefined ? "" : fmtMm(h), c.fiducial_shade ?? "", c.gray_channel ?? "", otherPins(c, presets) ?? ""].join("|");
 }
 
 /** The list with `c` first, made the newest; an entry with the same numbers is replaced. */
@@ -57,14 +61,17 @@ export function findChain(list: readonly Calibration[], key: string | null | und
   return key ? list.find((x) => calKey(x, presets) === key) : undefined;
 }
 
-/** "Calibrated snap-fit chain · pitch 12.987 mm", and the half width when it differs from the preset's. */
-export function calLabel(c: { base: string; pitch_mm: number; half_width_mm?: number; via?: Calibration["via"] }, presets: PresetNumbers): string {
+/** "Calibrated snap-fit chain · pitch 12.987 mm", and the half width and the pins when they differ from the preset's
+ * (two chains from one printer have the same pitch). */
+export function calLabel(c: { base: string; pitch_mm: number; half_width_mm?: number; n_pins?: number; via?: Calibration["via"] }, presets: PresetNumbers): string {
   const name = chainLabel(c.base);
   const parts = [`Calibrated ${name.charAt(0).toLowerCase()}${name.slice(1)}`, `pitch ${fmtMm(c.pitch_mm)} mm`];
   const nominal = presets[c.base]?.half_width_mm;
   if (c.half_width_mm !== undefined && (nominal === undefined || fmtMm(c.half_width_mm) !== fmtMm(nominal))) {
     parts.push(`half width ${fmtMm(c.half_width_mm)} mm`);
   }
+  const pins = otherPins(c, presets);
+  if (pins !== undefined) parts.push(`${pins} pins`);
   if (c.via === "phone") parts.push("from the phone");
   return parts.join(" · ");
 }
