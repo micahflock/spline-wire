@@ -99,8 +99,9 @@ export function moment(s: Scene, t: number): Moment {
   const xs = s.pins.map((p) => p[0]), ys = s.pins.map((p) => p[1]);
   const lo: Point = [Math.min(...xs), Math.min(...ys)], hi: Point = [Math.max(...xs), Math.max(...ys)];
   const mid = between(lo, hi, 0.5), near: Point = [mid[0] + s.look[0], mid[1] + s.look[1]];
-  const seen = Math.max(hi[0] - lo[0] + 34, (hi[1] - lo[1] + 34) * 16 / 9);
-  // Over the table the chain is a little above the middle, clear of the caption.
+  // Over the table the chain is a little above the middle, and small enough for the phone's frame round it to be clear of
+  // the caption.
+  const seen = Math.max(hi[0] - lo[0] + 34, (hi[1] - lo[1]) * 3.1);
   const flat: Point = [mid[0], mid[1] + (s.over ? 0.03 : -0.03) * seen];
   // g: from the thing to straight over the chain on the table; in the sketch, k goes back to the thing's own view, far
   // enough for the whole outline to be in the picture as it is filled in.
