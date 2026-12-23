@@ -138,7 +138,7 @@ On the live site since 2026-12-22 (Deploy run 95) the Buy button is off and ther
 - [ ] **The ready-to-print 3MF** in `models/`, which has only STEP and STL files now. The page offers the 13-pin STEP until then.
 - [ ] **Print settings:** walls, infill, temperatures and print orientation. There is no tuned profile at launch, so people will rely on them.
 - [ ] **The 13-pin file in a slicer** (D40; checked in a CAD kernel only). Does it come in ready to print, or does the slicer ask to split it? And is the color change at 12.65 mm right in the preview? The height is worked out from the model as it is laid to print, and the page tells people to check it.
-- [ ] **Snapping the links together:** what helps, and what breaks one.
+- [ ] **Snapping the links together:** what breaks a link. The page shows how they go together (the owner's photos, 2026-12-23).
 
 **Privacy**
 

@@ -8,15 +8,14 @@ const SNAP = { pitch_mm: 13, rim_mm: 8.79 };
 const DEFAULT = 13;
 
 describe("the print page's chain length", () => {
-  it("13 pins: 16.5 cm end to end, as /buy/ says, measuring 15.6 cm", () => {
+  it("13 pins: 16.5 cm end to end, as /buy/ says", () => {
     const l = chainLength(DEFAULT, SNAP);
-    expect(l.overall).toBeCloseTo(164.79, 6);
-    expect(l.measures).toBe(156);
-    expect([cm(l.overall), cm(l.measures)]).toEqual(["16.5 cm", "15.6 cm"]);
+    expect(l).toBeCloseTo(164.79, 6);
+    expect(cm(l)).toBe("16.5 cm");
     expect(readFileSync(new URL("../../buy/index.html", import.meta.url), "utf8")).toContain("13 pins, about 16.5 cm long");
   });
   it("each pin more adds a pitch, and is one link more", () => {
-    expect(chainLength(20, SNAP).overall - chainLength(19, SNAP).overall).toBeCloseTo(13, 6);
+    expect(chainLength(20, SNAP) - chainLength(19, SNAP)).toBeCloseTo(13, 6);
     expect(partCounts(DEFAULT)).toEqual({ start: 1, link: 11, end: 1 });
     expect(partCounts(20)).toEqual({ start: 1, link: 18, end: 1 });
     for (const n of [PINS.min, DEFAULT, PINS.max]) {
@@ -39,10 +38,8 @@ describe("the print page's chain length", () => {
     expect(spec).toMatch(new RegExp(`^n_pins: ${DEFAULT}$`, "m"));
     expect(spec).toMatch(/^pitch_mm: 13\.0$/m);
     expect(spec).toMatch(/^fiducial_mm: 8\.79$/m);
-    const l = chainLength(DEFAULT, SNAP);
     expect(page).toContain(`value="${DEFAULT}"`);
     expect(page).toContain(`min="${PINS.min}" max="${PINS.max}"`);
-    expect(page).toContain(`id="length">${cm(l.overall)}<`);
-    expect(page).toContain(`id="measures">${cm(l.measures)}<`);
+    expect(page).toContain(`id="length">${cm(chainLength(DEFAULT, SNAP))}<`);
   });
 });

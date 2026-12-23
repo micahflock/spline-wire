@@ -32,10 +32,10 @@
         <div role="group" aria-labelledby="pins-label"><span class="lg" id="pins-label">Pins</span>
           <div class="pins"><input id="pins" type="number" inputmode="numeric" min="7" max="100" value="13" aria-label="Pins in the chain"><button
             type="button" data-step="1" aria-label="One pin more">+</button><button type="button" data-step="-1" aria-label="One pin fewer">−</button></div></div>
-        <div aria-live="polite"><span class="lg">Length</span><b id="length">16.5 cm</b><span class="small">Measures curves up to <span id="measures">15.6 cm</span> long</span></div>
+        <div aria-live="polite"><span class="lg">Length</span><b id="length">16.5 cm</b></div>
       </div>
       <!-- PLACEHOLDER: the ready-to-print 3MF is still to come, and is to be the main download. Once it is in models/ and
-           scripts/assets.py copies it, point this button (and the 13-pin file's link below) at it and say 3MF beside it. -->
+           scripts/assets.py copies it, point this button at it and say 3MF beside it. -->
       <div class="keys" id="plate"><a class="btn heavy" data-file="plate" href="../models/3DP_Link_Ver_MF_deskew_13_pins.step" download>Download the print file</a>
         <span class="small">STEP<span data-size="plate"></span><br>All 13 parts, arranged on one plate</span></div>
       <!-- Any other number of pins: each part's own file, to lay out as many as it takes. -->
@@ -49,7 +49,6 @@
           <li><b data-count="end">1×</b><span>end pin</span><a class="btn" data-file="end" href="../models/3DP_Link_Ver_MF_deskew_end_pin.step"
             download aria-label="Download the end pin">Download</a><span class="small">STEP<span data-size="end"></span></span></li>
         </ul>
-        <p class="small" id="extra">You can also print the <a href="../models/3DP_Link_Ver_MF_deskew_13_pins.step" download>13-pin file</a> and <span id="extra-links">1 more link</span>.</p>
       </div>
     </div>
     <div class="pic"><img src="../src/pages/img/flat.webp" width="1552" height="506" alt="The chain, thirteen black links with white rims, holding the shape of a molding"></div>
@@ -85,7 +84,7 @@
   <p class="small">Only these materials and settings have been tested. Others may work. If your chain isn't white on black, choose its colors in the
     phone settings.</p>
 
-  <h2 id="assemble">Snap it together</h2>
+  <h2 id="assemble">Assemble chain</h2>
   <div class="join">
     <figure><div class="pic"><img src="../src/print/img/snap-a.webp" width="723" height="497" alt="Two links apart. The pin of one link points into the opening of the hook on the other link, and an arrow shows the direction to push."></div><figcaption>Point the pin of the next link into the opening of the hook, with the link straight behind its pin. Push the link in that direction until the hook snaps around the pin, just below the head of the pin.</figcaption></figure>
     <figure><div class="pic"><img src="../src/print/img/snap-b.webp" width="521" height="497" alt="The two links joined and still folded together"></div><figcaption>The two links are still folded together after they snap. Unfold them, then add the next link the same way. Begin with the start link and finish with the end pin.</figcaption></figure>
@@ -98,11 +97,10 @@
     loads your chain's measurements and pairs the phone with this computer.</p>
   <div class="for-screen" id="wizard"></div>
   <p class="for-phone"><a class="btn cap" href="../phone/calibrate/" data-act="calibrate">Calibrate the chain on this phone</a></p>
-  <p class="for-phone small" id="phone-pins" hidden>After you calibrate the chain, set Pins to <span id="phone-pins-n">13</span> at the top of the phone page.</p>
 
   <h2 id="remix">Remix it</h2>
   <div class="keys"><a class="btn" data-file="reference" href="../models/3DP_Link_Ver_MF.step" download>Download the reference link</a>
-    <span class="small">STEP<span data-size="reference"></span> · the sleeve isn't tilted for printing</span></div>
+    <span class="small">STEP<span data-size="reference"></span></span></div>
   <p>You can print the chain, modify the design and use the chain at work. You can't sell prints, kits or the files, and you can't call your
     version splinelink. The license is <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> with an additional
     permission. Read the <a href="../models/LICENSE.txt" id="license-link">full license</a>.</p>

@@ -30,18 +30,12 @@ function pickPins({ design, chains }: Presets, changed: () => void): () => numbe
   let pins = usual;
 
   const draw = () => {
-    const length = chainLength(pins, design), more = pins - usual;
-    $("length").textContent = cm(length.overall);
-    $("measures").textContent = cm(length.measures);
+    $("length").textContent = cm(chainLength(pins, design));
     for (const [part, n] of Object.entries(partCounts(pins))) {
       for (const at of document.querySelectorAll(`[data-count="${part}"]`)) at.textContent = `${n}×`;
     }
-    $("plate").hidden = more !== 0;
-    $("own").hidden = more === 0;
-    $("extra").hidden = more < 0;
-    $("extra-links").textContent = more === 1 ? "1 more link" : `${more} more links`;
-    $("phone-pins").hidden = more === 0;
-    $("phone-pins-n").textContent = String(pins);
+    $("plate").hidden = pins !== usual;
+    $("own").hidden = pins === usual;
     for (const k of keys) k.disabled = readPins(String(pins + Number(k.dataset.step))) === null;
   };
   const set = (n: number) => {

@@ -48,15 +48,13 @@ test("/print/: 13 pins as one file; any other count its length, and each part's 
   await more.click();
   await expect(pins).toHaveValue("14");
   await expect(page.locator("#length")).toHaveText("17.8 cm");
-  await expect(page.locator("#measures")).toHaveText("16.9 cm");
   await expect(plate).toBeHidden();
-  await expect(own).toContainText("You can also print the 13-pin file and 1 more link.");
+  await expect(own).toBeVisible();
   expect(await counts()).toBe("1× 12× 1×");
   // Typed, as it is typed.
   await pins.fill("20");
   await expect(page.locator("#length")).toHaveText("25.6 cm");
   await expect(own.locator("[data-count]")).toHaveText(["1×", "18×", "1×"]);
-  await expect(own).toContainText("and 7 more links.");
   await page.screenshot({ path: path.join(SHOTS, "print-20.png") });
   for (const [name, solid] of [["Download the start link", "Start Link"], ["Download the link", "Main Link Deskew"], ["Download the end pin", "End Pin"]] as const) {
     const href = await page.getByRole("link", { name }).getAttribute("href");
@@ -194,16 +192,14 @@ test.describe("on a phone", () => {
     await expect(chain.locator(".tx")).toHaveText("Calibrated · pitch 12.94 mm");
   });
 
-  test("a longer chain: /print/ says the pins to set, and calibrating on the phone keeps them", async ({ page }) => {
+  test("a longer chain: calibrating on the phone keeps the pins set there", async ({ page }) => {
     await page.goto("./phone/");
     await page.getByRole("button", { name: "Continue to setup" }).tap();
     const pins = page.locator("#s-pins input");
     await pins.fill("20");
     await pins.blur();
     await page.goto("./print/");
-    await expect(page.locator("#phone-pins")).toBeHidden();
     await page.locator("#pins").fill("20");
-    await expect(page.locator("#phone-pins")).toHaveText("After you calibrate the chain, set Pins to 20 at the top of the phone page.");
     await page.getByRole("link", { name: "Calibrate the chain on this phone" }).tap();
     const wiz = page.locator("section.wizard");
     await wiz.locator("[data-field]").fill("125.25");

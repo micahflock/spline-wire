@@ -1,8 +1,7 @@
 // How many pins to print, and how long a chain they make (/print/'s picker, main.ts). Pure.
 //
 // A chain of N pins is N parts: a start link, N - 2 links and an end pin, with a rim on each. Laid
-// straight it is N - 1 pitches from the first pin to the last, which is all the curve it measures,
-// and a rim more from end to end, which is the length a person sees.
+// straight it is N - 1 pitches from the first pin to the last, and a rim more from end to end.
 
 import type { Design } from "./calibrate";
 
@@ -22,11 +21,8 @@ export function nearestPins(text: string): number | null {
   return Number.isFinite(n) ? Math.max(PINS.min, Math.min(PINS.max, n)) : null;
 }
 
-/** The chain laid straight, in mm: end to end, and the curve it measures (first pin to last). */
-export function chainLength(pins: number, d: Pick<Design, "pitch_mm" | "rim_mm">): { overall: number; measures: number } {
-  const measures = (pins - 1) * d.pitch_mm;
-  return { overall: measures + d.rim_mm, measures };
-}
+/** The chain laid straight, end to end, in mm. */
+export const chainLength = (pins: number, d: Pick<Design, "pitch_mm" | "rim_mm">): number => (pins - 1) * d.pitch_mm + d.rim_mm;
 
 /** How many of each part. */
 export const partCounts = (pins: number): { start: number; link: number; end: number } => ({ start: 1, link: pins - 2, end: 1 });
