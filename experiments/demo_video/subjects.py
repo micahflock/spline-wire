@@ -222,17 +222,17 @@ def mate(curve):
 
 SUBJECTS = {
     "ukulele": dict(label="Ukulele", makes="a stand", edge=[(x, -w) for x, w in UKE_HALF[1:-1]], start=62, build=ukulele, part=cradle, foot=uke_body, hole=(152, 0, 23, 44),
-                    height=26, width=350, tilt=33, look=(14, 52), away=0.2, slide=(0, -165)),
+                    height=26, width=350, tilt=33, look=(14, 52), away=0.38, pivot=3, slide=(0, -100)),
     "banister": dict(label="Banister", makes="a gate mount", edge=RAIL, start=32, build=banister, part=gate, over=True, depth=-1500,
-                     table="#aebbbb", yaw=-24, height=19, width=320, tilt=27, look=(-8, 18), away=0.12, pivot=6, slide=(0, -60)),
+                     table="#aebbbb", yaw=-24, height=19, width=320, tilt=27, look=(-8, 18), away=0.12, pivot=6, slide=(0, -90)),
     "dashboard": dict(label="Dashboard", makes="a gauge pod", edge=HOOD, start=150, build=dashboard, part=pod, over=True, depth=-420,
-                      height=24, width=380, tilt=24, yaw=-8, look=(4, 8), away=0.4, slide=(0, -90)),
+                      height=24, width=380, tilt=24, yaw=-8, look=(4, 8), away=0.2, pivot=6, slide=(0, -90)),
     "helmet": dict(label="Helmet", makes="a camera mount", edge=CROWN, start=62, build=helmet, part=camera_mount, over=True, depth=-900,
                    height=13, width=440, tilt=20, yaw=-14, look=(4, 60), away=0.4, slide=(0, -90)),
     "handlebar": dict(label="Handlebar", makes="a grip", edge=None, start=176, build=handlebar, part=grip, over=True, depth=-900,
                       height=14, width=300, tilt=24, yaw=-16, look=(60, 10), away=0.1, pivot=6, slide=(-98, -50)),
     "molding": dict(label="Molding", makes="a matching piece", edge=MOLDING, start=22, build=molding, part=mate, foot=lambda: np.vstack([smooth(MOLDING, 24), [(196, 78), (-34, 78)]]),
-                    height=62, width=270, tilt=36, look=(6, 14), away=0.05, pivot=6, slide=(0, -130)),
+                    height=62, width=270, tilt=36, look=(6, 14), away=0.05, pivot=6, slide=(0, -90)),
 }
 # The bar's edge is its path moved out by the tape's radius, right side of travel.
 SUBJECTS["handlebar"]["edge"] = offset(smooth(BAR, 6), 16.1)[::5]

@@ -1,4 +1,4 @@
-// The demo's motion (opening.ts), which drawn.ts draws: one shot of 9.6 s in which the chain is wrapped on a thing,
+// The demo's motion (opening.ts), which drawn.ts draws: one shot of 9.9 s in which the chain is wrapped on a thing,
 // lifted off to a table, photographed, and its curve becomes a sketch and a part.
 //
 // Millimetres, x right, y up, z towards the camera. The thing lies above its edge (larger y) and the chain below it; a
@@ -37,11 +37,11 @@ export interface Scene {
 }
 
 /** When each stretch of the shot ends, seconds. */
-export const T = { wrap: 1.9, hold: 2.3, slide: 3.7, photo: 5.7, sketch: 6.2, extrude: 7.5, fit: 8, end: 9.6 } as const;
+export const T = { wrap: 1.9, hold: 2.3, slide: 3.7, photo: 5.7, sketch: 6.2, extrude: 7.8, fit: 8.3, end: 9.9 } as const;
 /** The four steps named under the picture, and when each ends. */
 export const STEPS = [["Wrap", T.hold], ["Lift off", T.slide], ["Photograph", T.photo], ["Into CAD", T.end]] as const;
 /** The moment shown when nothing moves: the part on the thing. */
-export const STILL = 8.8;
+export const STILL = 9;
 
 export const clamp = (x: number) => Math.min(1, Math.max(0, x));
 export const ease = (v: number) => {
@@ -71,7 +71,8 @@ export function wrap(s: Scene, k: number): Point[] {
   return line.map((p) => [p[0] + x, p[1] + y]);
 }
 
-/** Where everything is at second t. */
+/** Where everything is at second t. Nothing in it jumps, but for `by`, which goes back to nothing where the sketch
+ * begins, and the view with it: what is on the screen then moves with `by` too. */
 export interface Moment {
   pins: Point[];
   /** How far the chain has been moved from the thing, and how high it is carried over the table. */
@@ -85,7 +86,9 @@ export interface Moment {
   flash: number;
   ring(i: number): number;
   curve: number;
-  /** How far the part is extruded; how far the photo has become the sketch, that the part on the thing, and that the next shot. */
+  /** How far the outline is filled in, and then extruded; how far the photo has become the sketch, that the part on the
+   * thing, and that the next shot. */
+  fill: number;
   up: number;
   sketch: number;
   fit: number;
@@ -99,13 +102,14 @@ export function moment(s: Scene, t: number): Moment {
   const seen = Math.max(hi[0] - lo[0] + 34, (hi[1] - lo[1] + 34) * 16 / 9);
   // Over the table the chain is a little above the middle, clear of the caption.
   const flat: Point = [mid[0], mid[1] + (s.over ? 0.03 : -0.03) * seen];
-  // g: from the thing to straight over the chain on the table; in the sketch, k goes back to the thing's own view.
-  const g = span(t, T.hold, T.slide), late = t >= T.sketch, k = late ? 1 - span(t, T.sketch, T.extrude) : g, u = t - T.slide;
+  // g: from the thing to straight over the chain on the table; in the sketch, k goes back to the thing's own view, far
+  // enough for the whole outline to be in the picture as it is filled in.
+  const g = span(t, T.hold, T.slide), late = t >= T.sketch, k = late ? 1 - span(t, T.sketch, T.sketch + 1.1) : g, u = t - T.slide;
   const by: Point = late ? [0, 0] : [s.slide[0]! * g, s.slide[1]! * g];
   return {
     pins: wrap(s, clamp(t / T.wrap)).map((p) => [p[0] + by[0], p[1] + by[1]]), by, z: late ? 0 : 16 * Math.sin(Math.PI * g),
     centre: late ? between(near, flat, k) : between(near, [flat[0] + s.slide[0]!, flat[1] + s.slide[1]!], g), width: mix(s.width, seen, k),
-    frame: ease(u / 0.3), flash: Math.max(0, 1 - Math.abs(u - 0.5) / 0.09) * 0.55, ring: (i) => ease((u - 0.62 - i * 0.04) / 0.16), curve: ease((u - 1.1) / 0.55),
-    up: ease((t - T.sketch - 0.35) / 0.9), sketch: span(t, T.photo, T.sketch), fit: span(t, T.extrude, T.fit), out: span(t, T.end - 0.45, T.end),
+    frame: ease(u / 0.3), flash: Math.max(0, 1 - Math.abs(u - 0.5) / 0.09) * 0.55, ring: (i) => ease((u - 0.6 - i * 0.04) / 0.24), curve: ease((u - 1.1) / 0.55),
+    fill: ease((t - T.sketch - 0.6) / 0.35), up: ease((t - T.sketch - 0.85) / 0.75), sketch: span(t, T.photo, T.sketch), fit: span(t, T.extrude, T.fit), out: span(t, T.end - 0.45, T.end),
   };
 }

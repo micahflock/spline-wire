@@ -130,7 +130,7 @@ const sceneOf = (s: unknown, view: Pick<Scene, "width" | "look"> & Partial<Scene
 // ---- the ukulele, from above: the light comes from the upper left, so shadows fall to the lower right ----------------
 
 function drawUkulele(): Drawing {
-  const scene = sceneOf(ukulele, { width: 329, look: [14, 32] }), flip = (p: Point): Point => [p[0], -p[1]];
+  const scene = sceneOf(ukulele, { width: 329, look: [14, 27] }), flip = (p: Point): Point => [p[0], -p[1]];
   return {
     scene, flip,
     behind: (p, d) => [p[0] + 0.12 * d, p[1] + 0.36 * d], behindBy: (d) => `translate(${0.12 * d} ${0.36 * d})`,

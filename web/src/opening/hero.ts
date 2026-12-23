@@ -3,7 +3,7 @@
 // drawn by drawn.ts.
 
 import { drawnDemo } from "./drawn";
-import { STEPS, STILL, T, clamp } from "./motion";
+import { STEPS, STILL, T, clamp, ease } from "./motion";
 import type { ThingKey } from "./things";
 
 export const THINGS: readonly { key: ThingKey; name: string; makes: string }[] = [
@@ -28,6 +28,10 @@ export class Pace {
   }
 }
 
+/** How long the end of one thing's shot takes to turn into the next's start (motion.ts `out`), and a picked thing to
+ * come over the one before, seconds. */
+const TURN = 0.45, PICKED = 0.3;
+
 /** Run the demo in `root` (opening.ts: the things' keys, the picture, its caption, its Pause key and the steps): each
  * thing in turn, or only the one picked. It goes at the screen's own rate, or evenly at 30 a second on a device that
  * can't keep that up. With reduced motion it stands still on the finished part until Play. What comes back stops it
@@ -36,11 +40,17 @@ export function startHero(root: HTMLElement, reduced: boolean): () => void {
   const part = (s: string) => root.querySelector<HTMLElement>(`[data-hero="${s}"]`)!;
   const keys = [...root.querySelectorAll<HTMLButtonElement>("[data-thing]")], steps = [...part("steps").children] as HTMLElement[], hold = part("hold");
   const draw = drawnDemo(part("picture"));
-  let thing = 0, next = 0, picked = false, t = reduced ? STILL : 0;
+  let thing = 0, next = 0, picked = false, t = reduced ? STILL : 0, named = -1;
+  /** The picture a picked thing comes over, and for how long it has. */
+  let left: { key: ThingKey; t: number } | null = null, since = 0;
   let playing = !reduced, seen = true, stopped = false, half = false, pace = new Pace(), frame = 0, last = 0;
 
   const show = () => {
-    draw(THINGS[thing]!.key, THINGS[next]!.key, t);
+    const now = { key: THINGS[thing]!.key, t, alone: next === thing }, turn = ease((t - T.end + TURN) / TURN);
+    if (left) draw(left, { ...now, k: ease(since / PICKED) });
+    else draw(now, next === thing ? undefined : { key: THINGS[next]!.key, t: 0, k: turn });
+    if (named !== (turn < 0.5 ? thing : next)) name(turn < 0.5 ? thing : next);
+    part("steps").style.setProperty("--o", String(1 - turn));
     let from = 0;
     STEPS.forEach(([, end], i) => {
       steps[i]!.className = t >= end ? "done" : t >= from ? "on" : "";
@@ -48,11 +58,12 @@ export function startHero(root: HTMLElement, reduced: boolean): () => void {
       from = end;
     });
   };
-  const label = () => {
-    part("makes").textContent = `${THINGS[thing]!.name} → ${THINGS[thing]!.makes}`;
-    keys.forEach((k, i) => k.setAttribute("aria-pressed", String(i === thing)));
-    hold.textContent = playing ? "Pause" : "Play";
+  const name = (i: number) => {
+    named = i;
+    part("makes").textContent = `${THINGS[i]!.name} → ${THINGS[i]!.makes}`;
+    keys.forEach((k, j) => k.setAttribute("aria-pressed", String(i === j)));
   };
+  const label = () => hold.textContent = playing ? "Pause" : "Play";
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
     const dt = last ? now - last : 0;
@@ -63,8 +74,9 @@ export function startHero(root: HTMLElement, reduced: boolean): () => void {
     if (t >= T.end) {
       t %= T.end;
       thing = next;
-      label();
     }
+    since += dt / 1000;
+    if (since >= PICKED) left = null;
     show();
     if (dt && pace.slow(dt)) half = true;
   };
@@ -76,9 +88,12 @@ export function startHero(root: HTMLElement, reduced: boolean): () => void {
   };
 
   keys.forEach((k, i) => k.addEventListener("click", () => {
+    // The one that is on stays and goes on; another comes over it, from its start.
+    if (playing && i !== thing) {
+      left = i === named ? null : { key: THINGS[named]!.key, t: named === thing ? t : 0 };
+      [t, since] = [0, 0];
+    }
     [thing, next, picked] = [i, i, true];
-    if (playing) t = 0;
-    label();
     show();
   }));
   hold.addEventListener("click", () => {

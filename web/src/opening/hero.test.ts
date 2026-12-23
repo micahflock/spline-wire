@@ -63,6 +63,33 @@ describe("running it", () => {
     expect(part("makes").textContent).toBe("Molding → a matching piece");
   });
 
+  const layers = () => [...part("picture").querySelectorAll<HTMLElement>(":scope > div")].filter((l) => l.style.display !== "none").map((l) => Number(l.style.opacity));
+  it("comes over the one before, and picking the one that is on doesn't start it again", () => {
+    stop = startHero(demo(), false);
+    const pick = (name: string) => demo().querySelector<HTMLElement>(`[data-thing="${name}"]`)!.click();
+    run(4);
+    pick("Molding");
+    run(0.16);
+    expect(layers()).toHaveLength(2);
+    expect(Math.min(...layers())).toBeGreaterThan(0.1);
+    expect(Math.min(...layers())).toBeLessThan(0.9);
+    run(0.3);
+    expect(layers()).toEqual([1]);
+    run(4);
+    pick("Molding");
+    expect([step(), layers()]).toEqual([2, [1]]);
+  });
+
+  it("names the next thing halfway through its coming, once its picture has been ready for a while", () => {
+    stop = startHero(demo(), false);
+    run(T.end - 1);
+    expect([part("makes").textContent, layers()]).toEqual(["Ukulele → a stand", [1, 0]]);
+    run(0.6);
+    expect(part("makes").textContent).toBe("Ukulele → a stand");
+    run(0.32);
+    expect([part("makes").textContent, layers().length]).toEqual(["Dashboard → a gauge pod", 2]);
+  });
+
   it("on a slow device, goes evenly at 30 a second", () => {
     stop = startHero(demo(), false);
     const picture = part("picture"), pictures = (seconds: number, ms: number) => {
@@ -78,8 +105,10 @@ describe("running it", () => {
     demo().querySelector<HTMLElement>('[data-thing="Banister"]')!.click();
     expect(pictures(1.5, 1000 / 60)).toBeGreaterThan(50);
     run(3, 40);                                                                         // it falls behind
-    demo().querySelector<HTMLElement>('[data-thing="Banister"]')!.click();
-    expect(pictures(1.5, 1000 / 60)).toBeLessThan(32);
+    demo().querySelector<HTMLElement>('[data-thing="Molding"]')!.click();
+    const now = pictures(1.5, 1000 / 60);
+    expect(now).toBeLessThan(32);
+    expect(now).toBeGreaterThan(25);
   });
 
   it("stands still with reduced motion until Play, and Pause holds it", () => {

@@ -76,10 +76,12 @@ it("a rail that closes in under its widest part would be caught", () => {
 
 describe.each(SCENES)("the shot of the %s", (_name, s) => {
   it("never jumps, not even where the photo's view becomes the sketch's", () => {
-    for (let t = 0; t < T.end; t += 0.02) {
-      const a = moment(s, t), b = moment(s, t + 0.02), from = (m: typeof a) => [m.centre[0] - m.by[0], m.centre[1] - m.by[1], m.width];
-      from(b).forEach((v, i) => expect(Math.abs(v - from(a)[i]!), `at ${t.toFixed(2)} s`).toBeLessThan(5));
-    }
+    // A picture at 60 a second is where the one before and its speed say, to half a millimetre.
+    const views = Array.from({ length: Math.round(T.end * 60) }, (_, i) => {
+      const m = moment(s, i / 60);
+      return [m.centre[0] - m.by[0], m.centre[1] - m.by[1], m.width];
+    });
+    views.slice(2).forEach((b, i) => b.forEach((v, j) => expect(Math.abs(v - 2 * views[i + 1]![j]! + views[i]![j]!), `at ${((i + 2) / 60).toFixed(2)} s`).toBeLessThan(0.5)));
   });
 });
 
