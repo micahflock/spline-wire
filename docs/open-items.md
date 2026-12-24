@@ -12,23 +12,18 @@ What should be done. What might be done later is in [future-work.md](future-work
 | 2 | **What the pages need for launch:** Stripe, the 3MF, print settings, photographs | the owner | item 4b |
 | 3 | **What is new on the phone page since 2026-12-02,** mostly not tried on a phone | an iPhone | item 4 |
 | 4 | **The add-ins:** Onshape's feature has never been run, and nothing has been tried in Fusion on a Mac | Onshape, a Mac | item 6 |
-| 5 | **The rest of the move to splinelink.com:** add-ins, email, the repository | the owner | next section |
+| 5 | **The rest of the move to splinelink.com:** add-ins, the repository | the owner | next section |
 
-**Dates.** January 2027: Gmail's *Send mail as* ends for outside domains (*Email*, below). From 2027-01-31: the relay's old address comes off (*The old relay address*, below).
+**Dates.** From 2027-01-31: the relay's old address comes off (*The old relay address*, below).
 
 ## The move to splinelink.com (2026-12-12, D35)
 
-The site, the relay, the redirects from the old addresses, receiving email and the guards on costs are done (web-build.md Log, 2026-12-12 to 2026-12-22; how they are set up: [web/README.md](../web/README.md), *Deploying*). Left:
+The site, the relay, the redirects from the old addresses, email and the guards on costs are done (web-build.md Log, 2026-12-12 to 2026-12-22; how they are set up: [web/README.md](../web/README.md), *Deploying*). Left:
 
 - [ ] **Reinstall the add-ins and pair again** (step 5; the owner expects it works). The palette of a Fusion add-in from before the move can't follow the redirect.
   - Fusion: in Utilities → Add-Ins, stop `splinewire`; delete the `splinewire` folder from the AddIns folder, drag in the new zip's `splinelink` folder (add-in 0.6.0) and restart Fusion. FreeCAD: replace the `splinewire` folder in `Mod` with `splinelink`. Blender: remove the *splinewire* extension and drag in the new zip.
   - The new site starts with nothing stored: pair the phone again and scan the chain's card again (or enter its pitch).
   - Pair the phone with **both** the desktop page and the Fusion palette. This has not been tried on a phone or in Fusion (built 2026-12-11). Does each curve reach both, and does the phone name each one?
-- [ ] **Email: sending as `contact@` and `support@`.** Receiving is set up. `/support/` asks people to write to support@ (D44), so answers should come from there. Two ways to send:
-  - *A mail app* (Apple Mail, Thunderbird, Outlook) through Cloudflare's Email Sending. Its DNS records are already published for the domain (the `cf-bounce` DKIM, SPF and MX records, checked 2026-12-22), so its mail passes the domain's DMARC policy. Server `smtp.mx.cloudflare.net`, port 465, TLS; user name `api_token`; the password is a Cloudflare API token with *Email Sending: Edit*. Workers Paid includes 3,000 emails a month ([Cloudflare's SMTP page](https://developers.cloudflare.com/email-service/api/send-emails/smtp/)).
-  - *Google Workspace*, a Gmail mailbox for the domain, about $7 a month. Publish Google's DKIM record before sending: the domain's DMARC policy is `p=reject`, so mail without a matching signature is refused.
-  - Gmail's *Send mail as* is not worth setting up, because it ends in January 2027 (Google, support answer 17101213).
-  - Then send one message to an address outside the domain, and check that it arrives and passes DMARC (in Gmail, *Show original*).
 - [ ] **The repository** (step 6; the owner: not yet). Make the `splinelink` organization on GitHub, transfer `micahflock/spline-wire` to it and rename it `splinelink` (GitHub redirects the old address). In the organization's People page, set your membership to private. Then:
   - Merge `claude/repo-owner-splinelink`, which points the repository's links at the new address. It conflicts with `main` in `CLAUDE.md`, `web/privacy/index.html` and this file (2026-12-22): keep `main`'s text, with the new address.
   - Check that Actions' secrets and variables (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `RELAY_URL`, `BUY_URL`, and the `production` environment) came with it. Deploy fails without them.
@@ -87,6 +82,10 @@ Worth having: a Pixel in Chrome and in Firefox, and a Galaxy in Chrome.
 - [ ] 5. **A pairing link opened by the Camera app** asks before it pairs (Pair or Cancel). Scan inside the page pairs without asking.
 - [ ] 6. **The calibration wizard** (built 2026-12-14): calibrate on the computer from `/print/`, scan the code it shows, and check that the phone is paired, its chain says Calibrated and its Pins are the wizard's. Then once on the phone itself (`/phone/calibrate/`, from `/print/` with another number of pins picked).
 - [ ] 7. **Storage** (built 2026-12-06; the steps and the expected answers are in [storage.md](storage.md), section 4). Safari clears a site's data after days without a tap on it, unless the site is on the Home Screen. Read Settings, Debug, Storage; tap **Keep this phone's data**; then do both again in the Home Screen app, and in the app try Scan, pairing, a chain card and a photo. The answers decide whether the page asks for storage by itself, whether the site recommends the Home Screen, and whether a paired phone whose computer has gone quiet says that the computer may have forgotten it (storage.md, section 3).
+
+### The phone's chain, on the computer
+
+- [ ] **A design's own numbers don't say which design.** The phone's `chain` message has `link: null` for a chain that isn't calibrated (`web/src/relay/messages.ts`, `sendChain` in `web/src/phone/link.ts`), so when the phone goes from the snap-fit design (13 mm) to the O-ring design (10 mm), or back, the desktop page keeps showing the one before (`withPhoneChain`). Seen on splinelink.com, 2026-12-23. It misleads only the Chain column and *Measure a photo*: a curve from the phone carries its own chain. The message needs the design's key beside the link, left out by older phone pages.
 
 ### Low light, on both phones
 
