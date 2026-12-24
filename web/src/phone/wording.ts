@@ -12,8 +12,8 @@ export interface Reading {
   text: string;
 }
 
-/** Where a person can write to. */
-export const CONTACT = "contact@splinelink.com";
+/** Where a person can write to for help (/support/). */
+export const CONTACT = "support@splinelink.com";
 
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 

@@ -24,7 +24,7 @@ The site, the relay, the redirects from the old addresses, receiving email and t
   - Fusion: in Utilities → Add-Ins, stop `splinewire`; delete the `splinewire` folder from the AddIns folder, drag in the new zip's `splinelink` folder (add-in 0.6.0) and restart Fusion. FreeCAD: replace the `splinewire` folder in `Mod` with `splinelink`. Blender: remove the *splinewire* extension and drag in the new zip.
   - The new site starts with nothing stored: pair the phone again and scan the chain's card again (or enter its pitch).
   - Pair the phone with **both** the desktop page and the Fusion palette. This has not been tried on a phone or in Fusion (built 2026-12-11). Does each curve reach both, and does the phone name each one?
-- [ ] **Email: sending as `contact@` and `support@`.** Receiving is set up. Two ways to send:
+- [ ] **Email: sending as `contact@` and `support@`.** Receiving is set up. `/support/` asks people to write to support@ (D44), so answers should come from there. Two ways to send:
   - *A mail app* (Apple Mail, Thunderbird, Outlook) through Cloudflare's Email Sending. Its DNS records are already published for the domain (the `cf-bounce` DKIM, SPF and MX records, checked 2026-12-22), so its mail passes the domain's DMARC policy. Server `smtp.mx.cloudflare.net`, port 465, TLS; user name `api_token`; the password is a Cloudflare API token with *Email Sending: Edit*. Workers Paid includes 3,000 emails a month ([Cloudflare's SMTP page](https://developers.cloudflare.com/email-service/api/send-emails/smtp/)).
   - *Google Workspace*, a Gmail mailbox for the domain, about $7 a month. Publish Google's DKIM record before sending: the domain's DMARC policy is `p=reject`, so mail without a matching signature is refused.
   - Gmail's *Send mail as* is not worth setting up, because it ends in January 2027 (Google, support answer 17101213).
@@ -143,7 +143,7 @@ On the live site since 2026-12-22 (Deploy run 95) the Buy button is off and ther
 **Privacy**
 
 - [ ] **Turn off Cloudflare's Web Analytics for `splinelink.com`** (in the dashboard). Cloudflare adds its script to every page (still there on 2026-12-22); the security policy blocks it, so nothing is sent, but each page logs an error, and turning it off keeps the "no analytics" line simple.
-- [ ] **Decide where the iOS app's privacy policy will live.** `/privacy/` covers only the website, and Apple requires a privacy policy link for every app in the App Store.
+- [ ] **Read *The iPhone app* on `/privacy/` and `/support/` against the build that goes to Apple** (D44). Both describe the app as it will be: in the App Store, with iCloud on.
 
 **README and logo**
 

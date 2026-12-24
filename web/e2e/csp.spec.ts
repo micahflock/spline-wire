@@ -10,7 +10,7 @@ import { DIST, withHeaders } from "./site-headers";
 test("the built pages run under the site's content security policy", async ({ page }) => {
   expect(fs.readFileSync(path.join(DIST, "_headers"), "utf-8")).toContain("Content-Security-Policy:");
   const violations = await withHeaders(page);
-  for (const at of ["./", "./?fusion", "phone/", "print/", "calibrate/", "phone/calibrate/", "buy/", "start/", "privacy/"]) {
+  for (const at of ["./", "./?fusion", "phone/", "print/", "calibrate/", "phone/calibrate/", "buy/", "start/", "privacy/", "support/"]) {
     const res = await page.goto(at);
     expect(res!.headers()["content-security-policy"], at).toContain("default-src 'self'");
     expect(res!.headers()["x-content-type-options"]).toBe("nosniff");

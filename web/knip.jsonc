@@ -3,7 +3,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Beside what knip finds itself (vite.config.ts, the tests, playwright.config.ts and e2e/, the
   // scripts package.json runs): the pages' scripts, which their HTML loads (index.html, phone/,
-  // print/, buy/, start/, privacy/ and the spikes vite.config.ts builds); the workers, started with
+  // print/, buy/, start/, privacy/, support/ and the spikes vite.config.ts builds); the workers, started with
   // new Worker(new URL(...)); the stock count's Cloudflare Worker (stock/wrangler.toml); the scripts run by hand (README.md); the bundles e2e/decode.spec.ts
   // and e2e/desktop-paired.spec.ts build. Python reads some files (src/desktop/fusion.ts,
   // src/relay/messages.ts, the golden files) but none of their exports.

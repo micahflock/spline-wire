@@ -1,4 +1,4 @@
-/* The site's small pages (/print/, /buy/, /privacy/, /phone/calibrate/; their header and footer: shell.ts): the
+/* The site's small pages (/print/, /buy/, /privacy/, /support/, /phone/calibrate/; their header and footer: shell.ts): the
    tool's look (src/styles/tokens.css: the tool's tokens and fonts) for a page that is read. One colour, one job, as in
    the tool: links are ink, blue is only the curve, orange only for measuring. public/404.css repeats what it needs. */
 @import "../styles/tokens.css";

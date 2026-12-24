@@ -1,5 +1,5 @@
 // The small pages beside the tool: /print/ (how many pins, the files, the guide and the calibration wizard, its pairing code and
-// its card), /phone/calibrate/ (the wizard on a phone), /buy/ (the checkout's button, off when the build has none) and /privacy/;
+// its card), /phone/calibrate/ (the wizard on a phone), /buy/ (the checkout's button, off when the build has none), /privacy/ and /support/;
 // the header and footer they share; the addresses that lead on (/start/, /calibrate/, and / on a phone); and the desktop
 // page's links to them (never in Fusion).
 //
@@ -313,7 +313,7 @@ test("the small pages: their header and footer lead to each other, and nothing l
   // The privacy page says every page loads only from this site.
   const origin = new URL(baseURL!).origin, elsewhere: string[] = [];
   page.on("request", (r) => { if (new URL(r.url()).origin !== origin) elsewhere.push(r.url()); });
-  const PAGES = [["print", "Print your own chain"], ["buy", "Buy a calibrated chain"], ["privacy", "Privacy"]] as const;
+  const PAGES = [["print", "Print your own chain"], ["buy", "Buy a calibrated chain"], ["privacy", "Privacy"], ["support", "Support"]] as const;
   for (const [from, title] of PAGES) {
     await page.goto(`./${from}/`, { waitUntil: "networkidle" });
     await expect(page.locator("h1")).toHaveText(title);
@@ -321,8 +321,9 @@ test("the small pages: their header and footer lead to each other, and nothing l
     await expect(page.locator(".top .strip svg")).toBeVisible();
     await expect(page.locator('footer a[aria-current="page"]')).toHaveAttribute("href", "./");
     for (const [to] of PAGES.filter((p) => p[0] !== from)) await expect(page.locator(`footer a[href="../${to}/"]`)).toHaveCount(1);
-    await expect(page.locator('footer a[href="mailto:contact@splinelink.com"]')).toHaveCount(1);
   }
+  // The page the footers' Support leads to, now the last one open: where to write.
+  for (const to of ["support", "contact"]) await expect(page.locator(`.lede a[href="mailto:${to}@splinelink.com"]`)).toHaveCount(1);
   await page.locator('footer a[href="../buy/"]').click();
   await expect(page).toHaveURL(/\/buy\/$/);
   await page.getByRole("link", { name: "Your curves" }).click();
@@ -364,14 +365,14 @@ test("the desktop page's links to the other pages: in its columns and its last l
     await expect(page).toHaveURL(new RegExp(`/${at.includes("#") ? at : `${at}/`}$`));
   }
   await page.goto("./");
-  await expect(page.locator("#foot-links a")).toHaveText(["Contact", "Source", "Privacy"]);
+  await expect(page.locator("#foot-links a")).toHaveText(["Support", "Source", "Privacy"]);
   await page.locator("#foot-links").getByRole("link", { name: "Privacy" }).click();
   await expect(page).toHaveURL(/\/privacy\/$/);
 });
 
 test("every page links the logo's icons (brand/, npm run icons), and each is served", async ({ request, baseURL }) => {
   const TYPES: Record<string, RegExp> = { ico: /image\/(x-icon|vnd\.microsoft\.icon)/, svg: /image\/svg\+xml/, png: /image\/png/ };
-  for (const at of ["", "phone/", "print/", "calibrate/", "phone/calibrate/", "buy/", "start/", "privacy/"]) {
+  for (const at of ["", "phone/", "print/", "calibrate/", "phone/calibrate/", "buy/", "start/", "privacy/", "support/"]) {
     const url = new URL(at, baseURL).href;
     const html = await (await request.get(url)).text();
     const links = [...html.matchAll(/<link rel="(icon|apple-touch-icon)" href="([^"]+)"/g)].map((m): [string, string] => [m[1]!, m[2]!]);

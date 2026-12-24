@@ -1380,7 +1380,7 @@ test("before the first photo the page says what is missing, the next step marked
   await expect(setup).toBeHidden();                                       // a returning visit with a history
   // The links at the foot of the page, full size for a finger; the photo tips, folded.
   const site = p.locator("nav.site a");
-  await expect(site).toHaveText(["Print a chain", "Buy a chain", "Privacy", "Contact"]);
+  await expect(site).toHaveText(["Print a chain", "Buy a chain", "Privacy", "Support"]);
   for (const a of await site.all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(p.locator(".tips li").first()).toBeHidden();
   await p.locator(".tips summary").tap();
