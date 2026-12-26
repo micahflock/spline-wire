@@ -26,7 +26,7 @@ interface Run {
   error?: string;
   result?: {
     indices: number[]; links: [number, number][]; gaps: number[]; rejected: number[];
-    pins_mm: Vec2[]; focal_px: number; tilt_deg: number; residual_rms_mm: number; residual_max_mm: number;
+    pins_mm: Vec2[]; focal_px: number; tilt_deg: number; residual_rms_mm: number; residual_max_mm: number; shape_misfit: number;
     depth_mm: number[]; object_side: Side; object_sign: number; contacts_mm: Vec2[];
     warnings: string[]; notes: string[];
   };
@@ -46,8 +46,8 @@ const golden = JSON.parse(
 ) as { scenes: Scene[] };
 
 function fiducials(rows: number[][]): Fiducial[] {
-  return rows.map(([cx, cy, major, minor, contrast, polarity, surround]) => ({
-    center_px: [cx!, cy!], outer_axes_px: [major!, minor!], inner_axes_px: [0, 0], angle_deg: 0,
+  return rows.map(([cx, cy, major, minor, contrast, polarity, surround, angle]) => ({
+    center_px: [cx!, cy!], outer_axes_px: [major!, minor!], inner_axes_px: [0, 0], angle_deg: angle!,
     residual_px: 0, contrast: contrast!, polarity: polarity!, surround: surround!,
   }));
 }
@@ -117,6 +117,7 @@ describe("pipeline after detection, against Python", () => {
         worst.focalRel = Math.max(worst.focalRel, focalRel);
         expect(focalRel).toBeLessThan(kind === "known" ? 1e-15 : 1e-4);
         expect(Math.abs(r.tilt_deg - want.tilt_deg)).toBeLessThan(chain ? 1e-3 : 1e-2);
+        expect(Math.abs(r.shape_misfit! - want.shape_misfit)).toBeLessThan(1e-4);
         r.depth_mm.forEach((d, i) => expect(Math.abs(d - want.depth_mm[i]!) / d).toBeLessThan(1e-4));
         compared++;
       });

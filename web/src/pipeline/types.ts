@@ -55,6 +55,8 @@ export interface Rectification {
   depth_mm: number[];
   /** The plane's unit normal in camera axes (x right, y down, z ahead), away from the camera. */
   normal: [number, number, number];
+  /** How far the fiducials' outlines are from what this plane predicts; null without them. */
+  shape_misfit: number | null;
 }
 
 export type Side = "inside" | "outside";

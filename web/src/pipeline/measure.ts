@@ -10,7 +10,7 @@ import { THIN_RING } from "./detect";
 import { PipelineError } from "./errors";
 import { fixed, median, norm2, type Vec2 } from "./numeric";
 import { orderChain } from "./order";
-import { minLinks, rectifyChain } from "./rectify";
+import { minLinks, rectifyChain, rimsDisagree, type Shape } from "./rectify";
 import { decide, key, stage } from "./trace";
 import type { ChainOrder, ChainSpec, Fiducial, Rectification, Side } from "./types";
 
@@ -64,13 +64,16 @@ export function measureDetections(
       + "for pins: lay the chain on a plain surface"
     : "";
   const centers = fids.map((f) => f.center_px);
+  // An added pin's outline is its neighbours', not its own (edits.addPins).
+  const shapes = fids.map((f, i): Shape | null => (keep.has(i) ? null : [f.outer_axes_px[0], f.outer_axes_px[1], f.angle_deg]));
   const excluded = new Set<number>();
   let order!: ChainOrder;
   let rect!: Rectification;
+  let links: [number, number][] = [];
   for (let attempt = 0; attempt <= MISFIT_ROUNDS; attempt++) {
     order = orderFiducials(fids, spec, excluded);
     // Fit the plane from links between pins that were measured, not clicked.
-    const links = measuredLinks(order, byClick);
+    links = measuredLinks(order, byClick);
     const need = minLinks(focalPx !== null);
     if (decide("measure", "enough_links", key(attempt), links.length, "<", need, "count")) {
       throw new PipelineError(
@@ -79,7 +82,8 @@ export function measureDetections(
         + (focalPx !== null ? "" : " when the focal length is unknown")
         + ". Is the whole chain in the photo?" + (busy ? ` Also, ${busy}.` : ""));
     }
-    rect = rectifyChain(order.indices.map((i) => centers[i]!), links, spec.pitch_mm, imageSize, focalPx);
+    rect = rectifyChain(order.indices.map((i) => centers[i]!), links, spec.pitch_mm, imageSize, focalPx,
+      order.indices.map((i) => shapes[i]!));
     const round = { attempt, excluded: [...excluded], indices: order.indices, links, gaps: order.gaps, rejected: order.rejected };
     if (attempt === MISFIT_ROUNDS) {
       stage("measure.round", () => round);
@@ -90,6 +94,10 @@ export function measureDetections(
     if (bad.size === 0) break;
     for (const b of bad) excluded.add(b);
   }
+  // Not with an estimated focal length, which has a warning of its own.
+  const tiltUnsure = focalPx !== null
+    ? rimsDisagree(rect, order.indices.map((i) => centers[i]!), links, spec.pitch_mm, imageSize, order.indices.map((i) => shapes[i]!))
+    : null;
   const free = order.indices.flatMap((i, k) => (byClick.has(i) ? [k] : []));
   if (free.length) rect = settleClickedPins(rect, order, free, spec);
   const nOnChain = order.indices.length;
@@ -132,6 +140,12 @@ export function measureDetections(
     warnings.push(
       `link lengths deviate from the pitch by up to ${fixed(rect.residual_max_mm, 2)} mm; `
       + "check the detections in the preview image");
+  }
+  if (tiltUnsure !== null) {
+    warnings.push(
+      "the camera's tilt is uncertain: the links and the shapes of the fiducials disagree, by about "
+      + `${fixed(tiltUnsure, 1)} mm on the curve; take the photo again with the camera about 15 degrees `
+      + "from straight down");
   }
   if (busy && (nOnChain !== expected || order.gaps.length || offPitch)) warnings.push(busy);
 

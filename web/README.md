@@ -13,8 +13,8 @@ npm run assets      # chains.json, the add-ins' zips (Fusion, FreeCAD, Blender),
 npm run dev         # the desktop page at /, the phone page at /phone/, /print/, /buy/, /privacy/ and /support/ (relay: cd relay && npm run relay)
 npm run build       # dist/, after tsc (refuses to build code that does not typecheck)
 npm run build:site  # dist/ with vite build alone, for CI, whose Typecheck step has run tsc
-npm run golden      # Python's detections and measurements on 195 scenes (the 167 benchmark renders,
-                    # 24 snap-fit renders and 4 snap-fit photos simulated without
+npm run golden      # Python's detections and measurements on 208 scenes (the 167 benchmark renders,
+                    # 24 snap-fit renders and 17 snap-fit photos simulated without
                     # pixels) -> src/pipeline/golden/scenes.json.gz, for the
                     # TypeScript port's tests (~1 min once cv_benchmark has rendered its scenes);
                     # scripts/golden_cv.py, golden_detect.py, golden_dxf.py, golden_edits.py,

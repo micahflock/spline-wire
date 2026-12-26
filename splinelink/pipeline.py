@@ -16,7 +16,7 @@ from splinelink.contact import Side, contact_points, object_sign, side_name, sig
 from splinelink.detect import THIN_RING, Fiducial, detect_fiducials
 from splinelink.edits import Edits, ManualPin, add_pins, pin_to_pitch, remove_detections
 from splinelink.order import ChainOrder, order_chain
-from splinelink.rectify import Rectification, min_links, rectify_chain
+from splinelink.rectify import Rectification, min_links, rectify_chain, rims_disagree
 
 register_heif_opener()          # HEIC/HEIF, the iPhone default photo format
 
@@ -163,6 +163,9 @@ def measure(
             "for pins: lay the chain on a plain surface" if len(fiducials) > _BUSY else "")
     h, w = image.shape[:2]
     centers = np.array([r.center_px for r in fiducials])
+    # An added pin's outline is its neighbours', not its own (edits.add_pins).
+    shapes = np.array([(np.nan,) * 3 if i in keep else (*f.outer_axes_px, f.angle_deg)
+                       for i, f in enumerate(fiducials)])
     excluded: set[int] = set()
     for attempt in range(_MISFIT_ROUNDS + 1):
         order = _order(fiducials, spec, excluded)
@@ -175,13 +178,16 @@ def measure(
                 f"perspective out needs at least {need} links ({need + 1} pins)"
                 + ("" if focal_px is not None else " when the focal length is unknown")
                 + ". Is the whole chain in the photo?" + (f" Also, {busy}." if busy else ""))
-        rect = rectify_chain(centers[order.indices], links, spec.pitch_mm, (w, h), focal_px)
+        rect = rectify_chain(centers[order.indices], links, spec.pitch_mm, (w, h), focal_px, shapes=shapes[order.indices])
         if attempt == _MISFIT_ROUNDS:
             break                       # solved without the last misfits; stop looking for more
         misfits = _misfits(fiducials, replace(order, links=links), rect, spec, keep)
         if not misfits:
             break
         excluded |= misfits
+    # Not with an estimated focal length, which has a warning of its own.
+    tilt_unsure = focal_px is not None and rims_disagree(
+        rect, centers[order.indices], links, spec.pitch_mm, (w, h), shapes[order.indices])
     free = [k for k, i in enumerate(order.indices) if i in by_click]
     if free:
         rect = _settle_clicked_pins(rect, order, free, spec)
@@ -225,6 +231,12 @@ def measure(
         warnings.append(
             f"link lengths deviate from the pitch by up to {rect.residual_max_mm:.2f} mm; "
             "check the detections in the preview image"
+        )
+    if tilt_unsure:
+        warnings.append(
+            f"the camera's tilt is uncertain: the links and the shapes of the fiducials disagree, by about "
+            f"{tilt_unsure:.1f} mm on the curve; take the photo again with the camera about 15 degrees "
+            "from straight down"
         )
     if busy and (n_on_chain != expected or order.gaps or rect.residual_max_mm > 0.05 * spec.pitch_mm):
         warnings.append(busy)

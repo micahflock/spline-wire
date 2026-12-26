@@ -2,6 +2,7 @@
 round sleeves that touch the target."""
 from dataclasses import replace
 
+import cv2
 import numpy as np
 import pytest
 
@@ -10,7 +11,7 @@ from splinelink.chain import ChainSpec, chain_presets, load_chain_spec, pins_fro
 from splinelink.detect import detect_fiducials, snap_fiducial
 from splinelink.pipeline import compare_to_truth, measure
 from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins, seen_fiducials
-from tests.conftest import fit_circle
+from tests.conftest import REPO, fit_circle
 
 SIZE = (2000, 1500)
 FOCAL = focal_px_from_35mm(26, SIZE)
@@ -131,16 +132,73 @@ BIG = (4032, 3024)
 BIG_FOCAL = focal_px_from_35mm(24, BIG)
 
 
-def _seen(spec, pins, tilt, scatter, seed, distance=320.0):
+def _seen(spec, pins, tilt, scatter, seed, distance=320.0, relief=0.0):
     rng = np.random.default_rng(seed)
     cam = look_at_plane(BIG_FOCAL, BIG, distance, tilt_deg=tilt, tilt_direction_deg=rng.uniform(0, 360),
                         roll_deg=rng.uniform(-180, 180), target_mm=tuple((pins.max(axis=0) + pins.min(axis=0)) / 2))
     real = pins + rng.normal(0, scatter, pins.shape)
-    return real, seen_fiducials(real, spec, cam)
+    return real, seen_fiducials(real, spec, cam, relief)
 
 
 def _measured(spec, seen):
     return measure(np.zeros(BIG[::-1], np.uint8), spec, BIG_FOCAL, detected=seen)
+
+
+@pytest.mark.parametrize("radius, tilt, scatter, seed", [
+    (100, 5, 0.05, 2), (100, 5, 0.05, 46), (150, 5, 0.05, 10), (200, 5, 0.05, 46), (100, 5, 0.1, 58),
+    (60, 35, 0.05, 26), (60, 40, 0.1, 1)])
+def test_a_gentle_arc_is_not_read_on_the_other_plane_its_links_fit(snap, radius, tilt, scatter, seed):
+    """Each was 6 to 13 mm out, with links that fit and no warning."""
+    pins, seen = _seen(snap, circle_wrap_pins(snap, radius), tilt, scatter, seed)
+    m = _measured(snap, seen)
+    assert compare_to_truth(m.pins_mm, pins)["max_error_mm"] < 0.8
+    assert m.rectification.tilt_deg == pytest.approx(tilt, abs=8.0)
+    assert m.warnings == []
+
+
+@pytest.mark.parametrize("n, bend, seed", [(9, 3.0, 91), (9, 3.0, 323), (7, 2.0, 2)])
+def test_a_tilt_the_rims_contradict_is_a_warning(snap, n, bend, seed):
+    """Too short and straight for the links to give the tilt at all."""
+    spec = replace(snap, n_pins=n)
+    pins, seen = _seen(spec, pins_from_turns(spec.pitch_mm, np.radians(np.full(n - 2, bend))), 39.0, 0.1, seed, 300.0)
+    m = _measured(spec, seen)
+    assert compare_to_truth(m.pins_mm, pins)["max_error_mm"] > 1.0
+    assert len(m.warnings) == 1 and m.warnings[0].startswith("the camera's tilt is uncertain")
+
+
+def test_a_good_photo_of_a_nearly_straight_chain_raises_no_warning(snap):
+    """The links of a straight chain hardly say how the camera was tilted, and
+    it hardly matters: most such photos measure right."""
+    for seed in range(30):
+        pins, seen = _seen(snap, pins_from_turns(snap.pitch_mm, np.radians(np.full(11, 0.5))), 1.0 * seed, 0.05, seed)
+        m = _measured(snap, seen)
+        assert compare_to_truth(m.pins_mm, pins)["max_error_mm"] < 0.8
+        assert m.warnings == [], seed
+
+
+@pytest.mark.parametrize("n, radius, tilt, seed", [
+    (13, 100, 33, 1), (13, 100, 33, 6), (13, 100, 33, 26), (9, 60, 35, 34), (9, 60, 35, 41), (9, 60, 35, 53)])
+def test_deep_rims_are_not_taken_for_a_steeper_tilt(snap, n, radius, tilt, seed):
+    """A rim is read from its hole, whose far side its inner wall covers at a
+    tilt: these exact chains, their rims as narrow as the real frame below has
+    them, are read right and had a false warning."""
+    spec = replace(snap, n_pins=n)
+    pins, seen = _seen(spec, circle_wrap_pins(spec, radius), tilt, 0.0, seed, relief=0.35)
+    m = _measured(spec, seen)
+    assert compare_to_truth(m.pins_mm, pins)["max_error_mm"] < 0.05
+    assert m.rectification.shape_misfit < 0.03 and m.warnings == []
+
+
+def test_a_real_prints_rims_agree_with_the_plane_its_links_give(snap):
+    """The owner's chain on a wooden table (a screenshot of the camera view,
+    which fills it; 24 mm), enlarged so that its rims, 38 px across, are all
+    found: the links put the camera at 21 degrees, the outlines alone at 37."""
+    frame = cv2.imread(str(REPO / "experiments" / "live_view" / "data" / "wood-table-iphone.png"), cv2.IMREAD_GRAYSCALE)
+    img = cv2.resize(frame, None, fx=1.5, fy=1.5, interpolation=cv2.INTER_CUBIC)
+    m = measure(img, snap, focal_px_from_35mm(24, img.shape[::-1]))
+    assert len(m.pins_mm) == 13 and m.warnings == []
+    assert m.rectification.tilt_deg == pytest.approx(20.5, abs=1.5)
+    assert m.rectification.shape_misfit < 0.1
 
 
 @pytest.mark.parametrize("seed", [41, 43, 93, 94])

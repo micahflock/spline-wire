@@ -59,6 +59,10 @@ export function readWarning(w: string, here = false): Reading {
     return warn(`One link measures ${m[1]} mm off its expected length`,
       `A pin on the wrong rim or a badly printed rim can cause this. ${fix("Check the pins on the phone.", "Drop the photo again to check the pins.")}`);
   }
+  if ((m = w.match(/^the camera's tilt is uncertain: .* by about ([\d.]+) mm/))) {
+    return warn("The camera's tilt is uncertain",
+      `The curve could be about ${m[1]} mm off. Take the photo again with the camera about 15 degrees from straight down.`);
+  }
   return warn("Check this measurement", w);
 }
 

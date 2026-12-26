@@ -2,9 +2,10 @@ import numpy as np
 import pytest
 
 from splinelink.camera import look_at_plane
-from splinelink.chain import pins_from_turns
+from splinelink.chain import ChainSpec, chain_presets, load_chain_spec, pins_from_turns
 from splinelink.pipeline import rigid_fit_errors
-from splinelink.rectify import rectify_chain
+from splinelink.rectify import rectify_chain, rims_disagree
+from splinelink.synthetic import seen_fiducials
 
 SIZE = (2000, 1500)
 FOCAL = 1500.0
@@ -127,3 +128,46 @@ def _fixed(sol):
     sol.x = np.r_[[1.0, 0.0, 0.0], sol.x[3:]]
     sol.cost = 0.0
     return sol
+
+
+def _gentle(tilt: float, scatter: float, seed: int, radius: float = 100.0):
+    """The snap-fit chain on a gentle arc, its pins off by their print's scatter."""
+    spec: ChainSpec = load_chain_spec(chain_presets()["snap"])
+    rng = np.random.default_rng(seed)
+    pins = pins_from_turns(spec.pitch_mm, np.full(spec.n_pins - 2, spec.pitch_mm / radius)) + rng.normal(0, scatter, (13, 2))
+    cam = look_at_plane(FOCAL, SIZE, 320.0, tilt_deg=tilt, tilt_direction_deg=rng.uniform(0, 360),
+                        roll_deg=10.0, target_mm=tuple(pins.mean(axis=0)))
+    seen = seen_fiducials(pins, spec, cam)
+    return (pins, np.array([f.center_px for f in seen]), np.array([[*f.outer_axes_px, f.angle_deg] for f in seen]))
+
+
+def test_the_outlines_choose_between_planes_the_links_fit_alike():
+    """Scattered pins on a gentle arc: of 40 photos at a tilt of 5 degrees the
+    links alone take some for one at 40 or more."""
+    alone, helped = [], []
+    for seed in range(40):
+        pins, px, shapes = _gentle(5.0, 0.1, seed)
+        for errors, more in ((alone, {}), (helped, {"shapes": shapes})):
+            r = rectify_chain(px, _links(13), 13.0, SIZE, FOCAL, **more)
+            errors.append(rigid_fit_errors(r.pins_mm, pins).max())
+    assert max(alone) > 4.0
+    assert max(helped) < 1.0
+    assert all(h <= a + 1e-6 for a, h in zip(alone, helped))      # never worse
+
+
+def test_outlines_leave_an_unambiguous_plane_as_it_was():
+    pins, px, shapes = _gentle(25.0, 0.02, 3, radius=30.0)
+    want = rectify_chain(px, _links(13), 13.0, SIZE, FOCAL)
+    got = rectify_chain(px, _links(13), 13.0, SIZE, FOCAL, shapes=shapes)
+    np.testing.assert_array_equal(got.pins_mm, want.pins_mm)
+    assert want.shape_misfit is None and got.shape_misfit < 0.02
+    assert rims_disagree(got, px, _links(13), 13.0, SIZE, shapes) is None
+
+
+def test_pins_without_an_outline_of_their_own_are_left_out_of_it():
+    pins, px, shapes = _gentle(20.0, 0.02, 1, radius=40.0)
+    shapes[4:7] = np.nan                                          # added by hand
+    r = rectify_chain(px, _links(13), 13.0, SIZE, FOCAL, shapes=shapes)
+    assert r.shape_misfit < 0.02 and np.isfinite(r.pins_mm).all()
+    shapes[2:] = np.nan                                           # two are too few to say anything
+    assert rectify_chain(px, _links(13), 13.0, SIZE, FOCAL, shapes=shapes).shape_misfit is None

@@ -113,8 +113,8 @@ interface Run { name: string; spec: ChainSpec; focal_px: number | null; side: Si
 interface Scene { id: string; size: [number, number]; fiducials: number[][]; runs: Run[] }
 
 function fiducials(rows: number[][]): Fiducial[] {
-  return rows.map(([cx, cy, major, minor, contrast, polarity, surround]) => ({
-    center_px: [cx!, cy!], outer_axes_px: [major!, minor!], inner_axes_px: [0, 0], angle_deg: 0,
+  return rows.map(([cx, cy, major, minor, contrast, polarity, surround, angle]) => ({
+    center_px: [cx!, cy!], outer_axes_px: [major!, minor!], inner_axes_px: [0, 0], angle_deg: angle!,
     residual_px: 0, contrast: contrast!, polarity: polarity!, surround: surround!,
   }));
 }

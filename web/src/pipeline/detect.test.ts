@@ -34,6 +34,12 @@ function expectSameFiducials(got: Fiducial[], want: Fiducial[]): number {
     for (const [a, b] of [[g.center_px, w.center_px], [g.outer_axes_px, w.outer_axes_px], [g.inner_axes_px, w.inner_axes_px]] as const) {
       worst = Math.max(worst, Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
     }
+    // The outline's stretch and which way it goes (rectify.ts reads the camera's tilt from it); the angle alone means little on a near circle.
+    const [a, b] = [g, w].map((f) => {
+      const size = Math.log(f.outer_axes_px[0] / f.outer_axes_px[1]), twice = (f.angle_deg * Math.PI) / 90;
+      return [size * Math.cos(twice), size * Math.sin(twice)] as const;
+    }) as [readonly [number, number], readonly [number, number]];
+    expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(1e-6);
     expect(Math.abs(g.contrast - w.contrast)).toBeLessThan(1e-3);
     expect(Math.abs(g.surround - w.surround)).toBeLessThan(1e-3);
   });

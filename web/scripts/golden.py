@@ -1,7 +1,7 @@
 """Golden files for the TypeScript pipeline (web/src/pipeline/): Python's
 detections and measurements on the cv_benchmark scenes (the dot chain,
 data/chain.yaml) and on photos of the snap-fit chain (data/chain-snap.yaml:
-thin rims, round contact), 24 rendered and 4 of its detections alone
+thin rims, round contact), 24 rendered and 17 of its detections alone
 (seen_scenes), so the port is checked against the reference
 implementation (docs/web-build.md, D3).
 
@@ -12,7 +12,7 @@ the sharpest bend 125 or 80 degrees, edge or round contact), or the
 message of the ValueError it raised. Also order_chain without sizes on
 the same centres.
 
-    uv run python web/scripts/golden.py            # all 195 scenes (renders cached by cv_benchmark)
+    uv run python web/scripts/golden.py            # all 208 scenes (renders cached by cv_benchmark)
     uv run python web/scripts/golden.py --quick    # 30 scenes
 
 The snap-fit photos are rendered once into out/golden-snap/.
@@ -111,13 +111,23 @@ def snap_one(scene: tuple) -> dict:
 
 def seen_scenes() -> list[dict]:
     """Photos of the snap-fit chain with no photo rendered (synthetic.seen_fiducials),
-    for what the renders above don't reach: chains that nearly close round a
-    50 mm pipe."""
-    def scene(sid, pins, seed, tilt, scatter, distance=320.0):
-        return dict(sid=sid, pins=pins, seed=seed, tilt=tilt, scatter=scatter, distance=distance)
+    for what the renders above don't reach: gentle bends whose links fit two
+    planes, some that even the rims' outlines can't settle (a warning), deep
+    rims, which look narrower than their tilt makes them, and chains that
+    nearly close round a 50 mm pipe."""
+    def scene(sid, pins, seed, tilt, scatter, distance=320.0, relief=0.0):
+        return dict(sid=sid, pins=pins, seed=seed, tilt=tilt, scatter=scatter, distance=distance, relief=relief)
 
     spec = load_chain_spec(chain_presets()["snap"])
-    return [scene(f"pipe-50-{seed}", circle_wrap_pins(spec, 25.0), seed, 20, 0.05, 230.0) for seed in (41, 43, 93, 94)]
+    out = [scene(f"arc-r{r}-{tilt}-{seed}", circle_wrap_pins(spec, r), seed, tilt, scatter)
+           for r, tilt, scatter, seed in ((100, 5, 0.05, 2), (100, 5, 0.05, 46), (150, 5, 0.05, 10), (200, 5, 0.05, 46),
+                                          (100, 5, 0.1, 58), (60, 35, 0.05, 26), (60, 40, 0.1, 1))]
+    out += [scene(f"unsure-{n}-{seed}", pins_from_turns(spec.pitch_mm, np.radians(np.full(n - 2, bend))), seed, 39, 0.1, 300.0)
+            for n, bend, seed in ((9, 3.0, 91), (9, 3.0, 323), (7, 2.0, 2))]
+    out += [scene(f"deep-{r}-{seed}", circle_wrap_pins(spec, r), seed, 33, scatter, relief=0.35)
+            for r, scatter, seed in ((100, 0.0, 1), (100, 0.0, 26), (120, 0.02, 16))]
+    out += [scene(f"pipe-50-{seed}", circle_wrap_pins(spec, 25.0), seed, 20, 0.05, 230.0) for seed in (41, 43, 93, 94)]
+    return out
 
 
 def seen_one(scene: dict) -> dict:
@@ -126,7 +136,7 @@ def seen_one(scene: dict) -> dict:
     rng = np.random.default_rng(scene["seed"])
     cam = look_at_plane(focal, size, scene["distance"], tilt_deg=scene["tilt"], tilt_direction_deg=rng.uniform(0, 360),
                         roll_deg=rng.uniform(-180, 180), target_mm=tuple((pins.max(axis=0) + pins.min(axis=0)) / 2))
-    fids = seen_fiducials(pins + rng.normal(0, scene["scatter"], pins.shape), spec, cam)
+    fids = seen_fiducials(pins + rng.normal(0, scene["scatter"], pins.shape), spec, cam, scene["relief"])
     return record(scene["sid"], np.zeros(size[::-1], np.uint8), spec, focal, [
         dict(name="focal-inside", spec=spec, focal=focal, side="inside"),
         dict(name="estimated-outside", spec=spec, focal=None, side="outside"),
@@ -138,7 +148,7 @@ def record(sid: str, img: np.ndarray, spec, focal: float, runs: list[dict], fids
     fids = fids or detect_fiducials(img, spec)
     rec = {
         "id": sid, "size": [w, h], "focal_px": focal,
-        "fiducials": [[*f.center_px, *f.outer_axes_px, f.contrast, f.polarity, f.surround] for f in fids],
+        "fiducials": [[*f.center_px, *f.outer_axes_px, f.contrast, f.polarity, f.surround, f.angle_deg] for f in fids],
         "runs": [],
     }
     # The overlay's analysis (live.analyse) on the same blobs, as a 640 px work frame sees them.
@@ -168,6 +178,7 @@ def record(sid: str, img: np.ndarray, spec, focal: float, runs: list[dict], fids
                 "rejected": [int(i) for i in m.order.rejected],
                 "pins_mm": r.pins_mm.tolist(), "focal_px": r.focal_px, "tilt_deg": r.tilt_deg,
                 "residual_rms_mm": r.residual_rms_mm, "residual_max_mm": r.residual_max_mm,
+                "shape_misfit": r.shape_misfit,
                 "depth_mm": r.depth_mm.tolist(),
                 "object_side": m.object_side, "object_sign": m.object_sign,
                 "contacts_mm": m.contacts_mm.tolist(), "warnings": m.warnings, "notes": m.notes,

@@ -267,14 +267,21 @@ def render_photo(
     return np.clip(np.round(img), 0, 255).astype(np.uint8)
 
 
-def seen_fiducials(pins_mm: np.ndarray, spec: ChainSpec, cam: Camera) -> list[Fiducial]:
+def seen_fiducials(pins_mm: np.ndarray, spec: ChainSpec, cam: Camera, relief: float = 0.0) -> list[Fiducial]:
     """What a perfect detector finds in a photo of the pins, with no photo
-    rendered: each fiducial's outline as the camera sees it."""
+    rendered: each fiducial's outline as the camera sees it. relief: the depth
+    of a rim's inner wall as a share of its diameter, which covers part of the
+    hole on the side away from the camera."""
+    eye = -cam.R.T @ cam.t
     angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
     circle = spec.fiducial_mm / 2 * np.c_[np.cos(angles), np.sin(angles)]
     found = []
     for center, pin in zip(cam.project(pins_mm), pins_mm):
-        _, axes, angle = cv2.fitEllipseDirect((cam.project(pin + circle) - center).astype(np.float32))
+        away = pin - eye[:2]                        # the line of sight along the plane; its length over the height is a tangent
+        along = away / max(float(np.hypot(*away)), 1e-9)
+        covered = relief * float(np.hypot(*away)) / abs(float(eye[2]))
+        outline = circle - covered * np.outer(circle @ along, along)
+        _, axes, angle = cv2.fitEllipseDirect((cam.project(pin + outline) - center).astype(np.float32))
         found.append(Fiducial(
             center_px=(float(center[0]), float(center[1])), outer_axes_px=(float(max(axes)), float(min(axes))),
             inner_axes_px=(0.0, 0.0), angle_deg=float(angle) + (90.0 if axes[1] > axes[0] else 0.0),

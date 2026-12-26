@@ -231,6 +231,8 @@ describe("plain words", () => {
     expect(readWarning("3 pin(s) not detected; the curve bridges those gaps")).toMatchObject({ level: "warn", title: "3 pins weren't found, so the curve is estimated across the gap" });
     expect(readWarning("found 11 pins on the chain, which is set to have 13; is the whole chain…")).toMatchObject({ title: "Found 11 pins, but expected 13" });
     expect(readWarning("link lengths deviate from the pitch by up to 0.62 mm; check")).toMatchObject({ title: "One link measures 0.62 mm off its expected length" });
+    expect(readWarning("the camera's tilt is uncertain: the links and the shapes of the fiducials disagree, by about 1.9 mm on the curve; take"))
+      .toMatchObject({ level: "warn", title: "The camera's tilt is uncertain", text: expect.stringMatching(/about 1\.9 mm off/) });
     expect(readWarning("something new")).toMatchObject({ level: "warn", text: "something new" });
     expect(readNote("ignored 1 look-alike detection(s) not on the chain")).toMatchObject({ level: "info", title: "1 round mark ignored" });
   });

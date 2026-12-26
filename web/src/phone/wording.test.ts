@@ -17,6 +17,9 @@ describe("wording", () => {
         + "nearly straight. For a better result, set your phone's lens in Settings." });
     expect(all("link lengths deviate from the pitch by up to 0.4 mm; check")).toBe("One link measures 0.4 mm off its expected length. "
       + "A pin on the wrong rim or a badly printed rim can cause this. Check the pins on the photo.");
+    expect(all("the camera's tilt is uncertain: the links and the shapes of the fiducials disagree, by about 1.9 mm on the curve; take")).toBe(
+      "The camera's tilt is uncertain. The curve could be about 1.9 mm off. Take the photo again with the camera about 15 degrees from "
+      + "straight down.");
     expect(readWarning("1 pin(s) you added were left out: not on the chain").text).toBe(
       "Each pin must be about one link away from the next pin and in line with the chain. Tap the pin to delete it.");
     expect(readWarning("something new")).toEqual({ title: "Check this measurement", text: "something new" });
