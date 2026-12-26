@@ -1,8 +1,9 @@
 """Golden files for the TypeScript pipeline (web/src/pipeline/): Python's
 detections and measurements on the cv_benchmark scenes (the dot chain,
-data/chain.yaml) and on rendered photos of the snap-fit chain
-(data/chain-snap.yaml: thin rims, round contact), so the port is checked
-against the reference implementation (docs/web-build.md, D3).
+data/chain.yaml) and on photos of the snap-fit chain (data/chain-snap.yaml:
+thin rims, round contact), 24 rendered and 4 of its detections alone
+(seen_scenes), so the port is checked against the reference
+implementation (docs/web-build.md, D3).
 
 For every scene: the image size, the true focal length, every fiducial
 detect_fiducials found, and what pipeline.measure made of them in a few
@@ -11,7 +12,7 @@ the sharpest bend 125 or 80 degrees, edge or round contact), or the
 message of the ValueError it raised. Also order_chain without sizes on
 the same centres.
 
-    uv run python web/scripts/golden.py            # all 167 scenes (renders cached by cv_benchmark)
+    uv run python web/scripts/golden.py            # all 195 scenes (renders cached by cv_benchmark)
     uv run python web/scripts/golden.py --quick    # 30 scenes
 
 The snap-fit photos are rendered once into out/golden-snap/.
@@ -45,7 +46,7 @@ from splinelink.detect import detect_fiducials  # noqa: E402
 from splinelink.live import analyse  # noqa: E402
 from splinelink.order import order_chain  # noqa: E402
 from splinelink.pipeline import measure  # noqa: E402
-from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins  # noqa: E402
+from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins, seen_fiducials  # noqa: E402
 
 OUT = REPO / "web" / "src" / "pipeline" / "golden" / "scenes.json.gz"
 SNAP_DIR = REPO / "out" / "golden-snap"
@@ -108,9 +109,33 @@ def snap_one(scene: tuple) -> dict:
     return record(sid, img, spec, focal, runs)
 
 
-def record(sid: str, img: np.ndarray, spec, focal: float, runs: list[dict]) -> dict:
+def seen_scenes() -> list[dict]:
+    """Photos of the snap-fit chain with no photo rendered (synthetic.seen_fiducials),
+    for what the renders above don't reach: chains that nearly close round a
+    50 mm pipe."""
+    def scene(sid, pins, seed, tilt, scatter, distance=320.0):
+        return dict(sid=sid, pins=pins, seed=seed, tilt=tilt, scatter=scatter, distance=distance)
+
+    spec = load_chain_spec(chain_presets()["snap"])
+    return [scene(f"pipe-50-{seed}", circle_wrap_pins(spec, 25.0), seed, 20, 0.05, 230.0) for seed in (41, 43, 93, 94)]
+
+
+def seen_one(scene: dict) -> dict:
+    size, focal, pins = (4032, 3024), focal_px_from_35mm(24, (4032, 3024)), scene["pins"]
+    spec = replace(load_chain_spec(chain_presets()["snap"]), n_pins=len(pins))
+    rng = np.random.default_rng(scene["seed"])
+    cam = look_at_plane(focal, size, scene["distance"], tilt_deg=scene["tilt"], tilt_direction_deg=rng.uniform(0, 360),
+                        roll_deg=rng.uniform(-180, 180), target_mm=tuple((pins.max(axis=0) + pins.min(axis=0)) / 2))
+    fids = seen_fiducials(pins + rng.normal(0, scene["scatter"], pins.shape), spec, cam)
+    return record(scene["sid"], np.zeros(size[::-1], np.uint8), spec, focal, [
+        dict(name="focal-inside", spec=spec, focal=focal, side="inside"),
+        dict(name="estimated-outside", spec=spec, focal=None, side="outside"),
+    ], fids)
+
+
+def record(sid: str, img: np.ndarray, spec, focal: float, runs: list[dict], fids=None) -> dict:
     h, w = img.shape[:2]
-    fids = detect_fiducials(img, spec)
+    fids = fids or detect_fiducials(img, spec)
     rec = {
         "id": sid, "size": [w, h], "focal_px": focal,
         "fiducials": [[*f.center_px, *f.outer_axes_px, f.contrast, f.polarity, f.surround] for f in fids],
@@ -166,6 +191,7 @@ def main() -> None:
     with ProcessPoolExecutor(args.workers) as ex:
         recs = list(ex.map(one, [sid for sid, *_ in scenes]))
         recs += list(ex.map(snap_one, snap_scenes()[::4] if args.quick else snap_scenes()))
+        recs += list(ex.map(seen_one, seen_scenes()))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     data = json.dumps({"chain": asdict(bench.SPEC), "scenes": recs}, separators=(",", ":"))
     with gzip.GzipFile(args.out, "wb", mtime=0) as f:

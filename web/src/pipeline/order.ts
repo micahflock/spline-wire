@@ -6,7 +6,7 @@
 
 import { PipelineError } from "./errors";
 import { fsum, median, medianSorted, norm2, roundHalfEven, type Vec2 } from "./numeric";
-import { decide, key, stage } from "./trace";
+import { decide, key, stage, tracing } from "./trace";
 import type { ChainOrder } from "./types";
 
 export interface OrderOptions {
@@ -44,8 +44,8 @@ export function orderChain(pointsPx: readonly Vec2[], opts: OrderOptions = {}): 
   let bestTurn = 0;
   for (const start of starts) {
     const [path, turnTotal] = walk(start, pts, near, nnPitch, maxTurn, sizes, maxLen);
-    const length = nPins ? Math.min(path.length, nPins) : path.length;
     const [off, gaps] = offPitch(path, pts);
+    const length = nPins ? mostIn(nPins, path.length, gapsIn(path, pts, sizes, nnPitch)) : path.length;
     // fsum: walks over the same detections in another order tie exactly.
     const standsOut = strength ? (fsum(path.map((i) => strength[i]!)) * length) / path.length : 0;
     const walkKey = [length, standsOut, -off, -gaps];
@@ -56,23 +56,10 @@ export function orderChain(pointsPx: readonly Vec2[], opts: OrderOptions = {}): 
     }
   }
   const path = bestPath!;
-  const steps = stepsOf(path, pts);
+  const gapList = gapsIn(path, pts, sizes, nnPitch);
+  const over = new Set(gapList);
   const links: [number, number][] = [];
-  const gapList: number[] = [];
-  steps.forEach((s, k) => {
-    const window = median(steps.slice(Math.max(0, k - 3), k + 4));
-    let local: number;
-    if (sizes) {
-      const a = path[k]!, b = path[k + 1]!;
-      const expected = (sizes.k * (sizes.major[a]! + sizes.major[b]!)) / 2;
-      local = Math.min(window, expected);
-    } else {
-      local = Math.min(window, nnPitch * 1.3);
-    }
-    const a = pts[path[k]!]!, b = pts[path[k + 1]!]!;
-    if (decide("order", "link_gap", key(a[0], a[1], b[0], b[1]), s, ">", 1.5 * local, "px")) gapList.push(k);
-    else links.push([k, k + 1]);
-  });
+  for (let k = 0; k + 1 < path.length; k++) if (!over.has(k)) links.push([k, k + 1]);
   const on = new Set(path);
   const rejected: number[] = [];
   for (let i = 0; i < n; i++) if (!on.has(i)) rejected.push(i);
@@ -308,6 +295,38 @@ function stepsOf(path: readonly number[], pts: readonly Vec2[]): number[] {
     out.push(norm2(a[0] - b[0], a[1] - b[1]));
   }
   return out;
+}
+
+/** The steps of the walk that pass over a missing pin: longer than 1.5
+ * pitches as the steps around them have it (perspective makes the near end's
+ * steps longer), or as the fiducials' sizes do, if that is less (order._gaps). */
+function gapsIn(path: readonly number[], pts: readonly Vec2[], sizes: Sizes | null, nnPitch: number): number[] {
+  const steps = stepsOf(path, pts);
+  const least = Math.min(...steps);
+  const out: number[] = [];
+  steps.forEach((s, k) => {
+    const a = path[k]!, b = path[k + 1]!;
+    const most = sizes ? (sizes.k * (sizes.major[a]! + sizes.major[b]!)) / 2 : nnPitch * 1.3;
+    if (!tracing() && !(s > 1.5 * Math.min(least, most))) return;      // the medians are slow
+    const local = Math.min(median(steps.slice(Math.max(0, k - 3), k + 4)), most);
+    if (decide("order", "link_gap", key(pts[a]![0], pts[a]![1], pts[b]![0], pts[b]![1]), s, ">", 1.5 * local, "px")) out.push(k);
+  });
+  return out;
+}
+
+/** The most detections any stretch of nPins pins of the walk has, the pins
+ * stepped over counted among them (order._most_in). */
+function mostIn(nPins: number, n: number, gaps: readonly number[]): number {
+  if (n + gaps.length <= nPins) return n;
+  const over = new Set(gaps);
+  const place = [0];
+  for (let k = 0; k + 1 < n; k++) place.push(place[k]! + (over.has(k) ? 2 : 1));
+  let most = 0;
+  for (let i = 0, j = 0; i < n; i++) {
+    while (j < n && place[j]! < place[i]! + nPins) j++;
+    most = Math.max(most, j - i);
+  }
+  return most;
 }
 
 /** Steps more than 10% off a whole pitch, and steps of two pitches. */

@@ -9,7 +9,7 @@ from splinelink.camera import focal_px_from_35mm, look_at_plane
 from splinelink.chain import ChainSpec, chain_presets, load_chain_spec, pins_from_turns
 from splinelink.detect import detect_fiducials, snap_fiducial
 from splinelink.pipeline import compare_to_truth, measure
-from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins
+from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins, seen_fiducials
 from tests.conftest import fit_circle
 
 SIZE = (2000, 1500)
@@ -122,3 +122,32 @@ def test_rims_that_fill_a_close_up_are_found(snap, table):
         rim = min(found, key=lambda f: np.hypot(*(np.array(f.center_px) - pin)))
         assert np.hypot(*(np.array(rim.center_px) - pin)) < 5.0         # the rim stands above the pin's plane
         assert rim.outer_axes_px[0] == pytest.approx(420 * spec.fiducial_mm / spec.pitch_mm, rel=0.05)
+
+
+# Photos of the snap-fit chain (12 MP, 24 mm) without the photo, for the many
+# it takes to meet a plane that fits by chance: (radius, tilt, scatter of the
+# pins in mm, seed).
+BIG = (4032, 3024)
+BIG_FOCAL = focal_px_from_35mm(24, BIG)
+
+
+def _seen(spec, pins, tilt, scatter, seed, distance=320.0):
+    rng = np.random.default_rng(seed)
+    cam = look_at_plane(BIG_FOCAL, BIG, distance, tilt_deg=tilt, tilt_direction_deg=rng.uniform(0, 360),
+                        roll_deg=rng.uniform(-180, 180), target_mm=tuple((pins.max(axis=0) + pins.min(axis=0)) / 2))
+    real = pins + rng.normal(0, scatter, pins.shape)
+    return real, seen_fiducials(real, spec, cam)
+
+
+def _measured(spec, seen):
+    return measure(np.zeros(BIG[::-1], np.uint8), spec, BIG_FOCAL, detected=seen)
+
+
+@pytest.mark.parametrize("seed", [41, 43, 93, 94])
+def test_a_chain_round_a_50_mm_pipe_is_not_ordered_across_its_opening(snap, seed):
+    """Its ends are about two pitches apart: a walk from inside the chain
+    stepped across as if over a missing pin, and left out the last one."""
+    pins, seen = _seen(snap, circle_wrap_pins(snap, 25.0), 20.0, 0.05, seed, 230.0)
+    m = _measured(snap, seen)
+    assert m.warnings == [] and m.order.gaps == []
+    assert compare_to_truth(m.pins_mm, pins)["max_error_mm"] < 0.3

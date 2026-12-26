@@ -11,6 +11,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from splinelink.order import _gaps, _most_in
+
 
 @dataclass(frozen=True)
 class ChainOrder:
@@ -58,8 +60,8 @@ def order_chain(
     best_path, best_key = None, None
     for start in range(n):
         path, turn_total = _walk(start, pts, dist, nn_pitch, max_turn, sizes)
-        length = min(len(path), n_pins) if n_pins else len(path)
         off, gaps = _off_pitch(path, dist)
+        length = _most_in(n_pins, len(path), _gaps(path, pts, sizes, nn_pitch)) if n_pins else len(path)
         # How much its detections stand out, for as many as count: summed over
         # all of a walk longer than the chain, a string of 14 printed letters
         # beat the 13 dots on contrast alone. fsum: walks over the same

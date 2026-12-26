@@ -22,6 +22,7 @@ from splinelink.camera import (
     look_at_plane,
 )
 from splinelink.chain import ChainSpec, pins_from_turns
+from splinelink.detect import Fiducial
 
 TRUTH_SCHEMA = "splinelink/truth@1"
 
@@ -264,6 +265,21 @@ def render_photo(
         img = cv2.GaussianBlur(img, (0, 0), blur_px)
     img += rng.normal(0.0, noise_gray, img.shape)
     return np.clip(np.round(img), 0, 255).astype(np.uint8)
+
+
+def seen_fiducials(pins_mm: np.ndarray, spec: ChainSpec, cam: Camera) -> list[Fiducial]:
+    """What a perfect detector finds in a photo of the pins, with no photo
+    rendered: each fiducial's outline as the camera sees it."""
+    angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+    circle = spec.fiducial_mm / 2 * np.c_[np.cos(angles), np.sin(angles)]
+    found = []
+    for center, pin in zip(cam.project(pins_mm), pins_mm):
+        _, axes, angle = cv2.fitEllipseDirect((cam.project(pin + circle) - center).astype(np.float32))
+        found.append(Fiducial(
+            center_px=(float(center[0]), float(center[1])), outer_axes_px=(float(max(axes)), float(min(axes))),
+            inner_axes_px=(0.0, 0.0), angle_deg=float(angle) + (90.0 if axes[1] > axes[0] else 0.0),
+            contrast=150.0, polarity=1, surround=60.0))
+    return found
 
 
 def write_synthetic_photo(

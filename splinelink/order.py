@@ -64,9 +64,13 @@ def order_chain(
 
     The walk that visits the most pins wins, but with n_pins given no walk
     counts as longer than the chain (a regular texture can string together
-    more look-alikes than the chain has pins); among those, the one whose
-    detections stand out most, pin for pin; among walks over the same detections, the one
-    with the fewest steps off a whole pitch, then gaps, then the least turning.
+    more look-alikes than the chain has pins), nor for more pins than it has
+    in one stretch as long as the chain, those it steps over included: round
+    a pipe a walk can start inside the chain and step across the opening
+    between its ends as if over a missing pin. Among those, the one whose
+    detections stand out most, pin for pin; among walks over the same
+    detections, the one with the fewest steps off a whole pitch, then gaps,
+    then the least turning.
     """
     pts = np.asarray(points_px, dtype=float)
     n = len(pts)
@@ -88,8 +92,8 @@ def order_chain(
     best_path, best_key, best_turn = None, None, 0.0
     for start in starts:
         path, turn_total = _walk(start, pts, near, nn_pitch, max_turn, sizes, max_len)
-        length = min(len(path), n_pins) if n_pins else len(path)
         off, gaps = _off_pitch(path, pts)
+        length = _most_in(n_pins, len(path), _gaps(path, pts, sizes, nn_pitch)) if n_pins else len(path)
         # How much its detections stand out, for as many as count: summed over
         # all of a walk longer than the chain, a string of 14 printed letters
         # beat the 13 dots on contrast alone. fsum: walks over the same
@@ -107,19 +111,8 @@ def order_chain(
                 or (key == best_key and turn_total < best_turn - _TURN_TIE)):
             best_path, best_key, best_turn = path, key, turn_total
 
-    steps = list(_steps(best_path, pts))
-    links, gaps = [], []
-    for k, s in enumerate(steps):
-        if sizes is not None:
-            a, b = best_path[k], best_path[k + 1]
-            expected = sizes.k * (sizes.major[a] + sizes.major[b]) / 2
-            local = min(np.median(steps[max(0, k - 3):k + 4]), expected)
-        else:
-            local = min(np.median(steps[max(0, k - 3):k + 4]), nn_pitch * 1.3)
-        if s > 1.5 * local:
-            gaps.append(k)
-        else:
-            links.append((k, k + 1))
+    gaps = _gaps(best_path, pts, sizes, nn_pitch)
+    links = [(k, k + 1) for k in range(len(best_path) - 1) if k not in gaps]
     rejected = sorted(set(range(n)) - set(best_path))
     return ChainOrder(indices=best_path, links=links, gaps=gaps, rejected=rejected)
 
@@ -315,6 +308,33 @@ def _median(v: list[float]) -> float:
     """The median of sorted values, as np.median gives it to the last bit."""
     h = len(v) // 2
     return v[h] if len(v) % 2 else (v[h - 1] + v[h]) / 2
+
+
+def _gaps(path: list[int], pts: np.ndarray, sizes: _Sizes | None, nn_pitch: float) -> list[int]:
+    """The steps of the walk that pass over a missing pin: longer than 1.5
+    pitches as the steps around them have it (perspective makes the near end's
+    steps longer), or as the fiducials' sizes do, if that is less."""
+    steps = _steps(path, pts)
+    if len(steps) == 0:
+        return []
+    if sizes is not None:
+        major = sizes.major[path]
+        most = sizes.k * (major[:-1] + major[1:]) / 2
+    else:
+        most = np.full(len(steps), nn_pitch * 1.3)
+    maybe = np.flatnonzero(steps > 1.5 * np.minimum(steps.min(), most))       # the medians are slow
+    return [int(k) for k in maybe if steps[k] > 1.5 * min(np.median(steps[max(0, k - 3):k + 4]), most[k])]
+
+
+def _most_in(n_pins: int, n: int, gaps: list[int]) -> int:
+    """The most detections any stretch of n_pins pins of the walk has, the
+    pins stepped over counted among them."""
+    if n + len(gaps) <= n_pins:
+        return n
+    place = np.arange(n)
+    for k in gaps:
+        place[k + 1:] += 1
+    return int(np.max(np.searchsorted(place, place + n_pins) - np.arange(n)))
 
 
 def _off_pitch(path: list[int], pts: np.ndarray) -> tuple[int, int]:
