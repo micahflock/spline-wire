@@ -79,6 +79,24 @@ describe("overlay session", () => {
     expect(overlay.coach.current.problems).toContain("moving");
   });
 
+  it("takes the still on a slow phone too, once held, and not while the chain moves on a pitch at a time", async () => {
+    const taken = async (ms: number, shift: (t: number) => number) => {
+      let at: number | null = null;
+      const overlay = new OverlaySession({ chain, focalPx: () => 1500, analyse, show: () => {}, capture: async () => void (at ??= t) });
+      let t = 0;
+      for (; t < 20_000 && at === null; t += ms) {
+        overlay.frame(workFrame(shift(t)).frame, 1920, 1080, t);
+        await turn();
+      }
+      return at as number | null;
+    };
+    for (const ms of [800, 1600, 2400]) {
+      expect(await taken(ms, () => 0), `${ms} ms a frame`).toBeLessThanOrEqual(3 * ms);
+      // Exactly one pitch (60 px) along itself from each frame to the next, back and forth.
+      expect(await taken(ms, (t) => 60 * ((t / ms) % 2)), `${ms} ms a frame, moving`).toBeNull();
+    }
+  });
+
   it("analyses at most once per minIntervalMs, and never two at once", async () => {
     let calls = 0, open = 0, most = 0;
     const slow = async (p: FramePoints) => {

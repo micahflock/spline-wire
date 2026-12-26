@@ -11,6 +11,7 @@
 // view read ~40 frames a second). The still is taken only on a reading with no
 // problem at all.
 
+import { median } from "./blobs";
 import { COUNT, CountWatch, mode } from "./pin-count";
 import type { CoachState, FrameReading, Point, Problem } from "./types";
 
@@ -32,12 +33,13 @@ export const COACH = {
   /** Good readings must span this long before the shot. */
   HOLD_MS: 700,
   /** A gap between readings longer than this starts the hold again: the page
-   * was hidden or the analysis stalled. Estimating the focal length, the
-   * camera view analyses at most once a second (camera-view.ts, camera/focal.ts
-   * estimatingIntervalMs: 9-94 ms an analysis in TypeScript, three times that
-   * apart), so readings can be ~1 s apart and a phone is slower: 1.5 s. A
-   * phone whose estimate takes longer than that gets no hold at all. */
+   * was hidden or the analysis stalled. On a phone that always takes about as
+   * long it does not: past this, a gap is long when it is over `pace` times the
+   * median of the last `gaps` (after two of them), and in any case over `most`.
+   * (Fixed at 1.5 s until 2026-12-26: a phone at 750 ms a frame, its readings
+   * two frames apart, held its 13 pins steady for ever and took no photo.) */
   STALE_MS: 1500,
+  stale: { pace: 2, gaps: 5, most: 6000 },
   /** A problem is shown, and breaks a hold, once it has lasted this long. One
    * is the exception: the still is taken only once every reading of a whole
    * hold had the full pin count (the owner, 2026-11-23); a reading with a pin
@@ -140,13 +142,17 @@ export function ordered(found: readonly Problem[]): Problem[] {
 export class Coach {
   private goodSince: number | null = null;
   private lastT: number | null = null;
+  /** The last reading had no problem but motion. */
+  private wasGood = false;
+  /** The latest gaps between readings, ms (staleAfter). Kept through a reset: they are the phone's. */
+  private gaps: number[] = [];
   private since = new Map<Problem, number>();        // when each current problem began
   private done = false;
   private state: CoachState = blank(0);
   private arrow: ArrowTrack = NO_ARROW;
   /** The way off the torch's glare, averaged as the tilt's arrow is. */
   private glare: ArrowTrack = NO_ARROW;
-  /** Since when every reading had the full pin count (null: the last did not). */
+  /** Since when every reading had the full pin count and said how far the chain had moved (null: the last did not). */
   private fullSince: number | null = null;
   /** The limited checks the last reading passed: they are held to their `keep` limits (check). */
   private passed = new Set<Problem>();
@@ -166,6 +172,7 @@ export class Coach {
     this.done = false;
     this.goodSince = null;
     this.lastT = null;
+    this.wasGood = false;
     this.since.clear();
     this.fullSince = null;
     this.passed.clear();
@@ -184,7 +191,9 @@ export class Coach {
     let base = { pinsFound: r.chain.length, pinsExpected: r.pinsExpected, arrow: null };
 
     const holding = this.goodSince !== null;
-    const stale = this.lastT !== null && r.t - this.lastT > COACH.STALE_MS;
+    const before = this.lastT;
+    const stale = before !== null && r.t - before > this.staleAfter();
+    if (before !== null) this.gaps = [...this.gaps, r.t - before].slice(-COACH.stale.gaps);
     if (stale) {
       this.passed.clear();
       this.count.clear();
@@ -192,15 +201,21 @@ export class Coach {
     }
     const found = check(r, holding, this.passed);
     // What this reading passed, for the next. A chain not seen, or cut off, says nothing: what passed before stands.
-    if (!found.includes("no-chain") && !found.includes("pins-missing")) this.passed = new Set(LIMITED.filter((p) => !found.includes(p)));
-    // The countdown runs only while every reading has had the full pin count.
-    if (found.includes("no-chain") || found.includes("pins-missing")) this.fullSince = null;
+    if (!found.includes("no-chain") && !found.includes("pins-missing")) {
+      this.passed = new Set(LIMITED.filter((p) => !found.includes(p)));
+      if (r.motion === null) this.passed.delete("moving");             // not told, not passed
+    }
+    // The countdown runs only while every reading has had the full pin count; and from the first that says the chain has
+    // not moved, not from the first there is: two readings far apart alike may be a phone passing back over the chain.
+    if (found.includes("no-chain") || found.includes("pins-missing") || r.motion === null) this.fullSince = null;
     else this.fullSince ??= r.t;
     this.lastT = r.t;
 
     // Track how long each problem has lasted.
     for (const p of [...this.since.keys()]) if (!found.includes(p)) this.since.delete(p);
     for (const p of found) if (!this.since.has(p)) this.since.set(p, r.t);
+    // Motion is a move since the reading before: on a phone whose readings are PROBLEM_MS apart or more it has lasted.
+    if (before !== null && r.t - before >= COACH.PROBLEM_MS && this.since.get("moving") === r.t) this.since.set("moving", before);
     let shown = ordered(found).filter((p) => r.t - this.since.get(p)! >= COACH.PROBLEM_MS);
     // Pins missing, and always as many: the count set may be wrong.
     const fewer = this.fewer(r);
@@ -209,6 +224,10 @@ export class Coach {
       base = { ...base, pinsFound: fewer };
     }
     this.pastEnds(r, found);
+    // Where a hold beginning now counts from. Readings far apart each speak for the time since the one before, in which
+    // the chain did not move: half a hold of it counts, so that one such reading is never a hold.
+    const heldFrom = before !== null && !stale && this.wasGood && r.t - before >= COACH.PROBLEM_MS ? Math.max(before, r.t - COACH.HOLD_MS / 2) : r.t;
+    this.wasGood = found.every((p) => p === "moving");
 
     // A hold rides out problems that have not lasted: it stays steady, and
     // goes on counting, but does not end on such a reading.
@@ -243,7 +262,7 @@ export class Coach {
         problems: searching ? ["no-chain"] : shown, hold: 0,
       });
     }
-    if (this.goodSince === null) this.goodSince = r.t;
+    if (r.motion !== null) this.goodSince ??= heldFrom;
     const hold = Math.min(1, this.counted(r.t) / COACH.HOLD_MS);
     // More pins than the count set, throughout the hold: no photo without the chain's last pins.
     const extra = hold >= 1 ? this.steadyExtra() : 0;
@@ -253,6 +272,12 @@ export class Coach {
       return (this.state = { ...base, phase: "capture", problems: [], hold: 1 });
     }
     return (this.state = { ...base, phase: "steady", problems: [], hold });
+  }
+
+  /** The longest gap between two readings of one hold, ms, by this phone's pace (COACH.STALE_MS). */
+  private staleAfter(): number {
+    const paced = this.gaps.length >= 2 ? COACH.stale.pace * median(this.gaps) : 0;
+    return Math.min(COACH.stale.most, Math.max(COACH.STALE_MS, paced));
   }
 
   /** The pin count that holds, when it is short of the one set (pin-count.ts CountWatch); else null. A chain cut off
@@ -277,8 +302,8 @@ export class Coach {
     return some.length >= COUNT.share.enter * this.extras.length ? mode(some) : 0;
   }
 
-  /** How long the countdown has run at `t`: since the hold began, and since
-   * the pin count was last short, whichever is later. */
+  /** How long the countdown has run at `t`: since the hold began, and since the pin count was last short or the
+   * motion not known, whichever is later. */
   private counted(t: number): number {
     if (this.goodSince === null || this.fullSince === null) return 0;
     return t - Math.max(this.goodSince, this.fullSince);

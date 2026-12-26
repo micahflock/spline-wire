@@ -48,6 +48,45 @@ describe("coach", () => {
     expect(run(coach, 800, 1100, { tiltDeg: 40, sharpness: 0.4 }).problems).toEqual(["tilted", "blurred"]);
   });
 
+  it("holds at the phone's own pace: readings seconds apart make a hold once they always are", () => {
+    for (const step of [900, 1600, 2300, 3000]) {
+      const coach = new Coach(), phases: string[] = [];
+      for (let k = 0; k < 8 && phases.at(-1) !== "capture"; k++) phases.push(coach.update(reading(k * step * (k % 2 ? 1.05 : 1))).phase);
+      expect(phases.at(-1), `${step} ms apart`).toBe("capture");
+      expect(phases.length).toBeLessThanOrEqual(5);
+    }
+    // Longer than any phone takes: no hold.
+    expect(run(new Coach(), 0, 60_000, {}, COACH.stale.most + 500).phase).toBe("steady");
+  });
+
+  it("still starts again after a gap long for the phone, however slow it is", () => {
+    const coach = new Coach();
+    run(coach, 0, 3200, { tiltDeg: 40 }, 1600);                                     // a slow phone's pace
+    expect(coach.update(reading(4800)).phase).toBe("steady");
+    expect(coach.update(reading(4800 + 3600))).toMatchObject({ phase: "steady", hold: 0 });
+    // And on a fast one a second and a half is long, as ever.
+    const fast = new Coach();
+    run(fast, 0, 500, {}, 25);
+    expect(fast.update(reading(500 + COACH.STALE_MS + 1)).hold).toBe(0);
+  });
+
+  it("takes no photo on a move between readings far apart: the move has lasted as long as they are apart", () => {
+    const coach = new Coach();
+    for (const t of [0, 500, 1000]) coach.update(reading(t, { tiltDeg: 40 }));
+    expect(coach.update(reading(1500)).phase).toBe("steady");
+    expect(coach.update(reading(2000, { motion: 2 }))).toMatchObject({ phase: "adjusting", problems: ["moving"] });
+    // Not moved since 2000: half a hold, no more, however far apart the two are; the next one ends it.
+    expect(coach.update(reading(2500))).toMatchObject({ phase: "steady", hold: 0.5 });
+    expect(coach.update(reading(3000)).phase).toBe("capture");
+  });
+
+  it("counts from the first reading that says the chain has not moved, not from the first there is", () => {
+    const coach = new Coach();
+    expect(coach.update(reading(0, { motion: null })).phase).toBe("steady");
+    expect(coach.update(reading(900))).toMatchObject({ phase: "steady", hold: 0 });
+    expect(coach.update(reading(1800)).phase).toBe("capture");
+  });
+
   it("names the count when it stays short of the one set, and goes back to the rims when it changes", () => {
     const coach = new Coach();
     const set15 = { pinsExpected: 15 };

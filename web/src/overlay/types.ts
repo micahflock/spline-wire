@@ -65,7 +65,8 @@ export interface FrameReading {
   tiltDir: Point | null;
   /** Median edge sharpness of the chain's blobs, 0-1. */
   sharpness: number;
-  /** How far the chain moved since the previous reading, in pitches per second. null on the first. */
+  /** How far the chain moved since the previous reading, in pitches per second. null on the first, or when it can't
+   * be told (reading.ts motion). */
   motion: number | null;
   /** With the torch on (reading.ts glareOf): the smallest angle, degrees, between a
    * pin's line of sight and the table's normal (the torch shines back from the

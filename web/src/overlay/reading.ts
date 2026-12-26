@@ -4,6 +4,16 @@ import type { FrameAnalysis } from "../core/protocol";
 import { median } from "./blobs";
 import type { Blob, FrameReading, Point } from "./types";
 
+export const MOTION = {
+  /** Over a longer time than this between two readings, a move counts as made in this long, ms (the hold's length,
+   * coach.ts): on a slow phone the chain may have moved and stopped again meanwhile, or moved evenly but too slowly for
+   * its share of a second to say so. So with readings 2 s apart the chain may be no more than 0.7 of a pitch from
+   * where it was, as with readings 0.7 s apart. */
+  spanMs: 700,
+  /** A chain whose ends are nearer than this, in pitches, is a closed loop: its order may start at any pin. */
+  loop: 1.5,
+};
+
 export function makeReading(
   t: number,
   size: { width: number; height: number },
@@ -18,29 +28,60 @@ export function makeReading(
 ): FrameReading {
   const on = analysis.order.map((i) => blobs[i]).filter((b): b is Blob => b !== undefined);
   const chain: Point[] = on.map((b) => [b.x, b.y]);
+  const missing = analysis.gaps.length;
+  const now = { chain, pinsExpected, missing };
   return {
-    t, width: size.width, height: size.height, chain, pinsExpected,
-    missing: analysis.gaps.length,
+    t, width: size.width, height: size.height, chain, pinsExpected, missing,
     extra: past.extra, pastEnd: past.any,
     tiltDeg: analysis.tilt_deg,
     tiltDir: analysis.tilt_dir,
     sharpness: on.length ? median(on.map((b) => b.sharpness)) : 0,
-    motion: previous ? motion(previous, chain, t) : null,
+    motion: previous ? motion(previous, chain, t, everyPin(previous) && everyPin(now), previous.pastEnd || past.any) : null,
     glare: torch ? glareOf(chain, analysis.tilt_deg, analysis.tilt_dir, size, torch.focalPx, torch.clearDeg) : null,
   };
 }
 
-/** How far the chain moved since `previous`, in pitches per second: the median
- * over pins of the distance to the nearest pin of the previous chain. Nearest
- * rather than same-index, because the ordering may start from either end and
- * a pin may come and go. null if either frame has no chain. */
-export function motion(previous: FrameReading, chain: readonly Point[], t: number): number | null {
+/** Every pin of the chain seen: the k-th pin of two such readings is the same pin, or the k-th from the other end. */
+function everyPin(r: Pick<FrameReading, "chain" | "pinsExpected" | "missing">): boolean {
+  return r.chain.length === r.pinsExpected && r.missing === 0;
+}
+
+/** How far the chain moved since `previous`, in pitches per second (MOTION.spanMs): the median over the pins.
+ * `paired`: both readings have every pin, and each is compared with itself, whichever end the order started from;
+ * with something past an end (`pastEnd`), or the pin beside itself, since ordering may take that for the end pin in
+ * one of the two. Else a pin may have come or gone, and each is compared with the nearest pin of the previous chain:
+ * at most half a pitch away however far the chain went along itself, which says nothing over a longer time than
+ * MOTION.spanMs. (Until 2026-12-26 that was the only way, at any time apart: a phone with readings a second apart
+ * never read as moving.) null when it can't be told: then, or with no chain in either frame. */
+export function motion(previous: FrameReading, chain: readonly Point[], t: number, paired = false, pastEnd = false): number | null {
   const dt = (t - previous.t) / 1000;
   if (previous.chain.length < 3 || chain.length < 3 || dt <= 0) return null;
   const pitch = median(chain.slice(1).map((p, k) => Math.hypot(p[0] - chain[k]![0], p[1] - chain[k]![1])));
   if (!(pitch > 0)) return null;
-  const moved = chain.map(([x, y]) => Math.min(...previous.chain.map(([px, py]) => Math.hypot(x - px, y - py))));
-  return median(moved) / pitch / dt;
+  if (!paired && dt > MOTION.spanMs / 1000) return null;
+  const moved = paired ? pairedMove(previous.chain, chain, pitch, pastEnd)
+    : median(chain.map(([x, y]) => Math.min(...previous.chain.map(([px, py]) => Math.hypot(x - px, y - py)))));
+  return moved / pitch / Math.min(dt, MOTION.spanMs / 1000);
+}
+
+/** The pins' median move from `a` to `b`, the same pins in order from either end, a pin on or back with `slack`, or
+ * from any pin round a closed loop: the least of these. */
+function pairedMove(a: readonly Point[], b: readonly Point[], pitch: number, slack: boolean): number {
+  const n = a.length, gap = (c: readonly Point[]) => Math.hypot(c[0]![0] - c[n - 1]![0], c[0]![1] - c[n - 1]![1]);
+  const loop = Math.max(gap(a), gap(b)) < MOTION.loop * pitch;
+  const shifts = loop ? a.map((_, s) => s) : slack ? [-1, 0, 1] : [0];
+  let least = Infinity;
+  for (const s of shifts) {
+    for (const way of [1, -1]) {
+      const moved: number[] = [];
+      b.forEach(([x, y], k) => {
+        const at = (way > 0 ? k : n - 1 - k) + s, from = loop ? a[at % n] : a[at];
+        if (from) moved.push(Math.hypot(x - from[0], y - from[1]));
+      });
+      least = Math.min(least, median(moved));
+    }
+  }
+  return least;
 }
 
 /** Where the torch shines back (2026-12-10, the owner's 14-pin chain on a wooden
