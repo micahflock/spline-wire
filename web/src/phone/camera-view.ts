@@ -280,8 +280,9 @@ export class CameraView {
     }
     if (gen !== this.live.gen) return;
     this.listed(devices);
+    // Not a camera kept because the right one would not open this time: it would be the first one asked for from now on.
     const now = this.stream.current();
-    if (now) this.deps.saveCamera(now);
+    if (now && (!best || now.deviceId === best.deviceId)) this.deps.saveCamera(now);
     await this.stream.resize(gen);
     if (gen !== this.live.gen) return;
     await this.settled();
