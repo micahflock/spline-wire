@@ -457,6 +457,11 @@ async function coreOutputs(id: string): Promise<Outputs> {
 /** The presets could not be loaded the last time startEngine waited for them. */
 let presetsFailed = false;
 
+/** Load the presets again if that failed: Scan needs them (capture.ts), as Try again does. */
+export function againIfFailed(): void {
+  if (presetsFailed) void startEngine();
+}
+
 /** The engine's line under the header while it loads (a 2 px bar and a mono label); a failure shows where the card is, with Try again. */
 export async function startEngine(): Promise<void> {
   // Failed the last time: load the presets again (a request under way is left to finish).

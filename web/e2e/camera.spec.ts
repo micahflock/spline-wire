@@ -465,6 +465,29 @@ test("a permission prompt left up says what it waits for, and the view opens onc
   }
 });
 
+test("the chain's details not loaded: the view says so, and Scan again loads them", async () => {
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
+  await ctx.addInitScript(recordStreams);
+  await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
+  const p = await ctx.newPage();
+  let failures = 2;                                                       // the page's own load, and the first Scan's
+  await p.route("**/chains.json", (route) => (failures-- > 0 ? route.abort() : route.continue()));
+  try {
+    await p.goto("phone/");
+    await expect(p.locator("#engine-fail")).toBeVisible();
+    await p.locator("#take-camera").click();
+    await expect(p.locator("#cam-fail-title")).toHaveText("The chain's details couldn't be loaded.", { timeout: 20_000 });
+    expect(await p.evaluate(() => (window as unknown as PhoneWindow).__streams
+      .flatMap((s) => s.getTracks()).filter((t) => t.readyState === "live").length)).toBe(0);
+    await p.locator("#cam-fail-close").click();
+    await expect(p.locator("#cam")).toBeHidden();
+    await p.locator("#take-camera").click();
+    await expect(p.locator("#cam-count")).toHaveText("13/15", { timeout: 40_000 });
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("on a phone that runs one camera at a time, the main one opens in place of the ultra-wide", async () => {
   const ctx = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
   await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
