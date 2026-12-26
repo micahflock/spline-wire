@@ -1163,6 +1163,17 @@ test.describe("paired with a computer", () => {
       await p.locator("#link-chip").tap();
       await p.locator("#unpair").tap();
       await expect(pill).toHaveText(/^Not paired/);
+      // Stored before the page is left: a page closed in the same moment loses the write.
+      await expect.poll(() => p.evaluate(() => new Promise<number>((resolve) => {
+        const req = indexedDB.open("splinelink-phone");
+        req.onsuccess = () => {
+          const all = req.result.transaction("photos").objectStore("photos").getAll() as IDBRequest<{ syncs?: unknown[] }[]>;
+          all.onsuccess = () => {
+            req.result.close();
+            resolve(all.result.filter((r) => !r.syncs?.length).length);
+          };
+        };
+      }))).toBe(1);
       await p.goto("about:blank");
       await p.goto(`phone/?${relay}${secret}`);
       await expect(pill).toHaveText("Off");
