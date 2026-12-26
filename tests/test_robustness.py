@@ -1,13 +1,16 @@
-"""End to end on realistic photos that broke the original detector.
+"""End to end on realistic photos that broke the original detector, of the
+O-ring chain with dots and rings, and on hard ones of the snap-fit chain.
 
 Each scene comes from splinelink/scene.py at a reduced size (3 MP) to keep
-the suite fast; experiments/cv_benchmark.py runs the full-size sweep.
+the suite fast; experiments/cv_benchmark.py runs the full-size sweep of the
+snap-fit chain.
 """
 from dataclasses import replace
 
 import numpy as np
 import pytest
 
+from splinelink.chain import default_chain_path, load_chain_spec, pins_from_turns
 from splinelink.pipeline import compare_to_truth, measure
 from splinelink.scene import BAD_PRINT, PRESETS, render_scene
 from splinelink.synthetic import circle_wrap_pins, s_curve_pins
@@ -99,3 +102,12 @@ def test_woven_fabric_close_up_is_measured_in_seconds(dot_spec):
     assert 600 < len(found) <= _MAX_CANDIDATES          # busy enough to bound both stages
     _assert_whole_chain(m, scene, pins, max_mm=0.05)
     assert seconds < 30.0, f"{seconds:.1f} s"
+
+
+@pytest.mark.parametrize("name", ["black-table", "text", "clutter", "bad-print", "glare-matte", "worst"])
+def test_the_snap_fit_chain_in_hard_conditions(name):
+    snap = load_chain_spec(default_chain_path())
+    pins = pins_from_turns(snap.pitch_mm, np.radians([20, 35, -10, -40, 60, 15, -25, 90, -30, 10, -95]))
+    env = replace(PRESETS[name], **SIZE, px_per_mm=7.0)
+    scene, m = _measure(snap, env, pins, seed=1)
+    _assert_whole_chain(m, scene, pins)

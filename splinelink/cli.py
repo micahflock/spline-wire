@@ -87,7 +87,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pitch", type=float, help="render the chain at this pitch, mm, instead of the chain "
                                                "file's (a chain off its nominal pitch, for calibration tests)")
     p.add_argument("--env", choices=sorted(_presets()), metavar="PRESET",
-                   help="realistic photo instead: a printed plaque in one of the simulated "
+                   help="realistic photo instead: a printed plaque of the O-ring chain, or the snap-fit "
+                        f"chain with --chain {DEFAULT_CHAIN.name}, in one of the simulated "
                         "environments (e.g. shadow, glare, clutter; see splinelink/scene.py). "
                         "Sets camera, light and print itself; --tilt/--distance/--size are ignored")
     _add_shade_arg(p)
@@ -273,11 +274,8 @@ def _synth(args, spec: ChainSpec) -> int:
     pins = _shape(args, spec)
     truth = args.out / f"{args.shape}-truth.json"
     if args.env:
-        if spec.contact == "round" or (spec.fiducial == "ring" and spec.ring_inner_mm / spec.fiducial_mm >= 0.6):
-            raise ValueError("the realistic scenes (--env) draw the O-ring dot chain; "
-                             f"leave out --chain or give {ORING_CHAIN.name}")
         if spec.fiducial_shade == "dark":
-            raise ValueError("the realistic scenes (--env) draw the printed plaque, white on black; "
+            raise ValueError("the realistic scenes (--env) draw white fiducials on black links; "
                              "leave out --dark-fiducials")
         if args.rim_rgb or args.link_rgb or args.table_rgb:
             raise ValueError("the realistic scenes (--env) are drawn in gray; leave out --rim-rgb, --link-rgb and --table-rgb")

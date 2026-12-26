@@ -76,9 +76,8 @@ class ChainSpec:
 # The chain everything starts with: the CLI's measure and synth, the app, the
 # web pages and their tests (the owner's choice, 2026-11-18: the snap-fit
 # chain is the one being tested from now on). data/chain.yaml stays the
-# O-ring dot chain, which the CAD generators, the printed test plaque, the
-# realistic scenes, the benchmark and the regression tests are built around:
-# oring_chain_path().
+# O-ring dot chain, which the printed test plaque (and so `synth --env`) and
+# many regression tests are built around: oring_chain_path().
 DEFAULT_PRESET = "snap"
 
 

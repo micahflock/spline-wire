@@ -555,10 +555,10 @@ _DOT_MARGIN = (1.15, 1.45)
 # millisecond, so refining all 46,000 candidates of a 12 MP photo of a chain
 # on fabric took 27 s (and 2-2.5 times that in the browser), only to find
 # 27,000 look-alikes for ordering to sort out. The pins are among the
-# largest candidates in any photo framed on the chain (in the benchmark and
-# the video frame study's stills and sharp frames, 668 photos, no pin
-# ranked below 115th by size, fabric and terrazzo included; 19 of them
-# have more than 1,500 candidates), so only the largest are refined.
+# largest candidates in almost any photo framed on the chain (in 668 photos
+# of the O-ring chain, no pin ranked below 115th by size, fabric and terrazzo
+# included; of the benchmark's 161 of the snap-fit chain, one noisy cutting
+# mat ranks them about 1,700th), so only the largest are refined.
 _MAX_CANDIDATES = 1500
 
 
