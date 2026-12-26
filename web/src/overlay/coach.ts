@@ -11,6 +11,7 @@
 // view read ~40 frames a second). The still is taken only on a reading with no
 // problem at all.
 
+import { COUNT, CountWatch, mode } from "./pin-count";
 import type { CoachState, FrameReading, Point, Problem } from "./types";
 
 export interface Limits {
@@ -120,6 +121,7 @@ export const COACH = {
 /** Shown in this order: fix the first before worrying about the rest (ordered).
  * The torch's glare comes before pins missing: it is why they went. */
 const PRIORITY: Problem[] = ["no-chain", "glare", "pins-missing", "at-edge", "too-far", "tilted", "moving", "blurred"];
+// "pins-fewer" is said in place of "pins-missing", and "pins-extra" alone, where the photo would be taken (Coach.update).
 
 /** The problems in the order they are shown (PRIORITY), but blur ahead of
  * pins missing: when the pins that are left are soft, the blur is the likely
@@ -148,6 +150,10 @@ export class Coach {
   private fullSince: number | null = null;
   /** The limited checks the last reading passed: they are held to their `keep` limits (check). */
   private passed = new Set<Problem>();
+  /** The pin count seen, while it is short of the one set (pins-fewer). */
+  private readonly count = new CountWatch();
+  /** Pins past the chain's ends in the latest readings with every pin: a hold's length of them, 3 at least (pins-extra). */
+  private extras: { t: number; extra: number }[] = [];
   /** Holds broken, by the problem that broke them (for the camera view's diagnostics). */
   readonly breaks: Partial<Record<Problem, number>> = {};
 
@@ -163,6 +169,8 @@ export class Coach {
     this.since.clear();
     this.fullSince = null;
     this.passed.clear();
+    this.count.clear();
+    this.extras = [];
     this.arrow = NO_ARROW;
     this.glare = NO_ARROW;
     this.state = blank(this.state.pinsExpected);
@@ -173,11 +181,15 @@ export class Coach {
     const arrowBefore = this.arrow;
     this.arrow = nextArrow(this.arrow, r);
     this.glare = nextGlareArrow(this.glare, r);
-    const base = { pinsFound: r.chain.length, pinsExpected: r.pinsExpected, arrow: null };
+    let base = { pinsFound: r.chain.length, pinsExpected: r.pinsExpected, arrow: null };
 
     const holding = this.goodSince !== null;
     const stale = this.lastT !== null && r.t - this.lastT > COACH.STALE_MS;
-    if (stale) this.passed.clear();
+    if (stale) {
+      this.passed.clear();
+      this.count.clear();
+      this.extras = [];
+    }
     const found = check(r, holding, this.passed);
     // What this reading passed, for the next. A chain not seen, or cut off, says nothing: what passed before stands.
     if (!found.includes("no-chain") && !found.includes("pins-missing")) this.passed = new Set(LIMITED.filter((p) => !found.includes(p)));
@@ -189,11 +201,19 @@ export class Coach {
     // Track how long each problem has lasted.
     for (const p of [...this.since.keys()]) if (!found.includes(p)) this.since.delete(p);
     for (const p of found) if (!this.since.has(p)) this.since.set(p, r.t);
-    const shown = ordered(found).filter((p) => r.t - this.since.get(p)! >= COACH.PROBLEM_MS);
+    let shown = ordered(found).filter((p) => r.t - this.since.get(p)! >= COACH.PROBLEM_MS);
+    // Pins missing, and always as many: the count set may be wrong.
+    const fewer = this.fewer(r);
+    if (fewer !== null && shown.includes("pins-missing")) {
+      shown = shown.map((p) => (p === "pins-missing" ? "pins-fewer" : p));
+      base = { ...base, pinsFound: fewer };
+    }
+    this.pastEnds(r, found);
 
     // A hold rides out problems that have not lasted: it stays steady, and
     // goes on counting, but does not end on such a reading.
     if (holding && !stale && found.length > 0 && shown.length === 0) {
+      if (this.state.problems[0] === "pins-extra") return this.state;   // what was said stays meanwhile
       const hold = Math.min(0.99, this.counted(r.t) / COACH.HOLD_MS);
       return (this.state = { ...base, phase: "steady", problems: [], hold });
     }
@@ -225,11 +245,36 @@ export class Coach {
     }
     if (this.goodSince === null) this.goodSince = r.t;
     const hold = Math.min(1, this.counted(r.t) / COACH.HOLD_MS);
+    // More pins than the count set, throughout the hold: no photo without the chain's last pins.
+    const extra = hold >= 1 ? this.steadyExtra() : 0;
+    if (extra > 0) return (this.state = { ...base, pinsFound: r.pinsExpected + extra, phase: "adjusting", problems: ["pins-extra"], hold: 0 });
     if (hold >= 1) {
       this.done = true;
       return (this.state = { ...base, phase: "capture", problems: [], hold: 1 });
     }
     return (this.state = { ...base, phase: "steady", problems: [], hold });
+  }
+
+  /** The pin count that holds, when it is short of the one set (pin-count.ts CountWatch); else null. A chain cut off
+   * at the frame's edge says nothing about its count. */
+  private fewer(r: FrameReading): number | null {
+    if (r.chain.length < 3 || extent(r).margin < COACH.minMargin.enter) return null;
+    this.count.add(r.t, r.chain.length + r.missing);
+    const n = this.count.steady();
+    return n !== null && n < r.pinsExpected ? n : null;
+  }
+
+  private pastEnds(r: FrameReading, found: readonly Problem[]): void {
+    if (found.includes("no-chain") || found.includes("pins-missing")) return;
+    this.extras.push({ t: r.t, extra: r.extra ?? 0 });
+    while (this.extras.length > 3 && r.t - this.extras[1]!.t >= COACH.HOLD_MS) this.extras.shift();
+  }
+
+  /** How many pins past the chain's ends most of the latest readings saw; 0 unless nearly all saw some. A look-alike
+   * there is mostly not like the pins, or not there in every reading: the photo is then taken without it, as ever. */
+  private steadyExtra(): number {
+    const some = this.extras.map((e) => e.extra).filter((n) => n > 0);
+    return some.length >= COUNT.share.enter * this.extras.length ? mode(some) : 0;
   }
 
   /** How long the countdown has run at `t`: since the hold began, and since

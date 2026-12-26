@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { followChain } from "./trace";
 import type { CoachState } from "./types";
-import { ARROW_DETAIL, GLARE_ARROW_DETAIL, PROBLEM_WORDS, pinsText, sayFor } from "./words";
+import { ARROW_DETAIL, countWords, GLARE_ARROW_DETAIL, PROBLEM_WORDS, pinsText, sayFor } from "./words";
 
 const state = (s: Partial<CoachState>): CoachState =>
   ({ phase: "adjusting", problems: [], hold: 0, pinsFound: 11, pinsExpected: 13, arrow: null, ...s });
@@ -36,6 +36,17 @@ describe("what the camera view says", () => {
     const arrow = { dir: [0, 1] as [number, number], tiltDeg: 30 };
     expect(sayFor(state({ problems: ["tilted"], arrow }), ready)).toEqual({ title: PROBLEM_WORDS.tilted.title, detail: ARROW_DETAIL });
     expect(sayFor(state({ problems: ["moving"], arrow }), ready)).toEqual(PROBLEM_WORDS.moving);
+  });
+
+  it("names both counts when the one in view is steady and not the one set, and which to change", () => {
+    const fewer = sayFor(state({ problems: ["pins-fewer", "tilted"], pinsFound: 13, pinsExpected: 15 }), ready);
+    expect(fewer).toEqual(countWords(13, 15));
+    expect(fewer.title).toBe("13 pins found, but Pins is set to 15");
+    expect(fewer.detail).toBe("If the chain has 13 pins, tap outside the picture and set Pins to 13. Otherwise, shade the chain with your hand to block glare.");
+    const extra = sayFor(state({ problems: ["pins-extra"], pinsFound: 14 }), ready);
+    expect(extra.title).toBe("14 pins found, but Pins is set to 13");
+    expect(extra.detail).toBe("If the chain has 14 pins, tap outside the picture and set Pins to 14. Otherwise, move the chain away from anything beside its ends.");
+    expect(pinsText(state({ problems: ["pins-extra"], pinsFound: 14 }))).toBe("14/13");
   });
 
   it("counts pins found of the chain's, none while searching", () => {

@@ -13,12 +13,15 @@ export function makeReading(
   previous: FrameReading | null,
   /** With the torch on: the focal length in frame pixels (null: not known) and the angle that clears the glare. */
   torch: { focalPx: number | null; clearDeg: number } | null = null,
+  /** What lies past the chain's ends (pin-count.ts): more pins, and anything at all. */
+  past: { extra: number; any: boolean } = { extra: 0, any: false },
 ): FrameReading {
   const on = analysis.order.map((i) => blobs[i]).filter((b): b is Blob => b !== undefined);
   const chain: Point[] = on.map((b) => [b.x, b.y]);
   return {
     t, width: size.width, height: size.height, chain, pinsExpected,
     missing: analysis.gaps.length,
+    extra: past.extra, pastEnd: past.any,
     tiltDeg: analysis.tilt_deg,
     tiltDir: analysis.tilt_dir,
     sharpness: on.length ? median(on.map((b) => b.sharpness)) : 0,

@@ -25,6 +25,7 @@ import type { FrameAnalysis, FramePoints } from "../core/protocol";
 import type { ChainSpec } from "../core/types";
 import { detectBlobs, median, shapeOf, type Shape, type Window } from "./blobs";
 import { COACH, Coach } from "./coach";
+import { extraPins, pastEnds } from "./pin-count";
 import { makeReading } from "./reading";
 import { RegionTracker, type Region } from "./region";
 import type { Blob, CoachState, FrameReading, GrayFrame, Point } from "./types";
@@ -163,16 +164,25 @@ export class OverlaySession {
       this.stats.analysed++;
     }
     if (this.capturing) return;
+    // With every pin of the count set in view: are there more past the ends? The coach says so if there always are.
+    const chain = analysis.order.map((i) => blobs[i]!);
+    const past = chain.length + analysis.gaps.length >= this.o.chain.n_pins ? pastEnds(chain, found, this.o.chain.max_bend_deg ?? 80) : null;
+    const extra = past ? extraPins(chain, past) : 0;
     const torch = this.o.torch?.() ? { focalPx: this.o.focalPx(), clearDeg: COACH.glareDeg.enter } : null;
-    const reading = makeReading(t, { width, height }, blobs, analysis, this.o.chain.n_pins, motionBase(this.history, t), torch);
+    const reading = makeReading(t, { width, height }, blobs, analysis, this.o.chain.n_pins, motionBase(this.history, t), torch,
+      { extra, any: !!past?.any });
     this.history.push(reading);
     while (this.history.length > 1 && t - this.history[1]!.t >= COACH.motionBaseMs) this.history.shift();
     // A reading that lost the chain keeps the trace for as long as a problem
     // takes to show (the coach rides it out too): one bad frame does not blink it.
     const lastGood = [...this.history].reverse().find((h) => h.chain.length >= 3);
     this.chain = reading.chain.length >= 3 || !lastGood || t - lastGood.t >= COACH.PROBLEM_MS ? reading.chain : lastGood.chain;
-    this.regions.chainFound(reading.chain, analysis.order.map((i) => blobs[i]?.d ?? 0), reading.missing);
+    // The box followed holds the pins past the ends too, so that the next frame shows how far the chain goes on.
+    const whole = past && extra > 0 ? [...past.before].reverse().concat(chain, past.after) : chain;
+    const points = whole.map((b): Point => [b.x, b.y]);
+    this.regions.chainFound(points, whole.map((b) => b.d), reading.missing);
     const state = this.coach.update(reading);
+    if (state.problems[0] === "pins-extra") this.chain = points;      // traced to the pins the message counts
     if (state.phase !== "capture") return;
     if (this.o.autoCapture === false) {
       this.coach.reset();       // keep coaching; the person presses the shutter

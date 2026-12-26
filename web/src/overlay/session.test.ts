@@ -206,6 +206,46 @@ describe("a look-alike a pitch past an end", () => {
   });
 });
 
+describe("a pin count that is not the chain's", () => {
+  /** The snap-fit chain (13 pins) in view, its count set to `nPins`: the coach's last word after `ms`. */
+  const coached = async (nPins: number, ms: number) => {
+    const sc = snapScene(0.45), chain = { ...SNAP_SPEC, n_pins: nPins }, spec = specFromDict(chain);
+    const views: OverlayView[] = [], drawn = new Map<string, GrayFrame>();
+    let captures = 0;
+    const overlay = new OverlaySession({
+      chain, focalPx: () => 2800, show: (v) => views.push(v), capture: async () => void captures++,
+      analyse: async (p) => liveAnalyse(p.points, p.diameters, [p.width, p.height], spec, p.focal_px),
+    });
+    for (let t = 0; t <= ms && captures === 0; t += 200) {
+      const r = overlay.region(VIDEO.width, VIDEO.height), key = JSON.stringify(r);
+      if (!drawn.has(key)) drawn.set(key, sc.draw(r));
+      overlay.frame(drawn.get(key)!, VIDEO.width, VIDEO.height, t, r);
+      await turn();
+    }
+    return { state: overlay.coach.current, captures, chain: views.at(-1)!.chain, pins: sc.pins };
+  };
+
+  it("set lower: no photo without the last pins, the chain traced whole and its count named", { timeout: 120_000 }, async () => {
+    for (const set of [12, 10]) {
+      const { state, captures, chain, pins } = await coached(set, 3000);
+      expect(captures, `set to ${set}`).toBe(0);
+      expect(state).toMatchObject({ phase: "adjusting", problems: ["pins-extra"], pinsFound: 13, pinsExpected: set });
+      expect(chain).toHaveLength(13);
+      for (const [x, y] of pins) expect(Math.min(...chain.map(([a, b]) => Math.hypot(a - x, b - y)))).toBeLessThan(1);
+    }
+  });
+
+  it("set higher: the count named once it has held", { timeout: 120_000 }, async () => {
+    const { state, captures } = await coached(15, 4500);
+    expect(captures).toBe(0);
+    expect(state).toMatchObject({ phase: "adjusting", problems: ["pins-fewer"], pinsFound: 13, pinsExpected: 15 });
+  });
+
+  it("set right: the photo", { timeout: 120_000 }, async () => {
+    expect((await coached(13, 3000)).captures).toBe(1);
+  });
+});
+
 describe("faint look-alikes", () => {
   const blob = (x: number, contrast: number, d = 45): Blob => ({ x, y: 0, d, contrast, sharpness: 0.9 });
 
