@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from splinelink.chain import default_chain_path, load_chain_spec
+from splinelink.chain import ChainSpec, default_chain_path, load_chain_spec
 from splinelink.chainlink import (
     ALPHABET,
     ChainLink,
@@ -29,11 +29,28 @@ VECTORS = json.loads((REPO / "web" / "src" / "pipeline" / "chainlink-vectors.jso
 PRESETS = {name: SimpleNamespace(**v) for name, v in VECTORS["presets"].items()}
 
 
-def test_vectors_presets_are_the_real_ones():
+# The shipped chains a printed card can name, as designed. Add a preset here once cards name it.
+CARDED = {
+    "snap": ChainSpec(pitch_mm=13.0, half_width_mm=4.39, n_pins=13, contact="round",
+                      fiducial="ring", fiducial_mm=8.79, ring_inner_mm=7.07,
+                      fiducial_shade="light", gray_channel="luma"),
+    "oring": ChainSpec(pitch_mm=10.0, half_width_mm=4.0, n_pins=13, contact="edge",
+                       fiducial="dot", fiducial_mm=5.0, ring_inner_mm=0.0,
+                       fiducial_shade="light", gray_channel="luma"),
+}
+
+
+@pytest.mark.parametrize("name", CARDED)
+def test_a_carded_preset_is_never_changed_in_place(name):
     """A preset named on a printed card is never changed in place (D30)."""
-    real = preset_specs()
-    for name, p in PRESETS.items():
-        assert (real[name].pitch_mm, real[name].half_width_mm, real[name].n_pins) == (p.pitch_mm, p.half_width_mm, p.n_pins)
+    carded, real = CARDED[name], preset_specs()[name]
+    # max_bend_deg is left out: it limits the reading software, not the chain, and tuning it helps printed cards too.
+    assert replace(real, max_bend_deg=carded.max_bend_deg) == carded, (
+        f'Printed cards name the preset "{name}" and would now be measured as another chain. Put its file in data/ back '
+        "and give the revised design a new preset name (data/chain-<name>.yaml; docs/chain-link.md)."
+    )
+    p = PRESETS[name]                                   # the vectors' copy, which the port's test reads
+    assert (p.pitch_mm, p.half_width_mm, p.n_pins) == (carded.pitch_mm, carded.half_width_mm, carded.n_pins)
 
 
 @pytest.mark.parametrize("case", VECTORS["check_characters"], ids=lambda c: c["text"] or "empty")
