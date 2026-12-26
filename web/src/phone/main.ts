@@ -1,5 +1,5 @@
-// The phone page (web-build.md, step 2): take or pick a photo, measure it in the core worker, fix the pins by
-// touch, then copy, download or send the curve. Laid out as for UI review/phone/BRIEF.md says (header with the
+// The phone page (docs/web-build.md): take or pick a photo, measure it in the core worker, fix the pins by
+// touch, then copy, download or send the curve. Its layout is the owner's (header with the
 // chain's pins, Scan and Upload, the computer pill, the working curve card and its expanded view, the history
 // grid, Settings). This file starts it: the views are mounted (each module's mount…), then the presets, the
 // pairings, the engine and the stored photos are loaded.

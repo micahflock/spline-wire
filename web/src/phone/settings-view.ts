@@ -272,7 +272,7 @@ let settingsPins: HTMLInputElement;
 
 function update(): void {
   const { settings, chains } = state;
-  // The chain: the presets and the phone's calibrated chains (item 14), and Type a pitch.
+  // The chain: the presets and the phone's calibrated chains (D30), and Type a pitch.
   const select = $<HTMLSelectElement>("s-chain");
   render(optionsOf(chainChoices(null)), select);
   const cal = activeChain(settings, chains);

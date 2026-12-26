@@ -2,7 +2,7 @@
 // variable BUY_URL in deploy.yml) and has the price, the ship date and the returns on it, so none of them is in this
 // code. Beside the button, how many chains are left (stock.ts).
 //
-// PLACEHOLDER: BUY_URL isn't set yet (docs/open-items.md, 4b). Until it is, the Buy button is off.
+// PLACEHOLDER: BUY_URL isn't set yet (docs/open-items.md, Before launch). Until it is, the Buy button is off.
 
 import { stockLeft, stockText } from "./stock";
 

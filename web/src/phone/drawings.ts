@@ -1,4 +1,4 @@
-// The phone page's drawings (for UI review/phone/BRIEF.md): the chain strip
+// The phone page's drawings: the chain strip
 // under the header (one pin per pin of the chain, rows wrapping serpentine),
 // the history's tiles (the chain and the curve in mm, no photo) and the working
 // curve card's crop of the photo (the chain's box, at the card's aspect).

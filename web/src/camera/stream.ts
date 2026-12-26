@@ -1,4 +1,4 @@
-// The size the live camera's stream is opened at (web-build.md D16, step 5).
+// The size the live camera's stream is opened at (web-build.md D16).
 //
 // Full: the whole 4:3 sensor (iPhone 3024×4032), so that a still's focal length
 // applies to the frames unchanged and no second request at another size is

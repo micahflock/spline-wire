@@ -43,7 +43,7 @@ export interface Settings extends LensState {
   focalOverride35: number | null;
   /** The object side new photos start with. */
   side: Side;
-  /** The live view's camera, as last chosen (O10). */
+  /** The live view's camera, as last chosen (D16). */
   camera: CameraInfo | null;
   /** The chain's colours: light dots or rims on dark links (as the presets print),
    * or dark ones on light links (ChainSpec fiducial_shade). */

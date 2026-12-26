@@ -1,4 +1,4 @@
-// End-to-end encryption between paired pages (web-build.md, O4).
+// End-to-end encryption between paired pages (web-build.md, D11).
 //
 // A pairing is one random secret, made by the desktop page and carried to the
 // phone in the QR link's #fragment (which browsers never send to a server).

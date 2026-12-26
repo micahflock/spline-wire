@@ -24,7 +24,7 @@ export const HALF_WIDTH_BAND = 0.1;
 export const MIN_PINS = 3;
 export const MAX_PINS = 200;
 const SHADES = ["light", "dark"] as const;
-/** The colour channel the photo's gray image is made from: the spec's gray_channel (work queue item 13). */
+/** The colour channel the photo's gray image is made from: the spec's gray_channel (experiments/colour_channel/). */
 export const CHANNELS = GRAY_CHANNELS;
 export type { GrayChannel };
 export const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";

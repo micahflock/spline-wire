@@ -91,7 +91,7 @@ let lensPhoto: string;            // a back-camera photo with full EXIF, no chai
 let selfie: string;
 let darkRims: string;
 let orangeRims: string;           // orange rims on off-white links on a dark table, found only through blue
-/** The snap-fit chain rendered 1.5% long (pitch 13.2 mm), its truth, and its card's link (work queue item 14). */
+/** The snap-fit chain rendered 1.5% long (pitch 13.2 mm), its truth, and its card's link (D30). */
 let offPitch: { photo: string; truth: Point[]; card: string };
 let context: BrowserContext;
 let page: Page;
@@ -133,7 +133,7 @@ test.beforeAll(async ({ browser }) => {
   execFileSync("uv", ["run", "splinelink", "synth", "--shape", "pipe", "--dark-fiducials", "--size", "2000x1500",
     "--out", path.join(out, "dark")], { cwd: ROOT, stdio: "inherit" });
   darkRims = path.join(out, "dark", "pipe.jpg");
-  // Coloured rims that read poorly in gray (work queue item 13, experiments/colour_channel/).
+  // Coloured rims that read poorly in gray (experiments/colour_channel/).
   execFileSync("uv", ["run", "splinelink", "synth", "--shape", "pipe", "--size", "2000x1500", "--rim-rgb", "240,122,35",
     "--link-rgb", "235,230,214", "--table-rgb", "60,60,60", "--out", path.join(out, "orange")], { cwd: ROOT, stdio: "inherit" });
   orangeRims = path.join(out, "orange", "pipe.jpg");
@@ -1529,7 +1529,7 @@ test("the engine downloads nothing and is ready at once", async ({ browser }) =>
   expect(fetched).toEqual([]);
 });
 
-test("the page registers no service worker (D29)", async ({ browser }) => {
+test("the page registers no service worker (D4)", async ({ browser }) => {
   const ctx = await skipIntro(await browser.newContext({ ...PHONE }));
   const p = await ctx.newPage();
   await p.goto("phone/");

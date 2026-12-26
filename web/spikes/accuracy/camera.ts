@@ -1,4 +1,4 @@
-// The test page's camera: the phone page's choice of rear camera (O10,
+// The test page's camera: the phone page's choice of rear camera (D16,
 // camera/choose.ts) and its still, ImageCapture.takePhoto() at the largest
 // size, which keeps the camera's EXIF (D16). No overlay: the test page is
 // about the measurement, not the coaching. Where takePhoto is missing

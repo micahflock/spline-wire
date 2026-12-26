@@ -196,7 +196,7 @@ export interface FrameFocal {
   lens: string | null;
 }
 
-/** The focal length for a live-view camera's frames (web-build.md step 5):
+/** The focal length for a live-view camera's frames (web-build.md D17):
  * the override, else the lens of the last still this camera took, else the
  * saved focal length, typed or learned (taken to hold for the full 4:3 sensor), else null: estimate
  * it from the chain. */

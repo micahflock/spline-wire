@@ -1,4 +1,4 @@
-// Focal lengths between stills and video frames (web-build.md D17, step 5).
+// Focal lengths between stills and video frames (web-build.md D17).
 //
 // The core takes a focal length either in pixels of the image it measures
 // (live.analyse, for video frames) or as a 35 mm equivalent (a photo's
@@ -98,7 +98,7 @@ export function stillSearchBox(frameChain: readonly [number, number][], frame: S
  * length known, the most for a part of the chain near straight on (13 and 7 pins of the snap-fit
  * chain at 5-35 degrees, 2026-12-11); a phone is slower. The fixed second it replaced (2026-12-11)
  * was set when the analysis ran in Python in the browser at 400-640 ms (web-build.md,
- * step 1). Three times the last keeps the analysis's worker busy a third of the time at most,
+ * S1). Three times the last keeps the analysis's worker busy a third of the time at most,
  * leaving the phone's cores to the frames; a second at most, as before. */
 export function estimatingIntervalMs(lastMs: number): number {
   return Math.min(1000, 3 * Math.max(0, lastMs));

@@ -1,6 +1,6 @@
 # Real-world test series (plan)
 
-[← Back to the README](../README.md) · [open-items.md](open-items.md), item 1
+[← Back to the README](../README.md) · [open-items.md](open-items.md), *Real-world accuracy*
 
 A plan for measuring real-world accuracy with the snap-fit chain and the website. It replaces the old test matrix (the Windows app and the O-ring dot chain).
 
@@ -8,7 +8,7 @@ A plan for measuring real-world accuracy with the snap-fit chain and the website
 
 **2026-11-30: characterized; the owner closed the series for the current workflow.** The first object of known size (a 60.4 mm cylinder, phase 3, first run below) came out within 0.33 mm in radius on every photo, sub-millimetre as the tool needs ("closer to a ruler than a pair of calipers"). The remaining phases are optional, for later chain designs (future-work.md, *Tighter repeatability*).
 
-**Paused: the printed chain twists**, and it does not sit fully against the concave gauges' walls. Anything that measures the chain itself waits for a sound chain. *2026-11-28: the owner has an updated chain that prints with an acceptable twist and bow (open-items.md item 2); the series resumes with it.*
+**Paused: the printed chain twists**, and it does not sit fully against the concave gauges' walls. Anything that measures the chain itself waits for a sound chain. *2026-11-28: the owner has an updated chain that prints with an acceptable twist and bow (open-items.md, *Snap-fit chain hardware*); the series resumes with it.*
 
 Done and standing:
 - **Phase 0, calipers.** Printer scale −0.01%; edges shrink ~0.1 mm each; plaque rims ~8.55 mm across. The chain's pitch (12.98 mm) was measured on the twisting chain: measure again on the fixed one.
@@ -29,7 +29,7 @@ Build status: all five build steps are done (scoring, simulation, the plaque and
 
 ## What it has to answer
 
-From [open-items.md](open-items.md) items 1–3, in the order the phases below take them:
+The questions the series was planned to answer, in the order the phases below take them:
 
 1. Camera and detection: pin accuracy across phones, tilts, surfaces and lighting; whether the EXIF focal length is good enough, and what the estimate from the chain costs; lens distortion; both colourways.
 2. Chain hardware: each chain's real pitch and how evenly its links come out.
@@ -52,7 +52,7 @@ Each phase isolates one more source of error than the one before it. A failure i
 ## What has to be built first
 
 1. **Scoring, in Python first** (the reference). *Done:* `splinelink/targets.py` (the gauges as shapes, the plaque poses), `splinelink/scoring.py`, `splinelink score PHOTO... --target NAME` or `--report REPORT.json` (with `--fit-focal` for the focal length that fits the target best), `tests/test_scoring.py`. As planned: plaque truth (pin positions after a rigid fit and after a scale fit; this exists as `--truth`); round gauges (the fitted circle's radius against the gauge's, and each contact point's distance from the fitted circle); the S gauge (contact points registered to the designed outline, then point-to-curve distances). End pins are scored with and without the ends (the end links exist since 2026-11-29; an end point continues the turn of the joint next to it). Then `splinelink score` re-scores saved test photos in bulk and writes the results table. *(As built it takes photo paths, `splinelink score PHOTO... --target NAME`, or the test page's `--report`; a folder is passed as its files, `out/photos/*.jpg`.)* Port the scorers to TypeScript for the test page, checked with golden files as the rest of the port is.
-2. **The contact model's error in simulation**, before printing anything (open item 3): render the snap-fit chain wrapped round each gauge (`synthetic.render_snap_photo`) and score it like a real photo. This gives each gauge's expected error from the model alone, so a real result can be read as model error plus everything else.
+2. **The contact model's error in simulation**, before printing anything: render the snap-fit chain wrapped round each gauge (`synthetic.render_snap_photo`) and score it like a real photo. This gives each gauge's expected error from the model alone, so a real result can be read as model error plus everything else.
 
    *Done:* `experiments/gauge_simulation.py` (the chain placed as its sleeves sit on each gauge's edge; model alone over 13 placements; 6–12 photos per gauge at 0°, 20° and 35° tilt, 4032×3024, 24 mm, 230 mm away). Worst contact point without the ends, and the worst radius error:
 
@@ -151,7 +151,7 @@ What it says:
 - **The bend-limit pose reads whole up to 42° in some directions, cut at 24° in one, and wrongly at 45–51°**: there the walk joined 7 pins into a chain of the wrong shape (scale 1.26–1.54). The warnings ("found 7 pins … set to have 13") flag it; nothing is silently wrong, but past ~40° the tight bends are not usable.
 - Measuring takes 0.23–0.38 s per photo on the iPhone (12 MP).
 
-Next: confirm the focal length on full-size photos (the uploads are half size), then measure with it (see open-items.md item 1). For that the test page now shows each plaque photo's best-fit focal length (found on the phone, on the full-size photo, as `--fit-focal` does), sums them up over the photos tilted 20° or more, and has a focal length override that its button fills with their median; the report carries the override to `splinelink score`. Calibration set: 4–6 photos of the S plaque, centred, at 30–40°, from different sides; then phase 2 with the override.
+Next: confirm the focal length on full-size photos (the uploads are half size), then measure with it (see open-items.md, *Real-world accuracy*). For that the test page now shows each plaque photo's best-fit focal length (found on the phone, on the full-size photo, as `--fit-focal` does), sums them up over the photos tilted 20° or more, and has a focal length override that its button fills with their median; the report carries the override to `splinelink score`. Calibration set: 4–6 photos of the S plaque, centred, at 30–40°, from different sides; then phase 2 with the override.
 
 | Set | Photos | Varies |
 |---|---|---|
@@ -228,7 +228,7 @@ Through the phone and desktop pages, not the test page:
 - A pipe of known outside diameter (calipers), measured three times: radius within 0.5 mm.
 - A molding profile, three times: the three curves compared with one another (no truth).
 - Timed: shutter to points on the desktop page (under 15 s), and to the curve in a Fusion sketch (under 30 s).
-- Fusion along the way: install the add-in with the desktop page's steps (O5), Paste from splinelink, and Insert DXF once (D19).
+- Fusion along the way: install the add-in with the desktop page's steps, Paste from splinelink, and Insert DXF once (D19).
 
 ## Sessions (at most 16 photos each)
 

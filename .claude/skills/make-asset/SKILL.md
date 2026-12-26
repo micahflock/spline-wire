@@ -26,7 +26,7 @@ For a new picture on a page, prefer an SVG string from a pure TypeScript functio
 without a browser, and able to follow what the person enters. Put it beside the page that shows it. Use webp for a
 photograph or a true 3D render.
 
-The owner plans to replace the renders with photographs (`docs/open-items.md`, 4b). Never pass a render or a drawing off
+The owner plans to replace the renders with photographs (`docs/open-items.md`, *Before launch*). Never pass a render or a drawing off
 as a photograph, or make up a number that a picture shows; what is missing is marked `PLACEHOLDER` in the code.
 
 ## 2. Get the facts before drawing
@@ -64,8 +64,10 @@ as a photograph, or make up a number that a picture shows; what is missing is ma
 
 House rules:
 
-- **One color, one job** (`web/src/styles/tokens.css`): orange (`#ff5a14`, `--cap`) only for measuring and capturing, blue
-  (`--curve`) only for the measured curve, green (`--link`) for paired and done. Don't use them as decoration.
+- **One color, one job** (`web/src/styles/tokens.css`): orange (`#ff5a14`, `--cap`) only for the
+  one main action (D39), and in a picture for the one place to act, such as the faces of the jaws that touch; blue
+  (`--curve`) only for the measured curve; green (`--link`) for paired and done (`docs/web-build.md`, *The look of the pages*).
+  Don't use them as decoration.
 - **Fixed or themed:** a picture of a real thing keeps fixed colors in both themes and sits on the pictures' gray,
   `#c9c9c5` (`.pic`, `.wizard .draw`). A diagram that is part of the page uses the variables (`--ink`, `--rule-2`,
   `--ca-link`, `--ca-mark`), which change in dark mode.
@@ -122,8 +124,8 @@ From `web/`, for a change to the site: `npx vitest run src/<folder>` while worki
 
 - Test what the picture claims, not its markup: that the jaws land on the rims' edges, that the value typed is shown. Change
   a test that read the old drawing's markup; don't drop what it checked.
-- Update `web/README.md` (the folder's row in the code map; *Pictures*, if a file under `img/` changed) and add an entry to the
-  Log in `docs/web-build.md`. Look first for an unmerged branch that touches the same files (`CLAUDE.md`, *Conventions*).
+- Update `web/README.md` (the folder's row in the code map; *Pictures*, if a file under `img/` changed). Log only
+  a decision, a measurement or a surprise (`docs/web-build-log.md`). Look first for an unmerged branch that touches the same files (`CLAUDE.md`, *Conventions*).
 - Show the owner the PNGs, before and after, and say what is approximate.
 
 ## Renders

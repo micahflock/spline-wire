@@ -1,4 +1,4 @@
-// Making and remembering a pairing (web-build.md, step 3).
+// Making and remembering a pairing (web-build.md, D11).
 //
 // The desktop page makes the secret once and shows it as a QR code holding
 // the phone page's address with the secret in the #fragment. The phone page

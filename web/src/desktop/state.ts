@@ -190,7 +190,7 @@ function presetOf(c: Curve): string | undefined {
   return Object.keys(page.chains).find((k) => chainLabel(k) === c.chain.name);
 }
 
-/** ", calibrated" after a curve's pitch or half width when it is not its preset's (a calibrated chain, item 14). */
+/** ", calibrated" after a curve's pitch or half width when it is not its preset's (a calibrated chain, D30). */
 export function calibrated(c: Curve, field: "pitch_mm" | "half_width_mm"): string {
   const key = presetOf(c);
   return key && fmtMm(page.chains[key]![field]) !== fmtMm(c.chain[field]) ? ", calibrated" : "";

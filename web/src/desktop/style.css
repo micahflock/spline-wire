@@ -1,6 +1,6 @@
-/* The desktop page in the phone page's look (for UI review/phone/BRIEF.md), sized for a mouse and a wide
+/* The desktop page in the phone page's look (docs/web-build.md, The look of the pages), sized for a mouse and a wide
    window: a near-white page, white panels on hairline rules, small labels and mono readouts,
-   flat grey keys, one colour per job (orange measures a photo, blue is the curve, green is the link, yellow a
+   flat grey keys, one colour per job (orange is the one main action, blue is the curve, green is the link, yellow a
    star; amber Check and red Failed kept apart from them). Copy points is a grey key like the others, only bigger
    (as on the phone since 2026-11-28: no ink key). Corners 2-3 px; no shadows but the keys' bottom edge. */
 @import "../styles/tokens.css";

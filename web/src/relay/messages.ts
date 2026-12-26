@@ -73,7 +73,7 @@ export type Message =
   /** The phone's chain for new photos, a calibrated chain as its card link's cal value
    * (pipeline/chainlink.ts, checked by the desktop against its presets), or null for a preset's
    * nominal numbers; and that design's preset, `base`, which null alone doesn't say (left out by phone pages
-   * from before 2026-12-26). Sent on meeting the computer and when either changes (work queue item 14). */
+   * from before 2026-12-26). Sent on meeting the computer and when either changes (D30). */
   | { type: "chain"; link: string | null; base?: string }
   /** What the phone is doing, for the desktop's coach before the first curve (for UI review/FLOW.md):
    * the camera view open or closed. Sent when it opens or closes and on meeting the computer. */
@@ -246,7 +246,7 @@ export function parseCurve(c: unknown): Curve | null {
   };
 }
 
-/** The clipboard table the Fusion add-in's Paste from splinelink reads (decision D6).
+/** The clipboard table the Fusion add-in's Paste from splinelink reads.
  * Must stay byte for byte what splinelink/output.py points_tsv writes.
  * `corners`: indices of sharp corners (desktop/corners.ts), given as a third
  * column, 1 on a corner, headed "corner"; an add-in that does not know it

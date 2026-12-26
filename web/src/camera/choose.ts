@@ -1,4 +1,4 @@
-// Which camera the phone page opens (web-build.md O10), from the cameras'
+// Which camera the phone page opens (web-build.md D16), from the cameras'
 // labels alone: browsers give no focal length for a camera before a photo.
 //
 // What the phones showed (S3, 2026-11-17):

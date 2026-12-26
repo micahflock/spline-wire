@@ -1,4 +1,4 @@
-// One QR pairs and sends the chain (D37, phase 5): the calibration wizard on a computer (/print/), its code
+// One QR pairs and sends the chain (D37): the calibration wizard on a computer (/print/), its code
 // opened on a phone that holds another chain, through the dev relay. The phone pairs and makes the wizard's chain
 // its active one (Calibrated); the computer's tool page then hears it and its own code goes back to chain=.
 //

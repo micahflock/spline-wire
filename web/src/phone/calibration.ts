@@ -1,4 +1,4 @@
-// The phone's calibrated chains (work queue item 14, D30): chains measured one
+// The phone's calibrated chains (D30): chains measured one
 // by one, each set up from its card's link (pipeline/chainlink.ts) or typed in
 // by hand. An entry is its numbers (no serial number): scanning the same card
 // again only makes its entry the active one. The phone keeps the newest
