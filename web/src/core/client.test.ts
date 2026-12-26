@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CoreClient, type WorkerLike } from "./client";
 import { CoreError, type Request, type Response } from "./protocol";
-import type { MeasureOptions, MeasurementDocument } from "./types";
+import { SCHEMA, type MeasureOptions, type MeasurementDocument } from "./types";
 
 /** A worker that records requests and answers when told to. */
 class FakeWorker implements WorkerLike {
@@ -36,7 +36,7 @@ function setup() {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const options = { chain: { pitch_mm: 10, half_width_mm: 4, fiducial_mm: 5, n_pins: 13 } } as MeasureOptions;
-const doc = { schema: "splinelink/measurement@1", ok: true } as MeasurementDocument;
+const doc = { schema: SCHEMA, ok: true } as MeasurementDocument;
 
 describe("CoreClient", () => {
   it("matches responses to calls by id, whatever their order", async () => {

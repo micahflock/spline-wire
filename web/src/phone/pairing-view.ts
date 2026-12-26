@@ -35,7 +35,7 @@ export function outboxRows(p: Pairing | undefined) {
   if (!p) return nothing;
   const items = p.outbox.items;
   const rows = [
-    ...items.map((i) => ({ id: i.curve.id, name: nameOfSent(i.curve.id, i.curve.photo), rev: i.curve.rev ?? 1,
+    ...items.map((i) => ({ id: i.curve.id, name: nameOfSent(i.curve.id, i.curve.photo), rev: i.curve.rev,
       d: delivery({ id: i.curve.id, room: "", rev: 1, key: "", remoteRev: 0 }, items, p.status) })),
     ...[...new Set(p.outbox.delivered)].slice(-10).reverse().filter((id) => !items.some((i) => i.curve.id === id))
       .map((id) => ({ id, name: nameOfSent(id), rev: 1, d: "delivered" as const })),

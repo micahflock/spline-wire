@@ -3,12 +3,13 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { INBOX_CAP, INBOX_KEYS, Inbox } from "./inbox";
-import { newCurveId, type Curve, type Message } from "./messages";
+import { CURVE_VERSION, newCurveId, type Curve, type Message } from "./messages";
+import { Outbox } from "./outbox";
 import { MemoryStore } from "./store";
 
 function curve(id = newCurveId()): Curve {
   return {
-    v: 1, id, rev: 1, measured_at: "2026-11-18T08:00:00Z", photo: "IMG_0001.jpg",
+    v: CURVE_VERSION, id, rev: 1, measured_at: "2026-11-18T08:00:00Z", photo: "IMG_0001.jpg",
     chain: { name: "O-ring chain", pitch_mm: 10, half_width_mm: 4, n_pins: 13 },
     points_mm: [[0, 0], [9.5, 1.25]], pins_mm: [[0, 4], [10, 5]], object_side: "inside", warnings: [], notes: [],
     diagnostics: { focal_source: "exif", focal_35mm: 26, tilt_deg: 12.5, missing_pins: 0,
@@ -127,6 +128,28 @@ describe("Swap side on this computer", () => {
     expect(JSON.parse(store.get("inbox-swapped")!)).toEqual({});
     box.setSwapped("nothing", true);
     expect(box.isSwapped("nothing")).toBe(false);
+  });
+});
+
+describe("curves stored by a build with another version of them", () => {
+  it("are let go, and taken when the phone sends them again as the revision they were", () => {
+    const store = new MemoryStore();
+    const old = curve(), kept = curve();
+    store.set("inbox", JSON.stringify([kept, { ...old, v: CURVE_VERSION - 1, warnings: ["2 pin(s) not detected"] }]));
+    store.set("inbox-revs", JSON.stringify({ [old.id]: 1, [kept.id]: 1 }));
+    const { box, arrived } = inbox(store);
+    expect(box.curves).toEqual([kept]);
+    expect((box.fullState() as { curves: { id: string }[] }).curves.map((c) => c.id)).toEqual([kept.id]);
+    box.onMessage({ type: "curve", curve: old });
+    expect(arrived).toEqual([old]);
+    expect(box.curves).toEqual([old, kept]);
+  });
+
+  it("don't wait in a phone's outbox for a computer that would never take them", () => {
+    const store = new MemoryStore();
+    const old = curve(), kept = curve();
+    store.set("outbox", JSON.stringify([{ ...old, v: CURVE_VERSION - 1 }, kept]));
+    expect(new Outbox(store, { send: async () => true, current: { state: "off", peers: 0 } }).items).toEqual([{ curve: kept, state: "queued" }]);
   });
 });
 

@@ -28,7 +28,7 @@ import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, t
 import { CHANNEL_TEXT, GRAY_CHANNELS, SHADE_TEXT, chainLabel, chainSpec, defaultPins, loadSettings,
   newPhotoChain, parseFocal, parsePins, SharedSettings, type GrayChannel, type Settings, type Shade } from "../phone/settings";
 import type { PhotoCalibration } from "../phone/calibration";
-import { CONTACT, FOCAL_ERROR, errorAdvice, errorTitle, failureText, numbers, readNote, readWarning } from "../phone/wording";
+import { CONTACT, FOCAL_ERROR, errorAdvice, errorTitle, failureText, numbers, readRemark } from "../phone/wording";
 import { greyCopy, previews, type Previews } from "../photo/preview";
 import { PhotoEditor } from "../photo/view";
 import { pack } from "../relay/files";
@@ -500,8 +500,8 @@ export class Draft {
     const pick = cadPick();
     const chain = this.cal ? `cal:${this.cal.key}` : this.chain;
     const option = (value: string, label: string, chosen: string) => html`<option value=${value} .selected=${live(value === chosen)}>${label}</option>`;
-    const notes = [...(res?.warnings ?? []).map((w) => ({ level: "warn", ...readWarning(w, "mouse") })),
-      ...(res?.notes ?? []).map((n) => ({ level: "info", ...readNote(n, "mouse") }))];
+    const notes = [...(res?.warnings ?? []).map((w) => ({ level: "warn", ...readRemark(w, "mouse") })),
+      ...(res?.notes ?? []).map((n) => ({ level: "info", ...readRemark(n, "mouse") }))];
     const act = (fn: () => void) => () => fn.call(this);
     const value = (fn: (v: string) => void) => (ev: Event) => fn.call(this, (ev.target as HTMLInputElement | HTMLSelectElement).value);
     return html`<section class="view" aria-labelledby="here-title">
@@ -589,8 +589,8 @@ export class Draft {
         f.bug ? html`<div class="advice">Try the photo again or use another one. To report the problem, email this text to ${CONTACT}.</div>` : nothing}`;
     } else if (doc && !doc.ok && doc.error) {
       const fixable = !!doc.view && (doc.view.pins.length + doc.view.unused.length) > 0;
-      const advice = errorAdvice(doc.error, fixable, "mouse");
-      body = html`<b>${errorTitle(doc.error)}</b><div class="raw">${doc.error}</div>${
+      const advice = errorAdvice(doc.error.problem, fixable, "mouse");
+      body = html`<b>${errorTitle(doc.error.problem)}</b><div class="raw">${doc.error.message}</div>${
         advice ? html`<div class="advice">${advice}</div>` : nothing}<div class="acts"><button type="button" class="btn small" data-here="find"
         ?disabled=${!!this.finding} @click=${() => void this.findColours()}>${this.finding ?? "Try other colors"}</button></div>`;
     }

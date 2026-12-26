@@ -4,13 +4,13 @@
 // the outbox); the desktop is the real inbox, wired as desktop/link.ts wires it.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRelay } from "../../relay/memory-relay";
-import type { MeasurementDocument, Point } from "../core/types";
+import { SCHEMA, type MeasurementDocument, type Point } from "../core/types";
 import type { PhotoRecord } from "../phone/photos";
 import { applyState, displayName, nextRevision, phoneState, setName, setStar, starOf, syncOf } from "../phone/send";
 import { deriveKeys, newSecret, type Keys } from "./crypto";
 import { Inbox } from "./inbox";
 import { RelayLink, type LinkStatus } from "./link";
-import { parseMessage, type Curve, type Message } from "./messages";
+import { CURVE_VERSION, parseMessage, type Curve, type Message } from "./messages";
 import { Outbox } from "./outbox";
 import { MemoryStore } from "./store";
 import { DeletedIds, laterStar } from "./sync";
@@ -20,7 +20,7 @@ let keys: Keys;
 
 function doc(points: Point[], side: "inside" | "outside"): MeasurementDocument {
   return {
-    schema: "splinelink/measurement@1", name: "IMG_0001.jpg", ok: true, error: null, view: null,
+    schema: SCHEMA, name: "IMG_0001.jpg", ok: true, error: null, view: null,
     info: { format: "JPEG", width: 1, height: 1, make: null, model: null, focal_mm: null, focal_35mm: null },
     curve: { points, pins: points, spline: points },
     result: { object_side: side } as MeasurementDocument["result"],
@@ -29,7 +29,7 @@ function doc(points: Point[], side: "inside" | "outside"): MeasurementDocument {
 
 function curveOf(r: PhotoRecord, id: string, rev: number): Curve {
   return {
-    v: 1, id, rev, measured_at: "2026-11-19T08:00:00Z", photo: r.name,
+    v: CURVE_VERSION, id, rev, measured_at: "2026-11-19T08:00:00Z", photo: r.name,
     chain: { name: "Snap-fit chain", pitch_mm: 13, half_width_mm: 4, n_pins: 13 },
     points_mm: r.doc!.curve!.points, pins_mm: r.doc!.curve!.pins, object_side: r.doc!.result!.object_side,
     warnings: [], notes: [],

@@ -1,51 +1,55 @@
 import { describe, expect, it } from "vitest";
+import type { Remark } from "../core/remarks";
 import type { MeasurementResult } from "../core/types";
-import { errorAdvice, errorTitle, failureText, focalStatus, measurementRows, numbers, photoFocalText, keptText, readNote, readWarning, spaceText, visitNote, visitToast } from "./wording";
+import { errorAdvice, errorTitle, failureText, focalStatus, measurementRows, numbers, photoFocalText, keptText, readRemark, spaceText, visitNote, visitToast } from "./wording";
 
 describe("wording", () => {
   it("puts the core's warnings in plain words", () => {
-    const all = (w: string) => { const r = readWarning(w); return `${r.title}. ${r.text}`; };
-    expect(all("2 pin(s) not detected; the curve bridges those gaps")).toBe(
+    const all = (r: Remark) => { const { title, text } = readRemark(r); return `${title}. ${text}`; };
+    expect(all({ code: "pins_missing", count: 2 })).toBe(
       "2 pins weren't found, so the curve is estimated across the gap. To add a pin, tap the missing rim on the photo.");
-    expect(readWarning("1 pin(s) not detected; the curve bridges those gaps").title).toMatch(/^1 pin wasn't found/);
-    expect(all("found 11 pins on the chain, which is set to have 13; is the whole...")).toBe("Found 11 pins, but expected 13. Make sure the whole "
+    expect(readRemark({ code: "pins_missing", count: 1 }).title).toMatch(/^1 pin wasn't found/);
+    expect(all({ code: "pin_count", found: 11, expected: 13, missing: 0 })).toBe("Found 11 pins, but expected 13. Make sure the whole "
       + "chain is in the photo and the links have no glare. If your chain has a different number of pins, change the pin count below.");
-    expect(all("the chain seems to go on past its end (2 more detections)")).toBe(
+    expect(all({ code: "chain_goes_on", more: 2, expected: 11 })).toBe(
       "Your chain may have more pins than the pin count. splinelink found 2 more rims past the last pin. Check the pin count.");
-    expect(readWarning("no focal length (none in the photo's EXIF, and none set); estimating it")).toEqual({ title: "Focal length estimated",
+    expect(readRemark({ code: "focal_estimated" })).toEqual({ title: "Focal length estimated",
       text: "The photo had no camera data, so splinelink estimated the focal length from the chain. The estimate is unreliable when the chain is "
         + "nearly straight. For a better result, set your phone's lens in Settings." });
-    expect(all("link lengths deviate from the pitch by up to 0.4 mm; check")).toBe("One link measures 0.4 mm off its expected length. "
+    expect(all({ code: "link_lengths", off_mm: 0.4 })).toBe("One link measures 0.40 mm off its expected length. "
       + "A pin on the wrong rim or a badly printed rim can cause this. Check the pins on the photo.");
-    expect(all("the camera's tilt is uncertain: the links and the shapes of the fiducials disagree, by about 1.9 mm on the curve; take")).toBe(
+    expect(all({ code: "tilt_uncertain", off_mm: 1.9 })).toBe(
       "The camera's tilt is uncertain. The curve could be about 1.9 mm off. Take the photo again with the camera about 15 degrees from "
       + "straight down.");
-    expect(readWarning("1 pin(s) you added were left out: not on the chain").text).toBe(
+    expect(readRemark({ code: "pins_left_out", count: 1 }).text).toBe(
       "Each pin must be about one link away from the next pin and in line with the chain. Tap the pin to delete it.");
-    expect(readWarning("something new")).toEqual({ title: "Check this measurement", text: "something new" });
-    expect(readNote("ignored 3 look-alike detection(s) not on the chain")).toEqual({ title: "3 round marks ignored",
+    expect(all({ code: "busy_background", spots: 900 })).toBe("The background has many round marks. splinelink found 900 round marks in the photo, "
+      + "and some of them can be mistaken for rims. Lay the chain on a plain surface, then take the photo again.");
+    expect(readRemark({ code: "look_alikes", count: 3 })).toEqual({ title: "3 round marks ignored",
       text: "These marks don't look like part of the chain. If one of them is a pin, tap the mark to add it." });
   });
 
   it("speaks of clicks where the photo is edited with a mouse", () => {
-    expect(readWarning("1 pin(s) not detected; the curve bridges those gaps").text).toMatch(/, tap the missing rim/);
-    expect(readWarning("1 pin(s) not detected; the curve bridges those gaps", "mouse").text).toMatch(/, click the missing rim/);
-    expect(readWarning("2 pin(s) you added have no fiducial under them", "mouse").text).not.toMatch(/tap/i);
-    expect(readWarning("2 pin(s) you added have no fiducial under them", "mouse").title).toBe("2 pins placed where you clicked");
-    expect(readWarning("2 pin(s) you added have no fiducial under them").title).toBe("2 pins placed where you tapped");
-    expect(readNote("ignored 3 look-alike detection(s) not on the chain", "mouse").text).toMatch(/click the mark/);
-    expect(errorAdvice("found 4 pins in a row, joined by 3 links", true, "mouse")).toMatch(/click each pin/);
-    expect(errorAdvice("x.txt is not a photo this program can read", false, "mouse")).not.toMatch(/with the camera/);
+    expect(readRemark({ code: "pins_missing", count: 1 }).text).toMatch(/, tap the missing rim/);
+    expect(readRemark({ code: "pins_missing", count: 1 }, "mouse").text).toMatch(/, click the missing rim/);
+    expect(readRemark({ code: "pins_by_hand", count: 2 }, "mouse").text).not.toMatch(/tap/i);
+    expect(readRemark({ code: "pins_by_hand", count: 2 }, "mouse").title).toBe("2 pins placed where you clicked");
+    expect(readRemark({ code: "pins_by_hand", count: 2 }).title).toBe("2 pins placed where you tapped");
+    expect(readRemark({ code: "look_alikes", count: 3 }, "mouse").text).toMatch(/click the mark/);
+    expect(errorAdvice({ code: "few_links", pins: 4 }, true, "mouse")).toMatch(/click each pin/);
+    expect(errorAdvice({ code: "unreadable_photo" }, false, "mouse")).not.toMatch(/with the camera/);
   });
 
   it("heads a person's error and keeps the message itself", () => {
-    expect(errorTitle("found 5 fiducials; need the whole chain in view")).toBe("Only 5 rims found.");
-    expect(errorTitle("found 2 fiducials; need the whole chain in view")).toBe("No chain found in this photo.");
-    expect(errorTitle("found 4 pins in a row, joined by 3 links")).toBe("Only 4 pins in a row.");
-    expect(errorAdvice("found 4 pins in a row, joined by 3 links", true)).toMatch(/tap each pin/);
-    expect(errorAdvice("found 4 pins in a row, joined by 3 links", false)).not.toMatch(/tap each pin/);
-    const person = failureText({ kind: "person", message: "notes.txt is not a photo this program can read" });
+    expect(errorTitle({ code: "few_rims", found: 5 })).toBe("Only 5 rims found.");
+    expect(errorTitle({ code: "few_rims", found: 2 })).toBe("No chain found in this photo.");
+    expect(errorTitle({ code: "few_links", pins: 4 })).toBe("Only 4 pins in a row.");
+    expect(errorAdvice({ code: "few_links", pins: 4 }, true)).toMatch(/tap each pin/);
+    expect(errorAdvice({ code: "few_links", pins: 4 }, false)).not.toMatch(/tap each pin/);
+    expect([errorTitle(null), errorAdvice(null, true), errorAdvice(null, false)]).toEqual(["Couldn't measure this photo.", "Check the pins on the photo.", ""]);
+    const person = failureText({ kind: "person", message: "notes.txt is not a photo this program can read", problem: { code: "unreadable_photo" } });
     expect(person).toEqual({ title: "Couldn't read this photo.", text: "notes.txt is not a photo this program can read", bug: false });
+    expect(failureText({ kind: "person", message: "this photo is no longer on the phone" }).title).toBe("Couldn't measure this photo.");
     expect(failureText({ kind: "bug", type: "KeyError", message: "'pins'" }).text).toBe("KeyError: 'pins'");
   });
 
@@ -66,6 +70,8 @@ describe("wording", () => {
     expect(spec["Focal length"]).toEqual({ v: "27.1 mm", s: "estimated from the chain", w: true });
     expect(spec["Link length error"]!.s).toBe("rms · max 0.050");
     expect(measurementRows({ ...r, pins: 13, missing_pins: 0, focal_source: "exif" }, 13).filter(([, , , w]) => w)).toEqual([]);
+    const off = { ...r, pins: 13, missing_pins: 0, focal_source: "exif", warnings: [{ code: "link_lengths", off_mm: 0.7 }] } as MeasurementResult;
+    expect([...numbers(off, 13), ...measurementRows(off, 13)].filter(([, , , w]) => w).map(([k]) => k)).toEqual(["Links", "Link length error"]);
   });
 });
 

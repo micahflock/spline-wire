@@ -17,7 +17,7 @@ import { deletedIds, sendChange, syncCurve } from "./link";
 import { Measurer, type Update } from "./measurer";
 import { select } from "./photo-edit";
 import {
-  KEEP_CURVES, PHOTO_FILES, PhotoStore, StoreStalled, cleanupPlan, hasCurve, newPhotoId, type BlobKind, type PhotoFocal, type PhotoRecord,
+  KEEP_CURVES, PHOTO_FILES, PhotoStore, StoreStalled, cleanupPlan, hasCurve, newPhotoId, renew, type BlobKind, type PhotoFocal, type PhotoRecord,
 } from "./photos";
 import { curveIdOf, syncsOf } from "./send";
 import { defaultPins, newPhotoChain } from "./settings";
@@ -146,6 +146,10 @@ export async function loadPhotos(): Promise<void> {
     try {
       state.photos = await PhotoStore.open(indexedDB, { onStall: () => keepForVisit("stalled") });
       for (const r of await state.photos.list()) {
+        if (!renew(r)) {
+          void state.photos?.delete(r.id).catch(() => {});
+          continue;
+        }
         r.measuredWith ??= null;
         state.records.set(r.id, r);
         state.order.push(r.id);

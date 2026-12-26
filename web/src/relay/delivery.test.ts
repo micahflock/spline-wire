@@ -6,7 +6,7 @@ import { MemoryRelay } from "../../relay/memory-relay";
 import { deriveKeys, newSecret, type Keys, type Role } from "./crypto";
 import { Inbox } from "./inbox";
 import { RelayLink, type LinkStatus } from "./link";
-import { newCurveId, parseCurve, parseMessage, pointsTsv, type Curve, type Message } from "./messages";
+import { CURVE_VERSION, newCurveId, parseCurve, parseMessage, pointsTsv, type Curve, type Message } from "./messages";
 import { Outbox } from "./outbox";
 import { chainFromHash, desktopSecret, hashParam, hashWithout, hashWithoutPairing, pairingUrl, phoneSecret, useFromHash } from "./pairing";
 import { hasLink, parseLink } from "../pipeline/chainlink";
@@ -14,10 +14,10 @@ import { MemoryStore } from "./store";
 
 function curve(id = newCurveId()): Curve {
   return {
-    v: 1, id, rev: 1, measured_at: "2026-11-18T08:00:00Z", photo: "IMG_0001.jpg",
+    v: CURVE_VERSION, id, rev: 1, measured_at: "2026-11-18T08:00:00Z", photo: "IMG_0001.jpg",
     chain: { name: "O-ring chain", pitch_mm: 10, half_width_mm: 4, n_pins: 13 },
     points_mm: [[0, 0], [9.5, 1.25], [19, 3]], pins_mm: [[0, 4], [10, 5], [20, 7]],
-    object_side: "inside", warnings: [], notes: ["ignored 2 look-alike detection(s) not on the chain"],
+    object_side: "inside", warnings: [], notes: [{ code: "look_alikes", count: 2 }],
     diagnostics: { focal_source: "exif", focal_35mm: 26, tilt_deg: 12.5, missing_pins: 0,
       link_residual_rms_mm: 0.03, link_residual_max_mm: 0.06 },
   };
@@ -323,10 +323,13 @@ describe("messages", () => {
   it("checks a curve off the network and drops what it does not know", () => {
     const c = curve();
     expect(parseCurve({ ...c, extra: "from a newer build" })).toEqual(c);
-    expect(parseCurve({ ...c, v: 2 })).toBeNull();
+    expect(parseCurve({ ...c, v: CURVE_VERSION - 1 })).toBeNull();
+    expect(parseCurve({ ...c, v: CURVE_VERSION + 1 })).toBeNull();
+    expect(parseCurve({ ...c, rev: undefined })).toBeNull();
     expect(parseCurve({ ...c, points_mm: [[0, "1"]] })).toBeNull();
     expect(parseCurve({ ...c, points_mm: [[0, Infinity], [1, 1]] })).toBeNull();
-    expect(parseCurve({ ...c, warnings: ["x".repeat(501)] })).toBeNull();
+    expect(parseCurve({ ...c, warnings: ["2 pin(s) not detected"] })).toBeNull();
+    expect(parseCurve({ ...c, notes: [{ code: "of a newer build" }] })).toBeNull();
     expect(parseCurve({ ...c, id: "a b" })).toBeNull();
   });
 

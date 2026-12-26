@@ -50,8 +50,8 @@ def test_missing_pin_and_stray_ring(spec):
         cv2.circle(img, (150, 150), 8, LINK_GRAY, -1, cv2.LINE_AA)
     m = measure(img, spec, FOCAL)
     assert len(m.order.gaps) == 1 and len(m.order.rejected) == 1
-    assert len(m.warnings) == 1 and "not detected" in m.warnings[0]
-    assert m.notes == ["ignored 1 look-alike detection(s) not on the chain"]   # a note, not a warning
+    assert [w.to_json() for w in m.warnings] == [{"code": "pins_missing", "count": 1}]
+    assert [n.to_json() for n in m.notes] == [{"code": "look_alikes", "count": 1}]   # a note, not a warning
     kept = np.delete(pins, 6, axis=0)
     assert compare_to_truth(m.pins_mm, kept)["max_error_mm"] < 0.05
 
@@ -83,14 +83,14 @@ def test_pin_count_set_too_low_warns(spec):
     img, _ = _photo(spec, pins, tilt=20.0)
     m = measure(img, replace(spec, n_pins=len(pins) - 2), FOCAL)
     assert len(m.order.indices) == len(pins) - 2
-    assert any("go on past its end" in w for w in m.warnings)
+    assert "chain_goes_on" in [w.code for w in m.warnings]
 
 
 def test_without_focal_length_warns_but_measures(spec):
     pins = s_curve_pins(spec)
     img, _ = _photo(spec, pins)
     m = measure(img, spec, None)
-    assert any("focal length" in w for w in m.warnings)
+    assert "focal_estimated" in [w.code for w in m.warnings]
     assert compare_to_truth(m.pins_mm, pins)["max_error_mm"] < 0.1
 
 

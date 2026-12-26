@@ -27,10 +27,10 @@
 
 import type { MeasureTiming } from "./measurer";
 import type { Failure } from "../core/protocol";
-import type { Edits, MeasurementDocument, Point, Side } from "../core/types";
+import { SCHEMA, type Edits, type MeasurementDocument, type Point, type Side } from "../core/types";
 import type { Exif } from "./exif";
 import type { Corners, Name, Star } from "../relay/sync";
-import type { CurveSync } from "./send";
+import { syncsOf, type CurveSync } from "./send";
 import type { GrayChannel, Shade } from "./settings";
 import type { PhotoCalibration } from "./calibration";
 
@@ -331,6 +331,17 @@ export function cleanupPlan(records: readonly PhotoRecord[], keepPhotos: number,
 /** A measurement that gave a curve, which outlives the photo. */
 export function hasCurve(r: PhotoRecord): boolean {
   return !!r.doc?.ok && !!r.doc.curve;
+}
+
+/** A stored record whose measurement is of another build's version is made ready to be measured again from its photo, and its
+ * curve to be sent again (the computer lets go of its copy too, relay/inbox.ts). False if the photo was deleted: nothing
+ * of the record can be used. */
+export function renew(r: PhotoRecord): boolean {
+  if (!r.doc || r.doc.schema === SCHEMA) return true;
+  if (r.photoDeleted) return false;
+  Object.assign(r, { status: "queued", doc: null, failure: null } satisfies Partial<PhotoRecord>);
+  for (const s of syncsOf(r)) s.remoteRev = 0;
+  return true;
 }
 
 function blobKey(id: string, kind: BlobKind): string {

@@ -36,8 +36,8 @@ def json_text(m: Measurement, extra: dict | None = None) -> str:
             "link_residual_rms_mm": round(r.residual_rms_mm, 4),
             "link_residual_max_mm": round(r.residual_max_mm, 4),
         },
-        "warnings": m.warnings,
-        "notes": m.notes,
+        "warnings": [w.sentence for w in m.warnings],
+        "notes": [n.sentence for n in m.notes],
     }
     if extra:
         doc.update(extra)

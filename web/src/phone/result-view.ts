@@ -20,7 +20,7 @@ import type { PhotoRecord } from "./photos";
 import { curveIdOf, nameOf, setName, setStar, starOf } from "./send";
 import { CHANNEL_TEXT } from "./settings";
 import { lookOf, onRefresh, photoChainLabel, refresh, selectedRecord, state } from "./state";
-import { CONTACT, errorAdvice, errorTitle, failureText, measurementRows, photoFocalText, readNote, readWarning } from "./wording";
+import { CONTACT, errorAdvice, errorTitle, failureText, measurementRows, photoFocalText, readRemark } from "./wording";
 
 type Where = "card" | "view";
 const IDS = {
@@ -158,9 +158,9 @@ function problem(r: PhotoRecord) {
   }
   if (!doc || doc.ok || !doc.error) return null;
   const fixable = !!doc.view && (doc.view.pins.length + doc.view.unused.length) > 0;
-  const advice = errorAdvice(doc.error, fixable);
+  const advice = errorAdvice(doc.error.problem, fixable);
   const { finding } = state;
-  return html`<b>${errorTitle(doc.error)}</b><div class="raw">${doc.error}</div>${advice ? html`<div class="advice">${advice}</div>` : nothing}${
+  return html`<b>${errorTitle(doc.error.problem)}</b><div class="raw">${doc.error.message}</div>${advice ? html`<div class="advice">${advice}</div>` : nothing}${
     r.photoDeleted ? nothing : html`<div class="acts"><button type="button" class="btn small" id="try-colours" ?disabled=${!!finding}
       @click=${() => void findPhotoColours(r)}>${finding?.id === r.id ? finding.text : "Try other colors"}</button></div>`}`;
 }
@@ -216,8 +216,8 @@ function update(): void {
   const focalDetail = res && r.focal && res.focal_source === "override" && state.settings.focalOverride35 === null ? photoFocalText(r.focal) : undefined;
   render((res ? measurementRows(res, r.pins, focalDetail) : []).map(([k, val, sub, warn]) =>
     html`<tr class=${warn ? "chk" : ""}><th scope="row">${k}</th><td>${val}${sub ? html`<small>${sub}</small>` : nothing}</td></tr>`), $("numbers"));
-  render((res?.warnings ?? []).map((w) => reading(readWarning(w))), $("warnings"));
-  render((res?.notes ?? []).map((n) => reading(readNote(n))), $("notes"));
+  render((res?.warnings ?? []).map((w) => reading(readRemark(w))), $("warnings"));
+  render((res?.notes ?? []).map((n) => reading(readRemark(n))), $("notes"));
   $("send-note").textContent = send.note;
 }
 

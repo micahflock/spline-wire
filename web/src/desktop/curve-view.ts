@@ -31,7 +31,7 @@ import {
 } from "./state";
 import { STAR_SVG, SWAP_SVG } from "./svg";
 import { clockTime, exactTime } from "./when";
-import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, plural, readNote, readWarning } from "./wording";
+import { FOCAL_SOURCE, FOCAL_SOURCE_HERE, plural, readRemark } from "./wording";
 
 /** Under the drawing: how to mark a corner (corners.ts). */
 const CORNER_HINT = "If the chain rounded off a sharp corner, click the point at that corner to make it sharp.";
@@ -139,7 +139,7 @@ function curveView(c: Curve): TemplateResult {
     ["Measured", exactTime(t), mine ? "on this computer" : "", false],
     ...(DEBUG ? [["Id", c.id, "", false] as Row] : []),
   ];
-  const notes = [...c.warnings.map((w) => readWarning(w, mine)), ...c.notes.map((n) => readNote(n, mine))];
+  const notes = [...c.warnings.map((w) => ({ level: "warn", ...readRemark(w, mine) })), ...c.notes.map((n) => ({ level: "info", ...readRemark(n, mine) }))];
   return html`<section class="view" aria-label=${title(c)}>
     <div class=${check ? "plot chk" : "plot"} ${ref(observePlot)} @click=${onPlotClick}>${unsafeSVG(plot)}
       <div class="fl tl">

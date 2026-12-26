@@ -51,13 +51,13 @@ def run(img, spec, detected, edits: Edits, name: str) -> dict:
     try:
         m = measure(img, spec, FOCAL, edits=edits, detected=detected)
     except ValueError as err:
-        out["error"] = str(err)
+        out["error"] = getattr(err, "problem", None) or str(err)
         return out
     out["result"] = {
         "fiducials": [fid(f) for f in m.fiducials], "indices": [int(i) for i in m.order.indices],
         "gaps": [int(g) for g in m.order.gaps], "manual": [[mp.fiducial, mp.edit, mp.snapped] for mp in m.manual],
         "pins_mm": m.pins_mm.tolist(), "contacts_mm": m.contacts_mm.tolist(),
-        "warnings": m.warnings, "notes": m.notes,
+        "warnings": [w.to_json() for w in m.warnings], "notes": [n.to_json() for n in m.notes],
     }
     return out
 
@@ -150,7 +150,7 @@ def main() -> None:
         for r in c["runs"]:
             res = r.get("result")
             print(f"{c['photo']:22s} {r['name']:18s}",
-                  r.get("error", "")[:70] if not res else f"{len(res['indices'])} pins, manual {res['manual']}, {res['warnings']}")
+                  str(r.get("error", ""))[:70] if not res else f"{len(res['indices'])} pins, manual {res['manual']}, {res['warnings']}")
     for p in sorted(written):
         print(p, (DIR / p).stat().st_size // 1024, "KiB")
 

@@ -1,12 +1,13 @@
 // Hand edits against Python (golden/edits.json.gz, web/scripts/golden_edits.py):
 // pins removed and added by clicks, snapped to the dot under the click or,
 // under glare, placed by the click and fitted to the pitch. Same pins in the
-// same order, same added-pin bookkeeping, warnings and errors word for word,
+// same order, same added-pin bookkeeping, the same warnings, notes and errors,
 // geometry within 1e-4 mm. Detection on the same photos is checked too.
 
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import type { Problem, Remark } from "../core/remarks";
 import { detectFiducials } from "./detect";
 import { editsFromJson } from "./edits";
 import { PipelineError } from "./errors";
@@ -17,9 +18,9 @@ import type { ChainSpec, Fiducial } from "./types";
 
 interface Case {
   photo: string; chain: ChainSpec; focal_px: number; size: [number, number]; detected: number[][]; detected_is_full: boolean;
-  runs: { name: string; edits: { add: number[][]; remove: number[][] }; error?: string;
+  runs: { name: string; edits: { add: number[][]; remove: number[][] }; error?: Problem | string;
     result?: { fiducials: number[][]; indices: number[]; gaps: number[]; manual: [number, number, boolean][];
-      pins_mm: Vec2[]; contacts_mm: Vec2[]; warnings: string[]; notes: string[] } }[];
+      pins_mm: Vec2[]; contacts_mm: Vec2[]; warnings: Remark[]; notes: Remark[] } }[];
 }
 
 const cases = JSON.parse(
@@ -69,7 +70,7 @@ describe("hand edits against Python", () => {
           m = measureDetections(c.detected.map(fiducial), c.size, c.chain, c.focal_px, "inside", edits, image);
         } catch (err) {
           if (!(err instanceof PipelineError)) throw err;
-          expect(err.message).toBe(run.error);
+          expect(err.problem ?? err.message).toEqual(run.error);
           return;
         }
         expect(run.error).toBeUndefined();

@@ -3,13 +3,15 @@
 // turn out not to belong and solve again, deskew, warn, and offset to the
 // contact points.
 
+import { sentence, type Remark } from "../core/remarks";
 import { contactPoints, objectSign, sideName, signFromPhotoPoint } from "./contact";
 import type { Gray, GrayF } from "./cv";
 import { addPins, hasEdits, pinToPitch, removeDetections, type Edits, type ManualPin } from "./edits";
 import { THIN_RING } from "./detect";
 import { PipelineError } from "./errors";
-import { fixed, median, norm2, type Vec2 } from "./numeric";
+import { median, norm2, type Vec2 } from "./numeric";
 import { orderChain } from "./order";
+import { pyRound } from "./output";
 import { minLinks, rectifyChain, rimsDisagree, type Shape } from "./rectify";
 import { decide, key, stage } from "./trace";
 import type { ChainOrder, ChainSpec, Fiducial, Rectification, Side } from "./types";
@@ -26,8 +28,8 @@ export interface Measurement {
   object_sign: number;
   side_px: Vec2 | null;
   contacts_mm: Vec2[];
-  warnings: string[];
-  notes: string[];
+  warnings: Remark[];
+  notes: Remark[];
   pins_px: Vec2[];
   manual: ManualPin[];       // pins a person added
 }
@@ -46,8 +48,8 @@ export function measureDetections(
   image: Gray | null = null,
   grayf?: GrayF,
 ): Measurement {
-  const warnings: string[] = [];
-  const notes: string[] = [];
+  const warnings: Remark[] = [];
+  const notes: Remark[] = [];
   let fids = detected.slice();
   let manual: ManualPin[] = [];
   if (hasEdits(edits)) {
@@ -56,13 +58,10 @@ export function measureDetections(
     if (edits.add_px.length && image === null) throw new Error("adding pins needs the photo");
     [fids, manual] = addPins(image!, fids, spec, edits, chain, grayf);
   }
-  if (fids.length < 3) throw new PipelineError(`found ${fids.length} fiducials; need the whole chain in view`);
+  if (fids.length < 3) throw fewRims(fids.length);
   const keep = new Set(manual.map((mp) => mp.fiducial));
   const byClick = new Set(manual.filter((mp) => !mp.snapped).map((mp) => mp.fiducial));
-  const busy = decide("measure", "busy", [], fids.length, ">", BUSY, "count")
-    ? `the background has ${fids.length} dot-like spots (fabric, terrazzo, print?) that can pass `
-      + "for pins: lay the chain on a plain surface"
-    : "";
+  const busy: Remark | null = decide("measure", "busy", [], fids.length, ">", BUSY, "count") ? { code: "busy_background", spots: fids.length } : null;
   const centers = fids.map((f) => f.center_px);
   // An added pin's outline is its neighbours', not its own (edits.addPins).
   const shapes = fids.map((f, i): Shape | null => (keep.has(i) ? null : [f.outer_axes_px[0], f.outer_axes_px[1], f.angle_deg]));
@@ -80,7 +79,8 @@ export function measureDetections(
         `found ${order.indices.length} pins in a row, joined by ${links.length} links; taking the `
         + `perspective out needs at least ${need} links (${need + 1} pins)`
         + (focalPx !== null ? "" : " when the focal length is unknown")
-        + ". Is the whole chain in the photo?" + (busy ? ` Also, ${busy}.` : ""));
+        + ". Is the whole chain in the photo?" + (busy ? ` Also, ${sentence(busy)}.` : ""),
+        { code: "few_links", pins: order.indices.length });
     }
     rect = rectifyChain(order.indices.map((i) => centers[i]!), links, spec.pitch_mm, imageSize, focalPx,
       order.indices.map((i) => shapes[i]!));
@@ -105,48 +105,19 @@ export function measureDetections(
   const leftOut = manual.filter((mp) => rejected.has(mp.fiducial));
   const byHand = manual.filter((mp) => !mp.snapped && !leftOut.includes(mp));
   const skipped = order.rejected.length - leftOut.length;
-  if (skipped) notes.push(`ignored ${skipped} look-alike detection(s) not on the chain`);
-  if (leftOut.length) {
-    warnings.push(`${leftOut.length} pin(s) you added were left out: each must be about one pitch `
-      + "from the pins next to it, in line with the chain");
-  }
-  if (byHand.length) {
-    warnings.push(`${byHand.length} pin(s) you added have no fiducial to snap to: placed by your click, `
-      + "then fitted to the link lengths around them");
-  }
-  if (order.gaps.length) warnings.push(`${order.gaps.length} pin(s) not detected; the curve bridges those gaps`);
+  if (skipped) notes.push({ code: "look_alikes", count: skipped });
+  if (leftOut.length) warnings.push({ code: "pins_left_out", count: leftOut.length });
+  if (byHand.length) warnings.push({ code: "pins_by_hand", count: byHand.length });
+  if (order.gaps.length) warnings.push({ code: "pins_missing", count: order.gaps.length });
   const expected = spec.n_pins - order.gaps.length;
   const leftOutIdx = new Set(leftOut.map((mp) => mp.fiducial));
   const beyond = pastTheEnds(fids, order, rect.pins_mm, spec, new Set(order.rejected.filter((i) => !leftOutIdx.has(i))));
-  if (beyond && nOnChain === expected) {
-    warnings.push(
-      `the chain seems to go on past its end (${beyond} more pin(s) about one pitch on); `
-      + `is the pin count (${spec.n_pins}) right?`);
-  }
-  if (nOnChain !== expected) {
-    warnings.push(
-      `found ${nOnChain} pins on the chain, which is set to have ${spec.n_pins}`
-      + (order.gaps.length ? ` (${order.gaps.length} more missed in between)` : "")
-      + "; is the whole chain in the photo, free of glare (a lamp's reflection on the links), "
-      + "and is the pin count right?");
-  }
-  if (focalPx === null) {
-    warnings.push(
-      "no focal length (none in the photo's EXIF, and none set); estimating it from the chain, "
-      + "which is unreliable for nearly straight chains");
-  }
+  if (beyond && nOnChain === expected) warnings.push({ code: "chain_goes_on", more: beyond, expected: spec.n_pins });
+  if (nOnChain !== expected) warnings.push({ code: "pin_count", found: nOnChain, expected: spec.n_pins, missing: order.gaps.length });
+  if (focalPx === null) warnings.push({ code: "focal_estimated" });
   const offPitch = decide("measure", "off_pitch_warning", [], rect.residual_max_mm, ">", 0.05 * spec.pitch_mm, "mm");
-  if (offPitch) {
-    warnings.push(
-      `link lengths deviate from the pitch by up to ${fixed(rect.residual_max_mm, 2)} mm; `
-      + "check the detections in the preview image");
-  }
-  if (tiltUnsure !== null) {
-    warnings.push(
-      "the camera's tilt is uncertain: the links and the shapes of the fiducials disagree, by about "
-      + `${fixed(tiltUnsure, 1)} mm on the curve; take the photo again with the camera about 15 degrees `
-      + "from straight down");
-  }
+  if (offPitch) warnings.push({ code: "link_lengths", off_mm: pyRound(rect.residual_max_mm, 2) });
+  if (tiltUnsure !== null) warnings.push({ code: "tilt_uncertain", off_mm: pyRound(tiltUnsure, 1) });
   if (busy && (nOnChain !== expected || order.gaps.length || offPitch)) warnings.push(busy);
 
   const pinsPx = order.indices.map((i) => centers[i]!);
@@ -167,6 +138,10 @@ export function measureDetections(
     fiducials: fids, order, rectification: rect, object_side: sideName(rect.pins_mm, sign), object_sign: sign,
     side_px: sidePx, contacts_mm: contacts, warnings, notes, pins_px: pinsPx, manual,
   };
+}
+
+function fewRims(found: number): PipelineError {
+  return new PipelineError(`found ${found} fiducials; need the whole chain in view`, { code: "few_rims", found });
 }
 
 function canOrder(fids: readonly Fiducial[]): boolean {
@@ -220,7 +195,7 @@ export function orderFiducials(fids: readonly Fiducial[], spec: ChainSpec, exclu
     const mapped: ChainOrder = { indices, links: o.links, gaps: o.gaps, rejected };
     if (best === null || mapped.indices.length > best.indices.length) best = mapped;
   }
-  if (best === null) throw new PipelineError(`found ${fids.length} fiducials; need the whole chain in view`);
+  if (best === null) throw fewRims(fids.length);
   return best;
 }
 

@@ -246,7 +246,7 @@ def score_photo(data: bytes, name: str, target: str, spec: ChainSpec, *,
         return {**out, "error": str(err)}
     m = r.measurement
     out.update(pins_found=len(m.order.indices), tilt_deg=round(m.rectification.tilt_deg, 1),
-               warnings=list(m.warnings))
+               warnings=[w.sentence for w in m.warnings])
     out["focal"]["exif"] = entry
     if entry["source"] != "estimated":
         out["focal"]["estimated"] = _safely(lambda: run(None, False)[0])

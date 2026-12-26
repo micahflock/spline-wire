@@ -11,6 +11,7 @@
 //     and CoreClient opens it again from the page's copy and retries;
 //   - photo bytes are transferred, not copied.
 
+import type { Problem } from "./remarks";
 import type { RpcReply, RpcRequest } from "./rpc";
 import type { MeasureOptions, MeasurementDocument, OutputKind, PhotoInfo, Point } from "./types";
 
@@ -59,6 +60,8 @@ export interface Failure {
   message: string;
   /** The exception's type, for bugs. */
   type?: string;
+  /** What it is, for a person's error the pages have words of their own for. */
+  problem?: Problem | null;
 }
 
 export type Response = RpcReply<Failure>;

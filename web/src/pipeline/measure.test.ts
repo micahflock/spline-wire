@@ -28,7 +28,7 @@ describe("a pin count below the chain's", () => {
       const spec = s.runs[0]!.spec;
       const count = (n: number) => measureDetections(fiducials(s.fiducials), s.size, { ...spec, n_pins: n }, s.focal_px, "inside").warnings;
       expect(count(spec.n_pins), s.id).toEqual([]);
-      expect(count(spec.n_pins - fewer).filter((w) => w.startsWith("the chain seems to go on past its end")), s.id).toHaveLength(1);
+      expect(count(spec.n_pins - fewer).filter((w) => w.code === "chain_goes_on"), s.id).toHaveLength(1);
     }
   });
 });

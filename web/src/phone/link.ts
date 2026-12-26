@@ -12,7 +12,7 @@ import { deviceName } from "../relay/device";
 import { pack } from "../relay/files";
 import { greets, RelayLink } from "../relay/link";
 import type { Message } from "../relay/messages";
-import { Outbox, OUTBOX_CAP, revOf } from "../relay/outbox";
+import { Outbox, OUTBOX_CAP } from "../relay/outbox";
 import { chainFromHash, hashWithoutPairing, secretFromHash, useFromHash } from "../relay/pairing";
 import { DeletedIds } from "../relay/sync";
 import type { Toast } from "../ui/toast";
@@ -230,8 +230,8 @@ function onState(m: Extract<Message, { type: "state" }>, p: Pairing): void {
 function onAck(ids: readonly string[], p: Pairing): void {
   for (const id of ids) {
     const item = p.outbox.items.find((i) => i.curve.id === id), r = item && recordOfCurve(id), s = r && syncOf(r, p.room);
-    if (!s || s.remoteRev >= revOf(item.curve)) continue;
-    s.remoteRev = revOf(item.curve);
+    if (!s || s.remoteRev >= item.curve.rev) continue;
+    s.remoteRev = item.curve.rev;
     persist(r);
   }
 }

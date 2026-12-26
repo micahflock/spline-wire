@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MeasurementDocument, Point } from "../core/types";
+import { SCHEMA, type MeasurementDocument, type Point } from "../core/types";
 import type { OutboxItem } from "../relay/outbox";
 import type { Curve } from "../relay/messages";
 import type { PhotoRecord } from "./photos";
@@ -10,7 +10,7 @@ import {
 
 function doc(points: Point[], side: "inside" | "outside" = "inside", ok = true): MeasurementDocument {
   return {
-    schema: "splinelink/measurement@1", name: "a.jpg", ok, error: ok ? null : "nope", view: null,
+    schema: SCHEMA, name: "a.jpg", ok, error: ok ? null : { message: "nope", problem: null }, view: null,
     info: { format: "JPEG", width: 1, height: 1, make: null, model: null, focal_mm: null, focal_35mm: null },
     curve: ok ? { points, pins: points, spline: points } : null,
     result: ok ? { object_side: side } as MeasurementDocument["result"] : null,

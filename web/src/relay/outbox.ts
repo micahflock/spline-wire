@@ -15,7 +15,7 @@
 // ("queued: the computer's page is not open").
 
 import { fitsFrame, type RelayLink, type LinkStatus } from "./link";
-import type { Curve, Message } from "./messages";
+import { parseCurve, type Curve, type Message } from "./messages";
 import { readJson, type KeyValueStore } from "./store";
 
 export interface OutboxItem {
@@ -28,8 +28,6 @@ export interface OutboxItem {
  * never meets its desktop must not fill its storage. */
 export const OUTBOX_CAP = 50;
 const KEY = "outbox";
-
-export const revOf = (c: Curve): number => c.rev ?? 1;
 
 export class Outbox {
   private list: OutboxItem[];
@@ -47,8 +45,9 @@ export class Outbox {
     /** Where it keeps its curves: one outbox a pairing (phone/pairings.ts). */
     private readonly key: string = KEY,
   ) {
-    // After a reload nothing is "sent": nothing settled it, so all of it goes again.
-    this.list = readJson<Curve[]>(store, key, []).map((curve) => ({ curve, state: "queued" }));
+    // After a reload nothing is "sent": nothing settled it, so all of it goes again. A curve no computer would take
+    // (another build's version) is let go.
+    this.list = readJson<unknown[]>(store, key, []).map(parseCurve).filter((c) => c !== null).map((curve) => ({ curve, state: "queued" }));
   }
 
   get items(): readonly OutboxItem[] {
@@ -59,7 +58,7 @@ export class Outbox {
   async put(curve: Curve): Promise<void> {
     const at = this.list.findIndex((i) => i.curve.id === curve.id);
     if (at >= 0) {
-      if (revOf(this.list[at]!.curve) >= revOf(curve)) return;
+      if (this.list[at]!.curve.rev >= curve.rev) return;
       this.list.splice(at, 1);
     }
     this.list.push({ curve, state: "queued" });
@@ -85,7 +84,7 @@ export class Outbox {
   /** The desktop holds revision `rev` of curve `id`: an older or equal one here is done. */
   settle(id: string, rev: number): void {
     const item = this.list.find((i) => i.curve.id === id);
-    if (!item || revOf(item.curve) > rev) return;
+    if (!item || item.curve.rev > rev) return;
     this.delivered.push(id);
     this.list = this.list.filter((i) => i !== item);
     this.save();
@@ -110,7 +109,7 @@ export class Outbox {
       // an id, may not take a later revision). Settled as it is.
       for (const id of message.ids) {
         const item = this.list.find((i) => i.curve.id === id);
-        if (item) this.settle(id, revOf(item.curve));
+        if (item) this.settle(id, item.curve.rev);
       }
     }
   }

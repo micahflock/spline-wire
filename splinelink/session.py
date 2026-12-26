@@ -35,10 +35,11 @@ from splinelink.detect import Fiducial, detect_fiducials, search_box
 from splinelink.edits import Edits, remove_detections
 from splinelink.output import csv_text, dxf_text, fusion_csv_text, json_text, points_tsv, svg_text
 from splinelink.pipeline import Measurement, compare_to_truth, load_photo_bytes, measure
+from splinelink.remarks import Remark
 
 # The document measure() returns. Bump the number when a field changes meaning
 # or goes away; adding a field does not need it. web/src/core/types.ts mirrors it.
-SCHEMA = "splinelink/measurement@1"
+SCHEMA = "splinelink/measurement@2"
 
 # A photo of the test part matches its truth file to well under a millimetre
 # (1 mm is the pass mark). Pins this far off, after fitting position, angle and
@@ -192,7 +193,7 @@ class PhotoSession:
         self._region: tuple | None = None       # (kind of fiducial, search box) of _region_detected
         self._region_detected: list[Fiducial] | None = None
         self.last: Measured | None = None       # the latest successful measurement
-        self.last_error: str | None = None
+        self.last_error: dict | None = None
         self._edits = Edits()                   # the edits of the latest attempt, successful or not
 
     @classmethod
@@ -281,7 +282,8 @@ class PhotoSession:
         """Measure and describe the outcome as one JSON-ready document:
 
         {"schema": SCHEMA, "name": str, "info": photo_info,
-         "ok": bool, "error": str | None,          error: for the person, as is
+         "ok": bool,
+         "error": {"message", "problem"} | None,   the message is for the person, as is; problem: see remarks.py
          "result": {...} | None,                   the numbers (see _result)
          "curve": {"points", "pins", "spline"} | None,     mm
          "view": {...}}                            what to draw on the photo (see view)
@@ -298,9 +300,9 @@ class PhotoSession:
             self.run(options)
             self.last_error = None
         except ValueError as err:
-            self.last_error = str(err)
+            self.last_error = {"message": str(err), "problem": getattr(err, "problem", None)}
         except Exception as err:        # a bug: show what it was, so it can be reported
-            self.last_error = "".join(traceback.format_exception_only(type(err), err)).strip()
+            self.last_error = {"message": "".join(traceback.format_exception_only(type(err), err)).strip(), "problem": None}
         return self.document()
 
     def document(self) -> dict:
@@ -331,8 +333,8 @@ class PhotoSession:
             "link_residual_rms_mm": round(rect.residual_rms_mm, 3),
             "link_residual_max_mm": round(rect.residual_max_mm, 3),
             "object_side": m.object_side,
-            "warnings": list(m.warnings),
-            "notes": list(m.notes),
+            "warnings": [w.to_json() for w in m.warnings],
+            "notes": [n.to_json() for n in m.notes],
             "truth": r.truth_comparison,
             "truth_status": r.truth_status,
         }
@@ -429,19 +431,16 @@ OUTPUT_NAMES = {
 
 
 def _compare(m: Measurement, truth: Truth, spec: ChainSpec,
-             compare: bool | None) -> tuple[dict | None, str, str | None]:
-    """The truth comparison, or None with the reason and a message for people."""
+             compare: bool | None) -> tuple[dict | None, str, Remark | None]:
+    """The truth comparison, or None with the reason and a remark on it."""
     if compare is False:
         return None, "off", None
     if len(truth.pins_mm) != len(m.pins_mm):
-        return None, "pins", (f"not compared to {truth.name}: it has {len(truth.pins_mm)} pins "
-                              f"and this chain {len(m.pins_mm)}")
+        return None, "pins", Remark("truth_pins", name=truth.name, expected=len(truth.pins_mm), found=len(m.pins_mm))
     t = compare_to_truth(m.pins_mm, truth.pins_mm)
     off = NOT_THE_TEST_PART_PITCHES * spec.pitch_mm
     if compare is None and t["max_error_scaled_mm"] > off:
-        return None, "shape", (f"not compared to {truth.name}: a different shape "
-                               f"(pins up to {t['max_error_scaled_mm']:.1f} mm apart), "
-                               "so not the test part")
+        return None, "shape", Remark("truth_shape", name=truth.name, off_mm=round(float(t["max_error_scaled_mm"]), 1))
     return t, "compared", None
 
 

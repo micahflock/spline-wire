@@ -8,21 +8,23 @@
 // until a state from the desktop shows its revision, so the relay may drop anything.
 //
 // Versioning: `v` on a curve is bumped when a field changes meaning or goes
-// away. A page must ignore fields it does not know and message types it does
-// not know, so that a newer phone and an older desktop tab keep working.
+// away. A page ignores fields and message types it does not know, and refuses a
+// curve of another version or with a remark it does not know (core/remarks.ts):
+// the curve waits in the phone's outbox until the desktop page is reloaded.
 //
 // Everything here is checked on arrival (parseMessage): the sender is
 // authenticated by the pairing key, but may be an older or newer build.
 
+import { parseRemarks, type Remark } from "../core/remarks";
 import type { Role } from "./crypto";
 import { parseFiles, type PackedFiles } from "./files";
 import { isPrototypeKey } from "./store";
 import { CORNER_MARKS, cleanCorners } from "./sync";
 
-export const CURVE_VERSION = 1;
+export const CURVE_VERSION = 2;
 
 /** Sanity limits for a curve off the network. */
-export const LIMITS = { points: 2000, texts: 50, textChars: 500, coordMm: 1e5, chainMm: 1000, pins: 10_000 };
+export const LIMITS = { points: 2000, remarks: 50, textChars: 500, coordMm: 1e5, chainMm: 1000, pins: 10_000 };
 /** The latest time a star, name or corners may say (ms; the year 10000): a stamp is that plus one (sync.ts stamp),
  * which must still be a larger number. A later one from a peer would win every merge for ever. */
 export const MAX_TIME_MS = Date.UTC(10000, 0, 1);
@@ -35,8 +37,8 @@ export interface Curve {
   /** Made by the phone, unique for ever, one per photo: an edited photo's curve keeps it. */
   id: string;
   /** Its revision: 1 when first sent, one more each time the photo's curve changes
-   * (a pin edit, the object side). The desktop keeps the highest. Absent: 1 (older phones). */
-  rev?: number;
+   * (a pin edit, the object side). The desktop keeps the highest. */
+  rev: number;
   /** When it was measured, ISO 8601. */
   measured_at: string;
   /** The photo's file name, for the person to tell curves apart. */
@@ -48,8 +50,8 @@ export interface Curve {
   pins_mm: Point[];
   object_side: "inside" | "outside";
   /** Things that may make the measurement wrong. Shown in orange. */
-  warnings: string[];
-  notes: string[];
+  warnings: Remark[];
+  notes: Remark[];
   /** The output files, gzipped (D14, files.ts). Absent when they would not fit in one message. */
   files?: PackedFiles;
   diagnostics: {
@@ -199,6 +201,7 @@ export function parseMessage(body: unknown): Message | null {
   }
 }
 
+/** A curve off the network or out of a page's store, checked: null for one of another version, too. */
 export function parseCurve(c: unknown): Curve | null {
   if (!isObject(c) || c.v !== CURVE_VERSION || !isId(c.id)) return null;
   const chain = c.chain;
@@ -206,8 +209,8 @@ export function parseCurve(c: unknown): Curve | null {
   if (!isObject(chain) || !isObject(d)) return null;
   const points = parsePoints(c.points_mm);
   const pins = parsePoints(c.pins_mm);
-  const warnings = parseTexts(c.warnings);
-  const notes = parseTexts(c.notes);
+  const warnings = parseRemarks(c.warnings, LIMITS);
+  const notes = parseRemarks(c.notes, LIMITS);
   if (!points || points.length < 2 || !pins || !warnings || !notes) return null;
   if (!isText(c.measured_at) || Number.isNaN(Date.parse(c.measured_at)) || !isText(c.photo)) return null;
   if (c.object_side !== "inside" && c.object_side !== "outside") return null;
@@ -220,12 +223,12 @@ export function parseCurve(c: unknown): Curve | null {
   if (!source || !nums.every(isNum)) return null;
   const files = c.files === undefined ? undefined : parseFiles(c.files);
   if (files === null) return null;
-  if (c.rev !== undefined && !isRev(c.rev)) return null;
+  if (!isRev(c.rev)) return null;
   // Built field by field: unknown fields from a newer build are dropped, not stored.
   return {
     v: CURVE_VERSION,
     id: c.id,
-    rev: (c.rev as number | undefined) ?? 1,
+    rev: c.rev,
     measured_at: c.measured_at,
     photo: c.photo,
     chain: { name: chain.name, pitch_mm: chain.pitch_mm, half_width_mm: chain.half_width_mm, n_pins: chain.n_pins },
@@ -295,7 +298,4 @@ function parsePoints(v: unknown): Point[] | null {
     out.push([p[0], p[1]]);
   }
   return out;
-}
-function parseTexts(v: unknown): string[] | null {
-  return Array.isArray(v) && v.length <= LIMITS.texts && v.every(isText) ? (v as string[]) : null;
 }

@@ -1,6 +1,6 @@
 // splinelink/session.py in TypeScript: one decoded photo, measured in
 // memory, described as the documents the pages already read
-// (core/types.ts, schema "splinelink/measurement@1"). The session keeps
+// (core/types.ts, SCHEMA). The session keeps
 // what is slow to get (the photo, its detections), so measuring again after
 // an edit, a pin count or an object side only orders and solves.
 //
@@ -8,7 +8,8 @@
 // the tests): this takes the gray image, the focal length in pixels from its
 // EXIF if any, and its PhotoInfo.
 
-import type { MeasureOptions, MeasurementDocument, OutputKind, PhotoInfo, PhotoView } from "../core/types";
+import type { Remark } from "../core/remarks";
+import { SCHEMA, type MeasureOptions, type MeasurementDocument, type OutputKind, type PhotoInfo, type PhotoView } from "../core/types";
 import { splineSamples } from "../desktop/spline";
 import { specFromDict } from "./chain";
 import type { Gray, GrayF } from "./cv";
@@ -18,13 +19,12 @@ import { toPhotoPx } from "./drawing";
 import { editsFromJson, removeDetections, type Edits } from "./edits";
 import { PipelineError } from "./errors";
 import { measureDetections, type Measurement } from "./measure";
-import { fixed, median, type Vec2 } from "./numeric";
+import { median, type Vec2 } from "./numeric";
 import { csvText, fusionCsvText, jsonText, pointsTsv, pyRound, svgText } from "./output";
 import { decide, stage } from "./trace";
 import { compareToTruth, type TruthComparison } from "./truth";
 import type { ChainSpec, Fiducial, GrayChannel, Side } from "./types";
 
-export const SCHEMA = "splinelink/measurement@1";
 // Pins this far off the truth file after fitting position, angle and scale
 // mean a different shape: not the test part (session.NOT_THE_TEST_PART_PITCHES).
 const NOT_THE_TEST_PART_PITCHES = 0.5;
@@ -140,7 +140,7 @@ export class PhotoSession {
   private regionFor: string | null = null;
   private grayf: GrayF | undefined;
   last: Measured | null = null;
-  lastError: string | null = null;
+  lastError: MeasurementDocument["error"] = null;
   private edits: Edits = { add_px: [], remove_px: [] };
 
   /** `image` is the photo's `channel` (ChainSpec gray_channel), upright. */
@@ -249,9 +249,8 @@ export class PhotoSession {
       this.run(opts);
       this.lastError = null;
     } catch (err) {
-      if (err instanceof PipelineError) this.lastError = err.message;
-      else if (err instanceof Error) this.lastError = `${err.name}: ${err.message}`;     // a bug, shown with its type
-      else this.lastError = String(err);
+      if (err instanceof PipelineError) this.lastError = { message: err.message, problem: err.problem };
+      else this.lastError = { message: err instanceof Error ? `${err.name}: ${err.message}` : String(err), problem: null };     // a bug, shown with its type
     }
     return this.document();
   }
@@ -375,19 +374,16 @@ export class PhotoSession {
 }
 
 function compare(m: Measurement, truth: Truth, spec: ChainSpec, compareTruth: boolean | null):
-  { t: TruthComparison | null; status: "compared" | "off" | "pins" | "shape"; why: string | null } {
+  { t: TruthComparison | null; status: "compared" | "off" | "pins" | "shape"; why: Remark | null } {
   if (compareTruth === false) return { t: null, status: "off", why: null };
   const pins = m.rectification.pins_mm;
   if (truth.pins_mm.length !== pins.length) {
-    return { t: null, status: "pins", why: `not compared to ${truth.name}: it has ${truth.pins_mm.length} pins and this chain ${pins.length}` };
+    return { t: null, status: "pins", why: { code: "truth_pins", name: truth.name, expected: truth.pins_mm.length, found: pins.length } };
   }
   const t = compareToTruth(pins, truth.pins_mm);
   if ((compareTruth === null || compareTruth === undefined)
     && decide("session", "not_the_test_part", [], t.max_error_scaled_mm, ">", NOT_THE_TEST_PART_PITCHES * spec.pitch_mm, "mm")) {
-    return {
-      t: null, status: "shape",
-      why: `not compared to ${truth.name}: a different shape (pins up to ${fixed(t.max_error_scaled_mm, 1)} mm apart), so not the test part`,
-    };
+    return { t: null, status: "shape", why: { code: "truth_shape", name: truth.name, off_mm: pyRound(t.max_error_scaled_mm, 1) } };
   }
   return { t, status: "compared", why: null };
 }

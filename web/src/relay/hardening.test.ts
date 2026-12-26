@@ -5,14 +5,14 @@ import { MAX_FRAME_CHARS, RATE_LIMIT } from "../../relay/rules";
 import { deriveKeys, newSecret, sealedLength } from "./crypto";
 import { Inbox } from "./inbox";
 import { PACE, RelayLink, fitsFrame, type LinkStatus, type SocketLike } from "./link";
-import { MAX_TIME_MS, newCurveId, parseMessage, splitState, type Curve, type Message, type StateMessage } from "./messages";
+import { CURVE_VERSION, MAX_TIME_MS, newCurveId, parseMessage, splitState, type Curve, type Message, type StateMessage } from "./messages";
 import { Outbox, onWire } from "./outbox";
 import { InsertLog } from "../desktop/fusion";
 import { MemoryStore, isPrototypeKey, readJson, readMap, type KeyValueStore } from "./store";
 
 function curve(id = newCurveId(), extra: Partial<Curve> = {}): Curve {
   return {
-    v: 1, id, rev: 1, measured_at: "2026-11-18T08:00:00Z", photo: "IMG_0001.jpg",
+    v: CURVE_VERSION, id, rev: 1, measured_at: "2026-11-18T08:00:00Z", photo: "IMG_0001.jpg",
     chain: { name: "snap", pitch_mm: 13, half_width_mm: 4.39, n_pins: 13 },
     points_mm: [[0, 0], [9.5, 1.25]], pins_mm: [[0, 4], [10, 5]], object_side: "inside", warnings: [], notes: [],
     diagnostics: { focal_source: "exif", focal_35mm: 26, tilt_deg: 12.5, missing_pins: 0,

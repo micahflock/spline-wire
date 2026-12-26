@@ -27,7 +27,7 @@ const TURN_TIE = 1e-9;
 export function orderChain(pointsPx: readonly Vec2[], opts: OrderOptions = {}): ChainOrder {
   const pts = pointsPx;
   const n = pts.length;
-  if (n < 3) throw new PipelineError(`need at least 3 detections to find a chain, got ${n}`);
+  if (n < 3) throw new PipelineError(`need at least 3 detections to find a chain, got ${n}`, { code: "few_rims", found: n });
   const maxTurn = (opts.maxTurnDeg ?? 80) * (Math.PI / 180);     // as np.radians rounds it
   const near = new Near(pts);
   const nnPitch = median(near.nearest());

@@ -13,6 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import type { Problem, Remark } from "../core/remarks";
 import { Claims, detectFiducials } from "./detect";
 import { PipelineError } from "./errors";
 import { readGrayPng } from "./golden/png";
@@ -57,8 +58,8 @@ describe("detection against Python, committed photos", () => {
 });
 
 interface Run {
-  name: string; spec: ChainSpec; focal_px: number | null; side: Side | Vec2; error?: string;
-  result?: { indices: number[]; pins_mm: Vec2[]; contacts_mm: Vec2[]; warnings: string[] };
+  name: string; spec: ChainSpec; focal_px: number | null; side: Side | Vec2; error?: Problem | string;
+  result?: { indices: number[]; pins_mm: Vec2[]; contacts_mm: Vec2[]; warnings: Remark[] };
 }
 interface Scene { id: string; size: [number, number]; fiducials: number[][]; runs: Run[] }
 
@@ -99,12 +100,12 @@ describe.skipIf(!full)("from pixels to curve, all scenes (SPLINELINK_FULL_GOLDEN
           m = measureDetections(got, sc.size, run.spec, run.focal_px, run.side);
         } catch (err) {
           if (!(err instanceof PipelineError)) throw err;
-          if (err.message === run.error) sameRuns++;
+          if (JSON.stringify(err.problem ?? err.message) === JSON.stringify(run.error)) sameRuns++;
           else differ.push(`${sc.id} ${run.name}: error ${err.message}`);
           continue;
         }
         const r = run.result;
-        if (!r || m.order.indices.join() !== r.indices.join() || m.warnings.join() !== r.warnings.join()) {
+        if (!r || m.order.indices.join() !== r.indices.join() || JSON.stringify(m.warnings) !== JSON.stringify(r.warnings)) {
           differ.push(`${sc.id} ${run.name}: chain or warnings differ`);
           continue;
         }

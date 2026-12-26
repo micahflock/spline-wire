@@ -2,7 +2,7 @@
 // golden/scenes.json.gz holds Python's detections and measurements
 // (web/scripts/golden.py). From the same detections the port must give the
 // same chain (pins, links, gaps, rejected, exactly), the same warnings,
-// notes and errors (word for word), and the same geometry to 1e-4 mm. The
+// notes and errors (their codes and parameters), and the same geometry to 1e-4 mm. The
 // geometry cannot match more closely than the solver stops: SciPy's lm ends
 // within xtol (1e-8) of the minimum, and where the minimum is flat (steep
 // tilt, focal length estimated) the 25 starts stop up to ~1e-6 apart with
@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
+import type { Problem, Remark } from "../core/remarks";
 import { PipelineError } from "./errors";
 import { measureDetections } from "./measure";
 import { median, type Vec2 } from "./numeric";
@@ -23,12 +24,12 @@ interface Run {
   spec: ChainSpec;
   focal_px: number | null;
   side: Side | Vec2;
-  error?: string;
+  error?: Problem | string;
   result?: {
     indices: number[]; links: [number, number][]; gaps: number[]; rejected: number[];
     pins_mm: Vec2[]; focal_px: number; tilt_deg: number; residual_rms_mm: number; residual_max_mm: number; shape_misfit: number;
     depth_mm: number[]; object_side: Side; object_sign: number; contacts_mm: Vec2[];
-    warnings: string[]; notes: string[];
+    warnings: Remark[]; notes: Remark[];
   };
 }
 
@@ -92,7 +93,7 @@ describe("pipeline after detection, against Python", () => {
           times.push(performance.now() - t0);
         } catch (err) {
           if (!(err instanceof PipelineError)) throw err;
-          expect(err.message).toBe(run.error);
+          expect(err.problem ?? err.message).toEqual(run.error);
           errors++;
           return;
         }

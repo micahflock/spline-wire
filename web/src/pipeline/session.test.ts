@@ -101,7 +101,7 @@ function photoGray(photo: string, channel: GrayChannel) {
 describe("PhotoSession against Python", () => {
   const sessions = new Map<string, PhotoSession>();
   for (const [n, c] of cases.entries()) {
-    it(`${c.photo} #${n}: ${c.document.error ?? "ok"}`, () => {
+    it(`${c.photo} #${n}: ${c.document.error?.message ?? "ok"}`, () => {
       const raw = c.options.chain.gray_channel ?? "luma";
       const channel: GrayChannel = ["luma", "r", "g", "b"].includes(raw) ? raw : "luma";
       let s = sessions.get(c.photo);
@@ -127,7 +127,7 @@ describe("PhotoSession against Python", () => {
     const s = new PhotoSession(c.photo, photoGray(c.photo, "luma"), null, c.document.info);
     const doc = s.measure(c.options);
     expect(doc.ok).toBe(false);
-    expect(doc.error).toBe("Error: the photo was read as its luma, the chain reads its b");      // a bug, shown with its type
+    expect(doc.error!.message).toBe("Error: the photo was read as its luma, the chain reads its b");      // a bug, shown with its type
     s.useImage(photoGray(c.photo, "b"), "b");
     same(s.measure(c.options), c.document, "document");
     expect(() => s.useImage({ width: 1, height: 1, data: new Uint8Array(1) }, "g")).toThrow(/not \d+×\d+/);
@@ -136,8 +136,8 @@ describe("PhotoSession against Python", () => {
     const bad = cases.filter((k) => k.photo === "photo-edits.png" && !k.document.ok);
     expect(bad.length).toBeGreaterThanOrEqual(4);
     for (const c of bad) {
-      expect(c.document.curve, c.document.error!).toBeNull();
-      expect(c.document.result, c.document.error!).toBeNull();
+      expect(c.document.curve, c.document.error!.message).toBeNull();
+      expect(c.document.result, c.document.error!.message).toBeNull();
     }
     const good = cases.find((k) => k.photo === "photo-edits.png" && k.document.ok)!;
     const s = new PhotoSession(good.photo, photoGray(good.photo, "luma"), null, good.document.info);
@@ -187,15 +187,15 @@ describe("search_px: the chain looked for in a box first (the live view knows wh
     expect((s as unknown as { detected: unknown }).detected).not.toBeNull();
     const bad = fresh().measure({ ...c.options, search_px: [1, 2, "x"] as unknown as [number, number, number, number] });
     expect(bad.ok).toBe(false);
-    expect(bad.error).toMatch(/search_px/);
+    expect(bad.error!.message).toMatch(/search_px/);
   });
 
   it("refuses a side at infinity, an empty truth and a chain number that is not finite (the audit's item 7)", () => {
     const s = fresh();
-    expect(s.measure({ ...c.options, side: [Infinity, 0] }).error).toMatch(/side must be/);
-    expect(s.measure({ ...c.options, truth: { name: "t", pin_points: [] } }).error).toMatch(/pin_points must be \[x, y\] pairs/);
-    expect(s.measure({ ...c.options, chain: { ...c.options.chain, pitch_mm: Infinity } }).error).toBe("pitch_mm must be a finite number, got inf");
-    expect(s.measure({ ...c.options, chain: { ...c.options.chain, n_pins: Infinity } }).error).toBe("n_pins must be a whole number");
+    expect(s.measure({ ...c.options, side: [Infinity, 0] }).error!.message).toMatch(/side must be/);
+    expect(s.measure({ ...c.options, truth: { name: "t", pin_points: [] } }).error!.message).toMatch(/pin_points must be \[x, y\] pairs/);
+    expect(s.measure({ ...c.options, chain: { ...c.options.chain, pitch_mm: Infinity } }).error!.message).toBe("pitch_mm must be a finite number, got inf");
+    expect(s.measure({ ...c.options, chain: { ...c.options.chain, n_pins: Infinity } }).error!.message).toBe("n_pins must be a whole number");
   });
 
   it("grows a box to aligned corners and 512 px, inside the photo, as detect.search_box does", () => {

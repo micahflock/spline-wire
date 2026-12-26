@@ -1,0 +1,23 @@
+{
+  "remarks": [
+    [{ "code": "look_alikes", "count": 3 }, "ignored 3 look-alike detection(s) not on the chain"],
+    [{ "code": "pins_left_out", "count": 1 }, "1 pin(s) you added were left out: each must be about one pitch from the pins next to it, in line with the chain"],
+    [{ "code": "pins_by_hand", "count": 2 }, "2 pin(s) you added have no fiducial to snap to: placed by your click, then fitted to the link lengths around them"],
+    [{ "code": "pins_missing", "count": 2 }, "2 pin(s) not detected; the curve bridges those gaps"],
+    [{ "code": "chain_goes_on", "more": 2, "expected": 11 }, "the chain seems to go on past its end (2 more pin(s) about one pitch on); is the pin count (11) right?"],
+    [{ "code": "pin_count", "found": 11, "expected": 13, "missing": 0 }, "found 11 pins on the chain, which is set to have 13; is the whole chain in the photo, free of glare (a lamp's reflection on the links), and is the pin count right?"],
+    [{ "code": "pin_count", "found": 10, "expected": 13, "missing": 1 }, "found 10 pins on the chain, which is set to have 13 (1 more missed in between); is the whole chain in the photo, free of glare (a lamp's reflection on the links), and is the pin count right?"],
+    [{ "code": "focal_estimated" }, "no focal length (none in the photo's EXIF, and none set); estimating it from the chain, which is unreliable for nearly straight chains"],
+    [{ "code": "link_lengths", "off_mm": 0.4 }, "link lengths deviate from the pitch by up to 0.40 mm; check the detections in the preview image"],
+    [{ "code": "tilt_uncertain", "off_mm": 2 }, "the camera's tilt is uncertain: the links and the shapes of the fiducials disagree, by about 2.0 mm on the curve; take the photo again with the camera about 15 degrees from straight down"],
+    [{ "code": "busy_background", "spots": 700 }, "the background has 700 dot-like spots (fabric, terrazzo, print?) that can pass for pins: lay the chain on a plain surface"],
+    [{ "code": "truth_pins", "name": "s-curve.json", "expected": 13, "found": 11 }, "not compared to s-curve.json: it has 13 pins and this chain 11"],
+    [{ "code": "truth_shape", "name": "s-curve.json", "off_mm": 3 }, "not compared to s-curve.json: a different shape (pins up to 3.0 mm apart), so not the test part"]
+  ],
+  "problems": [
+    { "code": "few_rims", "found": 5 },
+    { "code": "few_links", "pins": 4 },
+    { "code": "unreadable_photo" },
+    { "code": "no_plane" }
+  ]
+}

@@ -97,7 +97,9 @@ async function decode(bytes: Uint8Array, name: string, channel: GrayChannel, wit
     if (isHeif(bytes)) return decodeHeif(bytes, name, withPreview, channel);
     // Only the browser refusing the file is the person's (not a photo it reads); a decoded photo that
     // then fails (no canvas, out of memory) is a bug, shown with its type (CLAUDE.md, errors).
-    if (notDecodable(err)) throw new Failed({ kind: "person", message: `${name} is not a photo this program can read (JPEG, HEIC, PNG, TIFF, BMP or WebP)` });
+    if (notDecodable(err)) {
+      throw new PipelineError(`${name} is not a photo this program can read (JPEG, HEIC, PNG, TIFF, BMP or WebP)`, { code: "unreadable_photo" });
+    }
     throw err;
   }
 }
@@ -177,13 +179,7 @@ const handlers: Handlers<Commands> = {
 
   async outputs({ photo }) {
     const s = session(photo);
-    let files;
-    try {
-      files = s.outputs();
-    } catch (err) {
-      if (err instanceof PipelineError) throw new Failed({ kind: "person", message: err.message });
-      throw err;
-    }
+    const files = s.outputs();
     const st = stem(s.name);
     const names = Object.fromEntries(Object.entries(OUTPUT_NAMES).map(([k, v]) => [k, v.replace("{stem}", () => st)]));
     return { files, names };
@@ -210,7 +206,7 @@ const handlers: Handlers<Commands> = {
 
 function failure(err: unknown): Failure {
   if (err instanceof Failed) return err.failure;
-  if (err instanceof PipelineError) return { kind: "person", message: err.message };
+  if (err instanceof PipelineError) return { kind: "person", message: err.message, problem: err.problem };
   const e = err as { name?: string; message?: string };
   return { kind: "bug", type: e?.name ?? "Error", message: String(e?.message ?? err) };
 }

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { MeasurementDocument } from "../core/types";
+import { SCHEMA, type MeasurementDocument } from "../core/types";
 import { NAMED, OTHER, TRIALS, coloursFor, coloursText, findColours, namedKey, type Colours } from "./colours";
 
 const doc = (ok: boolean, pins = 13, missing = 0): MeasurementDocument => ({
-  schema: "splinelink/measurement@1", name: "p.jpg", info: {} as MeasurementDocument["info"], ok, error: ok ? null : "No chain found",
+  schema: SCHEMA, name: "p.jpg", info: {} as MeasurementDocument["info"], ok, error: ok ? null : { message: "No chain found", problem: null },
   result: ok ? { pins, missing_pins: missing } as MeasurementDocument["result"] : null, curve: null, view: null,
 });
 

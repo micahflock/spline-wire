@@ -78,7 +78,7 @@ def test_orange_rims_are_found_in_blue_only(orange):
     truth = {"name": "truth", "pin_points": s_curve_pins(SNAP).tolist()}
     for spec in (SNAP, dark, replace(SNAP, gray_channel="b"), replace(dark, gray_channel="r")):
         doc = s.measure({"chain": asdict(spec)})
-        assert not doc["ok"] and "need the whole chain in view" in doc["error"], spec
+        assert not doc["ok"] and "need the whole chain in view" in doc["error"]["message"], spec
     doc = s.measure({"chain": asdict(replace(dark, gray_channel="b")), "truth": truth})
     json.dumps(doc)
     assert doc["ok"] and doc["result"]["pins"] == SNAP.n_pins and doc["result"]["warnings"] == []
@@ -91,7 +91,7 @@ def test_orange_rims_are_found_in_blue_only(orange):
 def test_a_session_given_only_gray_says_so():
     s = PhotoSession("gray.png", np.zeros((50, 60), np.uint8), None, {})
     doc = s.measure({"chain": asdict(replace(SNAP, gray_channel="b"))})
-    assert not doc["ok"] and "open it again to read its b channel" in doc["error"]
+    assert not doc["ok"] and "open it again to read its b channel" in doc["error"]["message"]
 
 
 def test_the_cli_measures_with_a_channel(orange, tmp_path, capsys):

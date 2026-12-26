@@ -2,7 +2,7 @@
 // curves through the outbox, show what is still waiting for the desktop.
 import { deriveKeys } from "../../src/relay/crypto";
 import { RelayLink, type LinkStatus } from "../../src/relay/link";
-import { newCurveId, type Curve } from "../../src/relay/messages";
+import { CURVE_VERSION, newCurveId, type Curve } from "../../src/relay/messages";
 import { Outbox } from "../../src/relay/outbox";
 import { phoneSecret } from "../../src/relay/pairing";
 import { LocalStore } from "../../src/relay/store";
@@ -50,7 +50,7 @@ if (!secret) {
 function sample(n: number): Curve {
   const points: [number, number][] = Array.from({ length: 12 }, (_, i) => [i * 9.8, 20 * Math.sin(i / 3)]);
   return {
-    v: 1, id: newCurveId(), measured_at: new Date().toISOString(), photo: `demo-${n}.jpg`,
+    v: CURVE_VERSION, id: newCurveId(), rev: 1, measured_at: new Date().toISOString(), photo: `demo-${n}.jpg`,
     chain: { name: "O-ring chain", pitch_mm: 10, half_width_mm: 4, n_pins: 13 },
     points_mm: points, pins_mm: points.map(([x, y]) => [x, y + 4]),
     object_side: "outside", warnings: [], notes: [],

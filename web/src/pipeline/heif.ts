@@ -77,25 +77,25 @@ export async function decodeHeif(bytes: Uint8Array, name: string, factory: Libhe
   let images: HeifImage[] = [];
   // A file libheif cannot read is the photo's problem (a PipelineError, for the person), not a bug;
   // the decoder's context is freed below either way.
-  const unreadable = (e: unknown) => new PipelineError(`could not read the photo ${name}: ${(e as Error)?.message || "the HEIF file could not be decoded"}`);
+  const unreadable = (why: string) => new PipelineError(`could not read the photo ${name}: ${why}`, { code: "unreadable_photo" });
   try {
     try {
       images = decoder.decode(bytes);
     } catch (e) {
-      throw unreadable(e);
+      throw unreadable((e as Error)?.message || "the HEIF file could not be decoded");
     }
     const image = images.find((im) => im.is_primary()) ?? images[0];
-    if (!image) throw new PipelineError(`could not read the photo ${name}: no image in the HEIF file`);
+    if (!image) throw unreadable("no image in the HEIF file");
     let out;
     try {
       out = await lib.heif_js_decode_image2(image.handle, lib.heif_colorspace.heif_colorspace_RGB, lib.heif_chroma.heif_chroma_interleaved_RGB);
     } catch (e) {
-      throw unreadable(e);
+      throw unreadable((e as Error)?.message || "the HEIF file could not be decoded");
     }
-    if (!out || out.code) throw new PipelineError(`could not read the photo ${name}: ${out?.message || "the HEIF image could not be decoded"}`);
+    if (!out || out.code) throw unreadable(out?.message || "the HEIF image could not be decoded");
     try {
       const ch = out.channels.find((c) => c.id === lib.heif_channel.heif_channel_interleaved);
-      if (!ch) throw new PipelineError(`could not read the photo ${name}: the HEIF image has no RGB pixels`);
+      if (!ch) throw unreadable("the HEIF image has no RGB pixels");
       const gray = grayFromRgbRows(ch.data, ch.width, ch.height, ch.stride, channel);
       let preview: Rgba | null = null;
       if (previewSize) {

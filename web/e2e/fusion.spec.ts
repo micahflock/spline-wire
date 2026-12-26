@@ -10,7 +10,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { startDevRelay, type DevRelay } from "../relay/dev-relay";
 import { deriveKeys } from "../src/relay/crypto";
 import { RelayLink, type LinkStatus } from "../src/relay/link";
-import { newCurveId, type Curve, type Message } from "../src/relay/messages";
+import { CURVE_VERSION, newCurveId, type Curve, type Message } from "../src/relay/messages";
 import { secretFromHash } from "../src/relay/pairing";
 
 let relay: DevRelay;
@@ -20,7 +20,7 @@ test.use({ viewport: { width: 380, height: 760 } });
 
 function curve(photo: string): Curve {
   return {
-    v: 1, id: newCurveId(), measured_at: new Date().toISOString(), photo,
+    v: CURVE_VERSION, id: newCurveId(), rev: 1, measured_at: new Date().toISOString(), photo,
     chain: { name: "Snap-fit chain", pitch_mm: 13, half_width_mm: 2.2, n_pins: 13 },
     points_mm: [[0, 0], [12.5, 2.25], [25, 8]], pins_mm: [[0, 2], [13, 4], [26, 10]],
     object_side: "outside", warnings: [], notes: [],
