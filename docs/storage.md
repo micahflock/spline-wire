@@ -32,11 +32,11 @@ From `Source/WebKit/NetworkProcess/Classifier/ResourceLoadStatisticsStore.cpp` a
 ### Other browsers
 
 - **Chrome and Chromium** have no such rule. Storage is "best effort": evicted least recently used under storage pressure only. `persist()` is granted or refused silently, by site engagement, whether the site is installed or bookmarked, and notification permission (web.dev, "Persistent storage"); a persisted site is cleared only by the person. **Firefox** asks the person.
-- **The Fusion palette** is Fusion's own Chromium-based (Qt) browser, not Safari: no ITP. The palette spike showed its localStorage survives a Fusion restart (web-build.md Log, 2026-11-19).
+- **The Fusion palette** is Fusion's own Chromium-based (Qt) browser, not Safari: no ITP. The palette spike showed its localStorage survives a Fusion restart ([web-build-log.md](web-build-log.md), 2026-11-19).
 
 ## 2. What the pages keep, and what a wipe costs
 
-ITP clears a site's script-written storage all at once, so a phone loses everything below together. No page registers a service worker or uses the Cache API (the retired `sw.js` removes itself and its caches, D29); the site sets no cookies.
+ITP clears a site's script-written storage all at once, so a phone loses everything below together. No page registers a service worker or uses the Cache API; the site sets no cookies.
 
 ### Phone page (localStorage `splinelink-phone:`, IndexedDB `splinelink-phone`)
 
@@ -77,7 +77,7 @@ The Fusion palette (`splinelink-fusion:`) keeps the same, plus which sketch each
 
 The phone page with `?debug`, Settings, Debug, shows a **Storage** line, e.g. "best effort · 3.2 MB of 60 GB · browser tab": what `navigator.storage.persisted()` says (persistent, best effort, or can't tell), `navigator.storage.estimate()`'s usage and quota, and whether the page runs in a browser tab or as a Home Screen app (`navigator.standalone` or `display-mode: standalone`). **Keep this phone's data** calls `navigator.storage.persist()` and says the answer under it ("The browser said yes: …" or "… no: …"), then reads the line again. `web/src/phone/storage.ts`, tested in Node with a fake StorageManager (`storage.test.ts`) and in Chromium (`e2e/phone.spec.ts`, debug-mode test). In headless Chromium (Playwright's fresh profile) it reads "best effort · 2.5 MB of 11 GB · browser tab" and the browser says no. Not tried in Safari: Playwright's WebKit is not installed here, and it would not model ITP anyway. Nothing changes on the ordinary pages.
 
-**For the owner, on the iPhone** (open-items.md item 4):
+**For the owner, on the iPhone** (open-items.md, *iPhone: what is new*):
 
 1. In Safari, open `https://splinelink.com/phone/?debug`, Settings, Debug. Note the **Storage** line and the iOS version (Settings, General, About).
 2. Tap **Keep this phone's data**. Note what it says and the Storage line after. Expected from WebKit's code: "said no", "best effort", "browser tab".
@@ -99,13 +99,13 @@ Report the four answers; they decide mitigations 3 and 4.
 - **The page says so.** Once a tab (sessionStorage), a toast: "This looks like a private tab. When you close the tab, the phone loses its photos, curves and pairing. …" (or "The phone's storage stopped responding, which can happen in a private tab. …"). Settings, Photos, **Kept** reads "On this phone" or "This visit only", with why under it; over the history, a line says the same while it lasts.
 - **Pairing again brings the chain back** (mitigation 2). The desktop page's pairing code (the QR, its link and Copy link) carries the paired phone's chain as `#pair=…&chain=<card value>` once the computer has heard it. A phone with no chain of its own (a private tab, a wiped Safari, a new Home Screen app) takes it on pairing, with Undo; a phone with chains of its own keeps them. Its own parameter rather than a card's `cal`, which would make it the phone's chain whatever the phone had. Pages from before ignore it.
 
-**For the owner, on the iPhone** (open-items.md item 4): in a private tab, `https://splinelink.com/phone/`: (1) is the toast shown, and Settings, Photos, Stored "This visit only"? (2) Scan three photos in a row: are all three measured, and can one be deleted? (3) Scan the computer's pairing code (after the computer has heard the phone's chain from an ordinary tab): is the chain back? (4) The live view's frame rate (Debug's info line, `?debug`) in a private and an ordinary tab, in the same light.
+**For the owner, on the iPhone** (open-items.md, *iPhone: what is new*): in a private tab, `https://splinelink.com/phone/`: (1) is the toast shown, and Settings, Photos, Stored "This visit only"? (2) Scan three photos in a row: are all three measured, and can one be deleted? (3) Scan the computer's pairing code (after the computer has heard the phone's chain from an ordinary tab): is the chain back? (4) The live view's frame rate (Debug's info line, `?debug`) in a private and an ordinary tab, in the same light.
 
 ## 6. The move to splinelink.com (2026-12-12, D35)
 
 A browser keeps localStorage and IndexedDB per origin (scheme, host and port), so everything above belongs to `https://splinewire.com`, and the site at `https://splinelink.com` starts with nothing: no pairing, no chains, no settings or learned focal lengths, no photos, an empty curve list on the desktop page and in the Fusion palette (also per origin: the palette loads the new address). **Accepted** (the owner, the only user, pairs again and scans the card again); nothing copies the data across, which would need a page on each origin and a hand-off between them. Curves already on the computer are still in that browser's storage for splinewire.com, but no page runs there any more (every path redirects), and Safari's rule in section 1 clears it in time.
 
-With the move the prefixes are renamed too: localStorage `splinelink-phone:`, `splinelink-desktop:`, `splinelink-fusion:`, and IndexedDB `splinelink-phone`. The phone page no longer looks for the retired service worker's caches (D29): the new origin never had one.
+With the move the prefixes are renamed too: localStorage `splinelink-phone:`, `splinelink-desktop:`, `splinelink-fusion:`, and IndexedDB `splinelink-phone`. The phone page no longer looks for the retired service worker's caches: the new origin never had one.
 
 What to do before the move, if anything matters: let the phone deliver its queued curves (the pill says how many) and save any curve from the desktop page (Save as, or Copy points into a sketch). After it: scan the desktop page's new pairing code, then the Fusion palette's, then the chain's card. The phone's chain also comes back with a pairing code once the computer has heard it (section 5), which on a new origin it has not.
 

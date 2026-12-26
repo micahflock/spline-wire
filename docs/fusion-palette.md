@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md) · [future-work.md](future-work.md) · [web-build.md](web-build.md) · [fusion-import.md](fusion-import.md)
 
-Research of 2026-11-18. The spike below ran in Fusion on Windows on 2026-11-19 (results at the end); macOS is deferred (D25 in web-build.md). **Built on 2026-11-19** (see "What was built" below): the `?fusion` page and the add-in's **Add from phone**, tested outside Fusion; the owner tries them in Fusion next. The goal: curves go phone → relay → Fusion with no desktop page and no clipboard (was O7). The owner's aim is the fewest steps from "measure with chain" to "points in CAD".
+Research of 2026-11-18. The spike below ran in Fusion on Windows on 2026-11-19 (results at the end); macOS is deferred (D25 in web-build.md). **Built on 2026-11-19** (see "What was built" below): the `?fusion` page and the add-in's **Add from phone**, tested outside Fusion; the owner tries them in Fusion next. The goal: curves go phone → relay → Fusion with no desktop page and no clipboard. The owner's aim is the fewest steps from "measure with chain" to "points in CAD".
 
 ## Recommendation
 
@@ -31,7 +31,7 @@ A palette page loaded from a **local file** sends Origin `null`, which the relay
 - When `window.adsk` appears; `isSecureContext`, WebCrypto HKDF and AES-GCM; a WebSocket to the relay.
 - Whether the palette's localStorage survives a Fusion restart (if not, the add-in keeps the secret in a file under its user data and hands it to the page).
 - One undo step for an insert; palette recreation after a workspace switch.
-- O5 (the add-in install path) is itself still unverified in Fusion. Since 2026-12-02 the desktop page has the add-in copied into Fusion's own AddIns folder (`%APPDATA%\Autodesk\Autodesk Fusion 360\API\AddIns`, `~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns`, or "Autodesk Fusion" in newer installs), which Fusion lists and starts by itself (the manifest's `runOnStartup`), rather than added from anywhere with +.
+- The add-in's install path is itself still unverified in Fusion. Since 2026-12-02 the desktop page has the add-in copied into Fusion's own AddIns folder (`%APPDATA%\Autodesk\Autodesk Fusion 360\API\AddIns`, `~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns`, or "Autodesk Fusion" in newer installs), which Fusion lists and starts by itself (the manifest's `runOnStartup`), rather than added from anywhere with +.
 
 ## Web changes for `?fusion`
 
@@ -61,9 +61,9 @@ Risks: the Qt Chromium's age; a site deploy breaking the add-in's contract (henc
 
 ## The spike
 
-As S1–S5 in web-build.md: a page `web/spikes/fusion-palette/` (deployed with the site) and a ~60-line add-in `SplineWirePaletteSpike` that opens it in a palette. The page reports the user agent and Chromium version, when `adsk` appears, `isSecureContext`, HKDF and AES-GCM, a relay ping/pong and peer count, whether localStorage survives a restart, and a `fusionSendData` round trip; a button inserts a fixed 3-point spline through custom event → command (check: one Ctrl+Z). The owner runs it on Windows and macOS; results go in web-build.md's Log.
+A page `web/spikes/fusion-palette/` (deployed with the site) and a ~60-line add-in `SplineWirePaletteSpike` that opens it in a palette. The page reports the user agent and Chromium version, when `adsk` appears, `isSecureContext`, HKDF and AES-GCM, a relay ping/pong and peer count, whether localStorage survives a restart, and a `fusionSendData` round trip; a button inserts a fixed 3-point spline through custom event → command (check: one Ctrl+Z). The owner runs it on Windows and macOS; the results are below.
 
-**Built 2026-11-19:** the page `web/spikes/fusion-palette/` (its README has the owner's steps for Windows and macOS) and the add-in `fusion/SplineWirePaletteSpike/`, tested outside Fusion (`e2e/fusion-palette.spec.ts`, `tests/test_fusion_addin.py`). Results (S6 in web-build.md, Log 2026-11-19):
+**Built 2026-11-19:** the page `web/spikes/fusion-palette/` (its README has the owner's steps for Windows and macOS) and the add-in `fusion/SplineWirePaletteSpike/`, tested outside Fusion (`e2e/fusion-palette.spec.ts`, `tests/test_fusion_addin.py`). Results (S6 in [web-build-log.md](web-build-log.md), 2026-11-19):
 
 | Question | Windows, Fusion 2705.1.30 | macOS |
 |---|---|---|

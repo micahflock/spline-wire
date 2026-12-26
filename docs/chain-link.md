@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-A chain measured on its own gets a card whose QR code opens the phone page set up for that chain: its pitch and half width as measured with calipers, and its colours. The card holds a link; this page is its grammar. The decision behind it is D30 in [web-build.md](web-build.md) (work queue item 14, *The link*).
+A chain measured on its own gets a card whose QR code opens the phone page set up for that chain: its pitch and half width as measured with calipers, and its colours. The card holds a link; this page is its grammar. The decision behind it is D30 in [web-build.md](web-build.md).
 
 The link is built and read by `splinelink/chainlink.py` and its TypeScript port `web/src/pipeline/chainlink.ts`. Both are checked against one file of test vectors, `web/src/pipeline/chainlink-vectors.json` (good links, refused links with their messages, built links), so the two give the same answer and the same words. `splinelink chain-link` makes a chain's link and card.
 
@@ -30,7 +30,7 @@ check    = one of 0-9 a-z
 | `p` | pitch, mm | digits with up to 3 decimals; within ±2% of the preset's pitch | required |
 | `h` | half width (pin line to what touches the target), mm | digits with up to 3 decimals; within ±10% of the preset's | the preset's |
 | `shade` | the fiducials' shade against the links | `light`, `dark` | the preset's |
-| `ch` | the colour channel detection reads (the spec's `gray_channel`, work queue item 13) | `luma`, `r`, `g`, `b` | the preset's (`luma`) |
+| `ch` | the colour channel detection reads (the spec's `gray_channel`, [experiments/colour_channel/](../experiments/colour_channel/README.md)) | `luma`, `r`, `g`, `b` | the preset's (`luma`) |
 | `n` | pins in the chain (the calibration wizard always gives it) | a whole number, 3 to 200, no leading zero | the preset's |
 | `k` | the check character (last) | below | required |
 

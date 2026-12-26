@@ -160,7 +160,7 @@ function rememberPhone(device: string): void {
   if (!had) refresh();
 }
 
-// ---- calibrated chains (work queue item 14) ----------------------------------
+// ---- calibrated chains (D30) ----------------------------------
 
 /** A chain card's link in this page's address (#cal=…): Measure a photo uses its chain, as the
  * phone page does. */

@@ -1,6 +1,6 @@
 """Order and rectify points found in a video frame, for the live camera overlay.
 
-The overlay (docs/web-build.md, step 5) finds bright blobs in each video
+The overlay (docs/web-build.md, D13) finds bright blobs in each video
 frame with a light detector in the page (web/src/overlay/blobs.ts). Which of
 them are the chain, in what order, and how the camera is tilted is this
 module's job: the same `order` and `rectify` that measure a photo, run on a

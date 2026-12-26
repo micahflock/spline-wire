@@ -142,8 +142,8 @@ export function numbers(r: MeasurementResult, expectedPins: number, focalDetail?
   ];
 }
 
-/** The phone's Measurement table (for UI review/phone/BRIEF.md), as [label, value, detail, warn]: the same figures as
- * `numbers` in the brief's rows and words; no object side (Swap side shows it on the photo)
+/** The phone's Measurement table, as [label, value, detail, warn]: the same figures as
+ * `numbers` in the phone's own rows and words; no object side (Swap side shows it on the photo)
  * and no curve points (the chain style and its pins are set above the table). */
 export function measurementRows(r: MeasurementResult, expectedPins: number, focalDetail?: string): [string, string, string, boolean][] {
   const found = r.pins;

@@ -28,7 +28,7 @@ PITCH_BAND = 0.02             # a link's pitch is within 2% of its preset's
 HALF_WIDTH_BAND = 0.10        # and its half width within 10%
 MIN_PINS, MAX_PINS = 3, 200
 # The colour channel the photo's gray image is made from: the spec's
-# gray_channel (work queue item 13), the same names.
+# gray_channel (experiments/colour_channel/), the same names.
 CHANNELS = GRAY_CHANNELS
 ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
 # The phone page a card opens.

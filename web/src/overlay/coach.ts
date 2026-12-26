@@ -51,7 +51,7 @@ export const COACH = {
    * that read as motion. Over 200 ms the same jitter counts an eighth as much. */
   motionBaseMs: 200,
   /** Camera tilt from straight-on, degrees. In simulation a 2% focal error costs
-   * up to 0.05 mm at 25° and 0.11 mm at 40° (docs/open-items.md, item 1): block the shot
+   * up to 0.05 mm at 25° and 0.11 mm at 40° (docs/open-items.md, Real-world accuracy): block the shot
    * above 25°. Under that nothing is said (D42): the chain reads best 15 to 25°
    * from straight down, and straight down is where a lamp overhead, or the
    * phone's own light, shines back. (Until 2026-12-22 the coach nudged toward

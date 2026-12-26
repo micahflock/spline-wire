@@ -52,7 +52,7 @@ export function hasAddon(key: ProgramKey): boolean {
   return PROGRAMS.find((p) => p.key === key)!.addon;
 }
 
-// ---- what the tool page shows for the pick (phase 2 of D37) ------------------------------------------------------
+// ---- what the tool page shows for the pick (D37) ------------------------------------------------------
 
 /** An export beside a curve: Copy points, a Copy as, or a download (names.ts DOWNLOADS' kinds). */
 export type ExportKey = "copy-points" | "copy-svg" | "copy-scad" | "dxf" | "svg" | "csv" | "json" | "fusion_csv" | "tsv";

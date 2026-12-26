@@ -43,7 +43,7 @@ ONSHAPE_FS = "splinelink-onshape.fs"
 def addin_zip(dest: Path, src: Path = ROOT / "fusion" / "splinelink", folder: str = "splinelink/") -> None:
     """An add-in's folder as a zip, its files under `folder` ("splinelink/": a splinelink folder
     inside, to drag into Fusion's AddIns or FreeCAD's Mod; "": at the top, as a Blender extension
-    has its manifest), for the desktop page's downloads (decision O5). Fixed timestamps and order,
+    has its manifest), for the desktop page's downloads (D25 in docs/web-build.md). Fixed timestamps and order,
     so the same add-in gives the same bytes and a cached copy stays valid."""
     import zipfile
 
@@ -67,7 +67,7 @@ REFERENCE_FILE = "3DP_Link_Ver_MF.step"
 
 def models(dest: Path, pins: int) -> list[dict]:
     """The model files and their license in dest, and their list (files.json). `pins`: the default chain's."""
-    # PLACEHOLDER: the ready-to-print 3MF (docs/open-items.md, 4b) isn't in models/ yet. Once it is, copy it here as the
+    # PLACEHOLDER: the ready-to-print 3MF (docs/open-items.md, Before launch) isn't in models/ yet. Once it is, copy it here as the
     # reference is, list it, and point print/index.html's download at it.
     src = ROOT / "models"
     if dest.is_dir():

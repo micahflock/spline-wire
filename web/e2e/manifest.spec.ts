@@ -57,7 +57,7 @@ for (const { at, file } of [{ at: "phone/", file: "phone/manifest.webmanifest" }
     }
 
     // Chromium's own reading: no errors, the same app, and nothing that would stop an install (no service
-    // worker is needed, nor is there one: docs/web-build.md, D29).
+    // worker is needed, nor is there one: docs/web-build.md, D4).
     const cdp = await page.context().newCDPSession(page);
     const read = await cdp.send("Page.getAppManifest");
     expect(read.url).toBe(hrefs[0]);

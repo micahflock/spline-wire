@@ -1,4 +1,4 @@
-// The phone page's Scan key and small QR codes (web-build.md Log, 2026-11-30).
+// The phone page's Scan key and small QR codes (docs/web-build-log.md, 2026-11-30).
 //
 // A chain card's code (37 modules, level M, 4 of quiet zone) in a camera frame
 // at the stream's own resolution: M px a module, blur a fraction of a module

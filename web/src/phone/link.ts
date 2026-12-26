@@ -172,7 +172,7 @@ async function connect(secret: string): Promise<void> {
   refresh("pairing");
 }
 
-/** The chain new photos are measured with, for the computer's Measure a photo (item 14): a calibrated
+/** The chain new photos are measured with, for the computer's Measure a photo (D30): a calibrated
  * chain as its card link, or null for a preset's numbers, and its preset. To one computer, or to all. */
 export function sendChain(only?: Pairing): void {
   if (!presetsIn()) return;

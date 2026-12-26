@@ -6,7 +6,7 @@
 import type { Design } from "./calibrate";
 
 /** The fewest pins that measure without the phone's focal length (pipeline/rectify.ts minLinks), and the most
- * tried: 100 pins in one 12 MP photo, all found, the worst 0.06 mm off (simulated; docs/web-build.md, Log, 2026-12-22). */
+ * tried: 100 pins in one 12 MP photo, all found, the worst 0.06 mm off (simulated; docs/web-build-log.md, 2026-12-22). */
 export const PINS = { min: 7, max: 100 };
 
 /** The typed pin count, or null when it isn't a whole number in range. */

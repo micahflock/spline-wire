@@ -228,7 +228,7 @@ test("dark rims on light links (Colours: dark): tracked in the worker, every rim
 });
 
 test("orange rims on off-white links: lost in gray, tracked through the blue channel (worker), the still taken and measured", async () => {
-  // Work queue item 13 (experiments/colour_channel/): gray, even with Colours dark, does not hold the chain on a dark table.
+  // The colour channel (experiments/colour_channel/): gray, even with Colours dark, does not hold the chain on a dark table.
   let page = await phoneAt(0.3, "?debug", true, undefined, false, undefined, false, { orange: true });
   await page.locator("#take-camera").click();
   await expect(page.locator("#cam")).toBeVisible();

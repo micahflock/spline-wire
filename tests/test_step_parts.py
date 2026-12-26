@@ -1,6 +1,6 @@
 """The print page's STEP files (web/scripts/step_parts.py): each holds the parts it says and nothing
 else, apart from each other on the plate. That a CAD kernel reads them as sound solids was checked by
-hand (docs/web-build.md, Log, 2026-12-22)."""
+hand (docs/web-build-log.md, 2026-12-22)."""
 import importlib.util
 import re
 from pathlib import Path

@@ -9,8 +9,8 @@ import { cadChips } from "./cad-pick";
 import { fold } from "./fold";
 import { IS_MAC, intoCadDone, refresh, toast } from "./state";
 
-/** Fusion's own add-ins folder, where it finds the splinelink add-in when it starts (decision O5,
- * revised 2026-12-02: copied there, not pointed at with +). Installs from before Fusion dropped
+/** Fusion's own add-ins folder, where it finds the splinelink add-in when it starts (D25: copied
+ * there, not pointed at with +). Installs from before Fusion dropped
  * "360" from its name keep the old folder name; newer ones may use "Autodesk Fusion". */
 const ADDIN_FOLDER = {
   win: ["%APPDATA%\\Autodesk\\Autodesk Fusion 360\\API\\AddIns", "%APPDATA%\\Autodesk\\Autodesk Fusion\\API\\AddIns"],

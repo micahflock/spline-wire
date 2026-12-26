@@ -1,4 +1,4 @@
-// The phone page's camera (web-build.md D16, step 5): a live view (a card over the page)
+// The phone page's camera (web-build.md D7, D16): a live view (a card over the page)
 // of the rear camera with the chain traced over it, a coach that says what to
 // fix, and the still taken when the chain has been steady for a moment. There
 // is no shutter: the coach takes the still, the lock-on rings on the pins showing

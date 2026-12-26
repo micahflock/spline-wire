@@ -8,7 +8,7 @@
 // module at the stream's resolution reads at full size and never at half. A
 // noisy frame needs the averaging: modelled, at 6 grey levels of noise a larger
 // code reads at half size and not at full, where jsQR's local thresholds split
-// the noise (web-build.md Log, 2026-11-30, the Scan key and small codes).
+// the noise (docs/web-build-log.md, 2026-11-30, the Scan key and small codes).
 //
 // Where the live view grabs its frames in a worker (camera/grab.ts), the frame
 // comes as a VideoFrame and is drawn and read back here, as grab-worker.ts does:

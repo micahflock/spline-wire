@@ -1,4 +1,4 @@
-// The live camera overlay (web-build.md, step 5), as a pipeline of small parts:
+// The live camera overlay (web-build.md, D13), as a pipeline of small parts:
 //
 //   camera frame ──▶ blobs.ts        bright dots in the frame, every frame, in the page (TypeScript, ~ms)
 //                      │

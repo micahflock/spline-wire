@@ -1,5 +1,6 @@
 // Phone to desktop through a relay, end to end: the delivery rules of
-// outbox.ts and inbox.ts against the dull cases of web-build.md step 3.
+// outbox.ts and inbox.ts against the dull cases (web-build.md D12): the desktop's page closed, frames
+// lost, the relay gone.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRelay } from "../../relay/memory-relay";
 import { deriveKeys, newSecret, type Keys, type Role } from "./crypto";

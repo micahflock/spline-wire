@@ -1,4 +1,4 @@
-// Taps on the expanded photo (for UI review/phone/BRIEF.md): a double tap fits
+// Taps on the expanded photo: a double tap fits
 // the chain to the view, so a single tap (remove a pin, add one) waits out the
 // double-tap window before it edits. The editor (src/photo/view.ts) is shared
 // with the desktop page, which has no double tap, so this sits in front of its

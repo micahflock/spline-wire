@@ -135,7 +135,7 @@ export class Draft {
   private readonly shared: SharedSettings;
   private chains: Record<string, ChainSpec> = {};
   private chain: string;
-  /** A calibrated chain's numbers over the preset's (item 14), or null for the preset's own. */
+  /** A calibrated chain's numbers over the preset's (D30), or null for the preset's own. */
   private cal: PhotoCalibration | null = null;
   /** The colour channel this photo is read with (ChainSpec gray_channel), kept with it as its chain style is. */
   private channel: GrayChannel;

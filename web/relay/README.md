@@ -1,7 +1,7 @@
 # web/relay/ — the relay between a paired phone and computer
 
 The relay forwards sealed frames between the pages of one pairing ("room") and stores nothing
-(web-build.md, O2 and O4; spike S4). Its whole behaviour is `rules.ts`; everything else here is a
+(docs/web-build.md, D11 and D12; spike S4). Its whole behaviour is `rules.ts`; everything else here is a
 thin shell around it.
 
 | File | What it is |

@@ -1,5 +1,5 @@
-/* The site's shared tokens: the IBM Plex faces (src/fonts/), the palette in light and dark (the phone page's,
-   for UI review/phone/BRIEF.md), the font stacks, the corners and the menus' arrow. Each page's own sheet
+/* The site's shared tokens: the IBM Plex faces (src/fonts/), the palette in light and dark (docs/web-build.md,
+   The look of the pages), the font stacks, the corners and the menus' arrow. Each page's own sheet
    @imports this first (phone.css, desktop/style.css, pages/pages.css; Vite inlines it there) and adds or
    overrides its own tokens after it. public/404.css, served as it is, repeats the few it uses: change it too. */
 @font-face { font-family: "Plex Cond"; font-weight: 400; src: url("../fonts/plex-sans-condensed-400.woff2") format("woff2"); font-display: swap; }
@@ -12,7 +12,7 @@
   /* the page, its panels and keys, the ink and the rules */
   --page: #f6f6f4; --card: #ffffff; --well: #efefec; --key: #e3e3df; --key-2: #d4d4cf; --ink: #151515; --muted: #6a6a64;
   --rule: #d5d5d0; --rule-2: #bdbdb7;
-  /* one colour per job: orange captures, blue is the curve, green the link, yellow a favourite; amber Check and
+  /* one colour per job: orange the one main action, blue the curve, green the link, yellow a favourite; amber Check and
      red Failed apart from them (the -text ones are for words on the page) */
   --cap: #ff5a14; --cap-ink: #ffffff; --cap-edge: #c9420a;
   --curve: #2456f0; --link: #12a150; --fav: #ffbf00; --fav-text: #b07d00; --chk: #ef8a00; --chk-text: #b86500;

@@ -1,5 +1,5 @@
 // The live view's work size: how many work pixels the camera view reads, against
-// the pins it finds (docs/web-build.md Log, 2026-12-06; the Android phone's
+// the pins it finds (docs/web-build-log.md, 2026-12-06; the Android phone's
 // detector took 329-585 ms a frame on a grained wooden table). Each candidate
 // scales the regions of overlay/region.ts by k (RegionTracker.workScale, as
 // debug mode's Live work size does, overlay/work-size.ts): the tracked region's

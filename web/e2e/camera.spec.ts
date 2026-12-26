@@ -1,4 +1,4 @@
-// The phone page's camera view end to end (web-build.md step 5), at a phone's
+// The phone page's camera view end to end (docs/web-build.md, D7 and D13), at a phone's
 // size in Chromium, with its fake camera streaming a rendered chain
 // (e2e/camera_scene.py: 3024×4032 portrait, the full sensor an iPhone streams):
 //
@@ -302,7 +302,7 @@ test("without ImageCapture (Firefox) the still is the video frame, measured with
 });
 
 test("Scan opens the camera and closing it gives it back; Upload never opens it; the diagnostics show under the card in debug mode only", async () => {
-  // No mode switch and no Upload key in the camera view (for UI review/phone/BRIEF.md): Scan and Upload are two keys.
+  // No mode switch and no Upload key in the camera view (the owner's layout): Scan and Upload are two keys.
   await expect(page.locator("#mode-live, #mode-upload, #cam-upload")).toHaveCount(0);
   await expect(page.locator("#cam")).toBeHidden();
   // 15 pins for the 13-pin chain in view: the coach never takes the still, so the view stays

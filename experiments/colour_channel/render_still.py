@@ -1,6 +1,6 @@
 """Orange rims on off-white links, read through each colour channel: the still.
 
-Work queue item 13 in docs/web-build.md: detection reads one channel of the
+Detection reads one channel of the
 photo (ChainSpec gray_channel: luma, r, g or b) instead of always the luma.
 This renders the snap-fit chain (data/chain-snap.yaml, with its relief:
 synthetic.render_snap_photo) in colour, its rims orange and its links

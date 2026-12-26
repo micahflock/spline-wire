@@ -1,6 +1,6 @@
-/* The phone page, McMaster + Teenage Engineering (for UI review/phone/BRIEF.md, mockup.html): a near-white
+/* The phone page, McMaster + Teenage Engineering (docs/web-build.md, The look of the pages): a near-white
    page of hairline rules and mono spec tables, flat grey keys with a darker bottom edge, one colour per job
-   (orange captures, blue is the curve, green is the link, yellow a favourite; amber Check and red Failed are
+   (orange is the one main action, blue is the curve, green is the link, yellow a favourite; amber Check and red Failed are
    kept apart from them). Tap targets are at least 40-44 px; nothing depends on hover. */
 @import "../styles/tokens.css";
 @import "../styles/base.css";

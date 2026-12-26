@@ -129,7 +129,7 @@ After the CAD packages' Paste tiers above, cheapest first: (1) *Copy as SVG* on 
 | **FreeCAD** | Medium (strong on Linux) | ✔ **Equal:** a near-direct Python port, mm natively | ✘ No embedded browser. A Python relay client would be a second crypto/link implementation | DXF (needs a library add-on; units to check) |
 | **SOLIDWORKS** | Low (Windows, paid) | ◐ A VBA macro, untested; Makers may block macros (still to evaluate) | ✘ No add-in (the owner, 2026-12-11) | DXF, with import instructions ([cad-import.md](cad-import.md)) |
 
-**Recommended order** (after open items 4 and 5, the real-phone checks and the end-to-end Fusion run):
+**Recommended order** (after the real-phone checks and the end-to-end Fusion run):
 
 1. **Onshape custom feature (Paste tier).** The biggest audience after Fusion, cheapest to build, and no account or server work. It also shows whether Onshape users want more.
 2. **FreeCAD "Paste from splinelink".** A cheap port of code we already have, and it reaches Linux users, who have no Fusion.

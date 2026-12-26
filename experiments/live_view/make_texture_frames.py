@@ -1,6 +1,6 @@
 """Video frames of the snap-fit chain on textured tables, for texture.ts.
 
-The 2026-12-05 Android reading (docs/web-build.md Log): on a grained wooden
+The 2026-12-05 Android reading (docs/web-build-log.md): on a grained wooden
 table the live detector took 329-585 ms a frame. These frames put the chain
 (synthetic.render_snap_photo, the S-curve pose, 13 pins) on scene.py's tables
 (wood, cutting mat, fabric, graph paper, terrazzo, plain grey and paper) and on

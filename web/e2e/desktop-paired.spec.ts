@@ -6,7 +6,7 @@
 // byte Python's file (the DXF and SVG the site's own writers' of the points), which curve is shown,
 // that a reload keeps the pairing and the list, warnings, Delete and Unpair, and a page with no
 // storage and no relay; and that the chain measured with the wizard on /print/ in another tab goes into the pairing code as
-// use= until the phone reports it back (D37, phase 5). Screenshots, light and dark at 1280×800, are attached to the test (and kept
+// use= until the phone reports it back (D37). Screenshots, light and dark at 1280×800, are attached to the test (and kept
 // in test-results/).
 
 import { readFileSync } from "node:fs";

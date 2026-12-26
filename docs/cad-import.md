@@ -16,7 +16,7 @@ Which programs get add-ins and why: [cad-targets.md](cad-targets.md).
 
 Copy points puts the CSV's table on the clipboard, tab-separated (what Fusion's, FreeCAD's and Blender's add-ins and Onshape's feature read).
 
-What Fusion taught us (open item, Fusion run 2026-12-03, [open-items.md](open-items.md) item 6): a DXF spline carrying its fit points can come in as a **fixed curve**, its points loose beside it, not as a spline you edit by its points. Expect the same elsewhere until checked: the DXF gives the right shape at the right size, the add-ins give an editable one.
+What Fusion taught us (the Fusion run of 2026-12-03; [open-items.md](open-items.md), *Fusion*): a DXF spline carrying its fit points can come in as a **fixed curve**, its points loose beside it, not as a spline you edit by its points. Expect the same elsewhere until checked: the DXF gives the right shape at the right size, the add-ins give an editable one.
 
 ## SOLIDWORKS
 
