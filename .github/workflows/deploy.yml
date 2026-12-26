@@ -5,13 +5,13 @@ name: Deploy
 # wss://relay.splinelink.com (D32, D35 in docs/web-build.md); and, once BUY_URL is
 # set, the stock count beside the Buy button (web/stock/, D42). Run by hand only
 # (Actions, Deploy, Run workflow), once the owner has set up what web/README.md,
-# "Deploying", lists. The Web workflow tests the same commit; run this after it
-# is green.
+# "Deploying", lists. It can be started right after a push: the web-passed job
+# waits for the Web workflow, and nothing is deployed unless it passed.
 #
 # The site is built with the relay's address from the repository variable
 # RELAY_URL (wss://…; not a secret, every page carries it), and the /buy/ page's
 # checkout from BUY_URL (the Stripe payment link's https address; unset, the page's
-# Buy button is off, and the stock count isn't deployed). Every job needs the
+# Buy button is off, and the stock count isn't deployed). Every deploying job needs the
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets; a run without them, or
 # without RELAY_URL, fails before it builds anything.
 
@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  actions: read    # web-passed reads the Web workflow's runs
 
 # One deployment at a time; a run already deploying is allowed to finish.
 concurrency:
@@ -27,7 +28,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The other jobs need this one, and are skipped if it fails.
+  web-passed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      # The whole history, without the files' contents: the run that counts may be on an earlier commit.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Web passed on this commit
+        run: .github/scripts/web-passed.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   site:
+    needs: web-passed
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -111,6 +129,7 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
 
   relay:
+    needs: web-passed
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -156,6 +175,8 @@ jobs:
   # How many chains are left (web/stock/README.md). Only with a checkout to count for. Its Stripe key is
   # a secret of the Worker's in Cloudflare, not of this repository; without it /buy/ shows no count.
   stock:
+    needs: web-passed
+    # Without a status function such as always(), this still means "and web-passed succeeded".
     if: ${{ vars.BUY_URL != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
