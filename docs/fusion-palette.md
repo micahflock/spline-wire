@@ -61,9 +61,9 @@ Risks: the Qt Chromium's age; a site deploy breaking the add-in's contract (henc
 
 ## The spike
 
-As S1–S5 in web-build.md: a page `web/spikes/fusion-palette/` (deployed with the site) and a ~60-line add-in `SplineWirePaletteSpike` that opens it in a palette. The page reports the user agent and Chromium version, when `adsk` appears, `isSecureContext`, HKDF and AES-GCM, a relay ping/pong and peer count, whether localStorage survives a restart, and a `fusionSendData` round trip; a button inserts a fixed 3-point spline through custom event → command (check: one Ctrl+Z). The owner runs it on Windows and macOS; results go in web-build.md's Log.
+As S1–S5 in web-build.md: a page `web/spikes/fusion-palette/` (deployed with the site) and a ~60-line add-in `SplineWirePaletteSpike` that opens it in a palette. The page reports the user agent and Chromium version, when `adsk` appears, `isSecureContext`, HKDF and AES-GCM, a relay ping/pong and peer count, whether localStorage survives a restart, and a `fusionSendData` round trip; a button inserts a fixed 3-point spline through custom event → command (check: one Ctrl+Z). The owner runs it on Windows and macOS; the results are below.
 
-**Built 2026-11-19:** the page `web/spikes/fusion-palette/` (its README has the owner's steps for Windows and macOS) and the add-in `fusion/SplineWirePaletteSpike/`, tested outside Fusion (`e2e/fusion-palette.spec.ts`, `tests/test_fusion_addin.py`). Results (S6 in web-build.md, Log 2026-11-19):
+**Built 2026-11-19:** the page `web/spikes/fusion-palette/` (its README has the owner's steps for Windows and macOS) and the add-in `fusion/SplineWirePaletteSpike/`, tested outside Fusion (`e2e/fusion-palette.spec.ts`, `tests/test_fusion_addin.py`). Results (S6 in [web-build-log.md](web-build-log.md), 2026-11-19):
 
 | Question | Windows, Fusion 2705.1.30 | macOS |
 |---|---|---|

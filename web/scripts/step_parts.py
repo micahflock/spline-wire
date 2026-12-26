@@ -8,7 +8,7 @@ A STEP file is text: numbered entities that name each other. A part's file is th
 other solids' entities left out. The plate is each part's entities once per copy, renumbered, with
 every point moved to the copy's place (directions and radii stay). No geometry is worked out again,
 so each part is the design's own. Standard library only: CI builds the site without a
-CAD kernel; the files were checked in one (docs/web-build.md, Log, 2026-12-22).
+CAD kernel; the files were checked in one (docs/web-build-log.md, 2026-12-22).
 """
 from __future__ import annotations
 

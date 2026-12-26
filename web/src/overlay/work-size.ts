@@ -1,6 +1,6 @@
 // The live view's work size: how finely the camera view draws the regions its
 // detector reads (overlay/region.ts), for phones too slow for the standard size
-// (debug mode's Settings, Work size; docs/web-build.md Log, 2026-12-06).
+// (debug mode's Settings, Work size; docs/web-build-log.md, 2026-12-06).
 //
 // The scale applies to the tracked rims' size (REGIONS.target) and to the
 // scan's full frame and quarters (fullLongSide, tileLongSide); work pixels, and

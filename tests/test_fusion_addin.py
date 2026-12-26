@@ -574,7 +574,7 @@ def test_the_manifest_carries_the_add_in_version(phone):
 
 
 def test_the_commands_are_named_for_what_they_do(phone):
-    """Names and tooltips a person sees (the 2026-12-06 Log entry in web-build.md lists each text)."""
+    """Names and tooltips a person sees (docs/web-build-log.md, 2026-12-06, lists each text)."""
     palette, app, _ = phone
     defs = app.userInterface.commandDefinitions
     names = {cid: defs.itemById(cid).name for cid in (palette.SHOW_ID, palette.INTO_ID, palette.NEW_ID)}

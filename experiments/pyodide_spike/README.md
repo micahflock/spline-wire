@@ -40,4 +40,4 @@ Manual: `python experiments/pyodide_spike/server.py`, then open
   `pillow-heif` 1.3.0; `segno` is pure Python. Neither is imported at module load by the pipeline.
 - `performance.measureUserAgentSpecificMemory()` is not available in headless Chromium here; memory comes from the
   wasm heap size reported by the worker and the RSS of Chromium's processes.
-- Results of the 2026-11-17 run are in the Log of `docs/web-build.md` (or the report that produced it).
+- Results of the 2026-11-17 run are in `docs/web-build-log.md` (or the report that produced it).

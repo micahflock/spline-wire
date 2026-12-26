@@ -32,7 +32,7 @@ From `Source/WebKit/NetworkProcess/Classifier/ResourceLoadStatisticsStore.cpp` a
 ### Other browsers
 
 - **Chrome and Chromium** have no such rule. Storage is "best effort": evicted least recently used under storage pressure only. `persist()` is granted or refused silently, by site engagement, whether the site is installed or bookmarked, and notification permission (web.dev, "Persistent storage"); a persisted site is cleared only by the person. **Firefox** asks the person.
-- **The Fusion palette** is Fusion's own Chromium-based (Qt) browser, not Safari: no ITP. The palette spike showed its localStorage survives a Fusion restart (web-build.md Log, 2026-11-19).
+- **The Fusion palette** is Fusion's own Chromium-based (Qt) browser, not Safari: no ITP. The palette spike showed its localStorage survives a Fusion restart ([web-build-log.md](web-build-log.md), 2026-11-19).
 
 ## 2. What the pages keep, and what a wipe costs
 

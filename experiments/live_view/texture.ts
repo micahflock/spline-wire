@@ -1,4 +1,4 @@
-// The live detector's cost on textured tables (docs/web-build.md Log,
+// The live detector's cost on textured tables (docs/web-build-log.md,
 // 2026-12-05: on an Android phone, on a grained wooden table, 329-585 ms a
 // frame against the iPhone's 3 ms). make_texture_frames.py's frames (the
 // snap-fit chain on scene.py's tables, 1440×1920 like that phone's video, spans
