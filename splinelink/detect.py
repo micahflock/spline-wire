@@ -590,9 +590,19 @@ def detect_dots(image: np.ndarray, min_diameter_px: float = 8.0, pyramid_side: i
     return _dedupe(dots)
 
 
-def _dot_candidates(mask: np.ndarray, min_diameter_px: float, scale: float) -> list[_Candidate]:
+# A rim's hole fills at least this share of its outline (see _dot_candidates).
+_HOLE_SOLID = 0.5
+
+
+def _dot_candidates(mask: np.ndarray, min_diameter_px: float, scale: float, solid: bool = False) -> list[_Candidate]:
+    """solid: only blobs that fill their outline, for a rim's hole. Where the
+    rim's band is wider than the threshold window (photos taken close up, over
+    ~380 px from pin to pin), the middle of the band is no lighter than what
+    surrounds it, and shows as a thin ring of its own, a fifth larger than the
+    hole. Taken for the hole's outline (the larger of two alike is kept), it
+    lost the rim. A dot, thresholded the other way, may well be hollow."""
     _, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    x, y, w, h, _area = (stats[:, i] for i in range(5))
+    x, y, w, h, area = (stats[:, i] for i in range(5))
     lo, hi = np.minimum(w, h), np.maximum(w, h)
     maybe = (lo >= min_diameter_px) & (hi <= max(mask.shape) / 4) & (hi <= 4 * lo)
     maybe[0] = False                                     # label 0 is the dark background
@@ -608,6 +618,8 @@ def _dot_candidates(mask: np.ndarray, min_diameter_px: float, scale: float) -> l
         e = cv2.fitEllipse(contours[0])
         (cx, cy), (a, b), angle = e
         if min(a, b) < min_diameter_px or not _fits_its_box(e, hi[k]) or not _ellipse_like(contours[0], e):
+            continue
+        if solid and area[k] < _HOLE_SOLID * math.pi / 4 * a * b:
             continue
         found.append(_Candidate(center=(cx * scale + off, cy * scale + off),
                                 outer=((cx * scale + off, cy * scale + off), (a * scale, b * scale), angle),
@@ -696,7 +708,7 @@ def detect_rims(image: np.ndarray, inner_outer_ratio: float, min_diameter_px: fl
     for g, scale in _pyramid(gray, pyramid_side):
         for mask, polarity in _masks(g):
             if polarity < 0:
-                candidates.extend(_dot_candidates(mask, min_diameter_px if scale == 1 else 10.0, scale))
+                candidates.extend(_dot_candidates(mask, min_diameter_px if scale == 1 else 10.0, scale, solid=True))
     grayf = gray.astype(np.float32)
     inverted = 255.0 - grayf
     rims = []

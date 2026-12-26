@@ -26,6 +26,7 @@ const MIN_LEVEL_SIDE = 360;   // smallest pyramid level, px
 const MAX_SCALE = 8;          // coarsest level: 1/8 resolution
 const STEP_PX = 0.25;         // sample spacing along each ray
 const DOT_MARGIN: [number, number] = [1.15, 1.45];
+const HOLE_SOLID = 0.5;       // a rim's hole fills at least this share of its outline (detect._dot_candidates)
 const MAX_CANDIDATES = 1500;  // detect.py says why
 export const THIN_RING = 0.6;
 
@@ -288,6 +289,8 @@ function dotCandidates(mask: Uint8Array, w: number, h: number, minDiameterPx: nu
     const e = fitEllipse(contour);
     if (decide("detect", "blob_fit_min_side", id, Math.min(e.width, e.height), "<", minDiameterPx, "px")
       || !fitsItsBox(e, hi, id) || !ellipseLike(contour, e, id)) continue;
+    // A rim's hole (polarity -1) is solid; the middle of a band wider than the threshold window is a thin ring, not the hole.
+    if (polarity < 0 && decide("detect", "blob_solid", id, c.area[k]!, "<", ((HOLE_SOLID * Math.PI) / 4) * e.width * e.height, "count")) continue;
     const cx = e.cx * scale + off, cy = e.cy * scale + off;
     found.push({ cx, cy, outer: { cx, cy, width: e.width * scale, height: e.height * scale, angle: e.angle }, polarity });
   }

@@ -92,3 +92,20 @@ def test_wide_rings_keep_their_own_detector(snap, monkeypatch):
     monkeypatch.setattr(detect, "detect_rings", lambda image, ratio: called.append(ratio) or [])
     detect.detect_fiducials(np.zeros((50, 50), np.uint8), replace(snap, fiducial_mm=5.0, ring_inner_mm=2.0))
     assert called == [0.4]
+
+
+@pytest.mark.parametrize("table", [200, BLACK])
+def test_rims_that_fill_a_close_up_are_found(snap, table):
+    """At 420 px from pin to pin the rim's band is wider than the threshold
+    window, and shows a ring of its own a fifth larger than the hole."""
+    spec = replace(snap, n_pins=3)
+    size = (1500, 1200)
+    pins = pins_from_turns(spec.pitch_mm, np.radians([25.0]))
+    cam = look_at_plane(3000.0, size, 3000.0 * spec.pitch_mm / 420, tilt_deg=12.0, tilt_direction_deg=35.0,
+                        roll_deg=10.0, target_mm=tuple((pins.max(axis=0) + pins.min(axis=0)) / 2))
+    img = render_snap_photo(pins, spec, cam, table_gray=table, texture_px_per_mm=30)
+    found = detect_fiducials(img, spec)
+    for pin in cam.project(pins):
+        rim = min(found, key=lambda f: np.hypot(*(np.array(f.center_px) - pin)))
+        assert np.hypot(*(np.array(rim.center_px) - pin)) < 5.0         # the rim stands above the pin's plane
+        assert rim.outer_axes_px[0] == pytest.approx(420 * spec.fiducial_mm / spec.pitch_mm, rel=0.05)

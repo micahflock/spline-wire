@@ -118,6 +118,40 @@ describe.skipIf(!full)("from pixels to curve, all scenes (SPLINELINK_FULL_GOLDEN
   }, 3600000);
 });
 
+describe("rims that fill a close-up", () => {
+  // Three pins of the snap-fit chain, straight from above, `pitch` px from pin to pin.
+  const spec: ChainSpec = {
+    pitch_mm: 13, half_width_mm: 4.39, fiducial_mm: 8.79, n_pins: 3, fiducial: "ring", ring_inner_mm: 7.07, max_bend_deg: 110, contact: "round",
+    fiducial_shade: "light", gray_channel: "luma",
+  };
+  function closeUp(pitch: number): { img: { data: Uint8Array; width: number; height: number }; pins: Vec2[] } {
+    const width = 1500, height = 900, px = pitch / 13;
+    const pins: Vec2[] = [-1, 0, 1].map((k) => [750.3 + k * pitch, 450.6]);
+    const data = new Uint8Array(width * height).fill(200);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const link = x > pins[0]![0] && x < pins[2]![0] && Math.abs(y - 450.6) < 3.2 * px;
+        const r = Math.min(...pins.map((p) => Math.hypot(x - p[0], y - p[1])));
+        const inside = (radius: number) => Math.min(1, Math.max(0, radius - r + 0.5));
+        const rim = inside(4.395 * px), hole = inside(3.535 * px);
+        data[y * width + x] = Math.round((link ? 45 : 200) * (1 - rim) + 235 * (rim - hole) + 45 * hole);
+      }
+    }
+    return { img: { data, width, height }, pins };
+  }
+
+  it.each([200, 420])("finds each once, %i px from pin to pin", (pitch) => {
+    const { img, pins } = closeUp(pitch);
+    const found = detectFiducials(img, spec);
+    // Over ~380 px the rim's band is wider than the threshold window, whose ring inside the band stood in for the hole.
+    for (const p of pins) {
+      const near = found.filter((f) => Math.hypot(f.center_px[0] - p[0], f.center_px[1] - p[1]) < 1);
+      expect(near).toHaveLength(1);
+      expect(near[0]!.outer_axes_px[0] / ((8.79 * pitch) / 13)).toBeCloseTo(1, 1);
+    }
+  });
+});
+
 describe("Claims (detect._Claims): a reach that is not finite or covers the photo many times over", () => {
   it("is checked against every point, at once, instead of filling the grid (the audit's H11)", () => {
     const c = new Claims<string>();
