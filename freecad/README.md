@@ -17,7 +17,7 @@ item, the toolbar button, the clipboard and pasting into an open sketch.
 ## Installing (until it is in the Addon Manager)
 
 A copy installed before the rename (2026-12-12) is replaced, not upgraded: delete the `splinewire`
-folder from `Mod` first, then copy in `splinelink` (0.2.0).
+folder from `Mod` first, then copy in `splinelink` (0.2.1).
 
 Copy the `splinelink` folder into FreeCAD's `Mod` folder and restart FreeCAD. The folder is
 `FreeCAD.getUserAppDataDir()` + `Mod` (in FreeCAD's Python console:

@@ -15,10 +15,11 @@
 
 import { chooseCamera, labelled, rearCameras, type CameraInfo } from "../camera/choose";
 import { estimatingIntervalMs } from "../camera/focal";
+import { cameraError, type Failure, NO_ANALYSIS, NO_CHAIN, noAnswerYet, noCameraApi, WAITING_MS } from "../camera/failure";
 import { FrameLoop, type VideoWithCallback } from "../camera/frame-loop";
 import type { QrRead } from "../camera/qr-scan";
 import { blankStats, breaksText, type CameraStats, focalText, infoLines } from "../camera/info";
-import { PartialLock } from "../camera/nudge";
+import { NO_PHOTO, NoPhoto, PartialLock } from "../camera/nudge";
 import { stillStepsText, takeStill, type Still, type StillSource } from "../camera/still";
 import { cameras, StreamControl, stopStream, type ViewState } from "../camera/stream-control";
 import type { FrameAnalysis, FramePoints } from "../core/protocol";
@@ -32,7 +33,7 @@ import { httpsAddress } from "./https";
 import type { Toast } from "../ui/toast";
 import { browserInfo, uaData, type UAData } from "./browser";
 import { CodeNote } from "./code-note";
-import { frameFocal, ultraWides, type FrameFocal } from "./lenses";
+import { coachFocalPx, frameFocal, ultraWides, type FrameFocal } from "./lenses";
 import { liveWorkSize, type Settings } from "./settings";
 
 // What phone/main.ts and the end-to-end tests take from the view.
@@ -76,6 +77,9 @@ const VISIBLE_AGAIN_MS = 1500;
  * past this it is shown anyway, so a camera that never reports its size does not leave it waiting. */
 const SETTLE_MS = 2500;
 
+/** How long the keys of a card that has just come up over the picture take no tap, ms. */
+const SWAPPED_MS = 500;
+
 /** How long the picture stays covered once the view shows (phone.css .cam-cover), ms; `?camcover=` sets it
  * (debug). On iPhone a new camera picture is shown small in the middle, then at 75 % of the card, then whole:
  * 0.2, 0.4 and 0.6 s after its first frame with the view seen throughout, and while the view was hidden it
@@ -110,13 +114,20 @@ export class CameraView {
   private openT0 = 0;
   private openEvents: string[] = [];
   private openShownAt: number | null = null;
+  /** Until the camera has started: the card that says it is taking long (startWaiting). */
+  private waitTimer: ReturnType<typeof setTimeout> | undefined;
   private shown = { title: "", detail: "", pins: "", phase: "", info: "" };
   private infoAt = 0;
   /** The live view half-locked (camera/nudge.ts): the chain in view, the still not taken. */
   private readonly lock = new PartialLock();
   /** The offer to teach the focal length, put away for the rest of the visit. */
   private nudgeDismissed = false;
-  private nudgeOn = false;
+  /** No still for a long time (camera/nudge.ts): the other ways to a photo. Looked at on a clock of its own too, for a
+   * view whose frames or readings never come. */
+  private readonly noPhoto = new NoPhoto();
+  private offerTimer: ReturnType<typeof setInterval> | undefined;
+  /** The card shown now, and since when: the lens one, the other ways', or none. */
+  private offered: { is: "lens" | "ways" | null; since: number } = { is: null, since: 0 };
   /** Whether the frames' focal length was known at the last info(): the stream goes fast when it becomes known. */
   private focalWasKnown: boolean | null = null;
   private readonly el: Record<string, HTMLElement>;
@@ -126,7 +137,7 @@ export class CameraView {
     void uaData().then((d) => (this.ua = d));
     const $ = (id: string) => document.getElementById(id) as HTMLElement;
     this.el = Object.fromEntries(["cam", "cam-say-title", "cam-say-detail", "cam-count", "cam-info", "cam-fail",
-      "cam-fail-title", "cam-fail-text", "cam-fail-https", "cam-fail-system", "cam-fail-lens", "cam-teach", "cam-live", "cam-nudge"].map((id) => [id, $(id)]));
+      "cam-fail-title", "cam-fail-text", "cam-fail-https", "cam-fail-system", "cam-fail-lens", "cam-teach", "cam-live", "cam-nudge", "cam-ways"].map((id) => [id, $(id)]));
     this.video = $("cam-video") as VideoWithCallback;
     this.stream = new StreamControl(this.video, this.stats, this.live, () => deps.settings(),
       { torch: $("cam-torch"), dim: $("cam-dim"), live: this.el["cam-live"]! }, () => this.closeBy("the camera stopped"));
@@ -158,24 +169,38 @@ export class CameraView {
     }, { passive: false });
     $("cam-fail-close").onclick = () => this.close();
     this.el["cam-teach"]!.onclick = () => deps.teach();
-    // Can't lock on? (camera/nudge.ts): either answer puts it away for the rest of the visit.
-    $("cam-nudge-teach").onclick = () => {
+    // The lens not known (camera/nudge.ts): either answer puts it away for the rest of the visit.
+    const lensAnswered = () => {
       this.nudgeDismissed = true;
-      this.showNudge(false);
+      this.noPhoto.restart();
+      this.showOffer(null);
+    };
+    $("cam-nudge-teach").onclick = () => {
+      lensAnswered();
       deps.teach();
     };
-    $("cam-nudge-later").onclick = () => {
-      this.nudgeDismissed = true;
-      this.showNudge(false);
+    $("cam-nudge-later").onclick = lensAnswered;
+    // No photo taken: Keep scanning puts it away for this opening.
+    $("cam-ways-later").onclick = () => {
+      this.noPhoto.putAway();
+      this.showOffer(null);
     };
-    $("cam-fail-system").onclick = () => {
-      this.close();
-      deps.systemCamera();
-    };
-    $("cam-fail-upload").onclick = () => {
-      this.close();
-      deps.upload();
-    };
+    // One card has just taken the other's place: a tap meant for the key that was there does nothing.
+    this.el["cam-ways"]!.addEventListener("click", (e) => {
+      if (performance.now() - this.offered.since < SWAPPED_MS) e.stopPropagation();
+    }, { capture: true });
+    for (const id of ["cam-fail-system", "cam-ways-system"]) {
+      $(id).onclick = () => {
+        this.close();
+        deps.systemCamera();
+      };
+    }
+    for (const id of ["cam-fail-upload", "cam-ways-upload"]) {
+      $(id).onclick = () => {
+        this.close();
+        deps.upload();
+      };
+    }
     window.addEventListener("keydown", (e: KeyboardEvent) => {
       if (e.key === "Escape" && this.open) this.close();
     });
@@ -209,7 +234,8 @@ export class CameraView {
     this.shown = { title: "", detail: "", pins: "", phase: "", info: "" };
     this.stream.begin();
     this.lock.reset();
-    this.showNudge(false);
+    this.noPhoto.begin();
+    this.showOffer(null);
     this.codes.reset();
     this.focalWasKnown = null;
     // What the last opening left on the view goes with it: say() and render() write only what changed
@@ -239,7 +265,7 @@ export class CameraView {
 
     const md = navigator.mediaDevices;
     if (!window.isSecureContext || !md?.getUserMedia) {
-      this.fail("insecure", null);
+      this.fail(noCameraApi(window.isSecureContext), window.isSecureContext ? null : httpsAddress(location.href));
       return;
     }
     const s = this.deps.settings();
@@ -248,11 +274,14 @@ export class CameraView {
     // Labels are there only once the camera has been allowed (Chrome remembers
     // that; Safari asks each visit): then the right camera opens first time.
     const first = labelled(devices) ? chooseCamera(devices, s.camera, avoid) : null;
+    if (gen !== this.live.gen) return;
+    this.startWaiting(labelled(devices));
     let stream: MediaStream;
     try {
       stream = await this.stream.request(first);
     } catch (e) {
-      return this.fail("error", e as Error);
+      if (gen === this.live.gen) this.fail(cameraError(e as Error));
+      return;
     }
     // Hidden while it was asked for: a permission prompt, which gives the page
     // back in a moment; else the person left, and the camera is given back.
@@ -265,6 +294,7 @@ export class CameraView {
       stopStream(stream);
       return;
     }
+    this.startWaiting(true);
     await this.stream.attach(stream, gen);
     if (gen !== this.live.gen) return;
     devices = await cameras();
@@ -275,18 +305,20 @@ export class CameraView {
     try {
       if (best) await this.stream.switchTo(best, gen);
     } catch (e) {
-      if (gen === this.live.gen) this.fail("error", e as Error);
+      if (gen === this.live.gen) this.fail(cameraError(e as Error));
       return;
     }
     if (gen !== this.live.gen) return;
     this.listed(devices);
+    // Not a camera kept because the right one would not open this time: it would be the first one asked for from now on.
     const now = this.stream.current();
-    if (now) this.deps.saveCamera(now);
+    if (now && (!best || now.deviceId === best.deviceId)) this.deps.saveCamera(now);
     await this.stream.resize(gen);
     if (gen !== this.live.gen) return;
     await this.settled();
     if (gen !== this.live.gen) return;
     this.openNote("settled");
+    this.startedWaiting();
     // Shown covered (COVER_MS), so that Safari draws the picture whole before it is seen.
     this.el["cam-live"]!.classList.add("covered");
     this.reveal();
@@ -296,20 +328,26 @@ export class CameraView {
       this.openNote("uncovered");
     }, COVER_MS);
     this.watchOpening(gen);
+    this.offerTimer = setInterval(() => this.offer(this.latest?.state ?? null), 500);
     // The chain before the session and its workers: a view closed meanwhile starts none of them.
-    const chain = await this.deps.chain();
+    const chain = await this.deps.chain().catch(() => null);
     if (gen !== this.live.gen) return;
+    if (!chain) {
+      this.fail(NO_CHAIN);
+      return;
+    }
     this.session = new OverlaySession({
       chain,
-      focalPx: () => this.focal()?.px ?? null,
+      focalPx: () => this.coachFocal(),
       // The torch on (the Light key): the coach keeps the pins out of its glare.
       torch: () => this.stream.torchLit,
       analyse: (p) => this.deps.analyse(p),
+      failed: () => this.fail(NO_ANALYSIS),
       show: (v) => this.draw(v),
       capture: () => this.shoot(),
-      // Estimating the focal length costs more: three times as long as the last took, a second at most
-      // (focal.ts estimatingIntervalMs; once a second until 2026-12-11).
-      minIntervalMs: () => (this.focal() ? 0 : estimatingIntervalMs(this.session?.stats.lastAnalyseMs ?? 0)),
+      // Estimating the focal length (a camera other than the main one, its lens not known) costs more: three
+      // times as long as the last took, a second at most (focal.ts estimatingIntervalMs).
+      minIntervalMs: () => (this.coachFocal() ? 0 : estimatingIntervalMs(this.session?.stats.lastAnalyseMs ?? 0)),
       // Standard unless chosen in debug mode (Settings, Live work size).
       workSize: liveWorkSize(this.deps.settings()),
     });
@@ -339,6 +377,29 @@ export class CameraView {
       if (v.readyState >= 2 && v.videoWidth && (!want || want === sides(v.videoWidth, v.videoHeight))) return;
       await new Promise((r) => requestAnimationFrame(r));
     }
+  }
+
+  /** The camera is being asked for, or started (a permission prompt, the switch to the right lens): nothing shows
+   * but the Scan key starting, so if it goes on for WAITING_MS a card says what is waited for, with the other ways to
+   * a photo. The opening goes on under it. Called again as each step begins: the card goes, and the time starts over.
+   * `allowed`: the person has let the page use the camera. */
+  private startWaiting(allowed: boolean): void {
+    this.startedWaiting();
+    this.waitTimer = setTimeout(() => {
+      if (!this.open) return;
+      this.openNote("waiting");
+      this.showCard(noAnswerYet(allowed));
+    }, WAITING_MS);
+  }
+
+  /** The wait over: its card, if it came, gives way to the camera. */
+  private startedWaiting(): void {
+    clearTimeout(this.waitTimer);
+    if (this.el["cam-fail"]!.hidden) return;
+    this.el["cam-fail"]!.hidden = true;
+    this.el["cam-live"]!.hidden = false;
+    document.documentElement.classList.add("cam-starting");
+    this.openShownAt = null;
   }
 
   /** Show the view: the card (or why it failed) pops in, at its final shape. */
@@ -391,6 +452,8 @@ export class CameraView {
     this.open = false;
     this.deps.opened?.(false);
     this.live.gen++;
+    clearTimeout(this.waitTimer);
+    clearInterval(this.offerTimer);
     this.frames.stop();
     this.stream.release();
     this.session = null;
@@ -404,11 +467,19 @@ export class CameraView {
     if (fromButton && (history.state as { camera?: boolean } | null)?.camera) history.back();
   }
 
-  /** The focal length the frames are analysed with, now. */
+  /** The frames' focal length, if this camera's lens is known. */
   focal(): FrameFocal | null {
     const v = this.video;
     if (!v.videoWidth) return null;
     return frameFocal(this.deps.settings(), this.stream.current()?.label ?? null, { width: v.videoWidth, height: v.videoHeight });
+  }
+
+  /** The focal length the frames are coached with, px: theirs, or one assumed for a main camera whose lens is not
+   * known yet; null to estimate it from the chain (lenses.ts coachFocalPx). */
+  private coachFocal(): number | null {
+    const v = this.video;
+    if (!v.videoWidth) return null;
+    return coachFocalPx(this.deps.settings(), this.stream.current()?.label ?? null, { width: v.videoWidth, height: v.videoHeight });
   }
 
   /** The cameras found, for Settings (the camera is chosen there, not in the view). */
@@ -421,7 +492,9 @@ export class CameraView {
   private codeRead(r: QrRead): void {
     if (!this.open) return;
     const say = this.codes.read(r);
-    if (say) this.deps.code?.(r.text, say);
+    if (!say) return;
+    this.noPhoto.restart();                      // the view did what it was opened for: the time to a photo starts over
+    this.deps.code?.(r.text, say);
   }
 
   /** The overlay session's frame: drawn, and what it says. */
@@ -433,7 +506,7 @@ export class CameraView {
 
   private render(view: OverlayView): void {
     const st = view.state;
-    this.nudge(st);
+    this.offer(st);
     const say = this.live.shooting ? { title: "Taking the photo…", detail: "Keep still for a moment." } : sayFor(st, { engineReady: this.deps.engineReady() });
     this.say(say.title, say.detail);
     const pins = pinsText(st);
@@ -466,7 +539,7 @@ export class CameraView {
       // The opening's timeline wraps too (it is long, and all of it matters).
       this.el["cam-info"]!.replaceChildren(...lines.map((l) => Object.assign(document.createElement("div"), { textContent: l, className: l.startsWith("open ") ? "wrap" : "" })));
     }
-    this.el["cam-teach"]!.hidden = !!f || this.nudgeOn;
+    this.el["cam-teach"]!.hidden = !!f || this.offered.is === "lens";
     // Taught while the view is open (the offer below, or the key above): the stream it would have opened at
     // now (stream.ts: fast once the focal length is known), without closing the view.
     const busy = this.live.shooting || this.stream.switching;
@@ -474,18 +547,21 @@ export class CameraView {
     if (!busy) this.focalWasKnown = !!f;
   }
 
-  /** Can't lock on? With the frames' focal length unknown and the chain in view for a while without
-   * the still (camera/nudge.ts), offer to teach it from a photo. */
-  private nudge(st: CoachState): void {
-    const stuck = this.lock.update(performance.now(), st);
-    const on = stuck && !this.nudgeDismissed && !this.live.shooting && !this.focal();
-    if (on !== this.nudgeOn) this.showNudge(on);
+  /** No still taken (camera/nudge.ts): with the frames' focal length unknown and the chain in view for a while, offer
+   * to teach it from a photo; and after longer without headway, whatever is wrong, the system camera and Upload. */
+  private offer(st: CoachState | null): void {
+    const t = performance.now(), stuck = !!st && this.lock.update(t, st), long = this.noPhoto.update(t, st);
+    const lens = stuck && !this.nudgeDismissed && !this.noPhoto.answered && !this.focal();
+    const reading = this.offered.is === "lens" && t - this.offered.since < NO_PHOTO.LENS_MS;
+    this.showOffer(this.live.shooting ? null : long && !(lens && reading) ? "ways" : lens ? "lens" : null);
   }
 
-  private showNudge(on: boolean): void {
-    this.nudgeOn = on;
-    this.el["cam-nudge"]!.hidden = !on;
-    if (on) this.el["cam-teach"]!.hidden = true;
+  /** The card over the picture, `is` or none. The lens has its small key under the coach's words when its card is not up. */
+  private showOffer(is: "lens" | "ways" | null): void {
+    if (is !== this.offered.is) this.offered = { is, since: performance.now() };
+    this.el["cam-nudge"]!.hidden = is !== "lens";
+    this.el["cam-ways"]!.hidden = is !== "ways";
+    if (is === "lens") this.el["cam-teach"]!.hidden = true;
   }
 
   private say(title: string, detail: string): void {
@@ -498,25 +574,28 @@ export class CameraView {
     this.el["cam-live"]!.dataset.ready = String(on);
   }
 
-  private fail(why: "insecure" | "error", e: Error | null): void {
+  /** The view can't go on: the camera given back, and why in the card's place. */
+  private fail(why: Failure, https: string | null = null): void {
     if (!this.open) return;
+    this.live.gen++;                             // what the opening had under way ends quietly, as when it closes
+    clearTimeout(this.waitTimer);
+    clearInterval(this.offerTimer);
+    this.frames.stop();
     this.stream.release();
+    this.session = null;
+    this.setReady(false);
+    this.showCard(why, https);
+  }
+
+  /** Why there is no picture, in the live view's place, with the system camera and Upload. */
+  private showCard({ title, text, none = false }: Failure, https: string | null = null): void {
     this.el["cam-live"]!.hidden = true;
     this.el["cam-fail"]!.hidden = false;
     this.reveal();
-    // No camera at all (a computer, or one the browser hides): the system camera would find none either.
-    const none = why === "error" && (e?.name === "NotFoundError" || e?.name === "OverconstrainedError");
-    const [title, text] = why === "insecure"
-      ? ["This page can't use the camera here.", "The camera works only on the website's https:// address."]
-      : e?.name === "NotAllowedError" || e?.name === "SecurityError"
-        ? ["splinelink doesn't have permission to use the camera.", "On iPhone, tap the aA button in the address bar, then Website Settings, then Camera. On Android, tap the icon to the left of the address, then Permissions, then Camera."]
-        : none ? ["No camera was found.", "This device has no camera that splinelink can use. Upload a photo of the chain instead."]
-        : ["The camera couldn't be opened.", `${e?.name ?? "Error"}: ${e?.message ?? ""}. Another app may be using the camera.`];
     this.el["cam-fail-title"]!.textContent = title;
     this.el["cam-fail-text"]!.textContent = text;
     // A page opened over plain http (the address typed without https://): the same page at https:// is the
     // main key, and the system camera a plain one under it (https.ts).
-    const https = why === "insecure" ? httpsAddress(location.href) : null;
     const link = this.el["cam-fail-https"] as HTMLAnchorElement;
     link.hidden = !https;
     if (https) link.href = https;

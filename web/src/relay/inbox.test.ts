@@ -60,6 +60,52 @@ describe("a curve measured on this computer", () => {
   });
 });
 
+describe("a full list", () => {
+  it("lets go of the oldest curve that nobody starred, named or measured here, then others, starred ones last; and says which", () => {
+    const { box } = inbox();
+    const dropped: string[] = [];
+    const names = new Map<string, readonly string[]>();
+    const box2 = new Inbox(new MemoryStore(), { send: async () => true }, { arrived: (c, _updated, gone) => names.set(c.id, gone) });
+    const first = Array.from({ length: 4 }, (_, i) => ({ ...curve(), photo: `old${i}.jpg` }));
+    const [starred, named, here, plain] = first as [Curve, Curve, Curve, Curve];
+    for (const c of [starred, named]) box.onMessage({ type: "curve", curve: c });
+    box.addLocal(here);
+    box.onMessage({ type: "curve", curve: plain });
+    box.setStar(starred.id, true);
+    box.setName(named.id, "Bracket");
+    const add = () => dropped.push(...box.addLocal({ ...curve(), photo: "new.jpg" }).dropped);
+    while (box.curves.length < INBOX_CAP) add();
+    expect(dropped).toEqual([]);
+    for (let i = 0; i < 3; i++) add();
+    expect(dropped).toEqual(["old3.jpg", "Bracket", "old2.jpg"]);
+    expect(box.curves).toHaveLength(INBOX_CAP);
+    expect(box.curves.at(-1)!.id).toBe(starred.id);
+    // One that arrives says so too.
+    for (let i = 0; i < INBOX_CAP; i++) box2.onMessage({ type: "curve", curve: { ...curve(), photo: `p${i}.jpg` } });
+    const last = curve();
+    box2.onMessage({ type: "curve", curve: last });
+    expect(names.get(last.id)).toEqual(["p0.jpg"]);
+    expect([...names.values()].filter((n) => n.length)).toHaveLength(1);
+  });
+
+  it("a curve measured here that the browser can't store is shown for the visit, said, and costs no other curve", () => {
+    const store = new MemoryStore();
+    const { box } = inbox(store);
+    const kept = curve();
+    box.onMessage({ type: "curve", curve: kept });
+    const before = store.get("inbox");
+    const set = store.set.bind(store);
+    store.set = (k, v) => k !== "inbox" && set(k, v);
+    const here = curve();
+    expect(box.addLocal(here)).toEqual({ stored: false, dropped: [] });
+    expect(box.curves.map((c) => c.id)).toEqual([here.id, kept.id]);
+    expect(store.get("inbox")).toBe(before);
+    store.set = set;
+    expect(box.addLocal(curve()).stored).toBe(true);                 // room again: the one shown is stored too
+    expect(JSON.parse(store.get("inbox")!)).toHaveLength(3);
+  });
+});
+
 describe("Swap side on this computer", () => {
   it("is kept for the revision it was made on, not sent, and goes with the curve", () => {
     const { box, sent, store } = inbox();

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { specFromDict } from "../pipeline/chain";
 import { analyse } from "../pipeline/live";
-import { GLARE, glareOf } from "./reading";
+import { GLARE, glareOf, motion, MOTION } from "./reading";
 import { SNAP_SPEC } from "./snap-frames";
-import type { Point } from "./types";
+import type { FrameReading, Point } from "./types";
 
 const SPEC = specFromDict(SNAP_SPEC);
 const SIZE = { width: 1080, height: 1920 };
@@ -44,6 +44,42 @@ function scene(tilt: number, toward: Point, distance = 300, shift: Point = [0, 0
   const a = analyse(image, sizes, [SIZE.width, SIZE.height], SPEC, F);
   return { image, truth, a, chain: a.order.map((i) => image[i]!) };
 }
+
+describe("the chain's motion between readings", () => {
+  const at = (t: number, chain: Point[]) => ({ t, chain } as FrameReading);
+  /** An S of 13 pins a pitch (50 px) apart, moved by (dx, dy) px. */
+  const s = (dx = 0, dy = 0): Point[] => {
+    const out: Point[] = [[100 + dx, 300 + dy]];
+    for (let k = 1; k < 13; k++) {
+      const a = 0.9 * Math.sin((2 * Math.PI * (k - 0.5)) / 12);
+      out.push([out[k - 1]![0] + 50 * Math.cos(a), out[k - 1]![1] + 50 * Math.sin(a)]);
+    }
+    return out;
+  };
+
+  it("compares each pin with itself, so a whole pitch along the chain is a pitch, whichever end the order starts from", () => {
+    expect(motion(at(0, s()), s(50), 500, true)).toBeCloseTo(2);
+    expect(motion(at(0, s()), s(150).reverse(), 500, true)).toBeCloseTo(6);
+    expect(motion(at(0, s()), s(5).reverse(), 500, true)).toBeCloseTo(0.2);
+    // A pin come or gone: to the nearest pin, over a time short enough for that to mean something.
+    expect(motion(at(0, s()), s(5).slice(1), 500)).toBeCloseTo(0.2);
+    expect(motion(at(0, s()), s(5).slice(1), MOTION.spanMs + 1)).toBeNull();
+  });
+
+  it("counts a move between readings far apart as made in MOTION.spanMs", () => {
+    expect(motion(at(0, s()), s(35), 700, true)).toBeCloseTo(1);
+    expect(motion(at(0, s()), s(35), 2000, true)).toBeCloseTo(1);
+    expect(motion(at(0, s()), s(5), 2000, true)).toBeCloseTo(0.1 / 0.7);
+  });
+
+  it("does not take the order's freedom for motion: a pin past an end, or a closed loop begun anywhere", () => {
+    const all = [...s(), [s()[12]![0] + 50, s()[12]![1]] as Point];
+    expect(motion(at(0, all.slice(0, 13)), all.slice(1), 1000, true, true)).toBeCloseTo(0);
+    expect(motion(at(0, all.slice(0, 13)), all.slice(1), 1000, true)!).toBeGreaterThan(1);
+    const loop = Array.from({ length: 13 }, (_, k): Point => [104 * Math.cos((2 * Math.PI * k) / 13), 104 * Math.sin((2 * Math.PI * k) / 13)]);
+    expect(motion(at(0, loop), [...loop.slice(5), ...loop.slice(0, 5)].reverse(), 1000, true)).toBeCloseTo(0);
+  });
+});
 
 describe("the torch's glare", () => {
   it("is the smallest angle between a pin's line of sight and the table's normal, the tilt read from the chain", () => {

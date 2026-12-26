@@ -8,7 +8,13 @@ import { HOLD_MS, Selection } from "./selection";
 import { statusLine } from "./status";
 import { UnseenTitle } from "./title";
 import { clockTime, exactTime, relativeTime } from "./when";
-import { readNote, readWarning } from "./wording";
+import { droppedText, readNote, readWarning } from "./wording";
+
+it("a full list says which curve it let go of", () => {
+  expect(droppedText([])).toBe("");
+  expect(droppedText(["IMG_1.jpg"])).toBe("The list is full, so IMG_1.jpg was removed from this computer. Star the curves you want to keep.");
+  expect(droppedText(["a", "b"])).toContain("2 older curves were removed");
+});
 
 describe("which curve is shown", () => {
   it("shows each new curve while the person has not picked one", () => {
@@ -253,8 +259,9 @@ describe("the status line", () => {
   it("says what the link sees", () => {
     expect(statusLine({ state: "connecting", peers: 0 }, null).text).toBe("Connecting to the relay…");
     expect(statusLine({ state: "open", peers: 0 }, null)).toEqual({ lamp: "wait", text: "Connected · no phone open", retry: false });
-    expect(statusLine({ state: "open", peers: 1 }, { device: "iPhone, Safari" }).text).toBe("Phone connected · iPhone, Safari");
-    expect(statusLine({ state: "open", peers: 1 }, null).text).toBe("Phone connected");
+    expect(statusLine({ state: "open", peers: 1, other: true }, { device: "iPhone, Safari" }).text).toBe("Phone connected · iPhone, Safari");
+    expect(statusLine({ state: "open", peers: 1, other: true }, null).text).toBe("Phone connected");
+    expect(statusLine({ state: "open", peers: 1 }, null).text).toBe("Connected · no phone open");   // a second tab of this page
     expect(statusLine({ state: "waiting", peers: 0, retryInMs: 7600 }, null)).toEqual(
       { lamp: "bad", text: "Can't reach the relay", countdown: "Trying again in 8 s", retry: true });
     expect(statusLine({ state: "waiting", peers: 0, retryInMs: 30_000, problem: "this pairing is already open in too many tabs" }, null, 1200))

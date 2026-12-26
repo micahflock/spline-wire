@@ -26,7 +26,7 @@ import { Measurer, type Update } from "../phone/measurer";
 import type { Status } from "../phone/photos";
 import { NAMED, OTHER, OTHER_LABEL, coloursText, findColours, named, namedKey, type Colours } from "../phone/colours";
 import { CHANNEL_TEXT, GRAY_CHANNELS, SHADE_TEXT, chainLabel, chainSpec, defaultPins, loadSettings,
-  newPhotoChain, parseFocal, parsePins, saveSettings, type GrayChannel, type Settings, type Shade } from "../phone/settings";
+  newPhotoChain, parseFocal, parsePins, SharedSettings, type GrayChannel, type Settings, type Shade } from "../phone/settings";
 import type { PhotoCalibration } from "../phone/calibration";
 import { CONTACT, FOCAL_ERROR, errorAdvice, errorTitle, failureText, numbers, readNote, readWarning } from "../phone/wording";
 import { greyCopy, previews, type Previews } from "../photo/preview";
@@ -131,6 +131,8 @@ export class Draft {
   private readonly editor: PhotoEditor;
   private readonly history = new EditHistory();
   private settings: Settings;
+  /** The wizard on /print/, in another tab, writes them too. */
+  private readonly shared: SharedSettings;
   private chains: Record<string, ChainSpec> = {};
   private chain: string;
   /** A calibrated chain's numbers over the preset's (item 14), or null for the preset's own. */
@@ -164,6 +166,7 @@ export class Draft {
   constructor(private readonly file: File, private readonly host: DraftHost) {
     this.name = file.name || "photo.jpg";
     this.settings = loadSettings(host.store);
+    this.shared = new SharedSettings(host.store);
     this.chain = this.settings.chain;
     this.channel = this.settings.channel;
     this.pins = this.settings.pins ?? 13;
@@ -401,8 +404,7 @@ export class Draft {
   /** Chain style's choices: the presets, then the calibrated chains this page knows (the phone's among
    * them), and this photo's own if it is no longer listed. */
   private saveSettings(change: Partial<Settings>): void {
-    this.settings = { ...this.settings, ...change };
-    saveSettings(this.host.store, this.settings);
+    this.settings = this.shared.save(this.settings, { ...this.settings, ...change });
     if ("chain" in change || "shade" in change) this.host.chainChanged?.();
   }
 

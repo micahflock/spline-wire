@@ -17,8 +17,8 @@ import {
   sameCorners, sameName, sameStar, stamp, type Corners, type Name, type Star,
 } from "./sync";
 
-/** Curves the desktop keeps. Older ones go, but their revisions are remembered
- * (SEEN_CAP) so a late repeat is not shown as new. */
+/** Curves the desktop keeps. Older ones go (oldestToGo), and the page says which, but their revisions are
+ * remembered (SEEN_CAP) so a late repeat is not shown as new. */
 export const INBOX_CAP = 100;
 export const SEEN_CAP = 1000;
 const KEY = "inbox";
@@ -37,8 +37,9 @@ const SWAPPED_KEY = "inbox-swapped";
 export const INBOX_KEYS: readonly string[] = [KEY, REVS_KEY, SEEN_KEY, HERE_KEY, STARS_KEY, NAMES_KEY, CORNERS_KEY, SWAPPED_KEY, "inbox-deleted"];
 
 export interface InboxEvents {
-  /** A curve arrived: new, or a newer revision of one in the list (`updated`). */
-  arrived(curve: Curve, updated: boolean): void;
+  /** A curve arrived: new, or a newer revision of one in the list (`updated`). `dropped`: the names of the curves
+   * let go to make room for it. */
+  arrived(curve: Curve, updated: boolean, dropped: readonly string[]): void;
   /** The phone deleted these. */
   removed(curves: Curve[]): void;
   /** The phone starred, unstarred, renamed or marked corners on these. */
@@ -98,16 +99,22 @@ export class Inbox {
   }
 
   /** A curve measured on this computer. Stored like one that arrived, but
-   * nothing is said: no phone is waiting for it. */
-  addLocal(curve: Curve): void {
-    if (this.revs[curve.id]) return;
+   * nothing is said: no phone is waiting for it. `stored`: false if the storage is full, and then it is
+   * shown for this visit only. `dropped`: the names of the curves let go to make room for it. */
+  addLocal(curve: Curve): { stored: boolean; dropped: string[] } {
+    if (this.revs[curve.id]) return { stored: true, dropped: [] };
+    const before = [...this.list];
     this.revs[curve.id] = curve.rev ?? 1;
     this.list.unshift(curve);
     this.here.unshift(curve.id);
-    this.cap();
-    // Shown for this visit even if the storage is full: nothing else is waiting on it.
-    this.saveList(curve.id);
+    this.cap(curve.id);
+    const stored = this.saveList(curve.id);
+    // Nothing went in, so nothing need go: the older curves are still in the store.
+    if (!stored) this.list = [curve, ...before];
+    const dropped = this.namesGone(before);
+    this.saveStars();
     this.saveHere();
+    return { stored, dropped };
   }
 
   /** Whether the curve was measured on this computer rather than sent by a phone. */
@@ -203,7 +210,7 @@ export class Inbox {
       if (at >= 0) this.list[at] = curve;
       else {
         this.list.unshift(curve);
-        this.cap();
+        this.cap(curve.id);
       }
       // Stored before the reply goes out: a curve the phone settles is never lost. A curve that could
       // not be stored is not taken at all, and not acknowledged: the phone keeps it and sends it again.
@@ -214,12 +221,13 @@ export class Inbox {
         this.events.unstored(curve);
         return;
       }
-      if (at < 0) {
-        this.saveStars();             // the cap may have let a curve go: its star, name and marks go too
+      const dropped = this.namesGone(before.list);
+      if (at < 0 || dropped.length) {
+        this.saveStars();             // a curve let go takes its star, name and marks with it
         this.saveHere();
       }
       try {
-        this.events.arrived(curve, at >= 0);
+        this.events.arrived(curve, at >= 0, dropped);
       } finally {
         // Stored is stored: the phone hears so even if the page fails to show it.
         this.reply(curve.id);
@@ -282,8 +290,24 @@ export class Inbox {
     this.saveHere();
   }
 
-  private cap(): void {
-    if (this.list.length > INBOX_CAP) this.list.length = INBOX_CAP;
+  /** The curve to let go of when there is no room for `keep`: the oldest that the phone has too and nobody starred or
+   * named, then the oldest without a star, then the oldest. */
+  private oldestToGo(keep: string): string | undefined {
+    const old = this.list.map((c) => c.id).filter((id) => id !== keep).reverse();
+    return old.find((id) => !this.isStarred(id) && !this.nameOf(id) && !this.isLocal(id)) ?? old.find((id) => !this.isStarred(id)) ?? old[0];
+  }
+
+  /** What the curves of `before` that have left the list are called. */
+  private namesGone(before: readonly Curve[]): string[] {
+    const ids = new Set(this.list.map((c) => c.id));
+    return before.filter((c) => !ids.has(c.id)).map((c) => this.nameOf(c.id) || c.photo);
+  }
+
+  private cap(keep: string): void {
+    while (this.list.length > INBOX_CAP) {
+      const goes = this.oldestToGo(keep);
+      this.list = this.list.filter((c) => c.id !== goes);
+    }
     const ids = Object.keys(this.revs);
     if (ids.length > SEEN_CAP) {
       // The oldest ids go first (ids are time-ordered); those in the list stay.
@@ -294,7 +318,7 @@ export class Inbox {
 
   /** Store the list and the revisions; false if they could not be. With `keep`, a full store is made room in
    * for that curve: first the other curves' files go (the page makes all of them again from the points but the
-   * phone's JSON), then the oldest curves, as the cap lets them go. */
+   * phone's JSON), then curves in the order the cap lets them go. */
   private saveList(keep?: string): boolean {
     const save = () => this.store.set(KEY, JSON.stringify(this.list)) && this.store.set(REVS_KEY, JSON.stringify(this.revs));
     if (save()) return true;
@@ -302,13 +326,9 @@ export class Inbox {
     this.list = this.list.map((c) => (c.id === keep || !c.files ? c : withoutFiles(c)));
     if (save()) return true;
     while (this.list.length > 1) {
-      const oldest = this.list.map((c) => c.id).filter((id) => id !== keep).at(-1)!;
-      this.list = this.list.filter((c) => c.id !== oldest);
-      if (save()) {
-        this.saveStars();
-        this.saveHere();
-        return true;
-      }
+      const goes = this.oldestToGo(keep);
+      this.list = this.list.filter((c) => c.id !== goes);
+      if (save()) return true;
     }
     return false;
   }

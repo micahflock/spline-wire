@@ -37,6 +37,9 @@ npm run dev:worker       # the Worker locally on :8787, no account needed
   refusal would reach the page as an anonymous 1006). Over 60 frames in 10 s: closed with **4002**.
   A frame over 64 K characters: closed with **4003**. A binary frame: closed with **4004** (text
   frames only; **4003** if it is also over 64 K).
+- A client that ignores its close and sends more than twice the limit has the Durable Object ended
+  under it (`ctx.abort`): the platform goes on handing over a closing socket's frames, and nothing
+  less stops them. The room's pages reconnect.
 - `?` is answered `!` by the platform (`setWebSocketAutoResponse`), so pings neither wake the
   Durable Object nor count against the rate limit.
 - When the room changes, every socket in it gets `!{"peers":n}`.

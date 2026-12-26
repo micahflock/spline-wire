@@ -3,6 +3,7 @@
 // as a page sees them. Runs against the dev relay, or with RELAY_TARGET=worker
 // against worker.ts under `wrangler dev`.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { connect } from "node:net";
 import WebSocketNode from "ws";
 import { deriveKeys, newSecret, type Keys, type Role } from "../../src/relay/crypto.ts";
 import { Inbox } from "../../src/relay/inbox.ts";
@@ -227,6 +228,33 @@ describe(`the ${targetName} relay's limits`, () => {
     expect(a.closed()!.code).toBe(CLOSE.tooFast);
     await until("forwarded up to the limit", () => b.got.filter((f) => f.startsWith("{")).length === RATE_LIMIT.frames);
     b.ws.close();
+  });
+
+  it("ends a closed socket that ignores the close and floods on, and the room works again", async (ctx) => {
+    if (targetName !== "worker") return ctx.skip();           // the dev relay's sockets are gone once closed
+    const { hostname, port } = new URL(target.http);
+    keys = await deriveKeys(newSecret());
+    const raw = connect(Number(port), hostname);
+    let ended = false;
+    raw.on("close", () => (ended = true)).on("error", () => (ended = true));
+    let heard = "";
+    raw.on("data", (d) => (heard += d.toString("latin1")));
+    raw.write(`GET ${roomPath(keys.room)} HTTP/1.1\r\nHost: ${hostname}:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n`
+      + "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
+    await until("the upgrade", () => heard.includes("101"));
+    // A masked text frame of one byte that isn't a ping; never a close frame, whatever the relay says.
+    const frame = Buffer.from([0x81, 0x81, 0, 0, 0, 0, 0x78]);
+    for (let i = 0; i < 40 && !ended; i++) {
+      for (let k = 0; k < 10; k++) raw.write(frame);
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    await until("the socket's end", () => ended, 5000);
+    const phone = page("phone"), desktop = page("desktop");
+    phone.link.start();
+    desktop.link.start();
+    await phone.outbox.put(curve());
+    await until("a curve through the same room", () => desktop.arrived.length === 1);
+    raw.destroy();
   });
 
   it("refuses a bad room path with 404 and answers plain HTTP with text", async () => {

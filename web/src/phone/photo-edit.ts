@@ -15,10 +15,10 @@ import { curveDrawing } from "./drawings";
 import { HELL_PINS } from "./hell";
 import { deletePhoto, getBlob, measureOptions, measurer, remeasure, source } from "./library";
 import type { PhotoRecord } from "./photos";
-import { CHANNEL_TEXT, chainLabel, parsePins, presetKey, saveSettings, type GrayChannel, type Shade } from "./settings";
+import { CHANNEL_TEXT, chainLabel, parsePins, presetKey, type GrayChannel, type Shade } from "./settings";
 import { setHell, setSettings } from "./settings-view";
 import {
-  NO_EDITS, PhotoGone, core, focalKey, hasEdits, historyOf, lookOf, onRefresh, photoChainLabel, photosGrey, refresh, selectedRecord, state, store,
+  NO_EDITS, PhotoGone, core, focalKey, hasEdits, historyOf, keepSettings, lookOf, onRefresh, photoChainLabel, photosGrey, refresh, selectedRecord, state,
   toast,
 } from "./state";
 import { TapFilter } from "./taps";
@@ -117,8 +117,7 @@ export function swapSide(): void {
   const now = r.doc?.result?.object_side ?? (Array.isArray(r.side) ? "inside" : r.side);
   const side = now === "inside" ? "outside" : "inside";
   r.side = side;
-  state.settings = { ...state.settings, side };
-  saveSettings(store, state.settings);
+  keepSettings({ ...state.settings, side });
   remeasure(r.id, true);
   refresh("photo");
 }
@@ -353,8 +352,7 @@ export function mountPhotoEdit(): void {
     const r = selectedRecord();
     if (!r || r.photoDeleted) return;
     r.pins = n;
-    state.settings = { ...state.settings, pins: n };   // as the current app does: the next photo has as many
-    saveSettings(store, state.settings);
+    keepSettings({ ...state.settings, pins: n });      // the next photo has as many
     refresh("settings");
     clearTimeout(pinsTimer);                       // a few taps on − or + in a row measure once
     pinsTimer = setTimeout(() => remeasure(r.id, true), 500);

@@ -300,6 +300,10 @@ describe("messages", () => {
   it("carries the phone's chain as its card link, or null for a preset's numbers", () => {
     expect(parseMessage({ type: "chain", link: "1;base=snap;p=12.987;k=u" })).toEqual({ type: "chain", link: "1;base=snap;p=12.987;k=u" });
     expect(parseMessage({ type: "chain", link: null })).toEqual({ type: "chain", link: null });
+    expect(parseMessage({ type: "chain", link: null, base: "oring" })).toEqual({ type: "chain", link: null, base: "oring" });
+    for (const base of ["", "Snap", "__proto__", "x".repeat(33), 3, null]) {
+      expect(parseMessage({ type: "chain", link: null, base }), String(base)).toEqual({ type: "chain", link: null });
+    }
     for (const link of [undefined, "", 3, "x".repeat(301)]) expect(parseMessage({ type: "chain", link }), String(link)).toBeNull();
   });
 

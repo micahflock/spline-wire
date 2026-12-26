@@ -20,10 +20,10 @@ import {
   KEEP_CURVES, PHOTO_FILES, PhotoStore, StoreStalled, cleanupPlan, hasCurve, newPhotoId, type BlobKind, type PhotoFocal, type PhotoRecord,
 } from "./photos";
 import { curveIdOf, syncsOf } from "./send";
-import { defaultPins, newPhotoChain, saveSettings } from "./settings";
+import { defaultPins, newPhotoChain } from "./settings";
 import { setSettings } from "./settings-view";
 import {
-  NO_EDITS, allRecords, core, debug, focalKey, paired, refresh, specOf, state, store, toast,
+  NO_EDITS, allRecords, core, debug, focalKey, keepSettings, paired, presetsIn, refresh, specOf, state, store, toast,
 } from "./state";
 import { lookPrivate } from "./storage";
 import { titleOf } from "./labels";
@@ -156,6 +156,7 @@ export async function loadPhotos(): Promise<void> {
     }
   }
   state.recordsLoaded = true;
+  giveChains();
   refresh("photos");
   for (const id of [...state.order].reverse()) {
     const r = state.records.get(id)!;
@@ -163,8 +164,20 @@ export async function loadPhotos(): Promise<void> {
   }
 }
 
+/** Photos added while the presets had not loaded (this visit or the last) get the chain in use, before they are measured. */
+export function giveChains(): void {
+  if (!presetsIn()) return;
+  for (const r of state.records.values()) {
+    if (!r.awaitsChain) continue;
+    delete r.awaitsChain;
+    Object.assign(r, newPhotoChain(state.settings, state.chains), { pins: defaultPins(state.settings, state.chains) });
+    persist(r);
+  }
+}
+
 export async function addFiles(files: File[], via: PhotoRecord["via"], still: Still | null = null): Promise<void> {
-  // A photo taken before the presets are in would lose a calibrated chain (newPhotoChain needs them).
+  // A photo taken before the presets are in would lose a calibrated chain (newPhotoChain needs them): if they
+  // can't be loaded now, it gets its chain once they are (giveChains).
   await state.chainsLoaded?.catch(() => {});
   for (const [i, file] of files.entries()) {
     const id = newPhotoId(Date.now() + i);
@@ -173,7 +186,7 @@ export async function addFiles(files: File[], via: PhotoRecord["via"], still: St
     const s = state.settings;
     const r: PhotoRecord = {
       id, name: file.name || "photo.jpg", type: file.type, size: file.size, added: Date.now() + i, via,
-      ...newPhotoChain(s, state.chains), pins: defaultPins(s, state.chains), shade: s.shade,
+      ...newPhotoChain(s, state.chains), pins: defaultPins(s, state.chains), ...(presetsIn() ? {} : { awaitsChain: true as const }), shade: s.shade,
       ...(s.channel !== "luma" ? { channel: s.channel } : {}), side: s.side, edits: NO_EDITS,
       status: "queued", doc: null, failure: null, pixels: made?.pixels ?? null, preview: made?.previewSize ?? null, autoSend: paired(),
       measuredWith: null, exif, focal,
@@ -224,10 +237,9 @@ core.onPreviews = (id, p) => void takePreviews(id, p);
  * one for a photo that lacks it. Returns the focal length the photo is to be
  * measured with when its file does not say (PhotoRecord.focal). */
 function learnFrom(exif: Exif, size: { width: number; height: number } | null, still: Still | null): PhotoFocal | null {
-  const before = state.settings;
-  if (size) state.settings = learn(state.settings, exif, size, { cameraLabel: still?.camera ?? null, facing: still?.facing ?? null });
-  if (state.settings !== before) {
-    saveSettings(store, state.settings);
+  const learned = size ? learn(state.settings, exif, size, { cameraLabel: still?.camera ?? null, facing: still?.facing ?? null }) : state.settings;
+  if (learned !== state.settings) {
+    keepSettings(learned);
     refresh("settings");
   }
   const cam = still ? state.settings.cameras[still.camera] : undefined;
@@ -442,8 +454,19 @@ async function coreOutputs(id: string): Promise<Outputs> {
 
 // ---- the engine (core worker) ----
 
+/** The presets could not be loaded the last time startEngine waited for them. */
+let presetsFailed = false;
+
+/** Load the presets again if that failed: Scan needs them (capture.ts), as Try again does. */
+export function againIfFailed(): void {
+  if (presetsFailed) void startEngine();
+}
+
 /** The engine's line under the header while it loads (a 2 px bar and a mono label); a failure shows where the card is, with Try again. */
 export async function startEngine(): Promise<void> {
+  // Failed the last time: load the presets again (a request under way is left to finish).
+  if (presetsFailed) state.loadChains();
+  presetsFailed = false;
   const box = $("engine");
   box.hidden = false;
   $("engine-fail").hidden = true;
@@ -455,6 +478,7 @@ export async function startEngine(): Promise<void> {
     footer(`engine ${loaded.versions.splinelink ?? "?"} (TypeScript)`);
     measurer.coreReady();
   } catch (e) {
+    presetsFailed = !presetsIn();
     box.hidden = true;
     $("engine-why").textContent = `${(e as Error).message}. Check the connection and try again.`;
     $("engine-fail").hidden = false;

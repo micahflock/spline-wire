@@ -28,6 +28,7 @@ import {
 } from "./state";
 import { renderSetup, scrollToTool, wireSetup } from "./setup-view";
 import { renderChainMark, renderPairing, renderStatus, renderTestCard } from "./side-view";
+import { droppedText } from "./wording";
 
 /** here.ts and what it imports (the core client, the editor): loaded on the first photo. */
 const here = () => import("./here");
@@ -106,11 +107,12 @@ const draftHost: DraftHost = {
   add(curve) {
     page.draft = null;
     page.showingDraft = false;
-    page.inbox.addLocal(curve);
+    const { stored, dropped } = page.inbox.addLocal(curve);
     selection.pick(curve.id, Date.now());
     flashTile(curve.id);
     refresh();
-    toast(`Added ${curve.photo}.`);
+    toast(!stored ? `The browser's storage for this site is full, so ${curve.photo} couldn't be saved. The curve is in the list only until this page is closed.`
+      : [`Added ${curve.photo}.`, droppedText(dropped)].filter(Boolean).join(" "), stored && !dropped.length ? undefined : 10000);
   },
   discard() {
     page.draft = null;

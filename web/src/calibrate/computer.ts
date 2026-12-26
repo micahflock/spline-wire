@@ -2,9 +2,12 @@
 // with this computer and sends it the measured chain in one scan (the pairing code's `use=`, relay/pairing.ts), and
 // Print a card (a chain card's own `#cal=` code, which sets the chain without pairing: a printed card must not carry
 // this computer's pairing). Both codes carry the pins in the chain. It reads and writes the desktop page's storage (same origin), so its code pairs with this
-// computer's tool page, and the tool page's own code carries the chain too until the phone reports it.
+// computer's tool page, and the tool page's own code carries the chain too until the phone reports it. The tool page's
+// Measure a photo uses the chain from then on as well.
 
+import type { Calibration } from "../phone/calibration";
 import { typedErrorText } from "../phone/card-error";
+import { loadSettings, saveSettings, useChain } from "../phone/settings";
 import { ChainLinkError, linkUrl, linkValue, PHONE_PAGE } from "../pipeline/chainlink";
 import { pageRelaySetting, phonePageUrl } from "../relay/config";
 import { desktopSecret, pairingUrl } from "../relay/pairing";
@@ -34,6 +37,21 @@ const store = desktopStore();
 const memory = new MemoryStore();
 let presets: Presets | null = null;
 
+/** What is kept: once, however often the result is drawn again. `chains`: the computer's before it. */
+let saved: { r: Calibrated; pins: number; chains: Calibration[] } | null = null;
+
+/** The measured chain, kept for the pairing code (`use=`), and made the one that Measure a photo uses on this computer,
+ * as phone.ts makes it the phone's. */
+function keep(r: Calibrated, pins: number, value: string): void {
+  if (!store || (saved?.r === r && saved.pins === pins)) return;
+  const all = presets!.chains, now = Date.now(), s = loadSettings(store);
+  // Its pins changed on the result: the same chain, in place of the one just kept.
+  const chains = saved?.r === r ? saved.chains : s.chains;
+  saveSettings(store, useChain({ ...s, chains }, { ...measuredLink(r, pins), via: "calibrated", at: now }, all, now));
+  store.set(USE_CHAIN_KEY, value);           // after the settings: other tabs draw both again on this one (desktop/link.ts otherTab)
+  saved = { r, pins, chains };
+}
+
 function result(r: Calibrated, design: Design, back: TemplateResult, pins: number): TemplateResult {
   const all = presets!.chains, link = measuredLink(r, pins);
   let value: string, card: string;
@@ -43,7 +61,7 @@ function result(r: Calibrated, design: Design, back: TemplateResult, pins: numbe
   } catch (e) {
     return html`<div class="res"><h2 tabindex="-1">${e instanceof ChainLinkError ? typedErrorText(e, BASE, all) : (e as Error).message}</h2>${back}</div>`;
   }
-  store?.set(USE_CHAIN_KEY, value);
+  keep(r, pins, value);
   const pair = pairingUrl(phonePageUrl(SITE_ROOT, location.search, pageRelaySetting()), desktopSecret(store ?? memory), null, value);
   printCard(r, design, card, pins);
   return html`<div class="res">

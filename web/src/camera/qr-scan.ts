@@ -4,7 +4,10 @@
 // Every QR_EVERY_FRAMES video frames (about once a second), whatever the overlay
 // tracks: a hold while a chain was tracked (2026-11-30) never let go on the
 // owner's phone, since the code's own modules were tracked as a chain
-// (2026-12-14). The whole frame is drawn at the stream's own resolution, up to QR_SIZE
+// (2026-12-14). With most of a chain's pins in view the reads are only spaced by
+// what the last one cost (QR_REST, `paced`): on a phone that takes a second a
+// read, the decoder was at work without a pause, on the cores the frames and the
+// analysis need. The whole frame is drawn at the stream's own resolution, up to QR_SIZE
 // (as camera-view.ts draws it: drawImage's source rectangle is unreliable on
 // iPhone), and decoded in a worker, at that size and then at half (qr-worker.ts).
 // Read at 1024 px, a 220 px code on a laptop screen at 25-30 cm was not found
@@ -36,6 +39,9 @@ import type { QrReply, QrRequest } from "./qr-worker";
 export const QR_SIZE = 2048;
 /** Video frames from one frame handed to the decoder to the next (at least: not while it decodes). */
 export const QR_EVERY_FRAMES = 30;
+/** Paced, the decoder rests this many times as long as its last read took: at work a quarter of the time at most. A
+ * phone that reads a frame in under a third of a second reads as often as ever (QR_EVERY_FRAMES). */
+export const QR_REST = 3;
 /** A code not read for this long is fresh when read again (ms): taken away and brought back, as a second scan. A
  * code held in view is read about every 1-1.5 s on a phone (QR_EVERY_FRAMES and the decode), and some reads miss. */
 export const QR_AGAIN_MS = 5000;
@@ -100,6 +106,9 @@ export class QrScan {
   private busy = false;
   /** Video frames since the last taken (tick): the first is taken at once. */
   private since = QR_EVERY_FRAMES;
+  /** When the last read was done, and whether it found a code. */
+  private doneAt = -Infinity;
+  private hit = false;
   /** Each code read, and when it was last read. */
   private readonly seen = new Map<string, number>();
   /** The frame with the decoder: its size, the video's size, and the turn from one to the other. */
@@ -121,9 +130,12 @@ export class QrScan {
    * the time. Returns whether it took this frame (the page's time it spent is grabMs).
    * `inWorker`: the live view grabs its frames in a worker (FrameGrab's mode is
    * not "main"), so a VideoFrame of the video can be drawn in one; `turn`: how
-   * the video is turned from its VideoFrames, once the grab's check has found it. */
-  frame(video: HTMLVideoElement, inWorker = false, turn: Turn | null = null): boolean {
+   * the video is turned from its VideoFrames, once the grab's check has found it.
+   * `paced`: a chain is in view (OverlaySession.chainInView), so a code is not
+   * what the camera is pointed at, unless the last read found one. */
+  frame(video: HTMLVideoElement, inWorker = false, turn: Turn | null = null, paced = false): boolean {
     if (this.busy || this.since < QR_EVERY_FRAMES || !video.videoWidth) return false;
+    if (paced && !this.hit && this.now() - this.doneAt < QR_REST * (this.drawMs + this.lastMs)) return false;
     const w = this.worker ?? this.start();
     const t0 = performance.now();
     if (!(inWorker && !this.why && this.toWorker(w, video, turn)) && !this.onPage(w, video)) return false;
@@ -210,6 +222,8 @@ export class QrScan {
         this.drawMs = r.grabMs;
         this.canvas = r.canvas ?? null;
       }
+      this.doneAt = this.now();
+      this.hit = !!r.text;
       const text = r.text, p = this.pending;
       this.pending = null;
       if (!text || !p) return;

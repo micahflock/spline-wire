@@ -4,7 +4,7 @@ import { MemoryStore } from "../relay/store";
 import { learn } from "./lenses";
 import {
   DEFAULT_SETTINGS, chainLabel, chainSpec, debugFromQuery, debugLeftovers, defaultPins, liveWorkSize, loadSettings, parseFocal, parsePins,
-  presetKey, saveSettings,
+  presetKey, saveSettings, SharedSettings,
 } from "./settings";
 
 const chains: Record<string, ChainSpec> = {
@@ -144,5 +144,39 @@ describe("the remembered focal lengths", () => {
     const s = loadSettings(store);
     expect(s).toEqual({ ...DEFAULT_SETTINGS, savedFocal35: 26 });
     expect("lastExif" in s).toBe(false);
+  });
+});
+
+describe("settings that another page of the site writes too", () => {
+  const cal = { base: "snap", pitch_mm: 12.94, via: "calibrated" as const, at: 5 };
+
+  it("are followed, and a change made here keeps what the other page set", () => {
+    const store = new MemoryStore();
+    saveSettings(store, DEFAULT_SETTINGS);
+    const shared = new SharedSettings(store);
+    let mine = loadSettings(store);
+    expect(shared.news()).toBeNull();
+    // The calibration wizard, in another tab; then Swap side here, in a page that holds the settings from before.
+    saveSettings(store, { ...DEFAULT_SETTINGS, chains: [cal], cal: "x", pins: 20 });
+    mine = shared.save(mine, { ...mine, side: "outside" });
+    expect(mine).toMatchObject({ side: "outside", pins: 20, chains: [cal] });
+    expect(loadSettings(store)).toEqual(mine);
+    expect(shared.news()).toBeNull();                         // its own write is no news
+    // The other page again: taken over once.
+    saveSettings(store, { ...mine, pins: 9 });
+    expect(shared.news()).toMatchObject({ pins: 9 });
+    expect(shared.news()).toBeNull();
+    // Cleared by the browser: what the page holds stays.
+    store.remove("phone-settings");
+    expect(shared.news()).toBeNull();
+  });
+
+  it("say whether they were kept, and go on for the visit when they weren't", () => {
+    const store = new MemoryStore();
+    store.set = () => false;
+    const shared = new SharedSettings(store);
+    const next = shared.save(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, pins: 9 });
+    expect([next.pins, shared.kept]).toEqual([9, false]);
+    expect(shared.save(next, { ...next, side: "outside" })).toMatchObject({ pins: 9, side: "outside" });
   });
 });

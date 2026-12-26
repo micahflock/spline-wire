@@ -128,6 +128,10 @@ export function calibrate(typed: CalipersText, design: Design): Calibrated | Ref
     notes.push(`Without the inside span, splinelink assumes that the rims are ${fmt(design.rim_mm)} mm across, as designed. Each 0.1 mm of error `
       + `in a printed rim changes the pitch by ${fmt(0.1 / gaps, 3)} mm. Measure the inside span too to remove this error.`);
   }
+  const fromInches = (inside !== null ? (outside + inside) * 25.4 / 2 : outside * 25.4 - design.rim_mm) / gaps;
+  if (Math.abs(fromInches - design.pitch_mm) <= 0.02 * design.pitch_mm) {
+    return refuse("outside", `${inside === null ? "This reading looks" : "These readings look"} like inches. Set the calipers to millimeters and measure again.`);
+  }
   if (!(pitchRaw > 0)) return refuse("outside", `The outside span is too short for ${rims} rims.`);
 
   const off = (pitchRaw - design.pitch_mm) / design.pitch_mm;

@@ -140,6 +140,9 @@ export function closeExpanded(fromHistory = false, animate = true): void {
 }
 
 export function mountExpanded(): void {
+  // Loaded again with the expanded view open: it starts closed, so its entry in the history goes too. Left there, the
+  // next Back would seem to do nothing.
+  if (history.state?.expanded) history.back();
   $("expand").onclick = openExpanded;
   $("collapse").onclick = () => closeExpanded();
   addEventListener("popstate", (e: PopStateEvent) => {

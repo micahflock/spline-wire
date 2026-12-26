@@ -4,6 +4,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { devices, expect, test, type Page } from "@playwright/test";
+import { skipIntro } from "./skip-intro";
 
 const SHOTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../test-results/phone-intro");
 const { defaultBrowserType: _, ...pixel } = devices["Pixel 7"];
@@ -42,6 +43,42 @@ test("a phone that has nothing yet: the home page's opening and demo, then buy o
   await page.reload();
   await expect(page.locator("#setup")).toBeVisible();
   await expect(intro).toBeHidden();
+});
+
+test("a chain set in another tab reaches a page that is open already, and a change there keeps it; a typed pitch keeps the pins", async ({ context }) => {
+  await skipIntro(context);
+  const a = await context.newPage(), b = await context.newPage();
+  await a.goto("phone/");
+  await expect(a.locator("#s-chain option")).toHaveCount(2);
+  await b.goto("phone/#cal=1;base=snap;p=13.2;k=t");
+  await expect(b.locator("#toast")).toContainText("The chain is set. Pitch 13.2 mm.");
+  await expect(a.locator("#s-chain option:checked")).toHaveText("Calibrated snap-fit chain · pitch 13.2 mm");
+  await a.locator("#s-pins input").fill("20");
+  await a.locator("#s-pins input").blur();
+  const kept = () => a.evaluate(() => JSON.parse(localStorage.getItem("splinelink-phone:phone-settings")!) as { pins: number; chains: { pitch_mm: number }[] });
+  await expect.poll(async () => { const s = await kept(); return [s.pins, s.chains[0]?.pitch_mm]; }).toEqual([20, 13.2]);
+  await a.locator("#s-cal-pitch").fill("12.95");
+  await a.locator("#s-cal-add").click();
+  await expect(a.locator("#s-chain option:checked")).toHaveText("Calibrated snap-fit chain · pitch 12.95 mm");
+  await expect(a.locator("#s-pins input")).toHaveValue("20");
+  await expect(b.locator("#s-chain option:checked")).toHaveText("Calibrated snap-fit chain · pitch 12.95 mm");
+});
+
+test("the chains' file failing once is loaded by Try again; the file picker can be reached with the keyboard", async ({ context, page }) => {
+  await skipIntro(context);
+  let failures = 1;
+  await page.route("**/chains.json", (route) => (failures-- > 0 ? route.abort() : route.continue()));
+  await page.goto("phone/");
+  await expect(page.locator("#engine-fail")).toBeVisible();
+  await expect(page.locator("#s-chain option")).toHaveCount(0);
+  await page.locator("#engine-retry").click();
+  await expect(page.locator("#engine-fail")).toBeHidden();
+  await expect(page.locator("#s-chain option")).toHaveCount(2);
+  // Focusable, and the label around it, the key, shows it: once a key was pressed last, not the mouse.
+  await page.keyboard.press("Tab");
+  await page.locator("#choose").focus();
+  await expect(page.locator("#choose")).toBeFocused();
+  expect(await page.locator("#choose").evaluate((el) => getComputedStyle(el.parentElement!).outlineStyle)).toBe("solid");
 });
 
 test("the same words as the home page's", async ({ page }) => {

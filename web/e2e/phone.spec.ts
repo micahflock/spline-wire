@@ -1122,6 +1122,67 @@ test.describe("paired with a computer", () => {
     }
   });
 
+  test("a curve lost on the way goes again when the two meet; one never sent to a forgotten computer is offered again; another tab is no computer", async ({ browser }) => {
+    const relay = `relay=${encodeURIComponent(demo.relay.url)}`;
+    const deskCtx = await browser.newContext(), phoneCtx = await skipIntro(await browser.newContext({ ...PHONE }));
+    try {
+      const d = await openDesktop(deskCtx);
+      const secret = new URL((await d.locator("[data-pair-link]").first().textContent())!).hash;
+      const p = await phoneCtx.newPage();
+      p.on("dialog", (x) => void x.accept());
+      await p.goto(`phone/?${relay}${secret}`);
+      const pill = p.locator("#link-text");
+      await expect(pill).toHaveText(/^Linked/);
+      const second = await phoneCtx.newPage();
+      await second.goto(`phone/?${relay}`);
+      await expect(second.locator("#link-text")).toHaveText(/^Linked/);
+      await d.close();
+      await expect(pill).toHaveText("Off");                             // two phone tabs in the room, and no computer
+      await expect(second.locator("#link-text")).toHaveText("Off");
+      await second.close();
+      const add = async (n: number) => {
+        await p.setInputFiles("#choose", pipe.photo);
+        await expect(p.locator('#photos .tile[data-status="done"]')).toHaveCount(n, { timeout: 60_000 });
+      };
+      await add(1);
+      await expect(pill).toHaveText("Off · 1 curve queued");
+      // Lost: another tab wrote its own outbox over this one, or the browser's store was full.
+      await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (/^splinelink-phone:outbox/.test(k)) localStorage.removeItem(k); });
+      await p.reload();
+      await expect(pill).toHaveText("Off");
+      await expect(p.locator("#send-note")).toHaveText(/^The curve hasn't reached .+\. Send the curve again\.$/);
+      await expect(p.locator("#result #send")).toBeVisible();
+      let back = await openDesktop(deskCtx);
+      await expect(items(back)).toHaveCount(1, { timeout: 30_000 });     // by itself
+      await expect(p.locator("#send-note")).toHaveText("Delivered to the computer.");
+      await expect(p.locator("#result #send")).toBeHidden();
+      await back.close();
+      await expect(pill).toHaveText("Off");
+      await add(2);
+      await expect(pill).toHaveText("Off · 1 curve queued");
+      await p.locator("#link-chip").tap();
+      await p.locator("#unpair").tap();
+      await expect(pill).toHaveText(/^Not paired/);
+      await p.goto("about:blank");
+      await p.goto(`phone/?${relay}${secret}`);
+      await expect(pill).toHaveText("Off");
+      await expect(p.locator("#photos .unsent-chip")).toHaveCount(1);
+      await expect(p.locator("#send-note")).toContainText("This photo was taken before the phone was paired.");
+      back = await openDesktop(deskCtx);
+      await expect(pill).toHaveText(/^Linked/);
+      await p.locator("#result #send").tap();
+      await expect(items(back)).toHaveCount(2, { timeout: 30_000 });
+      await expect(p.locator("#photos .unsent-chip")).toHaveCount(0);
+      // The design chosen on the phone is the one Measure a photo uses on the computer.
+      await p.locator("#s-chain").selectOption("oring");
+      await expect.poll(() => back.evaluate(() => JSON.parse(localStorage.getItem("splinelink-desktop:phone-settings") ?? "{}").chain)).toBe("oring");
+      await expect(back.locator("#toast")).toContainText("Photos measured on this computer use the phone's chain: O-ring chain.");
+    } finally {
+      await deskCtx.close();
+      await phoneCtx.close();
+    }
+  });
+
   test("the computer's coach ticks what the phone says, and the first curve offers the CAD pick", async ({ browser }) => {
     // A computer and a phone of their own: a new pairing, apart from the tests above.
     const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });

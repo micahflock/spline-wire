@@ -19,6 +19,7 @@ import {
   MAX_SOCKETS_PER_ROOM,
   PING,
   PONG,
+  RATE_LIMIT,
   RateWindow,
   originAllowed,
   parseOrigins,
@@ -90,6 +91,12 @@ export class Room extends DurableObject<Env> {
       const rate = new RateWindow((ws.deserializeAttachment() as Attachment | null)?.rate);
       recent = rate.hit(Date.now());
       ws.serializeAttachment({ rate: rate.state } satisfies Attachment);
+    }
+    if (ws.readyState !== WebSocket.OPEN) {
+      // Closed already: a page of ours stops on hearing it, and what it had sent by then arrives here. A client that
+      // ignores the close can go on sending, and only ending the object stops it. The room's other pages reconnect.
+      if (recent > 2 * RATE_LIMIT.frames) this.ctx.abort("a closed socket went on sending");
+      return;
     }
     const r = route(message, recent);
     if (r.do === "pong") ws.send(PONG);

@@ -67,6 +67,20 @@ export const HINT_USES: Record<ProgramKey, ExportKey> = {
   inkscape: "copy-svg", openscad: "copy-scad",
 };
 
+/** Where Copy points' table goes, for the toast: the step in the one picked program that reads it (help.ts HINTS has
+ * the full words), or "" when none or several are picked. */
+export function pasteStep(pick: readonly ProgramKey[]): string {
+  const paste = pick.filter((k) => HINT_USES[k] === "copy-points");
+  return paste.length === 1 ? PASTE_STEP[paste[0]!] ?? "" : "";
+}
+
+const PASTE_STEP: Partial<Record<ProgramKey, string>> = {
+  fusion: "In Fusion, choose Insert → Paste from splinelink.",
+  freecad: "In FreeCAD, choose Edit → Paste from splinelink.",
+  blender: "In Blender, choose Add → Curve → splinelink curve.",
+  onshape: "In Onshape, choose Custom features → splinelink curve, and paste the points into Points.",
+};
+
 /** The exports shown beside the curve for this pick: the ones always shown, then each other one a picked program
  * uses (Copy as SVG with Inkscape, Copy as OpenSCAD with OpenSCAD). The rest are only in the More exports fold,
  * which has every export. */

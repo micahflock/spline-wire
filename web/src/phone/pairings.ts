@@ -26,7 +26,9 @@ export interface PairingEntry {
   kind?: ComputerKind;
 }
 
-const KEY = "pairings";
+/** The pairings' key in the store (link.ts follows what another tab writes under it). */
+export const PAIRINGS_KEY = "pairings";
+const KEY = PAIRINGS_KEY;
 const ONE_SECRET = "pairing";
 const ONE_NAME = "computer";
 export const FIRST_OUTBOX = "outbox";

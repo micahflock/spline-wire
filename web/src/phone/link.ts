@@ -10,9 +10,9 @@ import { pageRelaySetting, relayAddress, relayOverride, warnOtherRelay } from ".
 import { deriveKeys } from "../relay/crypto";
 import { deviceName } from "../relay/device";
 import { pack } from "../relay/files";
-import { RelayLink } from "../relay/link";
+import { greets, RelayLink } from "../relay/link";
 import type { Message } from "../relay/messages";
-import { Outbox } from "../relay/outbox";
+import { Outbox, OUTBOX_CAP, revOf } from "../relay/outbox";
 import { chainFromHash, hashWithoutPairing, secretFromHash, useFromHash } from "../relay/pairing";
 import { DeletedIds } from "../relay/sync";
 import type { Toast } from "../ui/toast";
@@ -20,16 +20,16 @@ import { linkText } from "./calibration";
 import { curveFrom } from "./curve";
 import { titleOf } from "./labels";
 import { outputsOf, persist, removePhoto } from "./library";
-import { addPairing, forget as forgetPairingEntry, learnComputer, savePairings, type Change } from "./pairings";
+import { addPairing, forget as forgetPairingEntry, learnComputer, loadPairings, PAIRINGS_KEY, savePairings, type Change } from "./pairings";
 import type { PhotoRecord } from "./photos";
 import {
-  applyState, curveIdOf, curveKey, delivery, deliveryText, displayName, nextRevision, phoneState, sendOffer, setSync, syncOf, syncsOf,
-  type CurveSync,
+  applyState, curveIdOf, curveKey, delivery, deliveryText, displayName, forgetRoom, isLost, nextRevision, phoneState, sendOffer, setSync,
+  syncOf, syncsOf, type CurveSync,
 } from "./send";
-import { activeChain, chainLabel } from "./settings";
+import { activeChain, chainLabel, presetKey } from "./settings";
 import { readCard, restoreChain, scannedDebug, useComputerChain } from "./settings-view";
 import { focalReporter, focalSaid } from "./setup";
-import { debug, onRefresh, paired, presetsIn, refresh, selectedRecord, specOf, state, store, toast, type Pairing } from "./state";
+import { debug, onRefresh, paired, presetsIn, refresh, selectedRecord, specOf, state, store, takeSharedSettings, toast, type Pairing } from "./state";
 
 export const relayUrl = relayAddress(pageRelaySetting());
 /** Curves deleted on this phone or on a computer (relay/sync.ts). */
@@ -37,19 +37,50 @@ export const deletedIds = new DeletedIds(store, "deleted");
 
 /** A computer's name, as its page says in its hello ("" until it has). */
 export const nameOfPairing = (p: Pairing): string => state.pairings.find((e) => e.secret === p.secret)?.name ?? "";
-export const linked = (p: Pairing): boolean => p.status.state === "open" && p.status.peers > 0;
+export const linked = (p: Pairing): boolean => p.status.state === "open" && !!p.status.other;
+
+/** The pairings' stored text this page read or wrote last: other text there is another tab's (followPairings). */
+let storedPairings = store.get(PAIRINGS_KEY);
 
 /** Keep a change to the pairings: stop the links of those dropped, and drop their queued curves unless a
  * pairing still uses their outbox (a new code of a kind already paired takes over that one's). */
 function applyPairings(change: Change): void {
   state.pairings = change.list;
   savePairings(store, state.pairings);
+  storedPairings = store.get(PAIRINGS_KEY);
   for (const gone of change.dropped) {
-    const p = state.computers.find((x) => x.secret === gone.secret);
-    p?.link.stop();
-    state.computers = state.computers.filter((x) => x !== p);
+    stopLink(gone.secret);
     if (!state.pairings.some((e) => e.outbox === gone.outbox)) store.remove(gone.outbox);
   }
+}
+
+function stopLink(secret: string): void {
+  const p = state.computers.find((x) => x.secret === secret);
+  p?.link.stop();
+  state.computers = state.computers.filter((x) => x !== p);
+}
+
+/** Another tab of this page paired or forgot a computer (a phone's camera app opens each code it reads in a new tab):
+ * this one follows, once it is looked at. */
+function followPairings(): void {
+  const now = store.get(PAIRINGS_KEY);
+  if (now === null || now === storedPairings) return;
+  storedPairings = now;
+  state.pairings = loadPairings(store);
+  for (const p of [...state.computers]) if (!state.pairings.some((e) => e.secret === p.secret)) stopLink(p.secret);
+  refresh("pairing");
+  if (relayUrl) for (const e of state.pairings) void connect(e.secret);
+}
+
+/** What other pages of the site stored while this one was open or put away: the settings (the calibration wizard's
+ * chain, a card's opened in another tab) and the pairings. */
+function followOthers(): void {
+  const { cal, chain } = state.settings;
+  if (takeSharedSettings()) {
+    refresh("settings");
+    if (state.settings.cal !== cal || state.settings.chain !== chain) sendChain();
+  }
+  if (document.visibilityState === "visible") followPairings();
 }
 
 /** Pair from `hash` (#pair=<secret>): the page's address, or a code the camera saw (which is not in the
@@ -104,7 +135,7 @@ async function connect(secret: string): Promise<void> {
         p.status = s;
         debug.link.push({ ...s, t: Math.round(performance.now()) });
         p.outbox.onStatus(s, before);
-        if (s.state === "open" && (before.state !== "open" || s.peers > before.peers)) {
+        if (greets(s, before)) {
           hello();
           sendFullState(p);
           sendChain(p);
@@ -114,7 +145,11 @@ async function connect(secret: string): Promise<void> {
         refresh("pairing");
       },
       message: (m) => {
+        // What the computer holds goes into the records before the outbox lets the curve go: a curve in neither is lost.
+        if (m.type === "ack") onAck(m.ids, p);
+        if (m.type === "state") onState(m, p);
         p.outbox.onMessage(m);
+        if (m.type === "state" && m.full) void resendLost(p);
         if (m.type === "hello" && m.role === "desktop") {
           sendFullState(p);
           sendChain(p);
@@ -127,7 +162,6 @@ async function connect(secret: string): Promise<void> {
           }
           if (m.device) nameWaits.get(p.secret)?.(m.device);
         }
-        if (m.type === "state") onState(m, p);
       },
     },
   });
@@ -139,11 +173,12 @@ async function connect(secret: string): Promise<void> {
 }
 
 /** The chain new photos are measured with, for the computer's Measure a photo (item 14): a calibrated
- * chain as its card link, or null for a preset's numbers. To one computer, or to all. */
+ * chain as its card link, or null for a preset's numbers, and its preset. To one computer, or to all. */
 export function sendChain(only?: Pairing): void {
   if (!presetsIn()) return;
   const c = activeChain(state.settings, state.chains);
-  for (const p of only ? [only] : state.computers) void p.link.send({ type: "chain", link: c ? linkText(c, state.chains) : null });
+  const link = c ? linkText(c, state.chains) : null, base = c?.base ?? presetKey(state.chains, state.settings.chain);
+  for (const p of only ? [only] : state.computers) void p.link.send({ type: "chain", link, base });
 }
 
 /** Whether the camera view is open, for the computer's coach. To one computer, or to all. */
@@ -191,6 +226,16 @@ function onState(m: Extract<Message, { type: "state" }>, p: Pairing): void {
   if (changed.length || deleted.length) refresh("photos");
 }
 
+/** Curves the computer has stored: it holds the revision this phone sent last. (A build older than `state` says only this.) */
+function onAck(ids: readonly string[], p: Pairing): void {
+  for (const id of ids) {
+    const item = p.outbox.items.find((i) => i.curve.id === id), r = item && recordOfCurve(id), s = r && syncOf(r, p.room);
+    if (!s || s.remoteRev >= revOf(item.curve)) continue;
+    s.remoteRev = revOf(item.curve);
+    persist(r);
+  }
+}
+
 /** A photo's sync under way, and the measurement it sends: a second call for the same measurement
  * (Send tapped as the measurement's own sync starts) joins it rather than take a second revision. */
 const syncing = new Map<string, { doc: MeasurementDocument | null; done: Promise<SyncResult> }>();
@@ -200,11 +245,12 @@ const syncing = new Map<string, { doc: MeasurementDocument | null; done: Promise
 type SyncResult = "sent" | "nothing" | "failed";
 
 /** After a measurement: the photo's curve to each computer it goes to (send.ts), with one id on all.
- * One at a time for a photo: a later measurement's sync waits for the one under way. */
-export function syncCurve(r: PhotoRecord): Promise<SyncResult> {
+ * One at a time for a photo: a later measurement's sync waits for the one under way. `quiet`: a failure isn't said
+ * (nobody asked for this one, and the photo's Send key says that the curve hasn't arrived). */
+export function syncCurve(r: PhotoRecord, quiet = false): Promise<SyncResult> {
   const now = syncing.get(r.id);
   if (now && now.doc === (r.doc ?? null)) return now.done;
-  const done = (now ? now.done.catch((): SyncResult => "failed") : Promise.resolve<SyncResult>("nothing")).then(() => syncCurveNow(r));
+  const done = (now ? now.done.catch((): SyncResult => "failed") : Promise.resolve<SyncResult>("nothing")).then(() => syncCurveNow(r, quiet));
   const entry = { doc: r.doc ?? null, done };
   syncing.set(r.id, entry);
   void done.finally(() => {
@@ -213,10 +259,10 @@ export function syncCurve(r: PhotoRecord): Promise<SyncResult> {
   return done;
 }
 
-async function syncCurveNow(r: PhotoRecord): Promise<SyncResult> {
+async function syncCurveNow(r: PhotoRecord, quiet: boolean): Promise<SyncResult> {
   const doc = r.doc;
   if (!state.computers.length || !doc?.ok) return "nothing";
-  const todo = state.computers.map((p) => ({ p, next: nextRevision(r, p.room) })).filter((t): t is { p: Pairing; next: CurveSync } => t.next !== null);
+  const todo = state.computers.map((p) => ({ p, next: nextRevision(r, p.room, p.outbox.items) })).filter((t): t is { p: Pairing; next: CurveSync } => t.next !== null);
   if (!todo.length) return "nothing";
   const id = curveIdOf(r) ?? todo[0]!.next.id;
   try {
@@ -235,10 +281,25 @@ async function syncCurveNow(r: PhotoRecord): Promise<SyncResult> {
     for (const { p, next } of going) await p.outbox.put({ ...curve, id, rev: next.rev });
     return "sent";
   } catch (e) {
-    toast(`The curve couldn't be sent. ${(e as Error).message}`);
+    if (!quiet) toast(`The curve couldn't be sent. ${(e as Error).message}`);
     return "failed";
   } finally {
     refresh("pairing");
+  }
+}
+
+/** Curves this computer never confirmed that its outbox no longer holds (send.ts isLost), sent again: when the two meet,
+ * and once the photos are read. One at a time, no more than the outbox has room for (its cap would drop others): the
+ * rest at the next meeting, or with the photo's Send key. */
+async function resendLost(p: Pairing): Promise<void> {
+  if (!state.recordsLoaded || !linked(p)) return;
+  const lost = [...state.records.values()].filter((r) => {
+    const s = syncOf(r, p.room);
+    return !!s && isLost(s, p.outbox.items) && r.doc !== null && curveKey(r.doc) === s.key;
+  });
+  for (const r of lost.slice(0, OUTBOX_CAP - p.outbox.items.length)) {
+    if (!state.computers.includes(p) || !linked(p)) return;
+    await syncCurve(r, true);
   }
 }
 
@@ -250,13 +311,13 @@ function outboxChanged(p: Pairing): void {
 
 /** A curve a paired computer hasn't got: one from before that pairing, waiting for Send to computer. */
 export function unsent(r: PhotoRecord): boolean {
-  return state.computers.some((p) => sendOffer(p.room, r).kind === "send");
+  return state.computers.some((p) => sendOffer(p.room, r, p.outbox.items).kind === "send");
 }
 
 /** Send to computer (a key on the photo, next to Swap side; an icon on the card, with its words in the expanded
  * view), shown while the curve is unsent to a paired computer; and the sheet's line on where the curve is. */
 export function sendState(r: PhotoRecord): { shown: boolean; note: string } {
-  const offers = state.computers.map((p) => ({ p, offer: sendOffer(p.room, r) }));
+  const offers = state.computers.map((p) => ({ p, offer: sendOffer(p.room, r, p.outbox.items) }));
   const toSend = offers.filter((o) => o.offer.kind === "send");
   const now = r.doc && curveKey(r.doc);
   const said = (p: Pairing, s: CurveSync): string =>
@@ -264,7 +325,10 @@ export function sendState(r: PhotoRecord): { shown: boolean; note: string } {
       ? "The computer has the last curve measured from this photo."
       : deliveryText(delivery(s, p.outbox.items, p.status), s.rev);
   const synced = (o: (typeof offers)[number]) => (o.offer as { sync: CurveSync }).sync;
-  const note = toSend.length
+  const again = toSend.some((o) => o.offer.kind === "send" && o.offer.again);
+  const note = again
+    ? `The curve hasn't reached ${toSend.map((o) => nameOfPairing(o.p) || "the computer").join(" or ")}. Send the curve again.`
+    : toSend.length
     ? toSend.length === offers.length
       ? "This photo was taken before the phone was paired. Send the curve, and later changes are sent to the computer too."
       : `This photo was taken before the phone was paired with ${toSend.map((o) => nameOfPairing(o.p) || "the other computer").join(" or ")}. Send the curve, and later changes are sent there too.`
@@ -317,8 +381,10 @@ export function nameOfSent(id: string, photo = "a curve"): string {
 /** Forget one computer: its link stops and its queued curves are dropped. */
 export function forgetComputer(secret: string): void {
   if (!confirm("Forget this computer? Curves that haven't been delivered yet won't be sent. To pair again, scan the code on the computer.")) return;
+  const room = state.computers.find((p) => p.secret === secret)?.room;
   applyPairings(forgetPairingEntry(state.pairings, secret));
-  refresh("pairing");
+  if (room) for (const r of state.records.values()) if (forgetRoom(r, room)) persist(r);
+  refresh("pairing", "photos");
 }
 
 /** Pair with the computer whose code this is: beside the current pairing, or in place of one of the same kind (pairings.ts). */
@@ -404,8 +470,14 @@ export function mountLink(): void {
     if (secretFromHash(hash)) pairAgain(hash, chainFromHash(hash), useFromHash(hash));       // its chain comes with the pairing
     if (hasLink(hash)) void readCard(hash);
   });
-  addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") for (const p of state.computers) p.link.retryNow();
+  const back = () => {
+    followOthers();
+    for (const p of state.computers) p.link.retryNow();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") back();
   });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) back(); });     // brought back whole, by Back
+  addEventListener("storage", followOthers);
   addEventListener("online", () => { for (const p of state.computers) p.link.retryNow(); });
 }

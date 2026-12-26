@@ -143,12 +143,12 @@ export class FrameLoop {
     const t0 = performance.now();
     // A pairing code or chain card (camera/qr-scan.ts), looked for every
     // QR_EVERY_FRAMES video frames, chain tracked or not: no hold, since the
-    // code's own modules tracked as a chain kept a hold on for good.
+    // code's own modules tracked as a chain kept a hold on for good; only paced by its cost with a chain in view.
     // A frame it takes is the overlay's frame skipped, under the same budget;
     // asked before the region, so that it does not use up a step of the scan.
     // Drawn in a worker, from a VideoFrame, where the live view grabs in one (camera/qr-scan.ts).
     // Its turn once the grab's check has found it, so that a code's corners can be turned back (camera/qr-scan.ts).
-    if (this.qr?.frame(v, !!this.grab && this.grab.mode !== "main", this.grab?.mode === "worker" ? this.grab.turn : null)) {
+    if (this.qr?.frame(v, !!this.grab && this.grab.mode !== "main", this.grab?.mode === "worker" ? this.grab.turn : null, session.chainInView)) {
       const cost = this.qr.grabMs;
       this.stats.qr = this.qr.describe() + (this.qr.why ? ` · on the page: ${this.qr.why}` : "");
       this.lastWork = now;

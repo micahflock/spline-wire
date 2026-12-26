@@ -54,6 +54,10 @@ export interface FrameReading {
   pinsExpected: number;
   /** Pins the ordering bridged over. */
   missing: number;
+  /** With every pin of the count set in view: how many more like them carry the chain on past its ends, and whether
+   * anything at all lies there, a pin or not (pin-count.ts pastEnds). Absent: none. */
+  extra?: number;
+  pastEnd?: boolean;
   /** null when it cannot be told (too few pins). */
   tiltDeg: number | null;
   /** The way across the frame (unit vector, x right, y down) to move the phone
@@ -61,7 +65,8 @@ export interface FrameReading {
   tiltDir: Point | null;
   /** Median edge sharpness of the chain's blobs, 0-1. */
   sharpness: number;
-  /** How far the chain moved since the previous reading, in pitches per second. null on the first. */
+  /** How far the chain moved since the previous reading, in pitches per second. null on the first, or when it can't
+   * be told (reading.ts motion). */
   motion: number | null;
   /** With the torch on (reading.ts glareOf): the smallest angle, degrees, between a
    * pin's line of sight and the table's normal (the torch shines back from the
@@ -74,6 +79,8 @@ export interface FrameReading {
 export type Problem =
   | "no-chain"       // nothing like a chain in view
   | "pins-missing"   // pins lost: most often glare, else a shadow or part of the chain out of view
+  | "pins-fewer"     // pins missing, and always as many: the count set may be more than the chain has
+  | "pins-extra"     // more pins than the count set, throughout a hold: the photo would leave the chain's last ones out
   | "at-edge"        // the chain touches the frame's edge
   | "too-far"        // the chain is small in the frame
   | "tilted"         // the camera is far from straight-on
@@ -92,7 +99,7 @@ export interface CoachState {
   problems: Problem[];
   /** 0 to 1 through the hold, for a ring that fills. */
   hold: number;
-  /** Pins found and expected, for "11 of 13". */
+  /** Pins found and expected, for "11 of 13": with "pins-fewer" and "pins-extra", the count that holds. */
   pinsFound: number;
   pinsExpected: number;
   /** Which way to move the phone to look straighter down on the chain, for an

@@ -75,13 +75,21 @@ export function syncOf(r: PhotoRecord, room: string): CurveSync | null {
   return made;
 }
 
-/** After a measurement: the revision to send, or null when there is nothing new
- * to send (not to be sent, or the curve the computer already has). */
-export function nextRevision(r: PhotoRecord, room: string, newId: () => string = newCurveId): CurveSync | null {
+/** Made here, never confirmed by the computer, and no longer waiting in the outbox: only another send gets it there.
+ * The outbox loses a curve when its store is full, past its cap (OUTBOX_CAP), and when another tab of the page writes
+ * its own over it. */
+export function isLost(s: CurveSync, outbox: readonly OutboxItem[]): boolean {
+  return s.remoteRev < s.rev && !outbox.some((i) => i.curve.id === s.id);
+}
+
+/** After a measurement: the revision to send, or null when there is nothing new to send (not to be sent, or the curve
+ * the computer already has). A lost one (isLost) goes again as the revision it was: the computer keeps the highest
+ * it has seen, so one that did arrive is not shown twice. */
+export function nextRevision(r: PhotoRecord, room: string, outbox: readonly OutboxItem[], newId: () => string = newCurveId): CurveSync | null {
   const key = r.doc && curveKey(r.doc);
   if (!key) return null;
   const s = syncOf(r, room);
-  if (s) return s.key === key ? null : { ...s, rev: s.rev + 1, key };
+  if (s) return s.key !== key ? { ...s, rev: s.rev + 1, key } : isLost(s, outbox) ? s : null;
   // Already sent on another pairing: the same curve, so a star or a deletion means it on both.
   return r.autoSend ? { id: curveIdOf(r) ?? newId(), room, rev: 1, key, remoteRev: 0 } : null;
 }
@@ -91,16 +99,17 @@ export type SendOffer =
   | { kind: "unpaired" }
   /** Nothing to send (no successful measurement, or one under way). */
   | { kind: "nothing" }
-  /** Not sent on this pairing (a photo from before it): a button sends it. */
-  | { kind: "send" }
+  /** Not sent on this pairing (a photo from before it), or lost on the way (`again`): a button sends it. */
+  | { kind: "send"; again?: true }
   /** On its way or there; `delivery` says which. */
   | { kind: "synced"; sync: CurveSync };
 
-export function sendOffer(room: string | null, r: PhotoRecord): SendOffer {
+export function sendOffer(room: string | null, r: PhotoRecord, outbox: readonly OutboxItem[]): SendOffer {
   if (!room) return { kind: "unpaired" };
-  const s = syncOf(r, room);
-  if (s) return { kind: "synced", sync: s };
-  return r.doc && curveKey(r.doc) ? { kind: "send" } : { kind: "nothing" };
+  const s = syncOf(r, room), key = r.doc && curveKey(r.doc);
+  // Changed since: the measurement under way sends its own revision.
+  if (s) return key === s.key && isLost(s, outbox) ? { kind: "send", again: true } : { kind: "synced", sync: s };
+  return key ? { kind: "send" } : { kind: "nothing" };
 }
 
 export type Delivery =
@@ -110,14 +119,16 @@ export type Delivery =
   | "queued-offline"
   /** Handed to a computer; not confirmed yet. */
   | "sent"
+  /** Neither in the outbox nor on the computer (isLost). */
+  | "lost"
+  /** The computer has said that it holds this revision. */
   | "delivered";
 
-/** Where a photo's curve is. One no longer in the outbox was settled (or
- * dropped by the outbox's cap, which only happens after 50 more). */
+/** Where a photo's curve is. */
 export function delivery(sync: CurveSync, outbox: readonly OutboxItem[], link: LinkStatus): Delivery {
   const item = outbox.find((i) => i.curve.id === sync.id);
-  if (!item) return "delivered";
-  if (item.state === "sent") return "sent";
+  if (!item) return isLost(sync, outbox) ? "lost" : "delivered";
+  if (item.state === "sent" && link.other) return "sent";        // else only another tab of this page may have had it
   return link.state === "open" ? "queued-no-computer" : "queued-offline";
 }
 
@@ -130,6 +141,8 @@ export function deliveryText(d: Delivery, rev = 1): string {
       return `Queued, because the relay can't be reached. ${it} is sent when the connection is back.`;
     case "sent":
       return "Sent. Waiting for the computer to confirm.";
+    case "lost":
+      return `${it} hasn't reached the computer.`;
     case "delivered":
       return rev > 1 ? "Delivered to the computer, with your changes." : "Delivered to the computer.";
   }
@@ -140,6 +153,17 @@ export const nameOf = (r: PhotoRecord): Name => r.title ?? NO_NAME;
 export const cornersOf = (r: PhotoRecord): Corners => r.corners ?? NO_CORNERS;
 /** What the photo is called: the person's name for it, else its file name. */
 export const displayName = (r: PhotoRecord): string => nameOf(r).text || r.name;
+
+/** The pairing with this room was forgotten: a curve its computer never got is no longer to be sent there (the person was
+ * told so), so pairing with it again offers Send. One it holds in an older revision keeps its place, and goes on when
+ * the two pair again. True if the record changed. */
+export function forgetRoom(r: PhotoRecord, room: string): boolean {
+  const s = syncsOf(r).find((x) => x.room === room);
+  if (!s || s.remoteRev > 0) return false;
+  setSync(r, room, null);
+  if (!syncsOf(r).length) r.autoSend = false;
+  return true;
+}
 
 /** What this phone holds of its curves on this pairing (all of them with `full`, else `only`). */
 export function phoneState(records: Iterable<PhotoRecord>, deleted: string[], room: string, full: boolean, only?: readonly string[]):

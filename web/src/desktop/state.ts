@@ -41,6 +41,8 @@ export const SITE_ROOT = new URL("./", location.href).href;
 export const PHONE_KEY = "phone";
 /** The paired phone's chain, as its card's link: Measure a photo uses it, and the pairing code carries it. */
 export const PHONE_CHAIN_KEY = "phone-chain";
+/** The preset whose own numbers the phone's chain is, while PHONE_CHAIN_KEY is "" (its `chain` message's base). */
+export const PHONE_DESIGN_KEY = "phone-design";
 /** The paired phone's lens as it last said: its 35 mm focal length, "0" while it knows none, "1" when it only said
  * that it knows one (a phone page from before 2026-12-22). For the Phone column (setup.ts). */
 export const PHONE_FOCAL_KEY = "phone-focal";
@@ -234,7 +236,7 @@ export function chainNow(): ChainNow | null {
   if (phone) return { ...phone, from: "phone" };
   const s = loadSettings(store);
   if (phone === null) {
-    const design = chains[presetKey(chains, s.chain)];
+    const design = chains[presetKey(chains, store.get(PHONE_DESIGN_KEY) ?? s.chain)];
     return design ? { pitch_mm: design.pitch_mm, half_width_mm: design.half_width_mm, from: "design" } : null;
   }
   const kept = activeChain(s, chains);

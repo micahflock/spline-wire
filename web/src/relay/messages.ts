@@ -72,8 +72,9 @@ export type Message =
   | { type: "state"; full: boolean; curves: CurveState[]; deleted: string[] }
   /** The phone's chain for new photos, a calibrated chain as its card link's cal value
    * (pipeline/chainlink.ts, checked by the desktop against its presets), or null for a preset's
-   * nominal numbers. Sent on meeting the computer and when it changes (work queue item 14). */
-  | { type: "chain"; link: string | null }
+   * nominal numbers; and that design's preset, `base`, which null alone doesn't say (left out by phone pages
+   * from before 2026-12-26). Sent on meeting the computer and when either changes (work queue item 14). */
+  | { type: "chain"; link: string | null; base?: string }
   /** What the phone is doing, for the desktop's coach before the first curve (for UI review/FLOW.md):
    * the camera view open or closed. Sent when it opens or closes and on meeting the computer. */
   | { type: "activity"; camera: "open" | "closed" }
@@ -138,6 +139,9 @@ export function newCurveId(now: number = Date.now()): string {
   return now.toString(36).padStart(9, "0") + "-" + Array.from(rand, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** A chain preset's key, as chains.json has them (data/chain-<key>.yaml); whether this build has it, the page looks up. */
+const PRESET_KEY = /^[a-z0-9][a-z0-9-]{0,31}$/;
+
 /** A message off the network, checked. null for anything this build does not
  * know or that breaks the limits: ignore it, do not fail. */
 export function parseMessage(body: unknown): Message | null {
@@ -178,7 +182,9 @@ export function parseMessage(body: unknown): Message | null {
     }
     case "chain":
       if (body.link === null || (typeof body.link === "string" && body.link.length > 0 && body.link.length <= CHAIN_LINK_CHARS)) {
-        return { type: "chain", link: body.link };
+        // A base that isn't a preset's key is left out, as an older phone page leaves it.
+        const base = typeof body.base === "string" && PRESET_KEY.test(body.base) ? { base: body.base } : {};
+        return { type: "chain", link: body.link, ...base };
       }
       return null;
     case "activity":

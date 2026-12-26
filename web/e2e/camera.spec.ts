@@ -145,12 +145,24 @@ test("the overlay coaches: no chain, pins missing", async () => {
   expect(first.size).toBe(`${scene.size[0]}×${scene.size[1]}`);
   await closeCamera();
 
-  // Two pins more than the chain has: the coach asks for the rest, and never shoots.
+  // Two pins fewer than the chain has: read as a chain of its own, and not shot without its last pins.
+  await setChain("oring", 11);
+  await openCamera();
+  await expect(page.locator("#cam-say-title")).toHaveText("13 pins found, but Pins is set to 11", { timeout: 30_000 });
+  await expect(page.locator("#cam-count")).toHaveText("13/11");
+  await page.screenshot({ path: path.join(SHOTS, "more-pins.png") });
+  await page.waitForTimeout(2000);
+  expect(await page.locator("#photos .tile").count()).toBe(0);
+  await closeCamera();
+
+  // Two pins more than the chain has: the coach asks for the rest, then names both counts, and never shoots.
   await setChain("oring", 15);
   await openCamera();
   await expect(page.locator("#cam-say-title")).toHaveText("Some rims can't be read", { timeout: 30_000 });
   await expect(page.locator("#cam-count")).toHaveText("13/15");
   await page.screenshot({ path: path.join(SHOTS, "adjusting.png") });
+  await expect(page.locator("#cam-say-title")).toHaveText("13 pins found, but Pins is set to 15", { timeout: 15_000 });
+  await expect(page.locator("#cam-say-detail")).toContainText("set Pins to 13");
 
   // The performance budget, measured while it runs: the overlay's cost per
   // frame, the analyses, and how late a 16 ms timer fires (the page's responsiveness).
@@ -395,6 +407,122 @@ test("a live view that cannot lock on, the focal length unknown, offers to teach
   // The settings as the tests after expect them.
   await put({ savedFocal35: 24, lenses: [], cameras: {}, liveSize: "full" });
   await page.goto("phone/");
+});
+
+test("a live view that takes no photo offers the system camera and Upload after a while, in place of the lens card", async () => {
+  // 15 pins for the 13 in view: no photo. The lens unknown: its card first, and unanswered it gives way.
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
+  await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15, savedFocal35: null }));
+  const p = await ctx.newPage();
+  try {
+    await p.goto("phone/");
+    await p.locator("#take-camera").click();
+    await expect(p.locator("#cam-nudge")).toBeVisible({ timeout: 30_000 });
+    await expect(p.locator("#cam-ways")).toBeHidden();
+    await expect(p.locator("#cam-ways")).toBeVisible({ timeout: 40_000 });
+    await expect(p.locator("#cam-nudge")).toBeHidden();                   // one card at a time
+    await expect(p.locator("#cam-teach")).toBeVisible();                  // the lens's small key stays
+    await p.screenshot({ path: path.join(SHOTS, "no-photo.png") });
+    const card = (await p.locator("#cam-ways").boundingBox())!, say = (await p.locator(".cam-say").boundingBox())!;
+    expect(card.y + card.height).toBeLessThanOrEqual(say.y);              // clear of the coach's words
+    // Its keys take no tap in the moment it replaces the other card.
+    await p.waitForTimeout(600);
+    const chooser = p.waitForEvent("filechooser");
+    await p.locator("#cam-ways-system").click();
+    expect(await (await chooser).element().getAttribute("capture")).toBe("environment");
+    await expect(p.locator("#cam")).toBeHidden();
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("a permission prompt left up says what it waits for, and the view opens once the camera is allowed", async () => {
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
+  await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
+  await ctx.addInitScript(() => {
+    const md = navigator.mediaDevices, real = md.getUserMedia.bind(md);
+    let asked = 0;
+    md.enumerateDevices = async () => [{ deviceId: "", label: "", kind: "videoinput", groupId: "" } as MediaDeviceInfo];
+    md.getUserMedia = async (c) => {
+      if (asked++ === 0) await new Promise<void>((r) => ((window as unknown as { __allow: () => void }).__allow = r));
+      return real(c);
+    };
+  });
+  const p = await ctx.newPage();
+  try {
+    await p.goto("phone/");
+    await p.locator("#take-camera").click();
+    await expect(p.locator("#cam-fail-title")).toHaveText("Waiting for permission to use the camera.", { timeout: 20_000 });
+    await expect(p.locator("#cam-fail-system")).toBeVisible();
+    await expect(p.locator("#cam-fail-upload")).toBeVisible();
+    await p.screenshot({ path: path.join(SHOTS, "waiting.png") });
+    await p.evaluate(() => (window as unknown as { __allow: () => void }).__allow());
+    await expect(p.locator("#cam-live")).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
+    await expect(p.locator("#cam-fail")).toBeHidden();
+    await expect(p.locator("#cam-count")).toHaveText("13/15", { timeout: 30_000 });
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("the chain's details not loaded: the view says so, and Scan again loads them", async () => {
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
+  await ctx.addInitScript(recordStreams);
+  await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
+  const p = await ctx.newPage();
+  let failures = 2;                                                       // the page's own load, and the first Scan's
+  await p.route("**/chains.json", (route) => (failures-- > 0 ? route.abort() : route.continue()));
+  try {
+    await p.goto("phone/");
+    await expect(p.locator("#engine-fail")).toBeVisible();
+    await p.locator("#take-camera").click();
+    await expect(p.locator("#cam-fail-title")).toHaveText("The chain's details couldn't be loaded.", { timeout: 20_000 });
+    expect(await p.evaluate(() => (window as unknown as PhoneWindow).__streams
+      .flatMap((s) => s.getTracks()).filter((t) => t.readyState === "live").length)).toBe(0);
+    await p.locator("#cam-fail-close").click();
+    await expect(p.locator("#cam")).toBeHidden();
+    await p.locator("#take-camera").click();
+    await expect(p.locator("#cam-count")).toHaveText("13/15", { timeout: 40_000 });
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("on a phone that runs one camera at a time, the main one opens in place of the ultra-wide", async () => {
+  const ctx = await skipIntro(await browser.newContext({ ...PHONE, baseURL: BASE, permissions: ["camera"] }));
+  await ctx.addInitScript((s) => localStorage.setItem("splinelink-phone:phone-settings", s), settings({ pins: 15 }));
+  await ctx.addInitScript(() => {
+    const md = navigator.mediaDevices, real = md.getUserMedia.bind(md);
+    const CAMS = { wide: "camera2 2, facing back", main: "camera2 0, facing back" };
+    const live: { id: string; track: MediaStreamTrack }[] = [];
+    let allowed = false;
+    md.enumerateDevices = async () => (Object.keys(CAMS) as (keyof typeof CAMS)[])
+      .map((id) => ({ deviceId: allowed ? id : "", label: allowed ? CAMS[id] : "", kind: "videoinput", groupId: "" }) as MediaDeviceInfo);
+    md.getUserMedia = async (c) => {
+      const { deviceId, ...video } = c!.video as Omit<MediaTrackConstraints, "deviceId"> & { deviceId?: { exact: keyof typeof CAMS } };
+      const id = deviceId?.exact ?? "wide";
+      if (live.some((o) => o.id !== id && o.track.readyState === "live")) throw new DOMException("Could not start video source", "NotReadableError");
+      const stream = await real({ video });
+      allowed = true;
+      const track = stream.getVideoTracks()[0]!, set = track.getSettings.bind(track);
+      Object.defineProperty(track, "label", { value: CAMS[id] });
+      track.getSettings = () => ({ ...set(), deviceId: id });
+      live.push({ id, track });
+      return stream;
+    };
+  });
+  const p = await ctx.newPage();
+  try {
+    await p.goto("phone/");
+    await p.locator("#take-camera").click();
+    await expect(p.locator("#cam-live")).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
+    expect(await p.evaluate(() => (window as unknown as PhoneWindow).phone.camera.camera)).toBe("camera2 0, facing back");
+    await expect(p.locator("#cam-count")).toHaveText("13/15", { timeout: 30_000 });
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("splinelink-phone:phone-settings")!) as { camera: { deviceId: string } });
+    expect(saved.camera.deviceId).toBe("main");
+  } finally {
+    await ctx.close();
+  }
 });
 
 test("a permission prompt that hides the page does not close the camera view (iOS, the first tap of a visit)", async () => {

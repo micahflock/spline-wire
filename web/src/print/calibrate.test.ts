@@ -78,6 +78,11 @@ describe("calibrate: what it refuses and notes", () => {
     expect(calibrate(typed({ outside: "100", inside: "100" }), SNAP)).toMatchObject({ ok: false, field: "inside" });
     expect(calibrate(typed({ outside: "125.16", inside: "x" }), SNAP)).toMatchObject({ ok: false, field: "inside" });
   });
+  it("readings in inches: says so, with one span or both", () => {
+    const both = calibrate(typed({ outside: "4.928", inside: "4.242" }), SNAP), one = calibrate(typed({ outside: "4.931" }), SNAP);
+    expect(both).toMatchObject({ ok: false, field: "outside", error: "These readings look like inches. Set the calipers to millimeters and measure again." });
+    expect(one).toMatchObject({ ok: false, field: "outside", error: "This reading looks like inches. Set the calipers to millimeters and measure again." });
+  });
   it("a miscounted rim: says which count fits", () => {
     // 10 rims' spans typed with 11 counted: (125.16 + 107.74) / 20 = 11.645.
     const r = calibrate(typed({ rims: "11", outside: "125.16", inside: "107.74" }), SNAP);

@@ -25,6 +25,7 @@ import type { FrameAnalysis, FramePoints } from "../core/protocol";
 import type { ChainSpec } from "../core/types";
 import { detectBlobs, median, shapeOf, type Shape, type Window } from "./blobs";
 import { COACH, Coach } from "./coach";
+import { extraPins, pastEnds } from "./pin-count";
 import { makeReading } from "./reading";
 import { RegionTracker, type Region } from "./region";
 import type { Blob, CoachState, FrameReading, GrayFrame, Point } from "./types";
@@ -46,6 +47,8 @@ export interface OverlayOptions {
   torch?: () => boolean;
   analyse: (points: FramePoints) => Promise<FrameAnalysis>;
   show: (view: OverlayView) => void;
+  /** The analysis fails every time (FAILING): said once, no reading will come. */
+  failed?: (e: Error) => void;
   /** Take the still and deal with it. The overlay coaches again when the promise settles. */
   capture: () => Promise<void>;
   /** With false, the overlay coaches but never takes the still itself (a shutter button does). */
@@ -59,6 +62,15 @@ export interface OverlayOptions {
    * or "auto". */
   workSize?: WorkSize;
 }
+
+/** The pins that say a chain is in view: this many at least, and this share of those set. Of a QR code's modules
+ * (pairing codes and chain cards, 1/7 to 0.7 of the frame wide, 144 runs with the snap-fit chain and the dot one)
+ * the order made a chain of 6 pins at most, of 13. */
+export const IN_VIEW = { pins: 7, share: 0.6 };
+
+/** Failed analyses in a row, over at least this long, that are a worker that can't be loaded (a page left open over a
+ * deploy, no connection) rather than one restarting. */
+export const FAILING = { times: 5, ms: 2000 };
 
 /** What the loop has done, for the page's diagnostics and the performance test. */
 export interface OverlayStats {
@@ -78,6 +90,8 @@ export class OverlaySession {
   private history: FrameReading[] = [];
   private chain: Point[] = [];
   private lastStart = -Infinity;
+  /** Analyses failed since the last that did not: how many, and since when. */
+  private failures = { n: 0, since: 0 };
   private readonly regions: RegionTracker;
   /** The work size in use (work-size.ts): its text goes on the camera view's info line. */
   readonly work: WorkSizer;
@@ -108,6 +122,12 @@ export class OverlaySession {
   /** True while the chain is tracked (the regions are drawn round it). */
   get tracking(): boolean {
     return this.regions.tracking;
+  }
+
+  /** Most of a chain's pins are in view (IN_VIEW): it is a chain, not a QR code whose modules were ordered as one. */
+  get chainInView(): boolean {
+    const s = this.coach.current;
+    return s.phase !== "searching" && s.pinsFound >= Math.max(IN_VIEW.pins, IN_VIEW.share * s.pinsExpected);
   }
 
   /** One video frame: `work` is the frame drawn small and gray (toGray), from
@@ -156,23 +176,39 @@ export class OverlaySession {
           blobs = blobs.filter((_, i) => i !== drop);
           analysis = await ask(blobs);
         }
-      } catch {
-        return;                 // the worker is loading or restarting: no reading for this frame
+      } catch (e) {
+        // The worker restarting: no reading for this frame.
+        if (this.failures.n++ === 0) this.failures.since = t;
+        else if (this.failures.n >= FAILING.times && t - this.failures.since >= FAILING.ms) {
+          this.failures.since = Infinity;                            // said once
+          this.o.failed?.(e as Error);
+        }
+        return;
       }
+      this.failures.n = 0;
       this.stats.lastAnalyseMs = performance.now() - t0;
       this.stats.analysed++;
     }
     if (this.capturing) return;
+    // With every pin of the count set in view: are there more past the ends? The coach says so if there always are.
+    const chain = analysis.order.map((i) => blobs[i]!);
+    const past = chain.length + analysis.gaps.length >= this.o.chain.n_pins ? pastEnds(chain, found, this.o.chain.max_bend_deg ?? 80) : null;
+    const extra = past ? extraPins(chain, past) : 0;
     const torch = this.o.torch?.() ? { focalPx: this.o.focalPx(), clearDeg: COACH.glareDeg.enter } : null;
-    const reading = makeReading(t, { width, height }, blobs, analysis, this.o.chain.n_pins, motionBase(this.history, t), torch);
+    const reading = makeReading(t, { width, height }, blobs, analysis, this.o.chain.n_pins, motionBase(this.history, t), torch,
+      { extra, any: !!past?.any });
     this.history.push(reading);
     while (this.history.length > 1 && t - this.history[1]!.t >= COACH.motionBaseMs) this.history.shift();
     // A reading that lost the chain keeps the trace for as long as a problem
     // takes to show (the coach rides it out too): one bad frame does not blink it.
     const lastGood = [...this.history].reverse().find((h) => h.chain.length >= 3);
     this.chain = reading.chain.length >= 3 || !lastGood || t - lastGood.t >= COACH.PROBLEM_MS ? reading.chain : lastGood.chain;
-    this.regions.chainFound(reading.chain, analysis.order.map((i) => blobs[i]?.d ?? 0), reading.missing);
+    // The box followed holds the pins past the ends too, so that the next frame shows how far the chain goes on.
+    const whole = past && extra > 0 ? [...past.before].reverse().concat(chain, past.after) : chain;
+    const points = whole.map((b): Point => [b.x, b.y]);
+    this.regions.chainFound(points, whole.map((b) => b.d), reading.missing);
     const state = this.coach.update(reading);
+    if (state.problems[0] === "pins-extra") this.chain = points;      // traced to the pins the message counts
     if (state.phase !== "capture") return;
     if (this.o.autoCapture === false) {
       this.coach.reset();       // keep coaching; the person presses the shutter

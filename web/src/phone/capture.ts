@@ -5,7 +5,7 @@ import type { CameraInfo } from "../camera/choose";
 import { LiveAnalyser } from "../pipeline/live-client";
 import { $ } from "../ui/dom";
 import { CameraView } from "./camera-view";
-import { addFiles } from "./library";
+import { addFiles, againIfFailed } from "./library";
 import { cameraCode, sendActivity } from "./link";
 import { chainSpec, defaultPins, newPhotoChain } from "./settings";
 import { listCameras, setSettings } from "./settings-view";
@@ -18,6 +18,7 @@ export function mountCapture(): void {
   const live = new LiveAnalyser(() => new Worker(new URL("../pipeline/live-worker.ts", import.meta.url), { type: "module" }));
   cameraView = new CameraView({
     chain: async () => {
+      againIfFailed();                       // Scan after its card said that they couldn't be loaded
       await state.chainsLoaded;
       const { settings, chains } = state;
       const { chain, cal } = newPhotoChain(settings, chains);

@@ -5,7 +5,7 @@
 import { deriveKeys } from "../relay/crypto";
 import { deviceName } from "../relay/device";
 import { INBOX_KEYS, Inbox } from "../relay/inbox";
-import { RelayLink, type LinkStatus } from "../relay/link";
+import { greets, RelayLink, type LinkStatus } from "../relay/link";
 import type { Curve, Message } from "../relay/messages";
 import { forgetPairing, desktopSecret, hashWithout, storedSecret } from "../relay/pairing";
 import { ChainLinkError, hasLink, linkValue, parseLink } from "../pipeline/chainlink";
@@ -17,10 +17,11 @@ import { AUTO_KEY, autoInsert } from "./fusion";
 import { insertCurve } from "./fusion-ui";
 import { flashTile } from "./list-view";
 import {
-  APP, BUILD, CAD_KEY, DEBUG, FUSION, INTO_CAD_KEY, PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, PHONE_KEY, PREFIX, USE_CHAIN_KEY, edits, ids, lastPhone,
+  APP, BUILD, CAD_KEY, DEBUG, FUSION, INTO_CAD_KEY, PHONE_CHAIN_KEY, PHONE_DESIGN_KEY, PHONE_FOCAL_KEY, PHONE_KEY, PREFIX, USE_CHAIN_KEY, edits, ids, lastPhone,
   loadPresets, marks, page, refresh, relayUrl, selection, store, title, toast, unseen,
 } from "./state";
 import { reportsUseChain } from "./use-chain";
+import { droppedText } from "./wording";
 
 /** Join the pairing's room (again, after unpairing). */
 export async function connect(): Promise<void> {
@@ -66,13 +67,13 @@ function loadInbox(): void {
 function onStatus(s: LinkStatus): void {
   const before = page.linkStatus;
   page.linkStatus = s;
-  if (s.state !== "open" || s.peers < 1) {
+  if (s.state !== "open" || !s.other) {
     page.phoneHere = null;
     page.phoneCamera = false;
   }
   if (s.state === "waiting") page.retryAt = Date.now() + (s.retryInMs ?? 0);
   // Say hello whenever a phone may have appeared: its outbox sends what it holds on hearing it.
-  if (s.state === "open" && (before.state !== "open" || s.peers > before.peers)) {
+  if (greets(s, before)) {
     void page.link?.send({ type: "hello", role: "desktop", device: FUSION ? "Fusion" : deviceName(navigator.userAgent), app: `${APP} (${BUILD})` });
   }
   refresh();
@@ -85,7 +86,7 @@ function onMessage(m: Message): void {
     refresh();
   }
   page.inbox.onMessage(m);
-  if (m.type === "chain") void phoneChainArrived(m.link).then(refresh);
+  if (m.type === "chain") void phoneChainArrived(m.link, m.base).then(refresh);
   if (m.type === "focal") phoneFocalArrived(m.known, m.focal35);
   if (m.type === "activity") {
     page.phoneCamera = m.camera === "open";
@@ -95,7 +96,7 @@ function onMessage(m: Message): void {
   if (m.type === "state" && m.full) void page.link?.send(page.inbox.fullState());
 }
 
-function arrived(curve: Curve, updated: boolean): void {
+function arrived(curve: Curve, updated: boolean, dropped: readonly string[]): void {
   page.phoneHere ??= { device: "" };
   rememberPhone(page.phoneHere.device);
   if (updated) {
@@ -113,7 +114,8 @@ function arrived(curve: Curve, updated: boolean): void {
     void insertCurve(curve, "auto");
     return;
   }
-  toast(shown ? `New curve: ${title(curve)}` : `New curve: ${title(curve)}. The curve is at the top of the list.`);
+  toast([`New curve: ${title(curve)}${shown && !dropped.length ? "" : "."}`, shown ? "" : "The curve is at the top of the list.", droppedText(dropped)]
+    .filter(Boolean).join(" "), dropped.length ? 10000 : undefined);
 }
 
 /** A newer revision of a curve in the list: the person changed it on the phone (a pin, the side). */
@@ -179,9 +181,12 @@ async function readCard(hash: string): Promise<void> {
  * when it changes, so a chain chosen here stays until the phone's changes again. Once it is the chain measured here
  * with the wizard (USE_CHAIN_KEY), the pairing code no longer carries that one (`use=`) but the phone's (`chain=`):
  * checked even when the phone's chain is unchanged (it may have had that chain before the wizard's was stored). */
-async function phoneChainArrived(link: string | null): Promise<void> {
+async function phoneChainArrived(link: string | null, base?: string): Promise<void> {
   if (link === null && store.get(PHONE_CHAIN_KEY) === null) store.set(PHONE_CHAIN_KEY, "");   // it has said: the design's numbers
-  const unchanged = (store.get(PHONE_CHAIN_KEY) ?? "") === (link ?? "");
+  // The design whose numbers they are, when the phone says (an older phone page doesn't).
+  const design = link === null ? base ?? null : null;
+  const sameDesign = design === null || store.get(PHONE_DESIGN_KEY) === design;
+  const unchanged = sameDesign && (store.get(PHONE_CHAIN_KEY) ?? "") === (link ?? "");
   if (unchanged && !store.get(USE_CHAIN_KEY)) return;
   try {
     const all = await loadPresets();
@@ -191,12 +196,13 @@ async function phoneChainArrived(link: string | null): Promise<void> {
     // Kept as this build writes it, not as it came: it goes into the pairing code (pairUrl), and nothing a phone
     // sends may add parameters there.
     const value = card ? linkValue(card, all) : "";
-    if ((store.get(PHONE_CHAIN_KEY) ?? "") === value) return;
-    const next = withPhoneChain(loadSettings(store), card, all);
+    if (sameDesign && (store.get(PHONE_CHAIN_KEY) ?? "") === value) return;
+    const before = loadSettings(store), next = withPhoneChain(before, card, all, Date.now(), design);
     store.set(PHONE_CHAIN_KEY, value);
+    if (design !== null && Object.hasOwn(all, design)) store.set(PHONE_DESIGN_KEY, design);
     saveSettings(store, next);
     refresh();                      // the header's chain, and the pairing code, which carries the phone's chain
-    if (link !== null) toast(`Photos measured on this computer use the phone's chain: ${settingsChainLabel(next, all).replace(" · from the phone", "")}.`, 6000);
+    if (link !== null || next.chain !== before.chain) toast(`Photos measured on this computer use the phone's chain: ${settingsChainLabel(next, all).replace(" · from the phone", "")}.`, 6000);
   } catch (e) {
     // A chain this build cannot read (a newer phone's preset): Measure a photo keeps its own.
     console.warn("the phone's chain:", (e as Error).message);
@@ -219,6 +225,7 @@ export async function unpair(): Promise<void> {
   forgetPairing(store);
   store.remove(PHONE_KEY);
   store.remove(PHONE_CHAIN_KEY);              // the old phone's chain stays out of the new code
+  store.remove(PHONE_DESIGN_KEY);
   store.remove(PHONE_FOCAL_KEY);
   // The wizard's chain (USE_CHAIN_KEY) stays: it is this computer's chain, not the pairing's, so the new code carries
   // it as the old one did, until a phone reports it.
@@ -260,7 +267,7 @@ function otherTab(ev: StorageEvent): void {
     return;
   }
   // Another tab's settings that this one only draws (the wizard's chain, from /print/, among them): drawn again from the store.
-  if ([PHONE_CHAIN_KEY, PHONE_FOCAL_KEY, INTO_CAD_KEY, AUTO_KEY, CAD_KEY, USE_CHAIN_KEY].includes(key)) {
+  if ([PHONE_CHAIN_KEY, PHONE_DESIGN_KEY, PHONE_FOCAL_KEY, INTO_CAD_KEY, AUTO_KEY, CAD_KEY, USE_CHAIN_KEY].includes(key)) {
     refresh();
     return;
   }

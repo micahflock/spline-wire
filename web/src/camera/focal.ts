@@ -13,6 +13,14 @@
 
 export const FULL_FRAME_DIAGONAL_MM = Math.hypot(36, 24);
 
+/** The focal length to coach with when a phone's main camera has not told its own (lenses.coachFocal), a 35 mm
+ * equivalent: main cameras are 23-28 mm (overlay/reading.ts GLARE assumes the same). Only the live view's tilt
+ * comes from it, and that is read better so than with the focal length estimated from the chain: over 23-28 mm
+ * lenses at 5-32 degrees, 13 pins, a median error of 1.1 degrees against 2.6 (an S), 1.1 against 5.4 (an arc) and
+ * 3.3 against 10.9 (near straight), in 1 ms an analysis against 7-14 in Node; 24, 24.5, 25 and 26 mm did alike
+ * (2026-12-26). The still is measured with its own. */
+export const ASSUMED_MAIN_35 = 24;
+
 export interface Size {
   width: number;
   height: number;

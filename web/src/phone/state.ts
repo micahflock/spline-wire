@@ -24,7 +24,7 @@ import type { CameraView } from "./camera-view";
 import { savedFocal } from "./lenses";
 import { loadPairings, type PairingEntry } from "./pairings";
 import type { PhotoRecord, PhotoStore } from "./photos";
-import { chainLabel, chainSpec, debugFromQuery, loadSettings, saveSettings, type Settings } from "./settings";
+import { chainLabel, chainSpec, debugFromQuery, loadSettings, saveSettings, SharedSettings, type Settings } from "./settings";
 import type { VisitOnly } from "./wording";
 
 // ---- refresh ----
@@ -103,8 +103,10 @@ export const state = {
   settings: startSettings(),
   /** The chains' presets (chains.json); empty until loaded. */
   chains: {} as Record<string, ChainSpec>,
-  /** Resolves once the presets are in (main.ts); a photo taken before then waits for it. */
+  /** Resolves once the presets are in (loadChains); a photo taken before then waits for it. */
   chainsLoaded: null as Promise<void> | null,
+  /** Load the presets, again if that failed (main.ts sets it): Try again and startEngine. */
+  loadChains: (): void => {},
 
   // The photos (library.ts).
   records: new Map<string, PhotoRecord>(),
@@ -152,6 +154,23 @@ export const state = {
   /** Whether the camera view is open: the computer's coach says so before the first curve (FLOW.md). */
   cameraOpen: false,
 };
+
+const shared = new SharedSettings(store);
+
+/** Keep new settings, without drawing them (settings-view.ts setSettings draws them too). */
+export function keepSettings(next: Settings): void {
+  state.settings = shared.save(state.settings, next);
+}
+
+/** The settings changed last are stored, not only held for this visit. */
+export const settingsKept = (): boolean => shared.kept;
+
+/** The settings another tab or the calibration wizard has stored since, taken over; whether there were any. */
+export function takeSharedSettings(): boolean {
+  const theirs = shared.news();
+  if (theirs) state.settings = theirs;
+  return theirs !== null;
+}
 
 export const core = new CoreClient(() => makeCoreWorker());
 

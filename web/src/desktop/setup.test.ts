@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PROGRAMS, readPick, shownExports, togglePick, writePick } from "./cad";
+import { pasteStep, PROGRAMS, readPick, shownExports, togglePick, writePick } from "./cad";
 import { cells, chainStep, firstToDo, phoneStep, showsHello, type ChainNow, type SetupInput } from "./setup";
 
 const base: SetupInput = { chain: null, phone: null, lens: undefined, cad: [] };
@@ -77,6 +77,15 @@ describe("the CAD pick", () => {
     expect(PROGRAMS.map((p) => p.name)).toEqual(
       ["Fusion", "Onshape", "FreeCAD", "Blender", "SOLIDWORKS", "AutoCAD", "NX", "Creo", "Inkscape", "OpenSCAD"]);
     expect(PROGRAMS.filter((p) => p.addon).map((p) => p.key)).toEqual(["fusion", "onshape", "freecad", "blender"]);
+  });
+
+  it("says where the copied points go only for the one picked program that reads them", () => {
+    expect(pasteStep([])).toBe("");
+    expect(pasteStep(["solidworks"])).toBe("");
+    expect(pasteStep(["fusion"])).toBe("In Fusion, choose Insert → Paste from splinelink.");
+    expect(pasteStep(["freecad", "openscad"])).toBe("In FreeCAD, choose Edit → Paste from splinelink.");
+    expect(pasteStep(["fusion", "blender"])).toBe("");
+    for (const p of PROGRAMS) expect(pasteStep([p.key]) !== "", p.key).toBe(p.addon);
   });
 
   it("shows Copy points, DXF and SVG always; a Copy as only with the program that pastes it", () => {

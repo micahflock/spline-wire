@@ -16,6 +16,7 @@ import { readPick, shownExports, type ExportKey } from "./cad";
 import { coachSteps } from "./coach";
 import { pieces } from "./corners";
 import { copyAs, copyPoints } from "./clipboard";
+import { curveSvg } from "./copy-as";
 import { remove, reset, swapSide, toggleCorner, undo } from "./curve-edits";
 import { fusionOut } from "./fusion-ui";
 import { intoCad, programHint } from "./help";
@@ -358,9 +359,9 @@ function dropDownloads(): void {
 /** The downloads, made here from the curve's points (as swap.ts makes a swapped curve's), never the phone's
  * files: a file from the network opened in a tab of this site (an SVG with a script) would run as the site. Only
  * the phone's JSON, its whole measurement document, comes from the phone, and every file is served as bytes to
- * save (application/octet-stream), not to show. With sharp corners, the files of points are made with the
- * corners; the SVG and the Fusion CSV have one smooth spline, so they go. A curve swapped here has no JSON:
- * it is the phone's measurement of the other side. */
+ * save (application/octet-stream), not to show. With sharp corners, the files of points and the SVG are made with
+ * the corners; the Fusion CSV has one smooth spline, so it goes. A curve swapped here has no JSON: it is the
+ * measurement of the other side. */
 async function makeDownloads(c: Curve): Promise<Pick<Made, "links" | "notes">> {
   const { inbox } = page;
   const swappedHere = inbox.isSwapped(c.id);
@@ -374,7 +375,7 @@ async function makeDownloads(c: Curve): Promise<Pick<Made, "links" | "notes">> {
   if (s.corners.length) {
     texts.dxf = dxfText(s.points, s.corners);
     texts.csv = pointsTsv(s.points, s.corners).replaceAll("\t", ",").replaceAll("\n", "\r\n");
-    delete texts.svg;
+    texts.svg = curveSvg(s.points, s.corners, inbox.nameOf(c.id));
     delete texts.fusion_csv;
   }
   const links = DOWNLOADS.filter((d) => texts[d.kind] !== undefined).map((d) => ({
@@ -382,8 +383,9 @@ async function makeDownloads(c: Curve): Promise<Pick<Made, "links" | "notes">> {
     url: URL.createObjectURL(new Blob([texts[d.kind]!], { type: "application/octet-stream" })),
   }));
   const notes = [
-    swappedHere ? "The side was swapped on this computer, so there is no JSON file. The JSON holds the phone's measurement of the other side." : "",
-    s.corners.length ? "The curve has sharp corners, so there is no SVG or Fusion CSV. Those files can only hold one smooth spline." : "",
+    swappedHere ? "The side was swapped on this computer, so there is no JSON file. The JSON holds the measurement of the other side." : "",
+    s.corners.length ? `The curve has sharp corners, so there is no Fusion CSV. That file can only hold one smooth spline.${
+      texts.json === undefined ? "" : " The JSON holds the measurement without the sharp corners."}` : "",
     !swappedHere && !c.files?.json && !inbox.isLocal(c.id) ? "The curve's JSON file was too long for the phone to send. The other files are made on this computer from the points." : "",
   ].filter(Boolean);
   return { links, notes };

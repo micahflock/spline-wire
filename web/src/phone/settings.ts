@@ -150,8 +150,42 @@ export function loadSettings(store: KeyValueStore): Settings {
   return s;
 }
 
-export function saveSettings(store: KeyValueStore, s: Settings): void {
-  store.set(KEY, JSON.stringify(s));
+export function saveSettings(store: KeyValueStore, s: Settings): boolean {
+  return store.set(KEY, JSON.stringify(s));
+}
+
+/** The settings as one open page holds them, with what other pages of the site write meanwhile: a second tab (a phone's
+ * camera app opens each code it reads in a new one) or the calibration wizard at /phone/calibrate/. A page left open,
+ * or brought back whole by the browser's Back, would otherwise write its old copy over theirs, and lose the chain. */
+export class SharedSettings {
+  /** The stored text this page has read or written last; a save that failed leaves the text before it. */
+  private seen: string | null;
+  /** The last save was kept; false in a browser that stores nothing for this site, where settings last for the visit. */
+  kept = true;
+
+  constructor(private readonly store: KeyValueStore) {
+    this.seen = store.get(KEY);
+  }
+
+  /** What another page has stored since, or null. */
+  news(): Settings | null {
+    const now = this.store.get(KEY);
+    if (now === null || now === this.seen) return null;
+    this.seen = now;
+    return loadSettings(this.store);
+  }
+
+  /** Keep `next`, made from `before`: only what it changes, if another page has stored other settings meanwhile. */
+  save(before: Settings, next: Settings): Settings {
+    const theirs = this.news();
+    if (theirs) {
+      const changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== before[k as keyof Settings]));
+      next = { ...theirs, ...changed };
+    }
+    this.kept = saveSettings(this.store, next);
+    this.seen = this.store.get(KEY);
+    return next;
+  }
 }
 
 /** Debug mode from the page's address: `?debug` turns it on, `?debug=0` off;
@@ -248,10 +282,15 @@ export function useChain(s: Settings, c: Calibration, chains: Record<string, Cha
 
 /** The desktop page: the paired phone's chain arrived (its link, or null for a preset's numbers).
  * It joins the list, marked as the phone's, and is used here too; back on a preset's numbers,
- * the phone's chain stops being used here, and a chain chosen here is left alone. */
-export function withPhoneChain(s: Settings, link: ChainLink | null, chains: Record<string, ChainSpec>, now = Date.now()): Settings {
+ * the phone's chain stops being used here, and a calibrated chain chosen here is left alone. `base`: the preset
+ * whose numbers they are (null: the phone didn't say, or this build hasn't got it), used here in its place. */
+export function withPhoneChain(s: Settings, link: ChainLink | null, chains: Record<string, ChainSpec>, now = Date.now(),
+  base: string | null = null): Settings {
   if (link) return useChain(s, { ...link, via: "phone", at: now }, chains, now);
-  return activeChain(s, chains)?.via === "phone" ? { ...s, cal: null } : s;
+  const own = activeChain(s, chains), known = base !== null && Object.hasOwn(chains, base);
+  if (own && own.via !== "phone") return s;
+  if (known && (own || base !== presetKey(chains, s.chain))) return { ...s, chain: base, cal: null, pins: null };
+  return own ? { ...s, cal: null } : s;
 }
 
 /** Whether `link` is the chain in use already, with the pins it gives, if it gives them (they can be changed in Settings since). */

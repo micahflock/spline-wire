@@ -167,5 +167,19 @@ describe("the phone's chain on the desktop page", () => {
     // A chain chosen here is left alone.
     const own = useChain(DEFAULT_SETTINGS, { ...A, pitch_mm: 13.1, via: "typed" }, chains);
     expect(withPhoneChain(own, null, chains)).toBe(own);
+    expect(withPhoneChain(own, null, chains, 9, "oring")).toBe(own);
+  });
+
+  it("on a design's own numbers, the design the phone names is used there with its pin count; without a name as before", () => {
+    const twenty = { ...DEFAULT_SETTINGS, pins: 20 };
+    const oring = withPhoneChain(twenty, null, chains, 9, "oring");
+    expect([oring.chain, oring.cal, oring.pins]).toEqual(["oring", null, null]);
+    expect(withPhoneChain(oring, null, chains, 9, "oring")).toBe(oring);
+    expect(withPhoneChain(twenty, null, chains, 9, "snap")).toBe(twenty);       // the design in use already: its pins stay
+    expect(withPhoneChain(twenty, null, chains, 9, "a-newer-design")).toBe(twenty);
+    expect(withPhoneChain(twenty, null, chains)).toBe(twenty);
+    // The phone's calibrated chain in use here, then the phone goes to the other design.
+    const cal = withPhoneChain(DEFAULT_SETTINGS, parseLink(linkText(A, chains), chains), chains, 9);
+    expect(withPhoneChain(cal, null, chains, 10, "oring")).toMatchObject({ chain: "oring", cal: null, chains: cal.chains });
   });
 });
