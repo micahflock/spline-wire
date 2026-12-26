@@ -8,6 +8,7 @@ What should be done. What might be done later is in [future-work.md](future-work
 
 | | What | Needs | Where |
 |---|---|---|---|
+| 0 | **The launch audit's new fit on real photos.** Checked on simulated photos and one real frame only | the owner's test photos | item 1 |
 | 1 | **Android.** The first readings were poor: 1–2 frames a second on one phone, and no lock on a Galaxy until its lens was set. Changed since (2026-12-26), not tried on a phone | an Android phone | item 4 |
 | 2 | **What the pages need for launch:** Stripe, the 3MF, print settings, photographs | the owner | item 4b |
 | 3 | **What is new on the phone page since 2026-12-02,** mostly not tried on a phone | an iPhone | item 4 |
@@ -36,7 +37,7 @@ The site, the relay, the redirects from the old addresses, email and the guards 
 
 **Closed for the current workflow (2026-11-30, the owner: "closer to a ruler than a pair of calipers").** On a 60.4 mm cylinder, with the chain's card, the radius came out within 0.33 mm on every photo; the figures and conditions are in [real-world-tests.md](real-world-tests.md), phase 3. What is left is optional and blocks nothing, but for the first:
 
-- [ ] **Before the launch audit's fixes go live: the cylinder and plaque photos through the new fit** (2026-12-26). Which way the camera was tilted is now chosen with the help of the rims' outlines (architecture.md, *Two planes can fit*), checked on simulated photos and one real frame, because the test photos aren't in the repo. On the branch `claude/zen-allen-vw2xvk`, run `uv run splinelink score PHOTO... --target plaque-s` (or `plaque-tight`) on the plaque photos, and `uv run splinelink measure PHOTO --pitch 12.94` on the cylinder's; then the same on `main`. The numbers should be the same, or better, with no warning that the camera's tilt is uncertain.
+- [ ] **The cylinder and plaque photos through the new fit, first of all** (2026-12-26). Which way the camera was tilted is now chosen with the help of the rims' outlines (architecture.md, *Two planes can fit*), checked on simulated photos and one real frame, because the test photos aren't in the repo. On `main`, run `uv run splinelink score PHOTO... --target plaque-s` (or `plaque-tight`) on the plaque photos, and `uv run splinelink measure PHOTO --pitch 12.94` on the cylinder's; then the same on `142e9d9`, the last commit before it. The numbers should be the same, or better, with no warning that the camera's tilt is uncertain. If they are worse, revert `1868bb0` on `main` and run Deploy.
 - **A pipe of about 45 mm across:** the chain's two ends then sit one pitch apart, and nothing tells the opening between them from a link, so the curve can be cut in the wrong place (2026-12-26, simulated).
 - **Focal length.** The iPhone 16 Pro's camera data says 24 mm and is about 5% short: plaque photos fit best at about 25.0 mm (24.2–26.7), a provisional figure from half-size uploads of one phone. In simulation a 2% focal error costs up to 0.05 mm at 25° of tilt and 0.11 mm at 40°; 5% costs up to 0.12 and 0.27 mm. To settle it: 4–6 full-size photos of the S plaque at 30–40° on the test page, then a correction for each lens. Firefox, which measures a video frame with a remembered focal length, has not been compared.
 - **Lens distortion.** Near the edge of the frame the S plaque measured 0.33–0.64 mm at worst, against 0.08–0.20 mm in the center, both with the best-fit focal length. Fit it from plaque photos taken in the corners. Until then, keep the chain near the middle.
@@ -77,6 +78,10 @@ The launch audit (2026-12-26) found why a slow phone never locked on, and change
 - [ ] 6. **What the camera view says** (2026-12-26). With Pins one lower than the chain has: "N pins found, but Pins is set to …", and no photo. Two higher: the same kind of message after about 3 seconds, and if nothing is done, *No photo taken yet* after 15 to 25 seconds; try its three keys. With Pins right, slide the phone slowly along the chain without stopping: no photo until it stops. Then block the camera in the browser's site settings and tap Scan, and open the page from a link inside another app and tap Scan: does each message say what to do?
 
 Worth having: a Pixel in Chrome and in Firefox, and a Galaxy in Chrome.
+
+### Cropped photos, on both phones
+
+- [ ] **Does a cropped photo keep its focal length?** (the launch audit, 2026-12-26). Crop a photo of the chain in the phone's Photos app, upload it, and see whether its details line names a focal length. If it does, the crop is measured with the wrong one and nothing says so: in simulation, with the middle half kept, 0.6 mm off at 15° of tilt and 1.2 mm at 25°; with the middle 80%, 0.2 and 0.35 mm. Then the page should say not to crop photos.
 
 ### iPhone: what is new since 2026-12-02
 
@@ -197,6 +202,7 @@ What is left of the code audit of 2026-12-11 that isn't in item 4 or 6. All smal
 - [ ] **Delete the merged branches on GitHub** (the owner; a session's access can't): `claude/dreamy-curie-sgpbh0`, `claude/hopeful-ritchie-99uc5m`, `claude/sharp-cannon-flft5o`, `claude/adoring-gates-x30ts2`, `claude/elegant-galileo-f2s7r6`, `claude/photos-not-in-backups`, `claude/relaxed-knuth-jdifo8` and `claude/support-page`. Each has nothing that `main` lacks (2026-12-26). **Keep** `claude/repo-owner-splinelink` and `claude/splinelink-llc`, which aren't merged yet (*The move to splinelink.com*).
 - [ ] **Photos kept in memory in a private tab** (`memBlobs`): up to 30 originals when Settings keeps 30. Cap them lower or not?
 - [ ] **Advisories in the development tools** (`npm audit`, 2026-12-26): vitest's tinypool, and wrangler's miniflare and ws. None is in what the site or the relay ships (`npm audit --omit=dev` finds nothing). Update them after launch.
+- [ ] **Small points from the launch audit, to decide** (2026-12-26). The Buy button gives no reason while it is off (nothing to do once `BUY_URL` is set, 4b). A sharp corner on the desktop page can be marked only with a pointer, not with the keyboard. The camera view waits without a time limit when it asks the camera for another picture size, also just before the photo (`applyConstraints` in `camera/stream-control.ts`); the photo itself has one, 20 s. No phone has been seen not to answer.
 - [ ] **Exports that only tests use:** `relativeTime` (`desktop/when.ts`), `toScreen` (`editor/viewport.ts`), `workSize` (`overlay/blobs.ts`) and `applyLink` (`pipeline/chainlink.ts`). Remove them with their tests, or keep them.
 
 Accepted, nothing to do: the spike pages stay on the live site, because the owner tests with them. The cost is 2 MB of test images, unescaped HTML on the accuracy page, and two relay connections each time the palette spike opens.
