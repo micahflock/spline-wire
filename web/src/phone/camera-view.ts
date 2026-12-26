@@ -15,6 +15,7 @@
 
 import { chooseCamera, labelled, rearCameras, type CameraInfo } from "../camera/choose";
 import { estimatingIntervalMs } from "../camera/focal";
+import { cameraError, type Failure, noAnswerYet, noCameraApi, WAITING_MS } from "../camera/failure";
 import { FrameLoop, type VideoWithCallback } from "../camera/frame-loop";
 import type { QrRead } from "../camera/qr-scan";
 import { blankStats, breaksText, type CameraStats, focalText, infoLines } from "../camera/info";
@@ -110,6 +111,8 @@ export class CameraView {
   private openT0 = 0;
   private openEvents: string[] = [];
   private openShownAt: number | null = null;
+  /** Until the camera has started: the card that says it is taking long (startWaiting). */
+  private waitTimer: ReturnType<typeof setTimeout> | undefined;
   private shown = { title: "", detail: "", pins: "", phase: "", info: "" };
   private infoAt = 0;
   /** The live view half-locked (camera/nudge.ts): the chain in view, the still not taken. */
@@ -239,7 +242,7 @@ export class CameraView {
 
     const md = navigator.mediaDevices;
     if (!window.isSecureContext || !md?.getUserMedia) {
-      this.fail("insecure", null);
+      this.fail(noCameraApi(window.isSecureContext), window.isSecureContext ? null : httpsAddress(location.href));
       return;
     }
     const s = this.deps.settings();
@@ -248,11 +251,14 @@ export class CameraView {
     // Labels are there only once the camera has been allowed (Chrome remembers
     // that; Safari asks each visit): then the right camera opens first time.
     const first = labelled(devices) ? chooseCamera(devices, s.camera, avoid) : null;
+    if (gen !== this.live.gen) return;
+    this.startWaiting(labelled(devices));
     let stream: MediaStream;
     try {
       stream = await this.stream.request(first);
     } catch (e) {
-      return this.fail("error", e as Error);
+      if (gen === this.live.gen) this.fail(cameraError(e as Error));
+      return;
     }
     // Hidden while it was asked for: a permission prompt, which gives the page
     // back in a moment; else the person left, and the camera is given back.
@@ -265,6 +271,7 @@ export class CameraView {
       stopStream(stream);
       return;
     }
+    this.startWaiting(true);
     await this.stream.attach(stream, gen);
     if (gen !== this.live.gen) return;
     devices = await cameras();
@@ -275,7 +282,7 @@ export class CameraView {
     try {
       if (best) await this.stream.switchTo(best, gen);
     } catch (e) {
-      if (gen === this.live.gen) this.fail("error", e as Error);
+      if (gen === this.live.gen) this.fail(cameraError(e as Error));
       return;
     }
     if (gen !== this.live.gen) return;
@@ -288,6 +295,7 @@ export class CameraView {
     await this.settled();
     if (gen !== this.live.gen) return;
     this.openNote("settled");
+    this.startedWaiting();
     // Shown covered (COVER_MS), so that Safari draws the picture whole before it is seen.
     this.el["cam-live"]!.classList.add("covered");
     this.reveal();
@@ -342,6 +350,29 @@ export class CameraView {
     }
   }
 
+  /** The camera is being asked for, or started (a permission prompt, the switch to the right lens): nothing shows
+   * but the Scan key starting, so if it goes on for WAITING_MS a card says what is waited for, with the other ways to
+   * a photo. The opening goes on under it. Called again as each step begins: the card goes, and the time starts over.
+   * `allowed`: the person has let the page use the camera. */
+  private startWaiting(allowed: boolean): void {
+    this.startedWaiting();
+    this.waitTimer = setTimeout(() => {
+      if (!this.open) return;
+      this.openNote("waiting");
+      this.showCard(noAnswerYet(allowed));
+    }, WAITING_MS);
+  }
+
+  /** The wait over: its card, if it came, gives way to the camera. */
+  private startedWaiting(): void {
+    clearTimeout(this.waitTimer);
+    if (this.el["cam-fail"]!.hidden) return;
+    this.el["cam-fail"]!.hidden = true;
+    this.el["cam-live"]!.hidden = false;
+    document.documentElement.classList.add("cam-starting");
+    this.openShownAt = null;
+  }
+
   /** Show the view: the card (or why it failed) pops in, at its final shape. */
   private reveal(): void {
     this.fit();
@@ -392,6 +423,7 @@ export class CameraView {
     this.open = false;
     this.deps.opened?.(false);
     this.live.gen++;
+    clearTimeout(this.waitTimer);
     this.frames.stop();
     this.stream.release();
     this.session = null;
@@ -507,25 +539,23 @@ export class CameraView {
     this.el["cam-live"]!.dataset.ready = String(on);
   }
 
-  private fail(why: "insecure" | "error", e: Error | null): void {
+  /** The view can't go on: the camera given back, and why in the card's place. */
+  private fail(why: Failure, https: string | null = null): void {
     if (!this.open) return;
+    clearTimeout(this.waitTimer);
     this.stream.release();
+    this.showCard(why, https);
+  }
+
+  /** Why there is no picture, in the live view's place, with the system camera and Upload. */
+  private showCard({ title, text, none = false }: Failure, https: string | null = null): void {
     this.el["cam-live"]!.hidden = true;
     this.el["cam-fail"]!.hidden = false;
     this.reveal();
-    // No camera at all (a computer, or one the browser hides): the system camera would find none either.
-    const none = why === "error" && (e?.name === "NotFoundError" || e?.name === "OverconstrainedError");
-    const [title, text] = why === "insecure"
-      ? ["This page can't use the camera here.", "The camera works only on the website's https:// address."]
-      : e?.name === "NotAllowedError" || e?.name === "SecurityError"
-        ? ["splinelink doesn't have permission to use the camera.", "On iPhone, tap the aA button in the address bar, then Website Settings, then Camera. On Android, tap the icon to the left of the address, then Permissions, then Camera."]
-        : none ? ["No camera was found.", "This device has no camera that splinelink can use. Upload a photo of the chain instead."]
-        : ["The camera couldn't be opened.", `${e?.name ?? "Error"}: ${e?.message ?? ""}. Another app may be using the camera.`];
     this.el["cam-fail-title"]!.textContent = title;
     this.el["cam-fail-text"]!.textContent = text;
     // A page opened over plain http (the address typed without https://): the same page at https:// is the
     // main key, and the system camera a plain one under it (https.ts).
-    const https = why === "insecure" ? httpsAddress(location.href) : null;
     const link = this.el["cam-fail-https"] as HTMLAnchorElement;
     link.hidden = !https;
     if (https) link.href = https;
