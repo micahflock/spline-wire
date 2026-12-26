@@ -2,7 +2,7 @@ name: Deploy
 
 # Puts the site (web/dist, web/wrangler.toml) and the relay (web/relay/) on
 # Cloudflare Workers: the site at https://splinelink.com, the relay at
-# wss://relay.splinelink.com (D32, D35 in docs/web-build.md); and, once BUY_URL is
+# wss://relay.splinelink.com (D35 in docs/web-build.md); and, once BUY_URL is
 # set, the stock count beside the Buy button (web/stock/, D42). Run by hand only
 # (Actions, Deploy, Run workflow), once the owner has set up what web/README.md,
 # "Deploying", lists. It can be started right after a push: the web-passed job

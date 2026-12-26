@@ -102,7 +102,7 @@ runtime), which does not reproduce billing, the free plan's limits, or multi-loc
 ## Deploying (owner)
 
 The relay is served at `wss://relay.splinelink.com`, a custom domain on the zone `splinelink.com`
-(`routes` in `wrangler.toml`; D32 and D35 in `docs/web-build.md`). It has no `workers.dev` address. The Worker is still named
+(`routes` in `wrangler.toml`; D35 in `docs/web-build.md`). It has no `workers.dev` address. The Worker is still named
 `spline-wire-relay`: a new name would make a new Worker and leave this one holding its domains.
 
 1. **Account.** Sign up at <https://dash.cloudflare.com/sign-up> (free, email only, no card for the
