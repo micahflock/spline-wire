@@ -37,6 +37,15 @@ def test_package_version_matches():
     assert f'__version__ = "{version}"' in init
 
 
+def test_package_is_content_that_freecad_loads():
+    """FreeCAD 1.0 and 1.1 run a package's InitGui.py only for its <workbench> content (FreeCADGuiInit.py)."""
+    ns = {"p": "https://wiki.freecad.org/Package_Metadata"}
+    content = ET.parse(ADDON / "package.xml").getroot().find("p:content", ns)
+    assert [e.tag.split("}")[1] for e in content if isinstance(e.tag, str)] == ["workbench"]
+    folder = content.find("p:workbench/p:subdirectory", ns).text
+    assert (ADDON / folder / "InitGui.py").exists()
+
+
 def _freecadcmd():
     return os.environ.get("FREECADCMD") or shutil.which("freecadcmd") or shutil.which("FreeCADCmd")
 
