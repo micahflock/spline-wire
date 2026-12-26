@@ -1,85 +1,99 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+## What splinelink is
 
-# Curve Capture (splinelink)
+A ruler for curves. A person wraps a stiff chain around a real object (a pipe, a molding), lifts it off, lays it flat and photographs it with a phone; the website https://splinelink.com turns the photo into points and a curve in CAD, Autodesk Fusion first. It aims to be sub-millimeter and fast, with few steps between the chain and the sketch.
 
-## Overview
+The chain's joints (**pins**) are a fixed **pitch** apart, and each has an unlabeled round **fiducial** on one face: a thin white **rim** on the default snap-fit chain. Classical computer vision finds the fiducials (`detect`), geometry puts them in chain order (`order`), and the equal pitch with the photo's focal length gives the plane they lie on, which removes the perspective without a reference object (`rectify`). The object touches the chain's edge, not its pin line, so the curve is offset by the **half width** (`contact`). The phone page measures in the browser; only the curve goes, end-to-end encrypted through a relay, to the paired computer page or Fusion palette.
 
-Capture arbitrary real-world curves — pipe profiles, molding, doorknob silhouettes, anything awkward for a ruler or calipers — and drop them into CAD as reference geometry. The user wraps a stiff, self-holding planar chain around the target curve, lifts it off (the chain keeps its shape), lays it flat and photographs it with a phone. Software turns the photo into points on the target curve for a CAD sketch.
+## Start and end of a session
 
-Primary CAD target: **Autodesk Fusion**. Minimize user interaction between "measure with chain" and "points in CAD."
+- **Start:** read *Status* in `docs/web-build.md` (its *Decisions* are what D34 and the like refer to), then `docs/open-items.md`, whose sections are cited by name.
+- **Look for unmerged work** before reworking a file: finished branches are sometimes left on the remote without a pull request (`git ls-remote --heads origin`).
+- **End:** bring *Status* and any changed decision up to date in place, and take finished items off `docs/open-items.md`. A check that needs a phone, a Mac or a CAD program is the owner's: say there exactly what to try. Log only decisions, measurements and surprises, a few lines each, in `docs/web-build-log.md`.
 
-## How it works
+## Rules
 
-- **Hardware:** a chain of rigid links of fixed pitch (pin-to-pin distance, ~10 mm), with enough joint friction to hold a pose. One unlabeled fiducial, a light dot (a ring is also supported), sits on every pin, on one face only. A chain printed the other way round (dark fiducials on light links) is a setting, `fiducial_shade: dark` (Colours in the apps, `--dark-fiducials` on the CLI): detection reads its photo inverted. Coloured rims that read poorly in gray (orange on off-white links) are read through one colour channel, `gray_channel: luma | r | g | b` (Channel in the apps; `--channel` on the CLI): orange on off-white is `b` with dark fiducials. The apps offer both as one **Colours** menu by name (Other shows the two), set them from a card (the print page asks for the filament colours) or find them from a photo (Find colours: `web/src/phone/colours.ts`).
-- **Detection:** classical CV (OpenCV) finds dot centers to ~0.1–0.2 px. No LLM, no labels.
-- **Ordering:** pins are put in chain order geometrically (walk ~one pitch at a time, turning as little as possible).
-- **Deskew:** all pins lie on one plane and consecutive pins are exactly one pitch apart. With the camera focal length from EXIF, that fixes the plane's tilt and distance, so perspective is removed without any reference object in the photo.
-- **Contact offset:** the target touches the chain's edge, not its pin line. Offset by the link half-width at link midpoints (convex bends) or at pins (concave bends).
-- **Output:** curve points (JSON/CSV), a mm DXF and a 1:1 SVG, Copy as SVG and Copy as OpenSCAD, plus Copy points (desktop page) → Fusion add-in Paste from splinelink (Insert menu) for a two-click path into a sketch, or the add-in's palette (the splinelink logo on the Solid and Sketch toolbars), paired with the phone, which puts each curve straight into the open sketch.
-- **App:** a website (`web/`). The phone page photographs and measures in the browser; only the curve goes, through a relay, to the paired desktop page.
+- **Every accuracy claim has a number behind it.** Confirm a suspected problem with an experiment before changing code for it. Check a change to `detect`, `order`, `rectify`, `contact` or `pipeline` with `experiments/cv_benchmark.py --baseline <rev>` (the snap-fit chain in realistic simulated scenes), `experiments/gauge_simulation.py` (the chain on known shapes) and the golden tests.
+- **Python is the reference, and the browser runs a TypeScript port** (`splinelink/` ↔ `web/src/pipeline/`; D3, D18). A change to a ported module goes into both. Then rewrite the golden files (`npm run golden` and `web/scripts/golden_*.py`; the order is in `web/README.md`), and `npm test` shows where the two differ.
+- **Errors for people are `ValueError`s** whose message says what to do. Any other exception is a bug and is shown with its type.
+- **The pages word warnings, notes and errors by code, never by matching text.** The codes are in `splinelink/remarks.py` and `web/src/core/remarks.ts`, the pages' words in `web/src/phone/wording.ts` and `web/src/desktop/wording.ts`.
+- **A contract changes on both sides at once:** page ↔ worker, Python ↔ TypeScript, phone ↔ desktop, page ↔ relay, page ↔ Fusion add-in. The files are listed in `web/README.md`, *Rules of the road*.
+- **Tell the owner before a change to the relay's messages is deployed.** The owner's iPhone app, whose code is not in this repository, uses the same relay, encryption and messages (D44). That is `web/src/relay/messages.ts` (and the remark codes in it), `web/src/relay/crypto.ts` and `web/relay/rules.ts`.
+- **No backward compatibility for now** (D45): the owner is the only user, so stored data, messages between page versions and schemas change without migrations. Old data must be dropped cleanly and never crash a page.
+- **Never change a chain preset in place once a printed card names it** (`data/chain-snap.yaml`; D30). Cards are permanent and rely on the preset for what they leave out. A revised design gets a preset of its own.
+- **The snap-fit chain (`snap`) is the default everywhere** (D23), also for tests by hand. `oring` (`data/chain.yaml`) is an earlier chain that some tests still use.
+- **User-facing features go on the ordinary pages,** even before they are fully tried (D34). `?debug` holds only data capture for testing and its controls. When it is unclear whether something is user-facing, ask.
+- **Shipping:** everything goes to `main` once the Web workflow passes. Deploy is started by hand, and its first job waits for Web (`.github/scripts/web-passed.sh`). There is no staging. To undo a bad deploy, revert on `main` and run Deploy again.
+- **Privacy and secrets:** a photo never leaves the device that measures it, and the relay can't read what it forwards. Keys, prices and the iPhone app's code stay out of the repository.
 
-## Repo layout
+**Made or copied files; change the source instead:**
 
-- `splinelink/` — the pipeline: `detect` → `order` → `rectify` → `contact`, glued by `pipeline`; `edits` holds a person's corrections to the detections (pins removed or added by clicking the photo, snapped to the dot under the click, then fitted to the pitch); `process` measures one photo and writes its files for `cli`; `session` does the same from photo bytes to one JSON document (each photo with its own pin count and object side), and is what the website's TypeScript session (`web/src/pipeline/session.ts`) is checked against. `chainlink` builds and reads a chain card's link (one chain's calibrated pitch and half width, `#cal=…`; `docs/chain-link.md`, ported to `web/src/pipeline/chainlink.ts`, one set of test vectors for both). `synthetic` renders ideal test photos and `scene` realistic ones (FDM print defects for a 0.4 mm nozzle, tables, clutter, glare, shadows, defocus, noise, JPEG; named `PRESETS`); `fiducials` defines the dot, the ring and the alternative fiducial designs compared in `docs/cv-robustness.md`. `targets` defines the real-world test targets (contact gauges, fixed-chain plaque poses), `scoring` scores measurements against them (`splinelink score`), `gauges` prints the gauges and `fixed_chain` the plaque (the real link from `models/snap-link.stl.gz`, posed and fused). `testpart` renders a paper test chain and `plaque` a 3D-printable one (black/white, one filament swap). The print-in-place and O-ring chain generators were retired on 2026-11-18 (`docs/printed-chain.md` keeps their design).
-- `fusion/splinelink/` — Fusion add-in: the **splinelink logo** (`palette.py`; where the buttons go: `toolbar.py`, icons from `brand/` by `web/scripts/icons.ts`) shows a palette with the desktop page in its `?fusion` mode (`web/src/desktop/fusion.ts`, the contract), paired with the phone, and inserts each curve into the sketch being edited as one command; **Paste from splinelink** (Insert menu) reads the table the desktop page's Copy points puts on the clipboard (mm). Both add a fitted spline whose fit points are the only sketch points (`sketch.py`, since add-in 0.5.0; API units are cm); `palettedata.py` checks everything the palette sends, `clipboard.py` reads the clipboard for Paste, and `curvedata.py` reads Copy points' table (the part shared with the other add-ons). The desktop page offers it as a zip (`npm run assets`), installed by dragging its folder into Fusion's AddIns folder. `fusion/app_store.py` builds it as an Autodesk App Store `.bundle` (`docs/fusion-app-store.md`; its UpgradeCode never changes). Feasibility notes: `docs/fusion-import.md`. `fusion/SplineWirePaletteSpike/` is a throwaway add-in for the palette spike (`docs/fusion-palette.md`; its page is `web/spikes/fusion-palette/`).
-- `onshape/`, `freecad/splinelink/`, `blender/splinelink/` — the other programs' add-ons (2026-12-11, `docs/cad-targets.md`, *Built so far*): an Onshape custom feature that takes Copy points' table (`splinelink.fs`, FeatureScript, never run in Onshape), FreeCAD's Paste from splinelink (Edit menu and Sketcher toolbar; `splinelinkfc/sketch.py` is the port of the Fusion add-in's `sketch.py`) and a Blender extension (Add → Curve → splinelink curve; `geometry.py` the drawn spline's exact Bézier handles). Each carries a copy of `fusion/splinelink/curvedata.py`, which holds only what the three share (`parse_table` and its limits; since 2026-12-14) (FreeCAD also its paste icon), and `tests/test_freecad_addon.py` and `tests/test_blender_addon.py` fail if a copy differs: change the Fusion add-in's, then copy. Those tests run the add-ons in FreeCAD and Blender where `FREECADCMD` (freecadcmd, e.g. from conda-forge) or `BLENDER_PYTHON` (a Python 3.11 with the `bpy` wheel) is set, and skip otherwise. `npm run assets` zips them for the desktop page's Other programs section. SOLIDWORKS, NX, Creo and AutoCAD get no add-in: import notes in `docs/cad-import.md`, kept in step with `web/src/desktop/help.ts`.
-- `web/` — the website: phone and desktop pages, the TypeScript port of the pipeline, the relay (`web/relay/`), the stock count's Worker (`web/stock/`, how many chains are left beside `/buy/`'s button, D42; its Stripe key is a Cloudflare secret, never in the repo) and the small pages `/privacy/` (the iPhone app's privacy policy too, D44), `/support/`, `/print/` (the model files, the print guide and the calibration wizard, `web/src/calibrate/`, from the calculator in `web/src/print/calibrate.ts`), `/phone/calibrate/` (the wizard on a phone) and `/buy/` (a calibrated chain; its checkout link comes from the `BUY_URL` repository variable), D33, D39 (the old `/start/` and `/calibrate/` lead on). Code map: `web/README.md`. `.github/workflows/web.yml` tests it (`python.yml` runs pytest); `deploy.yml` (run by hand) puts the site on https://splinelink.com and the relay on `wss://relay.splinelink.com`, both Cloudflare Workers (D32, D35). The product was called splinewire until 2026-12-12 (D35 in `docs/web-build.md`): splinewire.com redirects to splinelink.com, the relay answers at `relay.splinewire.com` too until 2027-01-31, and old chain cards' `splinewire.com` links must keep working. Dated records (the Log, dated decisions, earlier results) keep the old name; the GitHub repository is still `micahflock/spline-wire`. The Windows app (`SplineWire.exe`, `packaging/`, `splinelink/webapp/`) was retired on 2026-11-18 (D24 in `docs/web-build.md`): don't build, test or document it.
-- **The snap-fit chain is the default** (the owner's choice, 2026-11-18): `data/chain-snap.yaml` (a hand-designed one-part link, 13 mm pitch, currently 3DP_Link_Ver_MF: `contact: round`, since its round sleeves and heads at the pins touch the target rather than a link edge, and a thin white rim round each head's top edge that `detect_rims` finds by its hole; `synthetic.render_snap_photo` draws it with its relief; `experiments/snap_link_geometry.py` reads the numbers from the link's STEP file, kept in `models/`; the owner prints `3DP_Link_Ver_MF_deskew.step`, whose sleeve is tilted 1° to correct the print, so it looks twisted assembled: render and calculate from the untilted `3DP_Link_Ver_MF.step`, taking only the start link and end pin from the deskew file). `chain.DEFAULT_PRESET` is `snap`: the CLI's `measure` and `synth`, the web pages, the decode-check page and the end-to-end tests start with it. Use it for anything tested by hand or on a phone; don't default to the O-ring chain. `data/chain.yaml` is the O-ring dot chain (preset `oring`, `chain.oring_chain_path()`): pitch, half-width, fiducial type and size, pin count, the sharpest bend the ordering accepts (125° for the O-ring chain, 80° for the print-in-place one). The printed test plaque, the realistic scenes (`synth --env`), the benchmark and the regression tests are built around it, so it stays as it is.
-- `brand/` — the master logo, `logo.svg` and `logo-dark.svg` (a stand-in: the add-in's three pins), the one source of every icon (the add-in's, the site's favicons, the App Store's and the iOS app's in `brand/generated/`): replace them, run `npm run icons` from `web/`; `tests/test_brand.py` fails if a made file is stale (`brand/README.md`).
-- `models/` — the snap-fit link's model files: the reference `3DP_Link_Ver_MF.step`, the print file `3DP_Link_Ver_MF_deskew.step` and the mesh `snap-link.stl.gz` that `fixed_chain` reads (from the checkout: the wheel ships only `splinelink/`). They are CC BY-NC-SA 4.0 with an additional permission (`models/LICENSE`); everything else is MIT.
-- `for UI review/` — UI concept work, kept for reference: `phone/` (the phone page's approved redesign: `BRIEF.md`, `PLAN.md`, `mockup.html`, the owner's sketch) and `desktop/` (a maximalist draft of the desktop page as the site's landing, with the flight into the paired tool: `BRIEF.md`, `mockup.html`, screenshots; not approved, for the owner to cut down). Open a `mockup.html` in a browser from its folder. Don't delete it in a cleanup.
-- `tests/` — pytest suite; end-to-end tests run on synthetic photos with known geometry.
-- `experiments/` — standalone studies: `cv_benchmark` (detection across simulated environments, current code vs a git revision), `fiducial_study` (fiducial designs), `lens_distortion`, `self_rectification`, `relief_bias`, `gauge_simulation` (the snap-fit chain on the test gauges), `live_view` (the camera view's detector: cost and reach by work resolution), `colour_channel` (coloured rims read through each colour channel, still and live), `ellipticity` (the cylinder photos' ~1% ellipticity: fit noise, not the focal length), `qr_scan` (the Scan key's QR read rate by pixels a module and read scale; Node, run from `web/`), `low_light` (the camera view in a dim room: noise, blur and darkening on simulated frames; why the scan lost the chain, the light meter's readings, and where the torch's glare starts, by angle), `demo_video` (the opening's demo as one continuous shot: the measured edges of its things; `export_web.py` writes `web/src/opening/scenes/`, which the site draws, D43, and refuses a thing the chain can't be lifted off; `render.py` and `film.py` make a film of the same shot in Blender, not on the site), `site_renders` (the eight renders on `/print/` and `/buy/`, from `models/`, into the site; `web/README.md`, *Pictures*).
-- `docs/architecture.md` — design and rationale.
-- `docs/cv-robustness.md` — simulated environments, benchmark results, fiducial options for a 0.4 mm nozzle.
-- `docs/printed-chain.md` — design record of the retired print-in-place and O-ring chains.
-- `docs/snap-chain.md` — the snap-fit chain: the link, what it changes in contact, detection and ordering, the owner's print as measured.
-- `docs/web-build.md` — the move from the .exe to a hosted website (measuring in the browser on the phone, curve relayed to the desktop page): decisions, steps, status and a session log. Read it first when asked to continue the web build, and update its Status and Log before finishing.
-- `docs/open-items.md` — what should be done (the one list of open items; the table at its top is in risk order). Done items come off it, and its section numbers don't change.
-- `docs/future-work.md` — what might be done later.
-- `docs/chain-link.md` — a chain card's link: grammar, check character, worked examples.
-- `docs/fusion-app-store.md` — the add-in on the Autodesk App Store: what the store needs, the bundle `fusion/app_store.py` builds, what only the owner can do.
-- `docs/fusion-palette.md` — design notes for a Fusion add-in paired with the phone directly (a palette loading the hosted page), and its spike.
-- `docs/cad-targets.md` — CAD packages beyond Fusion (Onshape, FreeCAD, SOLIDWORKS) and Inkscape, Blender, OpenSCAD: market, how each integrates against the Fusion add-in, and what is built (2026-12-11).
-- `docs/cad-import.md` — import notes for the CAD with no add-in (SOLIDWORKS, NX, Creo, AutoCAD): what the files hold, the steps, what is still to check.
-- `docs/real-world-tests.md` — the planned real-world test series (open item 1): what to build, the phases, pass criteria.
-- `docs/storage.md` — what the pages keep in the browser, when Safari clears it (the ITP rule as documented and as coded), what a wipe costs, mitigations.
+| Files | Made by |
+|---|---|
+| `web/public/chains.json`, `web/public/models/`, the add-ons' downloads (not in git) | `npm run assets`, from `data/`, `models/` and the add-ons. A new `data/chain-<name>.yaml` reaches the pages by itself |
+| `web/src/pipeline/golden/`, `web/src/pipeline/targets.json` | `npm run golden`, `web/scripts/golden_*.py` |
+| `dxf_template.py`, `dxf-template.ts` | `web/scripts/dxf_template.py` |
+| Every icon | `npm run icons`, from the master logo in `brand/` |
+| `web/src/opening/scenes/` | `experiments/demo_video/export_web.py` |
+| The renders on `/print/` and `/buy/` | `experiments/site_renders.py`, from `models/` |
+| `curvedata.py` in `freecad/` and `blender/` | copied from `fusion/splinelink/curvedata.py` |
 
-## Conventions
+## When touching…
 
-- **Errors for people are `ValueError`s.** The pipeline raises `ValueError` with a message a person can act on ("found 4 pins in a row…"); the CLI prints it and exits 1, the pages show it on the photo. Anything else is a bug and is shown with its type.
-- **Every accuracy claim has a number behind it.** Check a suspected problem with an experiment before changing the code, and a change to `detect`/`order`/`pipeline` with `experiments/cv_benchmark.py --baseline <rev>` (per-photo records with `--json`). The benchmark's figures in the docs were measured at `max_bend_deg: 80`.
-- **The browser measures with a TypeScript port** of the pipeline (`web/src/pipeline/`, decision D18 in `docs/web-build.md`); Python stays the reference (it no longer runs in the browser: Pyodide was removed on 2026-11-25, D29). A change to `detect`, `order`, `rectify`, `contact`, `edits`, `pipeline`, `session` or `output` must be made in the port too: regenerate the golden files (`npm run golden` and `web/scripts/golden_*.py`, from `web/`) and `npm test` shows where the two differ.
-- **User-facing features ship on the ordinary pages, not behind debug mode** (D34 in `docs/web-build.md`, replacing D31's debug-first rule), even before they are fully tried: there is one user, the owner, and a hidden feature makes it unclear what the site does. Debug mode (`?debug`) holds only data capture for testing (diagnostics, logs, traces, timings, settings that exist to test the pipeline, such as the live stream size, the live work size or the focal override) and the controls for those. When unsure whether something is user-facing, ask. There is no staging address; everything goes to `main` once the Web workflow passes, and a bad deploy is undone by reverting on `main`.
-- **Words a visitor reads follow the tone rules** (D41 in `docs/web-build.md`; the rules and terms are in its section *The words on the site*): complete, impersonal sentences in American spelling; "the website", never "the app", which would be mistaken for the paid iPhone app ("the iPhone app"; its code is not in this repo, and nothing but what a visitor should know of it is said here, D44); "the relay", not "the server"; the chain counted in pins. This holds for the pages, their messages and the README. Names in the code may keep British spelling, and Python's messages keep their exact text, because `wording.ts` (phone and desktop) recognizes warnings by it.
-- **Making or replacing a picture** (a drawing, a render, an icon): use the `make-asset` skill (`.claude/skills/make-asset/`): what makes each picture, the rules for them, and `preview.mjs` to see one at the widths it is shown.
-- **Look for unmerged work first.** Finished branches are sometimes left on the remote without a pull request (`git ls-remote --heads origin`). Before reworking a file, check whether one of them changes it, and keep them mergeable (`git merge-tree --write-tree HEAD <branch>`).
+- **Words a visitor reads** (the pages, their messages, the README): `docs/web-build.md`, *The words on the site (D41)*. Complete, impersonal sentences in American spelling; "the website", never "the app". Names in the code may keep British spelling.
+- **The look of a page:** `docs/web-build.md`, *The look of the pages*. **A picture, drawing, render or icon:** the `make-asset` skill.
+- **The chain or `models/`:** `docs/snap-chain.md`. Render and calculate from the untilted `3DP_Link_Ver_MF.step`. `3DP_Link_Ver_MF_deskew.step` is for printing: its sleeve is tilted 1° to correct the print, so it looks twisted assembled. Only the start link and end pin are taken from it.
+- **Licensing:** the code is MIT, `models/` is CC BY-NC-SA 4.0 with an additional permission (`models/LICENSE`), and the name and logo are under `TRADEMARKS.md`.
+- **CAD import steps:** `docs/cad-import.md` and `web/src/desktop/help.ts` say the same thing; change both.
+- **The Fusion App Store bundle:** `docs/fusion-app-store.md`.
+
+## Where things are
+
+| Folder | What |
+|---|---|
+| `splinelink/` | The Python pipeline and CLI, the photo simulators (`synthetic`, `scene`), the test targets, their scoring and their printable files |
+| `web/` | The website, its pipeline port, the relay (`relay/`) and the stock count (`stock/`). Code map, contracts and deploying: `web/README.md` |
+| `fusion/`, `freecad/`, `blender/`, `onshape/` | The CAD add-ons. The Fusion API's units are cm; `fusion/SplineWirePaletteSpike/` is a test add-in |
+| `data/`, `models/`, `brand/` | Chain presets, the link's model files, the master logo |
+| `tests/`, `experiments/` | pytest suite; standalone studies, each described at its top or in its README |
+| `for UI review/` | `FLOW.md`, the first-time flow, and mock-ups kept on purpose |
+
+| Question (in `docs/`) | Document |
+|---|---|
+| How does the measurement work, and why? | `architecture.md` |
+| How well does detection hold up in simulation? | `cv-robustness.md` |
+| How accurate is it on real objects? | `real-world-tests.md` |
+| What is on a chain card? | `chain-link.md` |
+| How do curves get into Fusion? Into other programs? | `fusion-import.md`, `fusion-palette.md`; `cad-targets.md`, `cad-import.md` |
+| What does the browser keep, and when is it lost? | `storage.md` |
+| What might come later? | `future-work.md` |
 
 ## Commands
 
 ```bash
 uv sync                                   # install
-uv run pytest                             # tests (~2 min)
-uv run ruff check .                       # lint all the Python (CI; lint only, no formatter)
-uv run splinelink synth --shape pipe      # synthetic photo of the default (snap-fit) chain + truth -> out/synth/
-uv run splinelink synth --env shadow      # realistic printed plaque (the O-ring dot chain) in a simulated environment
-uv run splinelink synth --chain data/chain.yaml --shape pipe        # the O-ring dot chain (also on measure)
-uv run python experiments/cv_benchmark.py --baseline HEAD   # detection benchmark, ~10 min first run (renders cached)
-uv run splinelink measure out/synth/pipe.jpg --truth out/synth/pipe-truth.json
-uv run splinelink test-part               # printable paper SVG + truth -> out/test-part/
-uv run splinelink test-plaque             # 3D-printable plaque STLs + truth -> out/test-plaque/
-uv run splinelink test-gauges             # contact gauge STLs + shapes -> out/test-gauges/
-uv run splinelink fixed-chain --pose plaque-s     # the snap-fit chain posed and fused (STLs + truth) -> out/fixed-chain/
-uv run splinelink score PHOTO... --target convex-r40   # test photos against a gauge or plaque (or --report)
-uv run splinelink chain-link --pitch 12.987 --qr out/card.svg   # a chain card's link and QR code (measure --chain-link URL, --pitch)
-cd web && npm install && npm test        # the website's unit tests (more in web/README.md: assets, dev, e2e, golden)
-cd web && npm run lint && npm run knip   # Biome lint and unused code/dependencies (CI)
+uv run splinelink synth --shape pipe      # synthetic photo + truth -> out/synth/ (--env shadow: a realistic scene)
+uv run splinelink measure out/synth/pipe.jpg --truth out/synth/pipe-truth.json    # a calibrated chain: --pitch, --half-width
+uv run splinelink score PHOTO... --target plaque-s    # test photos against a plaque or gauge (or --report FILE)
+uv run splinelink fixed-chain --pose plaque-s         # test prints; also test-gauges, test-plaque, test-part
+uv run splinelink chain-link --pitch 12.987 --qr out/card.svg       # a chain card
+uv run python experiments/cv_benchmark.py --baseline HEAD           # detection, against a revision (renders cached)
+uv run python experiments/gauge_simulation.py
+
+cd web && npm install && npm install --prefix relay
+npm run assets && npm run dev             # the site, locally (more in web/README.md)
 ```
 
-The pages show the version and CI build in their footers. `npm run assets` bundles every `data/chain*.yaml` into `chains.json`, so a new `chain-<name>.yaml` preset reaches the pages without listing it.
+Before finishing, run what the change touches; CI runs all of it:
+
+```bash
+uv run ruff check . && uv run pytest      # Python (~2 min); lint only, never `ruff format`
+cd web && npm run typecheck && npm run lint && npm run knip && npm test    # the website
+cd web && npm run assets && npm run e2e   # the pages in Chromium, against Python (needs relay/'s packages)
+cd web/relay && npm run typecheck && npm test && npm run test:worker    # after a change to the relay
+```
 
 ## Priority
 
-Real-world accuracy with the snap-fit chain is characterized (2026-11-30, open item 1, closed by the owner for the current workflow): on a 60.4 mm cylinder, with the chain's card, the radius came out within 0.33 mm on every photo, every point within 0.40 mm of its own fitted circle and within about 0.6 mm of the true one (0.50–0.61 mm worst); handling spreads the radius ~0.3 mm, the camera ~0.1 mm (`docs/real-world-tests.md`, phase 3). The tool aims to be a ruler for curves, sub-millimetre and fast into CAD, not calipers; tighter repeatability is for later chain designs. What remains: what the pages need for launch, the checks on real phones (Android first) and the add-ins in their programs (`docs/open-items.md` items 4b, 4 and 6). The test tools stay (plaque and gauge generators, `splinelink score`, the test page `web/spikes/accuracy/`). `targets.py`/`scoring.py` changes go to the port too: `web/scripts/golden_scoring.py` rewrites `targets.json` and the golden scores.
+Launch. What is left is in `docs/open-items.md`, in risk order: the owner's checks on real photos and phones (Android first), what the pages still need, and the add-ons in their own programs. Accuracy with the snap-fit chain is good enough for a ruler (radius within 0.33 mm on a 60.4 mm cylinder), and tighter repeatability is for later chain designs.
