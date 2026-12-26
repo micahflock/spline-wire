@@ -8,12 +8,21 @@ What should be done. What might be done later is in [future-work.md](future-work
 
 | | What | Needs | Where |
 |---|---|---|---|
+| – | **The iPhone app and the new curve message,** before anything is deployed | the owner | *Before the next Deploy* |
 | 0 | **The launch audit's new fit on real photos.** Checked on simulated photos and one real frame only | the owner's test photos | *Real-world accuracy* |
 | 1 | **Android.** The first readings were poor: 1–2 frames a second on one phone, and no lock on a Galaxy until its lens was set. Changed since (2026-12-26), not tried on a phone | an Android phone | *Android, in one sitting* |
 | 2 | **What the pages need for launch:** Stripe, the 3MF, print settings, photographs | the owner | *Before launch* |
 | 3 | **What is new on the phone page since 2026-12-02,** mostly not tried on a phone | an iPhone | *iPhone: what is new* |
 | 4 | **The add-ins:** Onshape's feature has never been run, and nothing has been tried in Fusion on a Mac | Onshape, a Mac | *Workflow and CAD* |
 | 5 | **The rest of the move to splinelink.com:** add-ins, the repository | the owner | *The move to splinelink.com* |
+
+## Before the next Deploy
+
+The curve's message and what the pages store changed on 2026-12-26 (warnings by code; D45).
+
+- [ ] **The iPhone app** (the owner). It uses the same relay messages. The computer's page now takes only version 2 of a curve (`CURVE_VERSION`, `web/src/relay/messages.ts`): version 1, with warnings as sentences, is ignored without a word. Does the app send curves today, and can it be updated together with the website? If not, the computer's page has to take version 1 as well until it is.
+- [ ] **Export the curves to keep.** Curves measured on the computer itself, and curves whose photo is no longer on the phone (it keeps the newest 10 by default), are gone after the deploy. The other photos are measured and sent again by themselves, and nothing needs pairing again.
+- [ ] **On the day:** close any sketch open in Fusion, because curves sent again are inserted again. Reload the computer's page and the Fusion palette before the phone's.
 
 ## The move to splinelink.com
 
