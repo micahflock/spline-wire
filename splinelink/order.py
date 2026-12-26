@@ -124,7 +124,7 @@ def order_chain(
 # More detections than this come only from busy backgrounds (woven fabric,
 # terrazzo, print seen close up: no photo of the snap-fit benchmark has
 # more than 226). With as few as 300 starts the chain was still found wherever it
-# was found before, in the benchmark and the video frame study's sharp
+# was found before, on dot chains in the benchmark of the time and the video frame study's sharp
 # frames and stills (815 photos); with 150 it was lost among printed text,
 # whose letters' counters look like chain ends.
 _MAX_STARTS = 600
