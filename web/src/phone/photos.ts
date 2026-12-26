@@ -7,9 +7,9 @@
 // Two object stores: "photos" holds one small record per photo (its settings,
 // edits, status and last measurement document); "blobs" holds the files
 // themselves under "<id>:<kind>". Listing the photos then never reads a photo.
-// Each photo has the original (what the core measures), a preview downscaled
-// for the editor, and a thumbnail for the list; the page shows at most one
-// preview at a time, so it never holds several decoded photos (S1's memory).
+// Each photo has the original (what the core measures) and a preview downscaled
+// for the editor; the page shows at most one preview at a time, so it never
+// holds several decoded photos (S1's memory).
 // Once measured it also has its output files ("outputs", a few KB), so that
 // the photo itself can be deleted to save space and the curve kept: copied,
 // downloaded and sent as before, but no longer measured again or edited.
@@ -35,20 +35,10 @@ import type { GrayChannel, Shade } from "./settings";
 import type { PhotoCalibration } from "./calibration";
 
 export type Status = "queued" | "loading" | "measuring" | "done" | "error";
-export type BlobKind = "original" | "preview" | "thumb" | "outputs";
-/** The photo's own files, deleted to save space; the outputs stay. "thumb": a thumbnail builds before
- * 2026-12-11 kept, never shown; deleted with the photo. */
-export const PHOTO_FILES = ["original", "preview", "thumb"] as const;
-const ALL_KINDS = ["original", "preview", "thumb", "outputs"] as const;
-
-/** A curve sent from this photo before revisions (D26): each send a curve of its own. Read by send.ts syncOf. */
-export interface SentCurve {
-  id: string;
-  /** curveKey of what was sent, to tell whether the curve changed since. */
-  key: string;
-  at: string;
-  delivered: boolean;
-}
+export type BlobKind = "original" | "preview" | "outputs";
+/** The photo's own files, deleted to save space; the outputs stay. */
+export const PHOTO_FILES = ["original", "preview"] as const;
+const ALL_KINDS = ["original", "preview", "outputs"] as const;
 
 export interface PhotoRecord {
   /** Also the core's photo id. */
@@ -64,9 +54,9 @@ export interface PhotoRecord {
   /** Chain preset key and pin count the photo is measured with. */
   chain: string;
   pins: number;
-  /** Its chain's colours (settings.Shade); absent on photos from before they could be chosen: light. */
-  shade?: Shade;
-  /** Its chain's colour channel (settings.GrayChannel); absent on photos from before it could be chosen: gray. */
+  /** Its chain's colours (settings.Shade). */
+  shade: Shade;
+  /** Its chain's colour channel (settings.GrayChannel); absent: gray. */
   channel?: GrayChannel;
   /** Added while the chains' presets had not loaded: `chain`, `pins` and `cal` are given once they have (library.ts giveChains). */
   awaitsChain?: true;
@@ -82,10 +72,6 @@ export interface PhotoRecord {
   pixels: { width: number; height: number } | null;
   /** The preview's size in px; null without one. */
   preview: { width: number; height: number } | null;
-  /** Before D26; records since have `sync`. */
-  sent?: SentCurve[];
-  /** Before a phone could pair with two computers: its curve on the one (send.ts syncsOf). */
-  sync?: CurveSync | null;
   /** Its curve on each paired computer it has been sent to, one id on all (send.ts). */
   syncs?: CurveSync[];
   /** Added while paired: its curve goes to the computer by itself once measured. */
@@ -99,8 +85,8 @@ export interface PhotoRecord {
   /** The focal length settings the document was measured with (state.ts focalKey):
    * a photo measured before they changed is measured again when opened. */
   measuredWith: string | null;
-  /** The tags the page read (exif.ts); missing in records from before D17. */
-  exif?: Exif | null;
+  /** The tags the page read (exif.ts). */
+  exif: Exif;
   /** A focal length this photo is measured with although its file does not
    * say so: a takePhoto still without the 35 mm tag (its lens's remembered
    * value), or a video frame (the frame's). Settings' override still wins. */

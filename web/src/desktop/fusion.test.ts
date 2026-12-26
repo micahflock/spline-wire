@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { MemoryStore } from "../relay/store";
 import {
-  FUSION_PROTOCOL, FusionBridge, FusionError, InsertLog, addinHasCorners, autoInsert, findSend, fusionMode, markText, waitForSend,
+  FUSION_PROTOCOL, FusionBridge, FusionError, InsertLog, autoInsert, findSend, fusionMode, markText, waitForSend,
   type Inserted, type Send,
 } from "./fusion";
 
@@ -21,15 +21,15 @@ function addin(answer: (action: string, msg: Record<string, unknown>) => unknown
 
 describe("FusionBridge", () => {
   it("asks for the status with the protocol version", async () => {
-    const { send, calls } = addin(() => ({ ok: true, v: 1, addin: "0.2.0", sketch: "Sketch3" }));
+    const { send, calls } = addin(() => ({ ok: true, v: 1, addin: "0.6.0", sketch: "Sketch3" }));
     const bridge = new FusionBridge(send, () => {});
-    expect(await bridge.status()).toEqual({ addin: "0.2.0", sketch: "Sketch3" });
+    expect(await bridge.status()).toEqual({ addin: "0.6.0", sketch: "Sketch3" });
     expect(calls).toEqual([{ action: "status", msg: { v: FUSION_PROTOCOL } }]);
   });
 
   it("works with a fusionSendData that returns the text itself (older Fusion)", async () => {
-    const { send } = addin(() => ({ ok: true, v: 1, addin: "0.2.0", sketch: null }), false);
-    expect(await new FusionBridge(send, () => {}).status()).toEqual({ addin: "0.2.0", sketch: null });
+    const { send } = addin(() => ({ ok: true, v: 1, addin: "0.6.0", sketch: null }), false);
+    expect(await new FusionBridge(send, () => {}).status()).toEqual({ addin: "0.6.0", sketch: null });
   });
 
   it("sends an insert with the curve's id, name, points and how", async () => {
@@ -48,11 +48,6 @@ describe("FusionBridge", () => {
     await bridge.insert({ ...three, corners: [] }, "ask");
     expect(calls[0]!.msg.corners).toEqual([1]);
     expect("corners" in calls[1]!.msg).toBe(false);
-  });
-
-  it("knows which add-ins break the spline at corners", () => {
-    expect(["0.2.0", "0.2.9", "", "x"].map(addinHasCorners)).toEqual([false, false, false, false]);
-    expect(["0.3.0", "0.3.1", "0.10.0", "1.0.0"].map(addinHasCorners)).toEqual([true, true, true, true]);
   });
 
   it("gives the add-in's refusal as a message for the person", async () => {

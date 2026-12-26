@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRelay } from "../../relay/memory-relay";
 import { SCHEMA, type MeasurementDocument, type Point } from "../core/types";
 import type { PhotoRecord } from "../phone/photos";
-import { applyState, displayName, nextRevision, phoneState, setName, setStar, starOf, syncOf } from "../phone/send";
+import { applyState, displayName, nextRevision, phoneState, setName, setStar, setSync, starOf, syncOf } from "../phone/send";
 import { deriveKeys, newSecret, type Keys } from "./crypto";
 import { Inbox } from "./inbox";
 import { RelayLink, type LinkStatus } from "./link";
@@ -58,8 +58,8 @@ function phonePage(store = new MemoryStore(), photos = new Map<string, PhotoReco
         const applied = applyState(photos.values(), m, keys.room);
         if (applied.behind.length) void link.send(phoneState(photos.values(), [], keys.room, false, applied.behind));
         for (const r of applied.deleted) {
-          deleted.add([r.sync!.id]);
-          outbox.forget(r.sync!.id);
+          deleted.add([syncOf(r, keys.room)!.id]);
+          outbox.forget(syncOf(r, keys.room)!.id);
           photos.delete(r.id);
           removedHere.push(r.id);
         }
@@ -82,22 +82,22 @@ function phonePage(store = new MemoryStore(), photos = new Map<string, PhotoReco
       if (d) r.doc = d;
       const next = nextRevision(r, keys.room, outbox.items);
       if (!next) return;
-      r.sync = next;
+      setSync(r, keys.room, next);
       await outbox.put(curveOf(r, next.id, next.rev));
     },
     star(r: PhotoRecord, on: boolean): void {
       setStar(r, on);
-      void link.send(phoneState(photos.values(), [], keys.room, false, [r.sync!.id]));
+      void link.send(phoneState(photos.values(), [], keys.room, false, [syncOf(r, keys.room)!.id]));
     },
     rename(r: PhotoRecord, text: string): void {
       setName(r, text);
-      void link.send(phoneState(photos.values(), [], keys.room, false, [r.sync!.id]));
+      void link.send(phoneState(photos.values(), [], keys.room, false, [syncOf(r, keys.room)!.id]));
     },
     remove(r: PhotoRecord): void {
-      deleted.add([r.sync!.id]);
-      outbox.forget(r.sync!.id);
+      deleted.add([syncOf(r, keys.room)!.id]);
+      outbox.forget(syncOf(r, keys.room)!.id);
       photos.delete(r.id);
-      void link.send(phoneState(photos.values(), [r.sync!.id], keys.room, false, []));
+      void link.send(phoneState(photos.values(), [syncOf(r, keys.room)!.id], keys.room, false, []));
     },
   };
 }
@@ -150,14 +150,14 @@ describe("a photo's curve", () => {
     await settle();
     const r = await phone.take(line, "outside");
     await settle();
-    const id = r.sync!.id;
+    const id = syncOf(r, keys.room)!.id;
     expect(desktop.inbox.curves.map((c) => [c.id, c.rev, c.object_side])).toEqual([[id, 1, "outside"]]);
     await phone.measured(r, doc(line, "inside"));               // the person chose Inside
     await settle();
     expect(desktop.inbox.curves.map((c) => [c.id, c.rev, c.object_side])).toEqual([[id, 2, "inside"]]);
     expect(desktop.events).toEqual([`new ${id} rev 1 outside`, `updated ${id} rev 2 inside`]);
     expect(phone.outbox.items).toEqual([]);
-    expect(r.sync!.remoteRev).toBe(2);                           // the desktop's state says which revision it holds
+    expect(syncOf(r, keys.room)!.remoteRev).toBe(2);       // the desktop's state says which revision it holds
     // A measurement that gives the same curve again sends nothing.
     await phone.measured(r, doc(line, "inside"));
     expect(phone.outbox.items).toEqual([]);
@@ -175,9 +175,9 @@ describe("a photo's curve", () => {
     desktop.link.start();
     await settle();
     expect(desktop.inbox.curves.map((c) => c.rev)).toEqual([3]);
-    expect(desktop.events).toEqual([`new ${r.sync!.id} rev 3 inside`]);
+    expect(desktop.events).toEqual([`new ${syncOf(r, keys.room)!.id} rev 3 inside`]);
     // A stale copy of revision 1 (another tab, a slow network) changes nothing.
-    desktop.inbox.onMessage({ type: "curve", curve: curveOf({ ...r, doc: doc(line, "outside") }, r.sync!.id, 1) });
+    desktop.inbox.onMessage({ type: "curve", curve: curveOf({ ...r, doc: doc(line, "outside") }, syncOf(r, keys.room)!.id, 1) });
     expect(desktop.inbox.curves.map((c) => [c.rev, c.object_side])).toEqual([[3, "inside"]]);
   });
 
@@ -186,14 +186,6 @@ describe("a photo's curve", () => {
     expect(nextRevision(r, "room", [])).toBeNull();
     r.autoSend = true;
     expect(nextRevision(r, "room", [], () => "c-000000001")).toMatchObject({ id: "c-000000001", rev: 1, remoteRev: 0 });
-  });
-
-  it("counts a curve sent before revisions as revision 1 of the photo's curve", () => {
-    const d = doc(line, "inside");
-    const r = { id: "p1", name: "a.jpg", doc: d, sent: [{ id: "c-old000001", key: "", at: "", delivered: true }] } as unknown as PhotoRecord;
-    expect(syncOf(r, "room")).toMatchObject({ id: "c-old000001", rev: 1, remoteRev: 1 });
-    expect(nextRevision(r, "room", [])).toMatchObject({ id: "c-old000001", rev: 2 });
-    expect(syncOf(r, "another room")).toBeNull();                // another pairing starts afresh
   });
 });
 
@@ -207,8 +199,8 @@ describe("stars", () => {
     await settle();
     phone.star(r, true);
     await settle();
-    expect(desktop.inbox.isStarred(r.sync!.id)).toBe(true);
-    desktop.inbox.setStar(r.sync!.id, false);
+    expect(desktop.inbox.isStarred(syncOf(r, keys.room)!.id)).toBe(true);
+    desktop.inbox.setStar(syncOf(r, keys.room)!.id, false);
     await settle();
     expect(starOf(r).on).toBe(false);
   });
@@ -224,25 +216,25 @@ describe("stars", () => {
     await settle();
     phone.link.stop();                                           // the phone's page closed
     await advance(1000);
-    desktop.inbox.setStar(a.sync!.id, true);                     // starred on the desktop meanwhile
+    desktop.inbox.setStar(syncOf(a, keys.room)!.id, true);                     // starred on the desktop meanwhile
     await advance(1000);
     setStar(b, true);                                            // and b starred on the phone, offline
     phone = phonePage(pStore, photos);
     phone.link.start();
     await settle();
     expect(starOf(a).on).toBe(true);
-    expect(desktop.inbox.isStarred(b.sync!.id)).toBe(true);
+    expect(desktop.inbox.isStarred(syncOf(b, keys.room)!.id)).toBe(true);
     // Unstarred on both while apart: the later one wins on both.
     phone.link.stop();
     await advance(1000);
-    desktop.inbox.setStar(a.sync!.id, false);
+    desktop.inbox.setStar(syncOf(a, keys.room)!.id, false);
     await advance(1000);
     setStar(a, true);
     phone = phonePage(pStore, photos);
     phone.link.start();
     await settle();
     expect(starOf(a).on).toBe(true);
-    expect(desktop.inbox.isStarred(a.sync!.id)).toBe(true);
+    expect(desktop.inbox.isStarred(syncOf(a, keys.room)!.id)).toBe(true);
   });
 
   it("merge the same in any order", () => {
@@ -264,7 +256,7 @@ describe("names", () => {
     await settle();
     const r = await phone.take(line);
     await settle();
-    const id = r.sync!.id;
+    const id = syncOf(r, keys.room)!.id;
     expect(desktop.inbox.nameOf(id)).toBe("");
     phone.rename(r, "Door knob");
     await settle();
@@ -324,7 +316,7 @@ describe("corners", () => {
     await settle();
     const r = await phone.take(line);
     await settle();
-    const id = r.sync!.id;
+    const id = syncOf(r, keys.room)!.id;
     expect(desktop.inbox.cornersOf(id)).toEqual([]);
     desktop.inbox.setCorners(id, [[13.04, 0.06], [26, 0]]);
     await settle();
@@ -332,8 +324,8 @@ describe("corners", () => {
     expect(desktop.events).not.toContain(`edited ${id}`);
     // Another desktop (the Fusion palette's page) opened later hears them from the phone.
     const other = desktopPage();
-    await phone.outbox.put(curveOf(r, id, r.sync!.rev + 1));
-    r.sync!.rev += 1;
+    await phone.outbox.put(curveOf(r, id, syncOf(r, keys.room)!.rev + 1));
+    syncOf(r, keys.room)!.rev += 1;
     other.link.start();
     await settle();
     expect(other.inbox.cornersOf(id)).toEqual([[13, 0.1], [26, 0]]);
@@ -372,11 +364,11 @@ describe("deleting", () => {
     await settle();
     const a = await phone.take(line), b = await phone.take(line);
     await settle();
-    desktop.inbox.remove(a.sync!.id);
+    desktop.inbox.remove(syncOf(a, keys.room)!.id);
     await settle();
     expect(phone.removedHere).toEqual([a.id]);
     phone.link.stop();
-    desktop.inbox.remove(b.sync!.id);                            // the phone's page is closed
+    desktop.inbox.remove(syncOf(b, keys.room)!.id);                            // the phone's page is closed
     await settle();
     phone = phonePage(pStore, photos);
     phone.link.start();
@@ -396,8 +388,8 @@ describe("deleting", () => {
     await settle();
     phone.remove(a);
     await settle();
-    expect(desktop.inbox.curves.map((c) => c.id)).toEqual([b.sync!.id]);
-    expect(desktop.events).toContain(`removed ${a.sync!.id}`);
+    expect(desktop.inbox.curves.map((c) => c.id)).toEqual([syncOf(b, keys.room)!.id]);
+    expect(desktop.events).toContain(`removed ${syncOf(a, keys.room)!.id}`);
     desktop.link.stop();
     phone.remove(b);                                             // the desktop's page is closed
     await settle();
@@ -405,7 +397,7 @@ describe("deleting", () => {
     desktop.link.start();
     await settle();
     expect(desktop.inbox.curves).toEqual([]);
-    expect(desktop.events).toEqual([`removed ${b.sync!.id}`]);
+    expect(desktop.events).toEqual([`removed ${syncOf(b, keys.room)!.id}`]);
   });
 
   it("wins over a change made on the other side before it heard", async () => {
@@ -418,7 +410,7 @@ describe("deleting", () => {
     const r = await phone.take(line, "outside");
     await settle();
     phone.link.stop();
-    desktop.inbox.remove(r.sync!.id);
+    desktop.inbox.remove(syncOf(r, keys.room)!.id);
     await phone.measured(r, doc(line, "inside"));                // changed on the phone, not yet heard of the delete
     phone = phonePage(pStore, photos);
     phone.link.start();
@@ -443,7 +435,7 @@ describe("deleting", () => {
 
 describe("a computer behind the phone", () => {
   it("is told again: a state with an older star, name or corners than the phone's", () => {
-    const r = { id: "p1", name: "a.jpg", doc: doc(line, "inside"), sync: { room: keys.room, id: "c-000000001", rev: 1, remoteRev: 1 },
+    const r = { id: "p1", name: "a.jpg", doc: doc(line, "inside"), syncs: [{ room: keys.room, id: "c-000000001", rev: 1, remoteRev: 1 }],
       star: { on: true, at: 5 }, corners: { marks: [[13, 0]], at: 7 } } as unknown as PhotoRecord;
     const state = (c: Record<string, unknown>) => ({ type: "state" as const, full: false, deleted: [],
       curves: [{ id: "c-000000001", rev: 1, star: true, star_at: 5, ...c }] });

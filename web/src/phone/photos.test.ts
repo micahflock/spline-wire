@@ -1,13 +1,14 @@
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
 import { SCHEMA, type MeasurementDocument, type Point } from "../core/types";
+import { NO_EXIF } from "./exif";
 import { KEEP_PHOTOS, PhotoStore, StoreStalled, cleanupPlan, newPhotoId, renew, type PhotoRecord } from "./photos";
 
 function record(id: string, added: number): PhotoRecord {
   return {
     id, name: `${id}.jpg`, type: "image/jpeg", size: 3, added, via: "take", chain: "snap", pins: 13, side: "inside",
     edits: { add: [], remove: [] }, status: "queued", doc: null, failure: null, pixels: { width: 40, height: 30 },
-    preview: { width: 40, height: 30 }, sent: [], measuredWith: null,
+    preview: { width: 40, height: 30 }, shade: "light", measuredWith: null, exif: NO_EXIF,
   };
 }
 
@@ -17,14 +18,14 @@ describe("PhotoStore", () => {
   it("keeps photos and their files across opening the database again (a reload)", async () => {
     const factory = new IDBFactory();
     const a = await PhotoStore.open(factory);
-    await a.add(record("one", 1), { original: blob("abc"), thumb: blob("t") });
+    await a.add(record("one", 1), { original: blob("abc"), preview: blob("p") });
     await a.add(record("two", 2), { original: blob("defg") });
     a.close();
 
     const b = await PhotoStore.open(factory);
     expect((await b.list()).map((r) => r.id)).toEqual(["two", "one"]);      // newest first
     expect(await (await b.blob("one", "original"))!.text()).toBe("abc");
-    expect(await (await b.blob("one", "thumb"))!.text()).toBe("t");
+    expect(await (await b.blob("one", "preview"))!.text()).toBe("p");
     expect(await b.blob("two", "preview")).toBeUndefined();
     const r = (await b.get("one"))!;
     r.status = "done";
@@ -36,16 +37,16 @@ describe("PhotoStore", () => {
 
   it("deletes a photo with its files", async () => {
     const s = await PhotoStore.open(new IDBFactory());
-    await s.add(record("one", 1), { original: blob("abc"), preview: blob("p"), thumb: blob("t") });
+    await s.add(record("one", 1), { original: blob("abc"), preview: blob("p") });
     await s.delete("one");
     expect(await s.list()).toEqual([]);
-    for (const kind of ["original", "preview", "thumb"] as const) expect(await s.blob("one", kind)).toBeUndefined();
+    for (const kind of ["original", "preview"] as const) expect(await s.blob("one", kind)).toBeUndefined();
   });
 
   it("deletes a photo's own files and keeps its curve's", async () => {
     const factory = new IDBFactory();
     const s = await PhotoStore.open(factory);
-    await s.add(record("one", 1), { original: blob("abc"), preview: blob("p"), thumb: blob("t") });
+    await s.add(record("one", 1), { original: blob("abc"), preview: blob("p") });
     await s.putBlob("one", "outputs", blob("{}"));
     const r = { ...(await s.get("one"))!, photoDeleted: 5 };
     await s.deleteFiles(r);
@@ -54,7 +55,6 @@ describe("PhotoStore", () => {
     expect((await b.get("one"))!.photoDeleted).toBe(5);
     expect(await b.blob("one", "original")).toBeUndefined();
     expect(await b.blob("one", "preview")).toBeUndefined();
-    expect(await b.blob("one", "thumb")).toBeUndefined();          // an older build's thumbnail goes with the photo
     expect(await (await b.blob("one", "outputs"))!.text()).toBe("{}");
     await b.delete("one");
     expect(await b.blob("one", "outputs")).toBeUndefined();
@@ -62,10 +62,10 @@ describe("PhotoStore", () => {
 
   it("clears everything", async () => {
     const s = await PhotoStore.open(new IDBFactory());
-    for (let i = 0; i < 3; i++) await s.add(record(`p${i}`, i), { original: blob(String(i)), thumb: blob("t") });
+    for (let i = 0; i < 3; i++) await s.add(record(`p${i}`, i), { original: blob(String(i)), preview: blob("p") });
     await s.clear();
     expect(await s.list()).toEqual([]);
-    expect(await s.blob("p1", "thumb")).toBeUndefined();
+    expect(await s.blob("p1", "preview")).toBeUndefined();
   });
 
   it("makes ids that sort by time and differ", () => {

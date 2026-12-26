@@ -1,14 +1,12 @@
 // The computers this phone is paired with (for UI review/FLOW.md, "Pairing with both").
 //
-// A phone pairs by scanning a computer's code (relay/pairing.ts). Until 2026-12-11 it held one
-// pairing, and a new code replaced it. Now it can hold two, at most one of each kind: the
-// splinelink website and the Fusion add-in's palette. They are two browsers with two secrets, so
-// two rooms on the relay; each pairing has its own link and outbox (link.ts), and a photo's curve
-// goes to both with one id (send.ts). On the ordinary pages since 2026-12-11 (D34).
+// A phone pairs by scanning a computer's code (relay/pairing.ts). It can hold two pairings, at most
+// one of each kind: the splinelink website and the Fusion add-in's palette. They are two browsers
+// with two secrets, so two rooms on the relay; each pairing has its own link and outbox (link.ts),
+// and a photo's curve goes to both with one id (send.ts).
 //
 // The kind is learned from the computer's hello (the palette says "Fusion"); a pairing of a kind
-// the phone already has replaces that one. The first pairing is mirrored in the one-pairing keys
-// ("pairing", "computer"), which older open tabs of the page still read.
+// the phone already has replaces that one.
 //
 // Pure, apart from the store: link.ts starts and stops the links.
 
@@ -19,7 +17,7 @@ export type ComputerKind = "site" | "fusion";
 
 export interface PairingEntry {
   secret: string;
-  /** The store key of its outbox (relay/outbox.ts). The first pairing's is the one-pairing "outbox". */
+  /** The store key of its outbox (relay/outbox.ts). */
   outbox: string;
   /** The computer's name, from its hello ("" or absent until it has said). */
   name?: string;
@@ -28,32 +26,18 @@ export interface PairingEntry {
 
 /** The pairings' key in the store (link.ts follows what another tab writes under it). */
 export const PAIRINGS_KEY = "pairings";
-const KEY = PAIRINGS_KEY;
-const ONE_SECRET = "pairing";
-const ONE_NAME = "computer";
-export const FIRST_OUTBOX = "outbox";
+const FIRST_OUTBOX = "outbox";
 export const MAX_PAIRINGS = 2;
 
 /** The computer's kind, from the name its hello gives: the palette's is "Fusion". */
 export const kindOf = (device: string): ComputerKind => (device === "Fusion" ? "fusion" : "site");
 
 export function loadPairings(store: KeyValueStore): PairingEntry[] {
-  const list = readJson<unknown>(store, KEY, null);
-  if (Array.isArray(list)) return list.filter(isEntry).slice(0, MAX_PAIRINGS);
-  // A phone from before two pairings: its one.
-  const secret = store.get(ONE_SECRET);
-  if (!isSecret(secret)) return [];
-  const name = store.get(ONE_NAME) ?? "";
-  return [{ secret, outbox: FIRST_OUTBOX, ...(name ? { name, kind: kindOf(name) } : {}) }];
+  return readJson<unknown[]>(store, PAIRINGS_KEY, []).filter(isEntry).slice(0, MAX_PAIRINGS);
 }
 
 export function savePairings(store: KeyValueStore, list: readonly PairingEntry[]): void {
-  store.set(KEY, JSON.stringify(list));
-  const first = list[0];
-  if (first) store.set(ONE_SECRET, first.secret);
-  else store.remove(ONE_SECRET);
-  if (first?.name) store.set(ONE_NAME, first.name);
-  else store.remove(ONE_NAME);
+  store.set(PAIRINGS_KEY, JSON.stringify(list));
 }
 
 export interface Change {

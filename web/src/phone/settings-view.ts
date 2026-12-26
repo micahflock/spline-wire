@@ -216,7 +216,7 @@ async function teach(file: File): Promise<void> {
   toast(`Learned ${shown.focal} for ${shown.camera}.`, 5000);
   // Photos already taken with that lens, which lacked it, are measured with it now.
   for (const r of state.records.values()) {
-    if (r.focal || !r.exif || r.exif.focal35 !== null) continue;
+    if (r.focal || r.exif.focal35 !== null) continue;
     const known = lensFocal(state.settings, r.exif);
     if (!known) continue;
     r.focal = { focal35: known.focal35, why: "lens", lens: known.lens };

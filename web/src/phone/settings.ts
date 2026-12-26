@@ -120,13 +120,6 @@ export function loadSettings(store: KeyValueStore): Settings {
   s.savedFocal35 = isFocal(raw.savedFocal35) ? raw.savedFocal35 : null;
   s.focalOverride35 = isFocal(raw.focalOverride35) ? raw.focalOverride35 : null;
   if (raw.side === "inside" || raw.side === "outside") s.side = raw.side;
-  // Before D17 the page kept one focal length, `lastExif`, with the phone's
-  // make and model but not the lens. It may have come from a selfie, and no
-  // lens can be named for it, so it is dropped (with `declinedFocal35`, the
-  // answer to its offer). A value the person saved stays in savedFocal35.
-  // Earlier builds also kept `declinedOffer` (the offer of a learned lens
-  // as the saved value, now taken without asking) and `photoMode` (the
-  // Live/Upload switch the redesign replaced with two keys): both dropped.
   s.lenses = Array.isArray(raw.lenses) ? raw.lenses.filter(isLens) : [];
   s.cameras = {};
   if (raw.cameras && typeof raw.cameras === "object") {
@@ -139,10 +132,7 @@ export function loadSettings(store: KeyValueStore): Settings {
   if (isChannel(raw.channel)) s.channel = raw.channel;
   if (raw.liveSize === "full") s.liveSize = "full";
   if (isWorkSize(raw.liveWork)) s.liveWork = raw.liveWork;
-  // Builds 31-32 kept `liveShows` ("video" or "chain"), saved whether chosen or not:
-  // only a "chain" was chosen, so "video" takes the new default.
   if (LIVE_VIEWS.includes(raw.liveView as LiveView)) s.liveView = raw.liveView as LiveView;
-  else if (raw.liveShows === "chain") s.liveView = "chain";
   s.fullStreamCameras = Array.isArray(raw.fullStreamCameras) ? raw.fullStreamCameras.filter((c): c is string => typeof c === "string").slice(0, 20) : [];
   if ((KEEP_PHOTO_CHOICES as readonly unknown[]).includes(raw.keepPhotos)) s.keepPhotos = raw.keepPhotos as number;
   s.debug = raw.debug === true;
@@ -228,9 +218,7 @@ export function parsePins(text: string): number | "invalid" {
 }
 
 /** The preset to use: the chosen one if this build has it, else the first
- * (chains.json lists the default, the snap-fit chain, first). A setting saved
- * before the presets were renamed ("default", the O-ring chain) is not in it,
- * and so follows the default. */
+ * (chains.json lists the default, the snap-fit chain, first). */
 export function presetKey(chains: Record<string, ChainSpec>, wanted: string): string {
   return wanted in chains ? wanted : Object.keys(chains)[0] ?? wanted;
 }
@@ -241,9 +229,8 @@ export function defaultPins(s: Settings, chains: Record<string, ChainSpec>): num
 }
 
 /** The chain the core measures a photo with: the preset, with the photo's pin
- * count, colours and channel (a photo stored before the colours could be chosen
- * is light on dark, and one stored before the channel could be, gray), and a
- * calibrated chain's pitch and half width over the preset's. */
+ * count, colours and channel, and a calibrated chain's pitch and half width over
+ * the preset's. */
 export function chainSpec(chains: Record<string, ChainSpec>, preset: string, pins: number, shade: Shade = "light",
   channel: GrayChannel = "luma", cal: PhotoCalibration | null = null): ChainSpec {
   const spec = chains[presetKey(chains, preset)];

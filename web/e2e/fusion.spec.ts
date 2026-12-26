@@ -34,7 +34,7 @@ function stubAddin() {
   type W = { __fusion: { sketch: string | null; addin: string; calls: Array<{ action: string; msg: Record<string, unknown> }> };
     fusionJavaScriptHandler: { handle(a: string, d: string): string }; adsk?: unknown };
   const w = window as unknown as W;
-  w.__fusion = { sketch: null, addin: "0.2.0", calls: [] };
+  w.__fusion = { sketch: null, addin: "0.6.0", calls: [] };
   const answer = (action: string, data: string) => {
     const msg = JSON.parse(data) as Record<string, unknown>;
     w.__fusion.calls.push({ action, msg });
@@ -88,7 +88,7 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
   await expect(page.locator("body")).toHaveClass(/fusion/);
   await expect(page.getByRole("heading", { name: "Pair your phone" })).toBeVisible();
   await expect(page.locator("#fusion-sketch")).toHaveText("No sketch is open. New curves wait here.");
-  await expect(page.locator("#addin-name")).toHaveText("add-in 0.2.0");
+  await expect(page.locator("#addin-name")).toHaveText("add-in 0.6.0");
   await expect(page.locator("#pick-label")).toBeHidden();
   await expect(page.getByRole("button", { name: "Copy link" })).toHaveCount(0);
   const link = (await page.locator("[data-pair-link]").first().textContent())!;
@@ -102,11 +102,8 @@ test("in Fusion's palette: pairing, curves into the open sketch or waiting, Inse
   await expect(page.getByRole("button", { name: "Insert into a new sketch…" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Copy points/ })).toHaveCount(0);
   await expect(page.locator("#exp")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Paste points" })).toBeHidden();       // add-in 0.2.0: no paste
 
-  // An add-in that pastes (0.5.0 on): Paste points under Insert asks it to paste the clipboard.
-  await page.evaluate(() => { (window as unknown as { __fusion: { addin: string } }).__fusion.addin = "0.5.0"; });
-  await expect(page.locator("#addin-name")).toHaveText("add-in 0.5.0", { timeout: 5000 });
+  // Paste points under Insert asks the add-in to paste the clipboard.
   await page.getByRole("button", { name: "Paste points" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __fusion: { calls: Array<{ action: string; msg: unknown }> } })
     .__fusion.calls.filter((c) => c.action === "paste").map((c) => c.msg))).toEqual([{ v: 1 }]);

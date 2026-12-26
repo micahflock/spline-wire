@@ -217,7 +217,7 @@ export function photoChainLabel(r: PhotoRecord): string {
 
 /** The chain a photo was measured with, in its colours, as the drawings show it; null until the presets are loaded. */
 export function lookOf(r: PhotoRecord): ChainSpec | null {
-  return presetsIn() ? chainSpec(state.chains, r.chain, r.pins, r.shade ?? "light", "luma", r.cal ?? null) : null;
+  return presetsIn() ? chainSpec(state.chains, r.chain, r.pins, r.shade, "luma", r.cal ?? null) : null;
 }
 
 /** A photo's pin edits, for Undo. */

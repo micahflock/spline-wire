@@ -33,12 +33,6 @@ describe("settings", () => {
     expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS);
   });
 
-  it("drop the fields of earlier builds: the Live/Upload switch and the declined focal offer", () => {
-    const store = new MemoryStore();
-    store.set("phone-settings", JSON.stringify({ photoMode: "upload", declinedOffer: "Google Pixel 7 Pro @ 6.81 mm=24", savedFocal35: 26 }));
-    expect(loadSettings(store)).toEqual({ ...DEFAULT_SETTINGS, savedFocal35: 26 });
-  });
-
   it("take debug mode from the address, and name the debug settings left on outside it", () => {
     expect(debugFromQuery("")).toBeNull();
     expect(debugFromQuery("?relay=x")).toBeNull();
@@ -47,7 +41,6 @@ describe("settings", () => {
     expect(debugFromQuery("?debug=0")).toBe(false);
     expect(debugFromQuery("?debug=off")).toBe(false);
     expect(debugLeftovers(DEFAULT_SETTINGS)).toEqual([]);
-    expect(debugLeftovers({ ...DEFAULT_SETTINGS, chain: "default" })).toEqual([]);   // an old name follows the default
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, chain: "oring", focalOverride35: 25, liveSize: "full", liveView: "chain" }))
       .toEqual(["focal override 25 mm", "full-resolution live stream", "chain-only live view"]);   // the chain is in Settings for everyone
     expect(debugLeftovers({ ...DEFAULT_SETTINGS, liveView: "color" })).toEqual([]);  // colour is a setting for everyone
@@ -90,17 +83,6 @@ describe("settings", () => {
     expect(chainSpec(chains, "snap", 7, "dark", "b")).toEqual({ ...chains.snap, n_pins: 7, fiducial_shade: "dark", gray_channel: "b" });
   });
 
-  it("show the live camera grey by default, keeping a chain-only view chosen before (liveShows)", () => {
-    const store = new MemoryStore();
-    expect(loadSettings(store).liveView).toBe("grey");
-    store.set("phone-settings", JSON.stringify({ liveShows: "video" }));
-    expect(loadSettings(store).liveView).toBe("grey");
-    store.set("phone-settings", JSON.stringify({ liveShows: "chain" }));
-    expect(loadSettings(store).liveView).toBe("chain");
-    store.set("phone-settings", JSON.stringify({ liveShows: "chain", liveView: "color" }));
-    expect(loadSettings(store).liveView).toBe("color");
-  });
-
   it("parse focal lengths as the core accepts them (5 to 500 mm), comma or point", () => {
     expect(parseFocal("")).toBeNull();
     expect(parseFocal(" 26 ")).toBe(26);
@@ -117,7 +99,6 @@ describe("settings", () => {
     expect(chainSpec(chains, "snap", 7, "dark")).toEqual({ ...chains.snap, n_pins: 7, fiducial_shade: "dark", gray_channel: "luma" });
     expect(chainSpec(chains, "gone", 7).pitch_mm).toBe(13);          // a preset this build lacks: the first, the default
     expect(presetKey(chains, "gone")).toBe("snap");
-    expect(presetKey(chains, "default")).toBe("snap");                // saved before the rename: the default now
     expect(DEFAULT_SETTINGS.chain).toBe("snap");
     expect(defaultPins(DEFAULT_SETTINGS, chains)).toBe(11);
     expect(defaultPins({ ...DEFAULT_SETTINGS, chain: "oring" }, chains)).toBe(13);
@@ -136,14 +117,6 @@ describe("the remembered focal lengths", () => {
       { width: 4032, height: 3024 }, { cameraLabel: "Back Camera", now: 5 });
     saveSettings(store, s);
     expect(loadSettings(store)).toEqual(s);
-  });
-
-  it("drop the single value kept before D17, whose lens is unknown, and keep the person's saved one", () => {
-    const store = new MemoryStore();
-    store.set("phone-settings", JSON.stringify({ savedFocal35: 26, lastExif: { focal35: 30, camera: "Apple iPhone 13" }, declinedFocal35: 26 }));
-    const s = loadSettings(store);
-    expect(s).toEqual({ ...DEFAULT_SETTINGS, savedFocal35: 26 });
-    expect("lastExif" in s).toBe(false);
   });
 });
 

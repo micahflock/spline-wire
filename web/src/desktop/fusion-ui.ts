@@ -5,9 +5,7 @@
 import type { Curve } from "../relay/messages";
 import { $ } from "../ui/dom";
 import { html, type TemplateResult } from "../ui/html";
-import {
-  AUTO_KEY, FusionBridge, PASTE_ADDIN, addinAtLeast, addinHasCorners, autoInsert, markText, waitForSend, type How, type Inserted,
-} from "./fusion";
+import { AUTO_KEY, FusionBridge, autoInsert, markText, waitForSend, type How, type Inserted } from "./fusion";
 import { FUSION, UNDO, current, marks, page, refresh, shapedOf, store, title, toast } from "./state";
 import { plural } from "./wording";
 
@@ -70,9 +68,6 @@ export async function insertCurve(c: Curve, how: How): Promise<void> {
     // sketch_name): a person's name gets a final dot, so all of it is kept.
     const named = page.inbox.nameOf(c.id);
     const s = shapedOf(c);
-    if (s.corners.length && page.fusionStatus && !addinHasCorners(page.fusionStatus.addin)) {
-      toast("This version of the add-in ignores sharp corners and inserts one smooth spline. Download the current add-in from splinelink.com.", 7000);
-    }
     const shaped = { ...c, points_mm: s.points, corners: s.corners };
     if (await bridge.insert(named ? { ...shaped, photo: `${named}.` } : shaped, how) === "no-sketch") {
       marks.set(c.id, { state: "waiting" });
@@ -95,16 +90,10 @@ function onInserted(r: Inserted): void {
   void refreshStatus();
 }
 
-/** Whether the add-in takes the palette's Paste points (PASTE_ADDIN on). */
-function canPaste(): boolean {
-  return !!page.bridge && !!page.fusionStatus && addinAtLeast(page.fusionStatus.addin, PASTE_ADDIN);
-}
-
 /** Paste points, in the palette: the add-in's Paste from splinelink on the clipboard. */
 async function pastePoints(): Promise<void> {
-  if (!canPaste()) return;
   try {
-    await page.bridge!.paste();
+    await page.bridge?.paste();
   } catch (e) {
     toast(`The points weren't pasted. ${(e as Error).message}`, 6000);
   }
@@ -126,14 +115,13 @@ export function renderFusionBar(): void {
 /** The curve view's foot in Fusion, in place of Copy points and the downloads: Insert and Paste points. */
 export function fusionOut(c: Curve): TemplateResult {
   const sketch = page.fusionStatus?.sketch;
-  const paste = canPaste();
   return html`<div class="out">
       <button type="button" class="copy" data-act="insert" ?disabled=${!page.bridge}
         @click=${() => { const now = current(); if (now) void insertCurve(now, "ask"); }}><span>${sketch ? `Insert into ${sketch}` : "Insert into a new sketch…"}</span></button>
       <div class="then" id="insert-hint">${markText(marks.get(c.id))
         || (sketch ? `The curve is added as one undo step (${UNDO}).` : "Fusion asks for a plane or face. If you don't pick one, Fusion uses the XY plane.")}</div>
-      <button type="button" class="btn paste" data-act="paste" ?hidden=${!paste} @click=${() => void pastePoints()}>Paste points</button>
-      <div class="then paste-hint" ?hidden=${!paste}>This pastes the points that Copy points put on the clipboard.</div>
+      <button type="button" class="btn paste" data-act="paste" ?hidden=${!page.fusionStatus} @click=${() => void pastePoints()}>Paste points</button>
+      <div class="then paste-hint" ?hidden=${!page.fusionStatus}>This pastes the points that Copy points put on the clipboard.</div>
     </div>`;
 }
 
