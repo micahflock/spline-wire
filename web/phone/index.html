@@ -299,6 +299,16 @@
         <button type="button" id="cam-nudge-teach">Choose photo</button>
       </div>
     </div>
+    <!-- Offered when no photo has been taken for a while, whatever the reason (camera/nudge.ts), in place of the lens card. -->
+    <div class="cam-nudge" id="cam-ways" role="alertdialog" aria-labelledby="cam-ways-title" aria-describedby="cam-ways-text" hidden>
+      <b id="cam-ways-title">No photo taken yet</b>
+      <p id="cam-ways-text">splinelink takes the photo when it can read every pin. You can also use the system camera or upload a photo.</p>
+      <div class="cam-nudge-keys">
+        <button type="button" id="cam-ways-system">System camera</button>
+        <button type="button" id="cam-ways-upload">Upload a photo</button>
+        <button type="button" id="cam-ways-later">Keep scanning</button>
+      </div>
+    </div>
   </div>
   <!-- The diagnostics, in debug mode only: under the card, over the page. -->
   <div class="cam-info mono" id="cam-info" hidden></div>

@@ -19,7 +19,7 @@ import { cameraError, type Failure, NO_ANALYSIS, NO_CHAIN, noAnswerYet, noCamera
 import { FrameLoop, type VideoWithCallback } from "../camera/frame-loop";
 import type { QrRead } from "../camera/qr-scan";
 import { blankStats, breaksText, type CameraStats, focalText, infoLines } from "../camera/info";
-import { PartialLock } from "../camera/nudge";
+import { NO_PHOTO, NoPhoto, PartialLock } from "../camera/nudge";
 import { stillStepsText, takeStill, type Still, type StillSource } from "../camera/still";
 import { cameras, StreamControl, stopStream, type ViewState } from "../camera/stream-control";
 import type { FrameAnalysis, FramePoints } from "../core/protocol";
@@ -77,6 +77,9 @@ const VISIBLE_AGAIN_MS = 1500;
  * past this it is shown anyway, so a camera that never reports its size does not leave it waiting. */
 const SETTLE_MS = 2500;
 
+/** How long the keys of a card that has just come up over the picture take no tap, ms. */
+const SWAPPED_MS = 500;
+
 /** How long the picture stays covered once the view shows (phone.css .cam-cover), ms; `?camcover=` sets it
  * (debug). On iPhone a new camera picture is shown small in the middle, then at 75 % of the card, then whole:
  * 0.2, 0.4 and 0.6 s after its first frame with the view seen throughout, and while the view was hidden it
@@ -119,7 +122,12 @@ export class CameraView {
   private readonly lock = new PartialLock();
   /** The offer to teach the focal length, put away for the rest of the visit. */
   private nudgeDismissed = false;
-  private nudgeOn = false;
+  /** No still for a long time (camera/nudge.ts): the other ways to a photo. Looked at on a clock of its own too, for a
+   * view whose frames or readings never come. */
+  private readonly noPhoto = new NoPhoto();
+  private offerTimer: ReturnType<typeof setInterval> | undefined;
+  /** The card shown now, and since when: the lens one, the other ways', or none. */
+  private offered: { is: "lens" | "ways" | null; since: number } = { is: null, since: 0 };
   /** Whether the frames' focal length was known at the last info(): the stream goes fast when it becomes known. */
   private focalWasKnown: boolean | null = null;
   private readonly el: Record<string, HTMLElement>;
@@ -129,7 +137,7 @@ export class CameraView {
     void uaData().then((d) => (this.ua = d));
     const $ = (id: string) => document.getElementById(id) as HTMLElement;
     this.el = Object.fromEntries(["cam", "cam-say-title", "cam-say-detail", "cam-count", "cam-info", "cam-fail",
-      "cam-fail-title", "cam-fail-text", "cam-fail-https", "cam-fail-system", "cam-fail-lens", "cam-teach", "cam-live", "cam-nudge"].map((id) => [id, $(id)]));
+      "cam-fail-title", "cam-fail-text", "cam-fail-https", "cam-fail-system", "cam-fail-lens", "cam-teach", "cam-live", "cam-nudge", "cam-ways"].map((id) => [id, $(id)]));
     this.video = $("cam-video") as VideoWithCallback;
     this.stream = new StreamControl(this.video, this.stats, this.live, () => deps.settings(),
       { torch: $("cam-torch"), dim: $("cam-dim"), live: this.el["cam-live"]! }, () => this.closeBy("the camera stopped"));
@@ -161,24 +169,38 @@ export class CameraView {
     }, { passive: false });
     $("cam-fail-close").onclick = () => this.close();
     this.el["cam-teach"]!.onclick = () => deps.teach();
-    // Can't lock on? (camera/nudge.ts): either answer puts it away for the rest of the visit.
-    $("cam-nudge-teach").onclick = () => {
+    // The lens not known (camera/nudge.ts): either answer puts it away for the rest of the visit.
+    const lensAnswered = () => {
       this.nudgeDismissed = true;
-      this.showNudge(false);
+      this.noPhoto.restart();
+      this.showOffer(null);
+    };
+    $("cam-nudge-teach").onclick = () => {
+      lensAnswered();
       deps.teach();
     };
-    $("cam-nudge-later").onclick = () => {
-      this.nudgeDismissed = true;
-      this.showNudge(false);
+    $("cam-nudge-later").onclick = lensAnswered;
+    // No photo taken: Keep scanning puts it away for this opening.
+    $("cam-ways-later").onclick = () => {
+      this.noPhoto.putAway();
+      this.showOffer(null);
     };
-    $("cam-fail-system").onclick = () => {
-      this.close();
-      deps.systemCamera();
-    };
-    $("cam-fail-upload").onclick = () => {
-      this.close();
-      deps.upload();
-    };
+    // One card has just taken the other's place: a tap meant for the key that was there does nothing.
+    this.el["cam-ways"]!.addEventListener("click", (e) => {
+      if (performance.now() - this.offered.since < SWAPPED_MS) e.stopPropagation();
+    }, { capture: true });
+    for (const id of ["cam-fail-system", "cam-ways-system"]) {
+      $(id).onclick = () => {
+        this.close();
+        deps.systemCamera();
+      };
+    }
+    for (const id of ["cam-fail-upload", "cam-ways-upload"]) {
+      $(id).onclick = () => {
+        this.close();
+        deps.upload();
+      };
+    }
     window.addEventListener("keydown", (e: KeyboardEvent) => {
       if (e.key === "Escape" && this.open) this.close();
     });
@@ -212,7 +234,8 @@ export class CameraView {
     this.shown = { title: "", detail: "", pins: "", phase: "", info: "" };
     this.stream.begin();
     this.lock.reset();
-    this.showNudge(false);
+    this.noPhoto.begin();
+    this.showOffer(null);
     this.codes.reset();
     this.focalWasKnown = null;
     // What the last opening left on the view goes with it: say() and render() write only what changed
@@ -305,6 +328,7 @@ export class CameraView {
       this.openNote("uncovered");
     }, COVER_MS);
     this.watchOpening(gen);
+    this.offerTimer = setInterval(() => this.offer(this.latest?.state ?? null), 500);
     // The chain before the session and its workers: a view closed meanwhile starts none of them.
     const chain = await this.deps.chain().catch(() => null);
     if (gen !== this.live.gen) return;
@@ -429,6 +453,7 @@ export class CameraView {
     this.deps.opened?.(false);
     this.live.gen++;
     clearTimeout(this.waitTimer);
+    clearInterval(this.offerTimer);
     this.frames.stop();
     this.stream.release();
     this.session = null;
@@ -467,7 +492,9 @@ export class CameraView {
   private codeRead(r: QrRead): void {
     if (!this.open) return;
     const say = this.codes.read(r);
-    if (say) this.deps.code?.(r.text, say);
+    if (!say) return;
+    this.noPhoto.restart();                      // the view did what it was opened for: the time to a photo starts over
+    this.deps.code?.(r.text, say);
   }
 
   /** The overlay session's frame: drawn, and what it says. */
@@ -479,7 +506,7 @@ export class CameraView {
 
   private render(view: OverlayView): void {
     const st = view.state;
-    this.nudge(st);
+    this.offer(st);
     const say = this.live.shooting ? { title: "Taking the photo…", detail: "Keep still for a moment." } : sayFor(st, { engineReady: this.deps.engineReady() });
     this.say(say.title, say.detail);
     const pins = pinsText(st);
@@ -512,7 +539,7 @@ export class CameraView {
       // The opening's timeline wraps too (it is long, and all of it matters).
       this.el["cam-info"]!.replaceChildren(...lines.map((l) => Object.assign(document.createElement("div"), { textContent: l, className: l.startsWith("open ") ? "wrap" : "" })));
     }
-    this.el["cam-teach"]!.hidden = !!f || this.nudgeOn;
+    this.el["cam-teach"]!.hidden = !!f || this.offered.is === "lens";
     // Taught while the view is open (the offer below, or the key above): the stream it would have opened at
     // now (stream.ts: fast once the focal length is known), without closing the view.
     const busy = this.live.shooting || this.stream.switching;
@@ -520,18 +547,21 @@ export class CameraView {
     if (!busy) this.focalWasKnown = !!f;
   }
 
-  /** Can't lock on? With the frames' focal length unknown and the chain in view for a while without
-   * the still (camera/nudge.ts), offer to teach it from a photo. */
-  private nudge(st: CoachState): void {
-    const stuck = this.lock.update(performance.now(), st);
-    const on = stuck && !this.nudgeDismissed && !this.live.shooting && !this.focal();
-    if (on !== this.nudgeOn) this.showNudge(on);
+  /** No still taken (camera/nudge.ts): with the frames' focal length unknown and the chain in view for a while, offer
+   * to teach it from a photo; and after longer without headway, whatever is wrong, the system camera and Upload. */
+  private offer(st: CoachState | null): void {
+    const t = performance.now(), stuck = !!st && this.lock.update(t, st), long = this.noPhoto.update(t, st);
+    const lens = stuck && !this.nudgeDismissed && !this.noPhoto.answered && !this.focal();
+    const reading = this.offered.is === "lens" && t - this.offered.since < NO_PHOTO.LENS_MS;
+    this.showOffer(this.live.shooting ? null : long && !(lens && reading) ? "ways" : lens ? "lens" : null);
   }
 
-  private showNudge(on: boolean): void {
-    this.nudgeOn = on;
-    this.el["cam-nudge"]!.hidden = !on;
-    if (on) this.el["cam-teach"]!.hidden = true;
+  /** The card over the picture, `is` or none. The lens has its small key under the coach's words when its card is not up. */
+  private showOffer(is: "lens" | "ways" | null): void {
+    if (is !== this.offered.is) this.offered = { is, since: performance.now() };
+    this.el["cam-nudge"]!.hidden = is !== "lens";
+    this.el["cam-ways"]!.hidden = is !== "ways";
+    if (is === "lens") this.el["cam-teach"]!.hidden = true;
   }
 
   private say(title: string, detail: string): void {
@@ -549,9 +579,11 @@ export class CameraView {
     if (!this.open) return;
     this.live.gen++;                             // what the opening had under way ends quietly, as when it closes
     clearTimeout(this.waitTimer);
+    clearInterval(this.offerTimer);
     this.frames.stop();
     this.stream.release();
     this.session = null;
+    this.setReady(false);
     this.showCard(why, https);
   }
 

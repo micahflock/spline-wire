@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WAITING_MS } from "../camera/failure";
+import { NO_PHOTO } from "../camera/nudge";
 import { type CameraDeps, CameraView } from "./camera-view";
 import { DEFAULT_SETTINGS } from "./settings";
 
@@ -141,6 +142,30 @@ describe("the camera view without a picture", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(card()).toBeNull();
     expect($("cam-live").dataset.ready).toBe("true");
+  });
+
+  it("offers the system camera and Upload after a while, even if nothing at all comes of the frames", async () => {
+    const { view, did } = make(async () => camera().stream);
+    const open = async () => {
+      void view.start();
+      await vi.advanceTimersByTimeAsync(NO_PHOTO.STALLED_MS - 100);
+      expect($("cam-ways").hidden).toBe(true);
+      await vi.advanceTimersByTimeAsync(1500);
+      expect($("cam-ways").hidden).toBe(false);
+      expect($("cam-nudge").hidden).toBe(true);
+    };
+    await open();
+    $("cam-ways-later").click();
+    await vi.advanceTimersByTimeAsync(3 * NO_PHOTO.MOST_MS);
+    expect($("cam-ways").hidden).toBe(true);
+    expect(view.isOpen).toBe(true);
+    view.close();
+    for (const [key, what] of [["cam-ways-system", "system camera"], ["cam-ways-upload", "upload"]] as const) {
+      await open();
+      $(key).click();
+      expect(did.pop()).toBe(what);
+      expect(view.isOpen).toBe(false);
+    }
   });
 
   it("sends the person to another browser from one without a camera, not to the https:// address they are at", async () => {
