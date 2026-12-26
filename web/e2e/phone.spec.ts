@@ -2,7 +2,7 @@
 // take a synthetic photo while the engine loads, check its pins against native
 // Python, edit by touch in the expanded view, swap the side, copy the points, reload, an error;
 // then pair with a minimal desktop through the dev relay and send the curve.
-// Last, the engine downloads nothing, and the retired service worker removes itself.
+// Last, the engine downloads nothing.
 //
 //   npm run e2e         (after npm run assets; needs web/relay's npm install)
 //

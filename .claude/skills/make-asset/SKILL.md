@@ -125,7 +125,7 @@ From `web/`, for a change to the site: `npx vitest run src/<folder>` while worki
 - Test what the picture claims, not its markup: that the jaws land on the rims' edges, that the value typed is shown. Change
   a test that read the old drawing's markup; don't drop what it checked.
 - Update `web/README.md` (the folder's row in the code map; *Pictures*, if a file under `img/` changed). Log only
-  a decision, a measurement or a surprise (`docs/web-build-log.md`). Look first for an unmerged branch that touches the same files (`CLAUDE.md`, *Conventions*).
+  a decision, a measurement or a surprise (`docs/web-build-log.md`). Look first for an unmerged branch that touches the same files (`CLAUDE.md`).
 - Show the owner the PNGs, before and after, and say what is approximate.
 
 ## Renders
