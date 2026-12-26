@@ -11,7 +11,7 @@ export interface Say {
   detail: string;
 }
 
-export const PROBLEM_WORDS: Record<Problem, Say> = {
+export const PROBLEM_WORDS: Record<Exclude<Problem, "pins-fewer" | "pins-extra">, Say> = {
   "no-chain": { title: "Point the camera at the chain", detail: "" },
   "pins-missing": { title: "Some rims can't be read", detail: "Shade the chain with your hand to block glare, and keep the whole chain in view." },
   "at-edge": { title: "Keep the chain away from the edges", detail: "Move back a little, or center it." },
@@ -21,6 +21,14 @@ export const PROBLEM_WORDS: Record<Problem, Say> = {
   "blurred": { title: "Too blurry", detail: "Hold the phone steadier, or move back a little so the camera can focus." },
   "glare": { title: "Glare from the phone's light", detail: "Move the phone to one side, or turn the light off." },
 };
+
+/** The count in view is steady and not the one set (coach.ts): which to change, or what else it can be. Pins is
+ * on the page under the view, which a tap round the picture closes. */
+export function countWords(found: number, set: number): Say {
+  const change = `If the chain has ${found} pins, tap outside the picture and set Pins to ${found}.`;
+  return { title: `${found} pins found, but Pins is set to ${set}`,
+    detail: `${change} ${found < set ? "Otherwise, shade the chain with your hand to block glare." : "Otherwise, move the chain away from anything beside its ends."}` };
+}
 
 /** The glare's detail while the arrow over the chain shows the way. */
 export const GLARE_ARROW_DETAIL = "Move the phone the way the arrow points, and keep the camera aimed at the chain.";
@@ -49,6 +57,7 @@ export function sayFor(state: CoachState, ctx: SayContext): Say {
       if (!state.problems[0]) return { title: "Hold still…", detail: "" };
       if (state.problems[0] === "tilted" && state.arrow) return { title: PROBLEM_WORDS.tilted.title, detail: ARROW_DETAIL };
       if (state.problems[0] === "glare" && state.arrow) return { title: PROBLEM_WORDS.glare.title, detail: GLARE_ARROW_DETAIL };
+      if (state.problems[0] === "pins-fewer" || state.problems[0] === "pins-extra") return countWords(state.pinsFound, state.pinsExpected);
       return PROBLEM_WORDS[state.problems[0]];
   }
 }

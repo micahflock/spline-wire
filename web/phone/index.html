@@ -293,11 +293,21 @@
     <!-- Offered when the live view half-locks with the focal length unknown (camera/nudge.ts). -->
     <div class="cam-nudge" id="cam-nudge" role="alertdialog" aria-labelledby="cam-nudge-title" aria-describedby="cam-nudge-text" hidden>
       <b id="cam-nudge-title">Set your phone's lens for faster detection</b>
-      <p id="cam-nudge-text">splinelink doesn't know this lens yet, so detection is slow and works only when every pin is in view.
+      <p id="cam-nudge-text">splinelink doesn't know this lens yet, so the camera view reads a larger picture and is slower.
         Take any photo with your phone's camera app, then choose that photo here. You only need to do this once per phone.</p>
       <div class="cam-nudge-keys">
         <button type="button" id="cam-nudge-later">Not now</button>
         <button type="button" id="cam-nudge-teach">Choose photo</button>
+      </div>
+    </div>
+    <!-- Offered when no photo has been taken for a while, whatever the reason (camera/nudge.ts), in place of the lens card. -->
+    <div class="cam-nudge" id="cam-ways" role="alertdialog" aria-labelledby="cam-ways-title" aria-describedby="cam-ways-text" hidden>
+      <b id="cam-ways-title">No photo taken yet</b>
+      <p id="cam-ways-text">splinelink takes the photo when it can read every pin. You can also use the system camera or upload a photo.</p>
+      <div class="cam-nudge-keys">
+        <button type="button" id="cam-ways-system">System camera</button>
+        <button type="button" id="cam-ways-upload">Upload a photo</button>
+        <button type="button" id="cam-ways-later">Keep scanning</button>
       </div>
     </div>
   </div>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Exif } from "./exif";
-import { cameraFocal, cameraLines, frameFocal, isUltraWide, learn, lensFocal, lensKey, mainLens, savedFocal, ultraWides, type LensState } from "./lenses";
+import { ASSUMED_MAIN_35, frameFocalPx } from "../camera/focal";
+import { cameraFocal, cameraLines, coachFocalPx, frameFocal, isUltraWide, learn, lensFocal, lensKey, mainLens, savedFocal, ultraWides, type LensState } from "./lenses";
 
 const ex = (e: Partial<Exif>): Exif => ({ make: null, model: null, lens: null, focalMm: null, focal35: null, ...e });
 const empty = (): LensState & { savedFocal35: number | null } =>
@@ -102,6 +103,23 @@ describe("the focal length of the live view's frames", () => {
     const f = frameFocal(settings({ savedFocal35: 24 }), null, { width: 1920, height: 1080 })!;
     expect(f.px).toBeCloseTo(24 * 5040 / Math.hypot(36, 24) * 1920 / 4032, 6);
     expect(f.focal35).toBeGreaterThan(24);
+  });
+
+  it("is assumed for coaching with a main camera whose lens is not known, which stays unknown for everything else", () => {
+    const assumed = frameFocalPx(ASSUMED_MAIN_35, null, frame);
+    for (const main of ["Back Camera", "camera 0, facing back", "camera2 0, facing back", "Facing back:0"]) {
+      expect(coachFocalPx(settings(), main, frame), main).toBeCloseTo(assumed, 9);
+      expect(frameFocal(settings(), main, frame), main).toBeNull();
+    }
+    // Any other camera may be an ultra-wide or a telephoto: estimated from the chain, as before.
+    for (const other of ["camera 2, facing back", "Back Ultra Wide Camera", "Back Telephoto Camera", "Back Triple Camera", "Front Camera",
+      "camera 1, facing front", "HD Webcam", "", null]) expect(coachFocalPx(settings(), other, frame), String(other)).toBeNull();
+    // Camera 0 whose own still showed an ultra-wide, its 35 mm focal length not told.
+    const wide = { ...settings(), ...learn(empty(), ex({ make: "a", model: "b", focalMm: 2.2 }), { width: 4000, height: 3000 }, { cameraLabel: "camera 0, facing back" }) };
+    expect(coachFocalPx(wide, "camera 0, facing back", frame)).toBeNull();
+    // Known: the frames' own, whichever camera.
+    const typed = settings({ savedFocal35: 26 });
+    expect(coachFocalPx(typed, "camera 2, facing back", frame)).toBe(frameFocal(typed, "camera 2, facing back", frame)!.px);
   });
 });
 

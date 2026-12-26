@@ -41,6 +41,16 @@ const FRAME_RATE = { frameRate: { ideal: 30 } };
  * taken as the stream still changing (skipped) rather than as the frame grab failing. */
 const CONSTRAIN_SETTLE_MS = 1500;
 
+/** Waits before asking again for a camera refused as busy just after another was stopped, ms: Android frees the
+ * camera a little after the page has. */
+const FREED_MS = [300, 700];
+
+/** The phone could not start the camera (another is running, or it is not freed yet), rather than refusing it:
+ * NotReadableError in Chrome and Safari, AbortError in Firefox. */
+function cameraBusy(e: unknown): boolean {
+  return ["NotReadableError", "AbortError"].includes((e as Error)?.name);
+}
+
 export class StreamControl {
   stream: MediaStream | null = null;
   track: MediaStreamTrack | null = null;
@@ -255,23 +265,49 @@ export class StreamControl {
     this.lightShown();
   }
 
-  /** Open `camera` in place of the one open, at its own size. If it cannot be, the open one is kept, or
-   * opened again if iOS stopped it meanwhile: the error if that fails too. */
+  /** Open `camera` in place of the one open, at its own size: beside it if the phone will, else (many Android
+   * phones run one camera at a time) with the open one stopped first. If it still cannot be, the one that was open
+   * is opened again: the error if that fails too. A browser that refuses the second request for another reason than
+   * the camera (Firefox on a Pixel, NotAllowedError) keeps the open one, which was never stopped. */
   async switchTo(camera: CameraInfo, gen: number): Promise<void> {
     if (!camera.deviceId || camera.deviceId === this.current()?.deviceId) return;
-    const before = this.current();
+    const before = this.current(), wasFast = this.fast, choice = this.choice(camera.label);
     this.switching = true;
     try {
-      const choice = this.choice(camera.label);
-      this.fast = choice.fast;
-      await this.attach(await request(camera, choice.size), gen);   // stopped there if the view closed meanwhile
-    } catch {
-      if (gen === this.view.gen && this.track?.readyState === "ended" && before) {
-        this.fast = false;
-        await this.attach(await request(before, FULL_STREAM), gen);
+      try {
+        const stream = await request(camera, choice.size);
+        this.fast = choice.fast;
+        await this.attach(stream, gen);                            // stopped there if the view closed meanwhile
+        return;
+      } catch (e) {
+        if (gen !== this.view.gen) return;
+        this.fast = wasFast;
+        const live = this.track?.readyState === "live";
+        if (live && !cameraBusy(e)) return;
+        if (live) {
+          stopStream(this.stream!);
+          if (await this.reopen(camera, choice, gen).then(() => true, () => false)) return;
+        }
       }
+      if (before) await this.reopen(before, { size: FULL_STREAM, fast: false }, gen);
     } finally {
       this.switching = false;
+    }
+  }
+
+  /** Open `camera` with no other open, asking again while the phone is still giving back the last one. Nothing once
+   * the view has closed. */
+  private async reopen(camera: CameraInfo, choice: { size: StreamSize; fast: boolean }, gen: number): Promise<void> {
+    for (const wait of [...FREED_MS, null]) {
+      if (gen !== this.view.gen) return;
+      try {
+        const stream = await request(camera, choice.size);
+        this.fast = choice.fast;
+        return await this.attach(stream, gen);
+      } catch (e) {
+        if (wait === null || !cameraBusy(e)) throw e;
+        await new Promise((r) => setTimeout(r, wait));
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { QrReply, QrRequest } from "./qr-worker";
-import { QR_AGAIN_MS, QR_EVERY_FRAMES, QrScan, type QrWorkerLike, cornersInVideo, qrFrameSize } from "./qr-scan";
+import { QR_AGAIN_MS, QR_EVERY_FRAMES, QR_REST, QrScan, type QrWorkerLike, cornersInVideo, qrFrameSize } from "./qr-scan";
 
 /** A worker that keeps what it is sent; reply() answers the last request. */
 function fakeWorker() {
@@ -217,5 +217,29 @@ describe("the QR scan", () => {
     reply({ text: "code", ms: 1, scale: "half" });
     expect(found).toHaveBeenLastCalledWith(expect.objectContaining({ corners: null, fresh: true }));
     expect(found).toHaveBeenCalledTimes(3);
+  });
+
+  it("rests by what the last read cost while a chain is in view, and not at all without one or with a code in view", () => {
+    vi.stubGlobal("VideoFrame", FakeFrame);
+    const { w, reply } = fakeWorker();
+    let now = 0;
+    const scan = new QrScan(() => {}, () => w, null, () => now);
+    /** Read a frame costing `cost` ms from `now` on; then the ms until the next is taken, the video at 30 frames/s. */
+    const next = (cost: number, text: string | null, paced: boolean): number => {
+      now += cost;
+      reply({ text, ms: 0.8 * cost, scale: text ? "full" : null, grabMs: 0.2 * cost, canvas: "gpu" });
+      const done = now;
+      do {
+        now += 1000 / 30;
+        scan.tick();
+      } while (!scan.frame(video, true, 90, paced));
+      return now - done;
+    };
+    expect(scan.frame(video, true, 90, true)).toBe(true);                  // the first at once, chain or not
+    expect(next(2000, null, true)).toBeGreaterThanOrEqual(QR_REST * 2000);
+    expect(next(2000, null, true)).toBeLessThan(QR_REST * 2000 + 50);
+    expect(next(2000, null, false)).toBeLessThan(1050);                    // the chain gone: as ever
+    expect(next(2000, "code", true)).toBeLessThan(1050);                   // a code in view with the chain
+    expect(next(200, null, true)).toBeLessThan(1050);                      // a fast phone: as ever
   });
 });
