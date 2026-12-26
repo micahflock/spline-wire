@@ -4,7 +4,7 @@
 
 What should be done. What might be done later is in [future-work.md](future-work.md); the website's plan, decisions and session log are in [web-build.md](web-build.md). An item that is done or dropped comes off this list: its record is in web-build.md's Log, or in the document about its subject (*Where closed items went*, at the end). The section numbers stay as they are, because the code and other documents cite them.
 
-**Where things stand (2026-12-26).** The site is live with the pages as they will be at launch (Deploy run 100). A code audit before the launch (2026-12-26; web-build.md, the Log's last entry) fixed what it confirmed, on the branch `claude/zen-allen-vw2xvk`: not merged or deployed yet. Measuring with the snap-fit chain on an iPhone is characterized, on a 60.4 mm cylinder (item 1), and a photo becomes a curve in a Fusion sketch on Windows in under 5 seconds. What is open, in risk order:
+**Where things stand (2026-12-26).** The site is live with the pages as they will be at launch (Deploy run 101). A code audit before the launch (2026-12-26; web-build.md, the Log's last entries) fixed what it confirmed, live since that run. Measuring with the snap-fit chain on an iPhone is characterized, on a 60.4 mm cylinder (item 1), and a photo becomes a curve in a Fusion sketch on Windows in under 5 seconds. What is open, in risk order:
 
 | | What | Needs | Where |
 |---|---|---|---|
