@@ -29,11 +29,6 @@ from step_parts import write_parts
 WEB = Path(__file__).resolve().parents[1]
 ROOT = WEB.parent
 PUBLIC = WEB / "public"
-# The add-in zip under its name before 2026-12-06, and the downloads under the product's name
-# before 2026-12-12 (D35): removed from public/ if an earlier run left them.
-RETIRED = ["SplineWire-fusion-addin.zip",
-           "splinewire-fusion-addin.zip", "splinewire-freecad-addon.zip",
-           "splinewire-blender-extension.zip", "splinewire-onshape.fs"]
 
 
 # Files a computer leaves in folders that no zip should carry (macOS, Windows); hidden files go too.
@@ -106,12 +101,6 @@ def check_version() -> None:
 def main() -> None:
     check_version()
     PUBLIC.mkdir(exist_ok=True)
-    for name in RETIRED:
-        path = PUBLIC / name
-        if path.is_dir():
-            shutil.rmtree(path)
-        elif path.exists():
-            path.unlink()
     presets = chains()
     (PUBLIC / "chains.json").write_text(json.dumps(presets, indent=2) + "\n", encoding="utf-8")
     addin_zip(PUBLIC / ADDIN_ZIP)

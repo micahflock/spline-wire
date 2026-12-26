@@ -167,13 +167,6 @@ test("a small chain card, a seventh of the frame wide: sets up the chain", async
   await expect(note(page)).toContainText("Pitch 12.94 mm", { timeout: 20_000 });
 });
 
-test("a chain card printed before the rename (splinewire.com, D35): sets up the chain the same", async () => {
-  const card = "https://splinewire.com/phone/#cal=1;base=snap;p=12.94;h=4.44;k=l";
-  const page = await phoneSeeing("old-card", card, 1 / 4);
-  await page.locator("#take-camera").click();
-  await expect(note(page)).toContainText("Pitch 12.94 mm", { timeout: 20_000 });
-});
-
 test("the phone page's debug link turns debug mode on in place, with Undo, in a page opened without ?debug", async () => {
   const page = await phoneSeeing("debug-on", `${BASE}phone/?debug`, 1 / 4);
   await expect(page.locator("#debug-box")).toBeHidden();

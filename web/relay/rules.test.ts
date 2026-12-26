@@ -105,15 +105,12 @@ describe("the deployed origins (wrangler.toml, D35)", () => {
   const value = /^ALLOWED_ORIGINS = "([^"]*)"/m.exec(toml)?.[1];
   const origins = parseOrigins(value);
 
-  it("allows the site, and its old address while the relay answers there too", () => {
-    expect(origins).toEqual(["https://splinelink.com", "https://splinewire.com"]);
+  it("allows the site alone", () => {
+    expect(origins).toEqual(["https://splinelink.com"]);
     expect(originAllowed("https://splinelink.com", origins)).toBe(true);
-    expect(originAllowed("https://splinewire.com", origins)).toBe(true);
     for (const o of ["https://evil.example", "http://splinelink.com", "https://splinelink.com.evil.example", null]) {
       expect(originAllowed(o, origins), String(o)).toBe(false);
     }
-    // The old origin goes with the old route (until 2027-01-31): one without the other is a mistake.
-    expect(toml.includes('pattern = "relay.splinewire.com"')).toBe(origins.includes("https://splinewire.com"));
     expect(toml).toContain('pattern = "relay.splinelink.com"');
   });
 });

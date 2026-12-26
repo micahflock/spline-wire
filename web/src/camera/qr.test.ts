@@ -29,9 +29,6 @@ describe("codeMeaning", () => {
   it("knows a chain card's code, wherever the card was made for (it carries only numbers)", () => {
     const card = "https://splinelink.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k";
     expect(codeMeaning(card, HERE)).toEqual({ kind: "card", hash: "#cal=1;base=snap;p=12.987;h=4.39;k=k" });
-    // A card printed before the rename (D35) carries splinewire.com: read the same.
-    expect(codeMeaning(card.replace("splinelink.com", "splinewire.com"), "https://splinelink.com/phone/"))
-      .toEqual({ kind: "card", hash: "#cal=1;base=snap;p=12.987;h=4.39;k=k" });
     expect(codeMeaning(`${HERE}#cal=1;base=snap;p=13;k=0`, HERE).kind).toBe("card");      // read, and refused, by the page
   });
 
@@ -69,7 +66,6 @@ describe("debugMeaning", () => {
   it("refuses another site, another path and the site's other pages", () => {
     for (const text of [
       "https://evil.example/phone/?debug",
-      "https://splinewire.com/phone/?debug",             // the old address only redirects: no page runs there
       "http://splinelink.com/phone/?debug",              // another origin: the scheme
       "https://splinelink.com:8443/phone/?debug",
       "https://splinelink.com/?debug",                   // the desktop page's own debug mode

@@ -86,7 +86,6 @@ jobs:
           fi
           # Without it the pages would say they have no relay, and phones could not send curves.
           case "$RELAY_URL" in
-            wss://relay.splinewire.com*) echo "::error::RELAY_URL still names the old address; set it to wss://relay.splinelink.com (D35)."; missing=1 ;;
             wss://*) ;;
             "") echo "::error::The repository variable RELAY_URL is not set (wss://…): a site built without it cannot pair."; missing=1 ;;
             *) echo "::error::RELAY_URL must start with wss://, not '$RELAY_URL'."; missing=1 ;;
@@ -162,9 +161,7 @@ jobs:
           npm run typecheck
           npm test
 
-      # relay/wrangler.toml: the custom domains relay.splinelink.com (and
-      # relay.splinewire.com until 2027-01-31, D35), and ALLOWED_ORIGINS, which
-      # goes with them.
+      # relay/wrangler.toml: the custom domain relay.splinelink.com, and ALLOWED_ORIGINS.
       - name: Deploy the Worker
         run: npx wrangler deploy
         env:

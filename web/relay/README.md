@@ -102,9 +102,7 @@ runtime), which does not reproduce billing, the free plan's limits, or multi-loc
 ## Deploying (owner)
 
 The relay is served at `wss://relay.splinelink.com`, a custom domain on the zone `splinelink.com`
-(`routes` in `wrangler.toml`; D32 and D35 in `docs/web-build.md`). Until 2027-01-31 it also answers at
-the old address, `wss://relay.splinewire.com`, for pages loaded from `splinewire.com` before the move
-(`web/README.md`, "The old address"). It has no `workers.dev` address. The Worker is still named
+(`routes` in `wrangler.toml`; D32 and D35 in `docs/web-build.md`). It has no `workers.dev` address. The Worker is still named
 `spline-wire-relay`: a new name would make a new Worker and leave this one holding its domains.
 
 1. **Account.** Sign up at <https://dash.cloudflare.com/sign-up> (free, email only, no card for the
@@ -112,8 +110,7 @@ the old address, `wss://relay.splinewire.com`, for pages loaded from `splinewire
 2. **Log in from this folder.** `cd web/relay && npm install && npx wrangler login` (opens a browser
    to authorise Wrangler). Nothing is written to the repo.
 3. **Allowed origins.** `ALLOWED_ORIGINS` in `wrangler.toml` lists the origins of the pages,
-   comma-separated, scheme and host only, no path: `https://splinelink.com` (and
-   `https://splinewire.com` until 2027-01-31). Leaving it empty allows
+   comma-separated, scheme and host only, no path: `https://splinelink.com`. Leaving it empty allows
    any origin (development only). It is not a secret; keep it in `wrangler.toml` (a value set in the
    dashboard is replaced by the file's on the next deploy).
 4. **Deploy.** `npx wrangler deploy`. Cloudflare makes the DNS record and certificate for

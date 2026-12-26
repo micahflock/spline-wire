@@ -12,7 +12,7 @@ The link is built and read by `splinelink/chainlink.py` and its TypeScript port 
 https://splinelink.com/phone/#cal=1;base=snap;p=12.987;h=4.39;k=k
 ```
 
-**The address.** New cards carry `https://splinelink.com/phone/` (`PHONE_PAGE` in both languages; D35 in [web-build.md](web-build.md)). Cards printed before 2026-12-12 carry `https://splinewire.com/phone/`, and they keep working exactly like new ones: the link is read from its fragment whatever its host, by the Scan key too (`web/src/camera/qr.ts`), and opened with the Camera app the old address redirects (301) to the same path on splinelink.com, the browser keeping the `#cal=…` part across it (`web/e2e/redirect.spec.ts`). The vectors file has every address-bearing case for both addresses. A card is therefore never reprinted for a new address; a link with any other host is read the same way (a card carries only numbers).
+**The address.** Cards carry `https://splinelink.com/phone/` (`PHONE_PAGE` in both languages; D35 in [web-build.md](web-build.md)). The link is read from its fragment alone, by the page and by the Scan key (`web/src/camera/qr.ts`): a card carries only numbers, so its host isn't checked, and a card made on a development address works too.
 
 One fragment parameter, `cal`, beside any others in the fragment (`#pair=…&cal=…` and `#cal=…&pair=…` both work; each reader strips only its own key). Being in the fragment, it never reaches a server. Its value is `;`-separated fields, the version first and the check character last:
 
@@ -34,7 +34,7 @@ check    = one of 0-9 a-z
 | `n` | pins in the chain (the calibration wizard always gives it) | a whole number, 3 to 200, no leading zero | the preset's |
 | `k` | the check character (last) | below | required |
 
-Everything else about the chain (the fiducial's kind and size, the contact model, the bend limit) is the preset's design and comes from `base`. **A preset named on a printed card is never changed in place**: a revised design takes a new name, since cards are permanent and the site is not. The ±2% band is around the named preset's pitch, so a run with another nominal pitch names its own preset.
+Everything else about the chain (the fiducial's kind and size, the contact model, the bend limit) is the preset's design and comes from `base`. **A preset named on a printed card is never changed in place**: a revised design takes a new name, since cards are permanent and the site is not. The bend limit is the exception: it limits the reading software, not the chain, so it may be tuned in place. The ±2% band is around the named preset's pitch, so a run with another nominal pitch names its own preset.
 
 Reading a link:
 
