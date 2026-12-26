@@ -77,6 +77,8 @@ async function phoneSeeing(name: string, text: string, fraction: number, address
 
 /** The note in the camera view saying what the code read did (phone/code-note.ts). */
 const note = (page: Page) => page.locator("#cam-note");
+const secrets = (page: Page) => page.evaluate(() =>
+  (JSON.parse(localStorage.getItem("splinelink-phone:pairings") ?? "[]") as { secret: string }[]).map((p) => p.secret));
 
 /** The outline's centre and size, in the video's pixels (its SVG's viewBox). */
 async function markAt(page: Page): Promise<{ x: number; y: number; side: number; box: string }> {
@@ -109,7 +111,7 @@ test("the live camera pairs with the computer whose code it sees, and stays open
   await expect(page.locator("#cam-note-title")).toHaveText("QR code read");
   await expect(note(page).locator("button", { hasText: "Undo" })).toBeVisible();
   await expect(page.locator("#toast")).not.toHaveClass(/\bon\b/);       // not a toast
-  expect(await page.evaluate(() => localStorage.getItem("splinelink-phone:pairing"))).toBe(SECRET);
+  expect(await secrets(page)).toEqual([SECRET]);
   await expect(page.locator("#cam")).toBeVisible();                 // still measuring: the camera stays open
   // Outlined where it is: the code (without its quiet zone, 37 of 45 modules) a quarter of the 3024 px frame wide,
   // centred at (1512, 1814), in the video's pixels.
@@ -154,7 +156,7 @@ test("a pairing code with the computer's calibration (use=): pairs, and its chai
   // Both said, each its own line (a toast showed only the last).
   await expect(note(page)).toContainText("Pitch 12.94 mm. The chain came from your computer.", { timeout: 20_000 });
   await expect(note(page)).toContainText("Paired. Curves measured on this phone are sent to the computer.");
-  expect(await page.evaluate(() => localStorage.getItem("splinelink-phone:pairing"))).toBe(SECRET);
+  expect(await secrets(page)).toEqual([SECRET]);
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem("splinelink-phone:phone-settings")) ?? "{}").chains)
     .toMatchObject([{ base: "snap", pitch_mm: 12.94, half_width_mm: 4.44, via: "calibrated" }]);
   await expect(page.locator("#cam")).toBeVisible();                 // the camera stays open

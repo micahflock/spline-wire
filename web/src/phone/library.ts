@@ -150,7 +150,6 @@ export async function loadPhotos(): Promise<void> {
           void state.photos?.delete(r.id).catch(() => {});
           continue;
         }
-        r.measuredWith ??= null;
         state.records.set(r.id, r);
         state.order.push(r.id);
       }
@@ -230,7 +229,7 @@ async function takePreviews(id: string, p: EnginePreviews): Promise<void> {
     await state.photos.putBlob(id, "preview", p.preview).catch(() => state.memBlobs.set(`${id}:preview`, p.preview));
   } else state.memBlobs.set(`${id}:preview`, p.preview);
   // The lens's focal length is remembered with the photo's size (D17), known only now.
-  if (r.exif) learnFrom(r.exif, p.pixels, null);
+  learnFrom(r.exif, p.pixels, null);
   persist(r);
   if (state.selected === id) await select(id);        // the photo under the pins, and on the card
   else refresh("photos");
@@ -291,7 +290,7 @@ function drop(id: string): void {
   measurer.forget(id);
   state.histories.delete(id);
   state.undoing.delete(id);
-  for (const k of ["original", "preview", "thumb", "outputs"]) state.memBlobs.delete(`${id}:${k}`);
+  for (const k of ["original", "preview", "outputs"]) state.memBlobs.delete(`${id}:${k}`);
   if (state.selected === id) void select(state.order[0] ?? null);
   refresh("photos");
 }
@@ -399,7 +398,7 @@ const outputsWork = new Map<string, { doc: string; done: Promise<Outputs> }>();
  * (a tapped side and "inside" give the same curve, but the JSON file says which). Not the
  * focal length settings: a change to them measures the photo again, and a new document. */
 function docKey(r: PhotoRecord, doc: MeasurementDocument): string {
-  return JSON.stringify([doc, r.side, r.edits, r.pins, r.chain, r.shade ?? "light", r.channel ?? "luma", r.cal?.key ?? null]);
+  return JSON.stringify([doc, r.side, r.edits, r.pins, r.chain, r.shade, r.channel ?? "luma", r.cal?.key ?? null]);
 }
 
 /** The photo's output files: kept ones while they are of its measurement, else made by the core and kept. */

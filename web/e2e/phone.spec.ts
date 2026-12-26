@@ -1571,8 +1571,7 @@ test("a pairing code in the address is asked about first; turned down, nothing i
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatch(/^Pair this phone with the computer whose code you scanned\?/);
     await expect(p).toHaveURL(/\/phone\/$/);                              // the code is taken off the address all the same
-    expect(await p.evaluate(() => [localStorage.getItem("splinelink-phone:pairings"), localStorage.getItem("splinelink-phone:pairing")]))
-      .toEqual([null, null]);
+    expect(await p.evaluate(() => localStorage.getItem("splinelink-phone:pairings"))).toBeNull();
     await expect(p.locator("#pair-text")).toContainText("Not paired");
   } finally {
     await ctx.close();

@@ -35,8 +35,8 @@ describe("the send rule", () => {
   it("offers a button for a photo from before the pairing, and none once it is synced", () => {
     const r = record(first);
     expect(sendOffer(ROOM, r, [item("c1", "queued")])).toEqual({ kind: "send" });
-    r.sync = { id: "c1", room: ROOM, rev: 1, key: curveKey(first)!, remoteRev: 0 };
-    expect(sendOffer(ROOM, r, [item("c1", "queued")])).toEqual({ kind: "synced", sync: r.sync });
+    setSync(r, ROOM, { id: "c1", room: ROOM, rev: 1, key: curveKey(first)!, remoteRev: 0 });
+    expect(sendOffer(ROOM, r, [item("c1", "queued")])).toEqual({ kind: "synced", sync: syncOf(r, ROOM) });
     expect(sendOffer("another room", r, [item("c1", "queued")])).toEqual({ kind: "send" });
   });
 
@@ -44,7 +44,7 @@ describe("the send rule", () => {
     const r = record(first, { autoSend: true });
     const one = nextRevision(r, ROOM, [], () => "c1")!;
     expect(one).toEqual({ id: "c1", room: ROOM, rev: 1, key: curveKey(first), remoteRev: 0 });
-    r.sync = one;
+    setSync(r, ROOM, one);
     expect(nextRevision(r, ROOM, [item("c1", "queued")])).toBeNull();
     r.doc = fixed;
     expect(nextRevision(r, ROOM, [item("c1", "queued")])).toMatchObject({ id: "c1", rev: 2, key: curveKey(fixed) });
@@ -56,27 +56,28 @@ describe("the send rule", () => {
 
   it("offers a lost curve again, as the revision it was, until the computer has confirmed it", () => {
     const r = record(first, { autoSend: true });
-    r.sync = { id: "c1", room: ROOM, rev: 2, key: curveKey(first)!, remoteRev: 1 };
+    const change: CurveSync = { id: "c1", room: ROOM, rev: 2, key: curveKey(first)!, remoteRev: 1 };
+    setSync(r, ROOM, change);
     const waiting = [item("c1", "queued")];
-    expect(isLost(r.sync, waiting)).toBe(false);
-    expect(isLost(r.sync, [item("c2", "queued")])).toBe(true);
+    expect(isLost(change, waiting)).toBe(false);
+    expect(isLost(change, [item("c2", "queued")])).toBe(true);
     expect(sendOffer(ROOM, r, [])).toEqual({ kind: "send", again: true });
-    expect(nextRevision(r, ROOM, [])).toEqual(r.sync);
+    expect(nextRevision(r, ROOM, [])).toEqual(change);
     expect(deliveryText("lost", 2)).toBe("The change hasn't reached the computer.");
-    r.sync = { ...r.sync, remoteRev: 2 };
-    expect(sendOffer(ROOM, r, [])).toEqual({ kind: "synced", sync: r.sync });
+    setSync(r, ROOM, { ...change, remoteRev: 2 });
+    expect(sendOffer(ROOM, r, [])).toEqual({ kind: "synced", sync: { ...change, remoteRev: 2 } });
     expect(nextRevision(r, ROOM, [])).toBeNull();
   });
 
   it("drops what a forgotten computer never got, so pairing with it again offers it; what it holds keeps its place", () => {
     const never = record(first, { autoSend: true });
-    never.sync = { id: "c1", room: ROOM, rev: 1, key: curveKey(first)!, remoteRev: 0 };
+    setSync(never, ROOM, { id: "c1", room: ROOM, rev: 1, key: curveKey(first)!, remoteRev: 0 });
     expect(forgetRoom(never, "another room")).toBe(false);
     expect(forgetRoom(never, ROOM)).toBe(true);
     expect(never.autoSend).toBe(false);
     expect(sendOffer(ROOM, never, [])).toEqual({ kind: "send" });
     const held = record(first, { autoSend: true });
-    held.sync = { id: "c1", room: ROOM, rev: 1, key: curveKey(first)!, remoteRev: 1 };
+    setSync(held, ROOM, { id: "c1", room: ROOM, rev: 1, key: curveKey(first)!, remoteRev: 1 });
     expect(forgetRoom(held, ROOM)).toBe(false);
     expect(sendOffer(ROOM, held, []).kind).toBe("synced");
   });
@@ -102,11 +103,11 @@ describe("the send rule", () => {
 
 describe("the state a phone keeps in step", () => {
   const synced = (id: string, rev = 1): PhotoRecord =>
-    record(doc([[0, 0], [1, 1]]), { id: `p-${id}`, sync: { id, room: ROOM, rev, key: "k", remoteRev: 0 } });
+    record(doc([[0, 0], [1, 1]]), { id: `p-${id}`, syncs: [{ id, room: ROOM, rev, key: "k", remoteRev: 0 }] });
 
   it("says what it holds on this pairing only", () => {
     const a = synced("c1", 3), b = record(null, { id: "p2" }), c = synced("c3");
-    c.sync!.room = "another room";
+    c.syncs![0]!.room = "another room";
     setStar(a, true, 1000);
     setName(a, "Door knob", 2000);
     expect(phoneState([a, b, c], ["c9"], ROOM, true)).toEqual({ type: "state", full: true, deleted: ["c9"],
@@ -123,10 +124,10 @@ describe("the state a phone keeps in step", () => {
         { id: "c-other-phone", rev: 1, star: true, star_at: 1 }],
     }, ROOM);
     expect(changed).toEqual([a, b]);
-    expect(a.sync!.remoteRev).toBe(2);
+    expect(syncOf(a, ROOM)!.remoteRev).toBe(2);
     expect(starOf(a)).toEqual({ on: true, at: 10 });
     expect(starOf(b)).toEqual({ on: true, at: 5000 });            // set here later: kept
-    expect(b.sync!.remoteRev).toBe(1);
+    expect(syncOf(b, ROOM)!.remoteRev).toBe(1);
     expect(deleted).toEqual([c]);
   });
 
@@ -187,13 +188,11 @@ describe("two pairings (the website and the Fusion palette)", () => {
     expect(nextRevision(r, ROOM_B, [item("c1", "queued")])!.rev).toBe(2);
   });
 
-  it("reads a record from before as its one pairing's, and keeps each pairing's state apart", () => {
-    const r = record(first, { sync: { id: "c1", room: ROOM, rev: 3, key: "k", remoteRev: 2 } });
-    expect(syncsOf(r)).toEqual([r.sync]);
+  it("keeps each pairing's state apart", () => {
+    const r = record(first, { syncs: [{ id: "c1", room: ROOM, rev: 3, key: "k", remoteRev: 2 }] });
     expect(syncOf(r, ROOM_B)).toBeNull();
     expect(sendOffer(ROOM_B, r, [item("c1", "queued")])).toEqual({ kind: "send" });     // sent before the second pairing: the button
     setSync(r, ROOM_B, { id: "c1", room: ROOM_B, rev: 1, key: "k", remoteRev: 0 });
-    expect(r.sync).toBeUndefined();
     expect(phoneState([r], [], ROOM_B, true).curves.map((c) => c.rev)).toEqual([1]);
     applyState([r], { type: "state", full: true, deleted: [], curves: [{ id: "c1", rev: 1, star: false, star_at: 0 }] }, ROOM_B);
     expect(syncOf(r, ROOM_B)!.remoteRev).toBe(1);

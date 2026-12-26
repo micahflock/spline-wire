@@ -368,7 +368,7 @@ export function dontSend(p: Pairing, curveId: string): void {
 }
 
 export function recordOfCurve(id: string): PhotoRecord | undefined {
-  for (const r of state.records.values()) if (syncsOf(r).some((s) => s.id === id) || r.sent?.some((s) => s.id === id)) return r;
+  for (const r of state.records.values()) if (syncsOf(r).some((s) => s.id === id)) return r;
   return undefined;
 }
 

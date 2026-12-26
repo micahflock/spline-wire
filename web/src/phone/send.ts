@@ -7,7 +7,7 @@
 // the computer replaces what it showed. The person looks at the pins on the
 // phone and the computer follows; nothing piles up there.
 //
-// A photo from before the pairing (or before D26) is sent with a button, once;
+// A photo from before the pairing is sent with a button, once;
 // from then on it follows the same way. The computer and the phone keep each
 // curve's star and name in step, and a curve deleted on one goes on the other.
 //
@@ -46,33 +46,24 @@ export function curveKey(doc: MeasurementDocument): string | null {
   return `${doc.result.object_side}\n${pointsTsv(doc.curve.points)}`;
 }
 
-/** The photo's curve on each pairing it has been sent on. Records from before two
- * pairings have `sync`, one pairing's. */
+/** The photo's curve on each pairing it has been sent on. */
 export function syncsOf(r: PhotoRecord): CurveSync[] {
-  return r.syncs ?? (r.sync ? [r.sync] : []);
+  return r.syncs ?? [];
 }
 
 /** Keep `s` as the photo's curve on its pairing (replacing that pairing's), or forget the pairing's with null. */
 export function setSync(r: PhotoRecord, room: string, s: CurveSync | null): void {
   r.syncs = [...syncsOf(r).filter((x) => x.room !== room), ...(s ? [s] : [])];
-  delete r.sync;
 }
 
 /** The photo's curve id, the same on every pairing; null if it has never been sent. */
 export function curveIdOf(r: PhotoRecord): string | null {
-  return syncsOf(r)[0]?.id ?? r.sent?.at(-1)?.id ?? null;
+  return syncsOf(r)[0]?.id ?? null;
 }
 
-/** The photo's curve for this pairing, if it has been sent on it. Records from
- * before revisions (`sent`, a list of separate curves) count their last as revision 1. */
+/** The photo's curve for this pairing, if it has been sent on it. */
 export function syncOf(r: PhotoRecord, room: string): CurveSync | null {
-  const s = syncsOf(r).find((x) => x.room === room);
-  if (s || syncsOf(r).length) return s ?? null;
-  const last = r.sent?.at(-1);
-  if (!last) return null;
-  const made = { id: last.id, room, rev: 1, key: last.key, remoteRev: last.delivered ? 1 : 0 };
-  setSync(r, room, made);
-  return made;
+  return syncsOf(r).find((x) => x.room === room) ?? null;
 }
 
 /** Made here, never confirmed by the computer, and no longer waiting in the outbox: only another send gets it there.

@@ -148,7 +148,7 @@ export function stepper(box: HTMLElement, get: () => number, set: (n: number) =>
   return input;
 }
 
-const photoColours = (r: PhotoRecord): Colours => ({ shade: r.shade ?? "light", channel: r.channel ?? "luma" });
+const photoColours = (r: PhotoRecord): Colours => ({ shade: r.shade, channel: r.channel ?? "luma" });
 
 /** Measure this photo with these colours from now on. */
 function setPhotoColours(r: PhotoRecord, c: Colours): void {
@@ -253,7 +253,7 @@ function chooseChain(value: string): void {
  * Most often chosen after a photo of a dark-rimmed chain found nothing, so the toast offers the same for new photos. */
 function chooseShade(shade: Shade): void {
   const r = selectedRecord();
-  if (!r || r.photoDeleted || (r.shade ?? "light") === shade) return;
+  if (!r || r.photoDeleted || r.shade === shade) return;
   r.shade = shade;
   clearTimeout(pinsTimer);
   remeasure(r.id, true);
@@ -329,7 +329,7 @@ function update(): void {
   find.disabled = gone || !!finding;
   find.textContent = finding?.id === r.id ? "Finding…" : "Find colors";
   const shade = $<HTMLSelectElement>("r-shade");
-  shade.value = r.shade ?? "light";
+  shade.value = r.shade;
   shade.disabled = gone;
   const channel = $<HTMLSelectElement>("r-channel");
   channel.value = r.channel ?? "luma";

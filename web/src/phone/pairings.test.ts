@@ -6,24 +6,13 @@ import { addPairing, forget, kindOf, learnComputer, loadPairings, savePairings, 
 const [S1, S2, S3, S4] = [newSecret(), newSecret(), newSecret(), newSecret()];
 
 describe("pairings", () => {
-  it("reads a phone's one pairing from before, with its computer's name and kind", () => {
+  it("are kept in the store", () => {
     const store = new MemoryStore();
     expect(loadPairings(store)).toEqual([]);
-    store.set("pairing", S1);
-    store.set("computer", "Fusion");
-    expect(loadPairings(store)).toEqual([{ secret: S1, outbox: "outbox", name: "Fusion", kind: "fusion" }]);
-  });
-
-  it("keeps the first pairing in the one-pairing keys, for older tabs", () => {
-    const store = new MemoryStore();
     const list: PairingEntry[] = [{ secret: S1, outbox: "outbox", name: "Chrome on Mac", kind: "site" }, { secret: S2, outbox: "outbox-1" }];
     savePairings(store, list);
     expect(loadPairings(store)).toEqual(list);
-    expect(store.get("pairing")).toBe(S1);
-    expect(store.get("computer")).toBe("Chrome on Mac");
     savePairings(store, []);
-    expect(store.get("pairing")).toBeNull();
-    expect(store.get("computer")).toBeNull();
     expect(loadPairings(store)).toEqual([]);
   });
 
