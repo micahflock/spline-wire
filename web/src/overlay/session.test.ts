@@ -97,6 +97,25 @@ describe("overlay session", () => {
     }
   });
 
+  it("tells a chain in view from the few pins ordered from a QR code's modules", async () => {
+    const { frame } = workFrame();
+    for (const [pins, is] of [[6, false], [7, false], [8, true], [9, true]] as const) {
+      const overlay = new OverlaySession({
+        chain: { ...chain, n_pins: 13 }, focalPx: () => 1500, show: () => {}, capture: async () => {},
+        analyse: async (p) => {
+          const all = await analyse(p);
+          return { ...all, order: all.order.slice(0, pins) };
+        },
+      });
+      expect(overlay.chainInView).toBe(false);
+      for (let t = 0; t < 600; t += 50) {
+        overlay.frame(frame, 1920, 1080, t);
+        await turn();
+      }
+      expect(overlay.chainInView, `${pins} of 13`).toBe(is);
+    }
+  });
+
   it("says once that the analysis fails every time, not that its worker is starting again", async () => {
     const { frame } = workFrame();
     const run = async (fails: (k: number) => boolean) => {

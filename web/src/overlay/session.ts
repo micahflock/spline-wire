@@ -63,6 +63,11 @@ export interface OverlayOptions {
   workSize?: WorkSize;
 }
 
+/** The pins that say a chain is in view: this many at least, and this share of those set. Of a QR code's modules
+ * (pairing codes and chain cards, 1/7 to 0.7 of the frame wide, 144 runs with the snap-fit chain and the dot one)
+ * the order made a chain of 6 pins at most, of 13. */
+export const IN_VIEW = { pins: 7, share: 0.6 };
+
 /** Failed analyses in a row, over at least this long, that are a worker that can't be loaded (a page left open over a
  * deploy, no connection) rather than one restarting. */
 export const FAILING = { times: 5, ms: 2000 };
@@ -117,6 +122,12 @@ export class OverlaySession {
   /** True while the chain is tracked (the regions are drawn round it). */
   get tracking(): boolean {
     return this.regions.tracking;
+  }
+
+  /** Most of a chain's pins are in view (IN_VIEW): it is a chain, not a QR code whose modules were ordered as one. */
+  get chainInView(): boolean {
+    const s = this.coach.current;
+    return s.phase !== "searching" && s.pinsFound >= Math.max(IN_VIEW.pins, IN_VIEW.share * s.pinsExpected);
   }
 
   /** One video frame: `work` is the frame drawn small and gray (toGray), from
