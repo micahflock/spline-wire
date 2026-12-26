@@ -48,6 +48,12 @@ export const NO_CHAIN: Failure = {
   text: "Check the connection, then close this and tap Scan again.",
 };
 
+/** The live analysis fails every time (overlay/session.ts FAILING): its worker can't be loaded. */
+export const NO_ANALYSIS: Failure = {
+  title: "The camera view stopped working.",
+  text: "Part of splinelink couldn't be loaded. Check the connection, then reload the page.",
+};
+
 /** How long the camera may take to answer before the card says so, ms: nothing shows meanwhile but the Scan key
  * starting. Not measured: longer than a person takes to read and answer the browser's prompt, which covers the card. */
 export const WAITING_MS = 8000;

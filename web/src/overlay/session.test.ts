@@ -3,7 +3,7 @@ import type { FramePoints } from "../core/protocol";
 import { specFromDict } from "../pipeline/chain";
 import { analyse as liveAnalyse } from "../pipeline/live";
 import { motion } from "./reading";
-import { extraEnd, FAINT, motionBase, OverlaySession, withoutFaint, type OverlayView } from "./session";
+import { extraEnd, FAILING, FAINT, motionBase, OverlaySession, withoutFaint, type OverlayView } from "./session";
 import { SNAP_SPEC, snapScene, VIDEO } from "./snap-frames";
 import { followChain } from "./trace";
 import type { Blob, FrameReading, GrayFrame, Point } from "./types";
@@ -95,6 +95,29 @@ describe("overlay session", () => {
       // Exactly one pitch (60 px) along itself from each frame to the next, back and forth.
       expect(await taken(ms, (t) => 60 * ((t / ms) % 2)), `${ms} ms a frame, moving`).toBeNull();
     }
+  });
+
+  it("says once that the analysis fails every time, not that its worker is starting again", async () => {
+    const { frame } = workFrame();
+    const run = async (fails: (k: number) => boolean) => {
+      const said: string[] = [];
+      let k = 0;
+      const overlay = new OverlaySession({
+        chain, focalPx: () => 1500, show: () => {}, capture: async () => {}, failed: (e) => said.push(e.message),
+        analyse: (p) => (fails(k++) ? Promise.reject(new Error("no worker")) : analyse(p)),
+      });
+      const at: number[] = [];
+      for (let t = 0; t < 4000; t += 100) {
+        overlay.frame(frame, 1920, 1080, t);
+        await turn();
+        while (at.length < said.length) at.push(t);
+      }
+      return { said, at };
+    };
+    const never = await run(() => true);
+    expect(never).toEqual({ said: ["no worker"], at: [FAILING.ms] });
+    expect((await run((k) => k < 5)).said).toEqual([]);                    // back within the time
+    expect((await run((k) => k % 4 !== 3)).said).toEqual([]);              // one in four gets through
   });
 
   it("analyses at most once per minIntervalMs, and never two at once", async () => {

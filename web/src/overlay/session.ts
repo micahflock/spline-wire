@@ -47,6 +47,8 @@ export interface OverlayOptions {
   torch?: () => boolean;
   analyse: (points: FramePoints) => Promise<FrameAnalysis>;
   show: (view: OverlayView) => void;
+  /** The analysis fails every time (FAILING): said once, no reading will come. */
+  failed?: (e: Error) => void;
   /** Take the still and deal with it. The overlay coaches again when the promise settles. */
   capture: () => Promise<void>;
   /** With false, the overlay coaches but never takes the still itself (a shutter button does). */
@@ -60,6 +62,10 @@ export interface OverlayOptions {
    * or "auto". */
   workSize?: WorkSize;
 }
+
+/** Failed analyses in a row, over at least this long, that are a worker that can't be loaded (a page left open over a
+ * deploy, no connection) rather than one restarting. */
+export const FAILING = { times: 5, ms: 2000 };
 
 /** What the loop has done, for the page's diagnostics and the performance test. */
 export interface OverlayStats {
@@ -79,6 +85,8 @@ export class OverlaySession {
   private history: FrameReading[] = [];
   private chain: Point[] = [];
   private lastStart = -Infinity;
+  /** Analyses failed since the last that did not: how many, and since when. */
+  private failures = { n: 0, since: 0 };
   private readonly regions: RegionTracker;
   /** The work size in use (work-size.ts): its text goes on the camera view's info line. */
   readonly work: WorkSizer;
@@ -157,9 +165,16 @@ export class OverlaySession {
           blobs = blobs.filter((_, i) => i !== drop);
           analysis = await ask(blobs);
         }
-      } catch {
-        return;                 // the worker is loading or restarting: no reading for this frame
+      } catch (e) {
+        // The worker restarting: no reading for this frame.
+        if (this.failures.n++ === 0) this.failures.since = t;
+        else if (this.failures.n >= FAILING.times && t - this.failures.since >= FAILING.ms) {
+          this.failures.since = Infinity;                            // said once
+          this.o.failed?.(e as Error);
+        }
+        return;
       }
+      this.failures.n = 0;
       this.stats.lastAnalyseMs = performance.now() - t0;
       this.stats.analysed++;
     }

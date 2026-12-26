@@ -15,7 +15,7 @@
 
 import { chooseCamera, labelled, rearCameras, type CameraInfo } from "../camera/choose";
 import { estimatingIntervalMs } from "../camera/focal";
-import { cameraError, type Failure, NO_CHAIN, noAnswerYet, noCameraApi, WAITING_MS } from "../camera/failure";
+import { cameraError, type Failure, NO_ANALYSIS, NO_CHAIN, noAnswerYet, noCameraApi, WAITING_MS } from "../camera/failure";
 import { FrameLoop, type VideoWithCallback } from "../camera/frame-loop";
 import type { QrRead } from "../camera/qr-scan";
 import { blankStats, breaksText, type CameraStats, focalText, infoLines } from "../camera/info";
@@ -318,6 +318,7 @@ export class CameraView {
       // The torch on (the Light key): the coach keeps the pins out of its glare.
       torch: () => this.stream.torchLit,
       analyse: (p) => this.deps.analyse(p),
+      failed: () => this.fail(NO_ANALYSIS),
       show: (v) => this.draw(v),
       capture: () => this.shoot(),
       // Estimating the focal length (a camera other than the main one, its lens not known) costs more: three
@@ -546,8 +547,11 @@ export class CameraView {
   /** The view can't go on: the camera given back, and why in the card's place. */
   private fail(why: Failure, https: string | null = null): void {
     if (!this.open) return;
+    this.live.gen++;                             // what the opening had under way ends quietly, as when it closes
     clearTimeout(this.waitTimer);
+    this.frames.stop();
     this.stream.release();
+    this.session = null;
     this.showCard(why, https);
   }
 
