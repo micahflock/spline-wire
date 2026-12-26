@@ -18,8 +18,8 @@
 // Never from a front camera: a selfie's 30 mm (S2) applied to the back
 // camera's 24 mm would be a 25% focal error.
 
-import { isFrontLabel } from "../camera/choose";
-import { frame35, frameFocalPx, type Size } from "../camera/focal";
+import { isFrontLabel, isMainLabel } from "../camera/choose";
+import { ASSUMED_MAIN_35, frame35, frameFocalPx, type Size } from "../camera/focal";
 import type { Exif } from "./exif";
 
 export interface LensMemory {
@@ -209,4 +209,17 @@ export function frameFocal(s: LensState & { savedFocal35: number | null; focalOv
     : [savedFocal(s)?.focal35 ?? null, null, "saved", null];
   if (f35 === null) return null;
   return { px: frameFocalPx(f35, still, frame), focal35: frame35(f35, still, frame), from, lens };
+}
+
+/** The focal length the coach reads a frame's tilt with, px of the frame: the frames' own when it is known
+ * (frameFocal), else for a phone's main camera an assumed one (ASSUMED_MAIN_35). Null for any other camera whose
+ * lens is not known: assuming a main lens on an ultra-wide would read 20 degrees of tilt as over 30, so there it is
+ * estimated from the chain, as it was for every camera until 2026-12-26. Whether the lens is known, for everything
+ * else (the setup, the offer to teach it, the stream's size, the still), is frameFocal's to say. */
+export function coachFocalPx(s: LensState & { savedFocal35: number | null; focalOverride35: number | null }, cameraLabel: string | null,
+  frame: Size): number | null {
+  const known = frameFocal(s, cameraLabel, frame);
+  if (known) return known.px;
+  if (!cameraLabel || !isMainLabel(cameraLabel) || s.cameras[cameraLabel]?.ultraWide) return null;
+  return frameFocalPx(ASSUMED_MAIN_35, null, frame);
 }

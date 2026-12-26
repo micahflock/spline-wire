@@ -43,6 +43,12 @@ export function cameraRank(label: string): number {
   return 26;                                                        // unlabelled, or a desktop webcam
 }
 
+/** The label names a phone's main back camera: iPhone's "Back Camera", or camera 0 facing back on Android. Any other
+ * name says too little (a numbered one may be the ultra-wide or a telephoto, a virtual one switches lenses). */
+export function isMainLabel(label: string): boolean {
+  return cameraRank(label) <= 1;
+}
+
 /** The camera to open: the remembered one if it is still there and not to be
  * avoided, else the best ranked. `avoid` holds labels of known ultra-wides;
  * if every camera is to be avoided, the best of them is still better than none. */

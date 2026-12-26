@@ -1,9 +1,10 @@
 // When the live view half-locks: the chain is in view, some or all of its pins
 // found, but the still is never taken. The camera view then offers to teach the
 // camera's focal length (camera-view.ts), since without it
-// the live view works the focal length out from the chain on every analysis
-// (10-100 times the cost with it known, focal.ts estimatingIntervalMs), on a
-// stream at the full sensor size (stream.ts). On a two-year-old Galaxy
+// the live view reads a stream at the full sensor size (stream.ts) and, on a
+// camera other than the phone's main one, works the focal length out from the
+// chain on every analysis (10-100 times the cost with it known, focal.ts
+// estimatingIntervalMs; on every camera until 2026-12-26). On a two-year-old Galaxy
 // (2026-12-11, the owner) it found a few pins and never locked; with the
 // focal length taught from a photo it did better.
 //

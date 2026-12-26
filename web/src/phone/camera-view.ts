@@ -32,7 +32,7 @@ import { httpsAddress } from "./https";
 import type { Toast } from "../ui/toast";
 import { browserInfo, uaData, type UAData } from "./browser";
 import { CodeNote } from "./code-note";
-import { frameFocal, ultraWides, type FrameFocal } from "./lenses";
+import { coachFocalPx, frameFocal, ultraWides, type FrameFocal } from "./lenses";
 import { liveWorkSize, type Settings } from "./settings";
 
 // What phone/main.ts and the end-to-end tests take from the view.
@@ -301,15 +301,15 @@ export class CameraView {
     if (gen !== this.live.gen) return;
     this.session = new OverlaySession({
       chain,
-      focalPx: () => this.focal()?.px ?? null,
+      focalPx: () => this.coachFocal(),
       // The torch on (the Light key): the coach keeps the pins out of its glare.
       torch: () => this.stream.torchLit,
       analyse: (p) => this.deps.analyse(p),
       show: (v) => this.draw(v),
       capture: () => this.shoot(),
-      // Estimating the focal length costs more: three times as long as the last took, a second at most
-      // (focal.ts estimatingIntervalMs; once a second until 2026-12-11).
-      minIntervalMs: () => (this.focal() ? 0 : estimatingIntervalMs(this.session?.stats.lastAnalyseMs ?? 0)),
+      // Estimating the focal length (a camera other than the main one, its lens not known) costs more: three
+      // times as long as the last took, a second at most (focal.ts estimatingIntervalMs).
+      minIntervalMs: () => (this.coachFocal() ? 0 : estimatingIntervalMs(this.session?.stats.lastAnalyseMs ?? 0)),
       // Standard unless chosen in debug mode (Settings, Live work size).
       workSize: liveWorkSize(this.deps.settings()),
     });
@@ -404,11 +404,19 @@ export class CameraView {
     if (fromButton && (history.state as { camera?: boolean } | null)?.camera) history.back();
   }
 
-  /** The focal length the frames are analysed with, now. */
+  /** The frames' focal length, if this camera's lens is known. */
   focal(): FrameFocal | null {
     const v = this.video;
     if (!v.videoWidth) return null;
     return frameFocal(this.deps.settings(), this.stream.current()?.label ?? null, { width: v.videoWidth, height: v.videoHeight });
+  }
+
+  /** The focal length the frames are coached with, px: theirs, or one assumed for a main camera whose lens is not
+   * known yet; null to estimate it from the chain (lenses.ts coachFocalPx). */
+  private coachFocal(): number | null {
+    const v = this.video;
+    if (!v.videoWidth) return null;
+    return coachFocalPx(this.deps.settings(), this.stream.current()?.label ?? null, { width: v.videoWidth, height: v.videoHeight });
   }
 
   /** The cameras found, for Settings (the camera is chosen there, not in the view). */
