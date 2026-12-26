@@ -1,21 +1,23 @@
 """Golden files for the TypeScript pipeline (web/src/pipeline/): Python's
-detections and measurements on the cv_benchmark scenes (the dot chain,
-data/chain.yaml) and on photos of the snap-fit chain (data/chain-snap.yaml:
-thin rims, round contact), 24 rendered and 17 of its detections alone
-(seen_scenes), so the port is checked against the reference
+detections and measurements on the cv_benchmark scenes (the snap-fit chain,
+data/chain-snap.yaml: thin rims, round contact), on 24 plain renders of the
+same chain and 17 of its detections alone (seen_scenes), and on 24
+realistic photos of the O-ring dot chain (data/chain.yaml), whose detector
+the port has too, so the port is checked against the reference
 implementation (docs/web-build.md, D3).
 
 For every scene: the image size, the true focal length, every fiducial
 detect_fiducials found, and what pipeline.measure made of them in a few
 variants (focal known or estimated, the side by name or by a photo point,
-the sharpest bend 125 or 80 degrees, edge or round contact), or the
+edge or round contact, the dot chain's sharpest bend 125 or 80 degrees), or the
 message of the ValueError it raised. Also order_chain without sizes on
 the same centres.
 
-    uv run python web/scripts/golden.py            # all 208 scenes (renders cached by cv_benchmark)
-    uv run python web/scripts/golden.py --quick    # 30 scenes
+    uv run python web/scripts/golden.py            # all 226 scenes (renders cached by cv_benchmark)
+    uv run python web/scripts/golden.py --quick    # 56 scenes
 
-The snap-fit photos are rendered once into out/golden-snap/.
+The plain and the dot chain's photos are rendered once, into out/golden-snap/
+and out/golden-dot/.
 
 Writes web/src/pipeline/golden/scenes.json.gz. Floats are written with
 repr, so they reach JavaScript unchanged.
@@ -39,6 +41,7 @@ sys.path.insert(0, str(REPO / "experiments"))
 sys.path.insert(0, str(REPO))
 
 import cv_benchmark as bench  # noqa: E402
+from fiducial_study import SHAPES as DOT_SHAPES  # noqa: E402
 
 from splinelink.camera import focal_px_from_35mm, look_at_plane  # noqa: E402
 from splinelink.chain import chain_presets, load_chain_spec, pins_from_turns  # noqa: E402
@@ -46,30 +49,56 @@ from splinelink.detect import detect_fiducials  # noqa: E402
 from splinelink.live import analyse  # noqa: E402
 from splinelink.order import order_chain  # noqa: E402
 from splinelink.pipeline import measure  # noqa: E402
+from splinelink.scene import PRESETS  # noqa: E402
 from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins, seen_fiducials  # noqa: E402
 
 OUT = REPO / "web" / "src" / "pipeline" / "golden" / "scenes.json.gz"
 SNAP_DIR = REPO / "out" / "golden-snap"
 SNAP_SIZE = (2000, 1500)
+DOT_DIR = REPO / "out" / "golden-dot"
+DOT_SPEC = load_chain_spec(chain_presets()["oring"])
+# The dot chain's photos: (scene.py's preset, view, pose).
+DOT_SCENES = [
+    ("ideal", 1, "cove"), ("daylight", 1, "s-curve"), ("very-far", 0, "wave"), ("close", 1, "wave"), ("steep", 2, "wave"),
+    ("misfocus", 0, "tight"), ("shake", 0, "pipe"), ("dim", 1, "pipe"), ("shadow", 2, "pipe"), ("shadow-band", 0, "s-curve"),
+    ("glare", 1, "s-curve"), ("glare-matte", 2, "s-curve"), ("black-table", 1, "wave"), ("wood", 0, "tight"),
+    ("cutting-mat", 1, "tight"), ("fabric", 0, "cove"), ("terrazzo", 0, "s-curve"), ("text", 1, "s-curve"),
+    ("clutter", 1, "tight"), ("lens", 2, "tight"), ("jpeg", 0, "cove"), ("paper-print", 0, "tight"),
+    ("bare-chain", 2, "s-curve"), ("worst", 1, "pipe"),
+]
 
 
 def variants(spec, focal: float, size: tuple[int, int]) -> list[dict]:
     w, h = size
-    sharp = replace(spec, max_bend_deg=80.0)
+    middle = [w / 2.0, h / 2.0]
+    if spec.fiducial == "dot":
+        last = dict(name="bend80-point-round", spec=replace(spec, max_bend_deg=80.0, contact="round"))
+    else:
+        last = dict(name="edge-point", spec=replace(spec, contact="edge"))
     return [
         dict(name="focal-inside", spec=spec, focal=focal, side="inside"),
         dict(name="estimated-outside", spec=spec, focal=None, side="outside"),
-        dict(name="bend80-point-round", spec=replace(sharp, contact="round"), focal=focal,
-             side=[w / 2.0, h / 2.0]),
+        dict(**last, focal=focal, side=middle),
     ]
 
 
-def one(sid: str) -> dict:
-    """A cv_benchmark scene (dot chain)."""
-    out_dir = bench.OUT / bench.SPEC.fiducial
-    meta = json.loads((out_dir / f"{sid}.json").read_text(encoding="utf-8"))
-    img = cv2.imread(str(out_dir / f"{sid}.png"), cv2.IMREAD_GRAYSCALE)
-    return record(sid, img, bench.SPEC, meta["focal_px"], variants(bench.SPEC, meta["focal_px"], img.shape[::-1]))
+def one(args: tuple[str, Path]) -> dict:
+    """A photo bench.render_one drew: a cv_benchmark scene, or one of the dot chain's."""
+    sid, folder = args
+    spec = DOT_SPEC if folder == DOT_DIR else bench.SPEC
+    meta = json.loads((folder / f"{sid}.json").read_text(encoding="utf-8"))
+    img = cv2.imread(str(folder / f"{sid}.png"), cv2.IMREAD_GRAYSCALE)
+    return record(sid, img, spec, meta["focal_px"], variants(spec, meta["focal_px"], img.shape[::-1]))
+
+
+def dot_scenes() -> list[tuple]:
+    """bench.render_one's arguments for the dot chain's photos."""
+    out = []
+    for name, view, pose in DOT_SCENES:
+        env = PRESETS[name]
+        env = replace(env, tilt_direction_deg=env.tilt_direction_deg + 97 * view, roll_deg=env.roll_deg + 61 * view)
+        out.append((f"dot-{name}-{view}", env, pose, view))
+    return out
 
 
 def snap_scenes() -> list[tuple]:
@@ -100,13 +129,7 @@ def snap_one(scene: tuple) -> dict:
         (SNAP_DIR / f"{sid}.json").write_text(json.dumps({"focal_px": focal, "pins_mm": pins.tolist(),
                                                            "spec": asdict(spec)}), encoding="utf-8")
     img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
-    w, h = SNAP_SIZE
-    runs = [
-        dict(name="focal-inside", spec=spec, focal=focal, side="inside"),
-        dict(name="estimated-outside", spec=spec, focal=None, side="outside"),
-        dict(name="edge-point", spec=replace(spec, contact="edge"), focal=focal, side=[w / 2.0, h / 2.0]),
-    ]
-    return record(sid, img, spec, focal, runs)
+    return record(sid, img, spec, focal, variants(spec, focal, SNAP_SIZE))
 
 
 def seen_scenes() -> list[dict]:
@@ -189,18 +212,17 @@ def record(sid: str, img: np.ndarray, spec, focal: float, runs: list[dict], fids
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--quick", action="store_true", help="30 scenes, for a quick look")
+    ap.add_argument("--quick", action="store_true", help="56 scenes, for a quick look")
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args()
-    from splinelink.fiducials import chain_design
-    scenes = bench.scene_list(80, 3)
+    scenes, dots = bench.scene_list(80, 3), dot_scenes()
     if args.quick:
-        scenes = scenes[::6][:30]
-    out_dir = bench.OUT / bench.SPEC.fiducial
-    bench.render_suite(scenes, chain_design(bench.SPEC), out_dir, args.workers)
+        scenes, dots = scenes[::6][:27], dots[::4]
+    bench.render_suite(scenes, bench.OUT, args.workers)
+    bench.render_suite(dots, DOT_DIR, args.workers, DOT_SPEC, DOT_SHAPES)
     with ProcessPoolExecutor(args.workers) as ex:
-        recs = list(ex.map(one, [sid for sid, *_ in scenes]))
+        recs = list(ex.map(one, [(sid, bench.OUT) for sid, *_ in scenes] + [(sid, DOT_DIR) for sid, *_ in dots]))
         recs += list(ex.map(snap_one, snap_scenes()[::4] if args.quick else snap_scenes()))
         recs += list(ex.map(seen_one, seen_scenes()))
     args.out.parent.mkdir(parents=True, exist_ok=True)

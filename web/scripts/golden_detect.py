@@ -1,9 +1,9 @@
 """Small test photos and Python's detections on them, for the TypeScript
-detector's CI test (web/src/pipeline/detect.test.ts): crops of a few
-cv_benchmark renders and snap-fit renders around their chains (one of them
-with dark rims on light links), cut to
-multiples of 16 px, so the pyramid halves them evenly. The test over all
-191 full renders runs where they are cached (out/), not in CI.
+detector's CI test (web/src/pipeline/detect.test.ts): crops around the chain
+of a realistic photo of the dot chain and one of the snap-fit chain (small in
+its photo), and of plain renders of the snap-fit chain (one with dark rims on
+light links), cut to multiples of 16 px, so the pyramid halves them evenly.
+The test over all 209 full renders runs where they are cached (out/), not in CI.
 
     uv run python web/scripts/golden_detect.py     # after web/scripts/golden.py
 """
@@ -27,9 +27,10 @@ from splinelink.detect import detect_fiducials  # noqa: E402
 from splinelink.synthetic import render_snap_photo, s_curve_pins  # noqa: E402
 
 DIR = REPO / "web" / "src" / "pipeline" / "golden"
-PHOTOS = [  # (source, crop margin around the chain in px)
-    (REPO / "out" / "cv-benchmark" / "dot" / "clutter-1.png", 120),
-    (REPO / "out" / "golden-snap" / "snap-07.png", 80),
+PHOTOS = [  # (source, name, chain preset, crop margin around the chain in px)
+    (REPO / "out" / "golden-dot" / "dot-clutter-1.png", "clutter-1", "oring", 120),
+    (REPO / "out" / "golden-snap" / "snap-07.png", "snap-07", "snap", 80),
+    (REPO / "out" / "cv-benchmark" / "snap" / "very-far-1.png", "very-far-1", "snap", 40),
 ]
 
 
@@ -52,9 +53,8 @@ def dark_snap_photo():
 
 def main() -> None:
     out = []
-    photos = [(path.stem, cv2.imread(str(path), cv2.IMREAD_GRAYSCALE),
-               load_chain_spec(chain_presets()["snap" if "snap" in path.name else "oring"]), margin)
-              for path, margin in PHOTOS]
+    photos = [(name, cv2.imread(str(path), cv2.IMREAD_GRAYSCALE), load_chain_spec(chain_presets()[preset]), margin)
+              for path, name, preset, margin in PHOTOS]
     photos.append(("snap-dark", *dark_snap_photo(), 80))
     for stem, img, spec, margin in photos:
         x0, y0, x1, y1 = chain_box(img, spec)

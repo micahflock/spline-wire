@@ -1,7 +1,7 @@
 """cv2's own results for the OpenCV operations web/src/pipeline/cv.ts
 rebuilds, written to web/src/pipeline/golden/cv.json.gz for cv.test.ts.
 
-Inputs: a 320x240 crop of a cv_benchmark render (terrazzo: a chain among
+Inputs: a 320x240 crop of a photo golden.py renders (terrazzo: a chain among
 many dot-like chips, so plenty of components) and a 64x48 noise image.
 Outputs: GaussianBlur at the pyramid's two sigmas, the half-size INTER_AREA
 resize, the three masks of detect._masks, connectedComponentsWithStats of
@@ -9,7 +9,7 @@ the adaptive mask, the outer contour and cv2.fitEllipse of each component
 detect._dot_candidates would trace, fitEllipseDirect on noisy ellipse
 points, and remap at random points. Arrays are base64 of their raw bytes.
 
-    uv run python web/scripts/golden_cv.py     # needs cv_benchmark's renders (out/cv-benchmark/)
+    uv run python web/scripts/golden_cv.py     # after web/scripts/golden.py (out/golden-dot/)
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO))
 from splinelink.detect import _masks  # noqa: E402
 
 OUT = REPO / "web" / "src" / "pipeline" / "golden" / "cv.json.gz"
-RENDER = REPO / "out" / "cv-benchmark" / "dot" / "terrazzo-0.png"
+RENDER = REPO / "out" / "golden-dot" / "dot-terrazzo-0.png"
 
 
 def b64(a: np.ndarray) -> str:
@@ -98,7 +98,7 @@ def main() -> None:
     rng = np.random.default_rng(5)
     full = cv2.imread(str(RENDER), cv2.IMREAD_GRAYSCALE)
     if full is None:
-        raise SystemExit(f"{RENDER} is missing: run experiments/cv_benchmark.py once to render it")
+        raise SystemExit(f"{RENDER} is missing: run web/scripts/golden.py once to render it")
     meta = json.loads(RENDER.with_suffix(".json").read_text(encoding="utf-8"))
     px = np.array(meta["pins_px"])
     cx, cy = (int(v) for v in px[len(px) // 2])

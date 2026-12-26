@@ -1,13 +1,13 @@
 // detect.ts against splinelink/detect.py.
 //
-// Always: two small photos committed with Python's detections
+// Always: a few small photos committed with Python's detections
 // (golden/detect.json.gz, web/scripts/golden_detect.py): the same fiducials in
 // the same order, every field.
 //
 // With SPLINELINK_FULL_GOLDEN=1 and the renders cached in out/ (by
-// experiments/cv_benchmark.py and web/scripts/golden.py): all 191 scenes of
-// golden/scenes.json.gz from pixels to curve, the TypeScript detections then
-// measured by measure.ts and compared with Python's measurements. About 8
+// web/scripts/golden.py): the 209 scenes of golden/scenes.json.gz that are
+// photos, from pixels to curve, the TypeScript detections then
+// measured by measure.ts and compared with Python's measurements. A few
 // minutes; it prints how many scenes agree and the largest differences.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -66,15 +66,16 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 const full = env.SPLINELINK_FULL_GOLDEN === "1";
 
 describe.skipIf(!full)("from pixels to curve, all scenes (SPLINELINK_FULL_GOLDEN=1)", () => {
-  it("matches Python on every cached render", () => {
+  it("matches Python on every cached render", async () => {
     const scenes = (read("scenes.json.gz") as { scenes: Scene[] }).scenes;
     let photos = 0, sameDetections = 0, runs = 0, sameRuns = 0, worstPx = 0, worstMm = 0, ms = 0;
     const differ: string[] = [];
     for (const sc of scenes) {
-      const path = new URL(sc.id.startsWith("snap")
-        ? `../../../out/golden-snap/${sc.id}.png` : `../../../out/cv-benchmark/dot/${sc.id}.png`, import.meta.url);
+      const folder = /^(snap|dot)-/.exec(sc.id)?.[1];
+      const path = new URL(`../../../out/${folder ? `golden-${folder}` : "cv-benchmark/snap"}/${sc.id}.png`, import.meta.url);
       if (!existsSync(path)) continue;
       photos++;
+      await new Promise((r) => setTimeout(r));     // lets the test's worker answer vitest, which gives up after a minute
       const img = readGrayPng(path);
       const t0 = performance.now();
       const got = detectFiducials(img, sc.runs[0]!.spec);
@@ -112,8 +113,7 @@ describe.skipIf(!full)("from pixels to curve, all scenes (SPLINELINK_FULL_GOLDEN
         m.rectification.pins_mm.forEach((p, i) => (d = Math.max(d, Math.hypot(p[0] - r.pins_mm[i]![0], p[1] - r.pins_mm[i]![1]))));
         m.contacts_mm.forEach((p, i) => (d = Math.max(d, Math.hypot(p[0] - r.contacts_mm[i]![0], p[1] - r.contacts_mm[i]![1]))));
         worstMm = Math.max(worstMm, d);
-        // random-063's marks are no chain, so no plane fits them and the solver stops where it may (golden.test.ts).
-        if (d < (sc.id === "random-063" ? 1e-2 : 1e-4)) sameRuns++;
+        if (d < 1e-4) sameRuns++;
         else differ.push(`${sc.id} ${run.name}: ${d.toExponential(1)} mm`);
       }
     }
