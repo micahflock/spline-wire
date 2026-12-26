@@ -134,6 +134,10 @@ function jpeg(img: Rgba, quality: number): Promise<Blob> {
 
 const handlers: Handlers<Commands> = {
   async load() {
+    // Safari before 16.4, mostly: every photo would fail with a bug's message instead.
+    if (typeof OffscreenCanvas === "undefined") {
+      throw new Failed({ kind: "person", message: "This browser is too old to measure photos. Update the browser, or the phone's software on an iPhone, and open the page again." });
+    }
     return { versions: { splinelink: import.meta.env.APP_VERSION ?? "dev", engine: "typescript" } };
   },
 

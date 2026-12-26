@@ -203,6 +203,6 @@ export function focalStatus(saved: { focal35: number; lens: { name: string } | n
   if (saved?.lens) return `The focal length comes from the detected camera. ${use} To override the focal length, enter another value.`;
   if (saved) return `You entered the focal length. ${use} ${learned ? `To use the detected camera's ${learned.focal35} mm instead, clear the value.` : "To set it from a photo instead, clear the value and choose a photo."}`;
   return "The focal length isn't set yet. iPhones often remove the camera data from photos. Without that data, splinelink estimates the focal length "
-    + "from the chain, which is less accurate. Choose a photo from your camera app, or enter the focal length: 24 mm on iPhone 14 Pro, 15 and later, "
-    + "or 26 mm on earlier models.";
+    + "from the chain, which is less accurate. Choose a photo from your camera app, or enter the focal length: 24 mm on iPhone 14 Pro and later "
+    + "Pro models, or 26 mm on other models.";
 }

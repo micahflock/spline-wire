@@ -175,6 +175,12 @@ test("opens without loading any of the measuring engine", async () => {
   log(`at open: ${js.length} scripts, ${kib(js.reduce((n, s) => n + s.bytes, 0))} (${js.map((s) => path.basename(s.name)).join(", ")})`);
 });
 
+test("Measure a photo can be reached with the keyboard", async () => {
+  await page.locator("#pick").focus();
+  await expect(page.locator("#pick")).toBeFocused();
+  expect(await page.locator("#pick").evaluate((el) => getComputedStyle(el.parentElement!).outlineStyle)).toBe("solid");
+});
+
 test("a picked photo: the pins as native Python finds them", async () => {
   const t0 = Date.now();
   await page.setInputFiles("#pick", pipe.photo);
@@ -462,6 +468,22 @@ test("Copy as SVG and Copy as OpenSCAD: the curve for Inkscape and OpenSCAD", as
   expect(scad).toMatch(/^splinelink_curve = \[\[/m);
   expect(scad).toMatch(/^splinelink_line\(\);$/m);
   await page.locator(".more-exp summary").click();         // closed again for the tests after
+});
+
+test("a sharp corner marked on the drawing: the SVG and DXF have it, there is no Fusion CSV, and the note says what the JSON holds", async () => {
+  const link = (kind: string) => page.locator(`#exp a[data-kind="${kind}"], .out a[data-kind="${kind}"]`).first();
+  const smooth = await link("svg").evaluate(async (a) => (await fetch((a as HTMLAnchorElement).href)).text());
+  const corner = page.locator('.view [data-act="corner"]').nth(5);
+  await corner.dispatchEvent("click");
+  await expect(page.locator(".out")).toContainText("The curve has sharp corners, so there is no Fusion CSV. That file can only hold one smooth spline."
+    + " The JSON holds the measurement without the sharp corners.");
+  const sharp = await link("svg").evaluate(async (a) => (await fetch((a as HTMLAnchorElement).href)).text());
+  expect(sharp).toMatch(/^<svg [^>]*width="[\d.]+mm"/);
+  expect(sharp).not.toBe(smooth);
+  await expect(link("dxf")).toHaveCount(1);
+  await expect(page.locator('a[data-kind="fusion_csv"]')).toHaveCount(0);
+  await page.locator('.view [data-act="corner"]').nth(5).dispatchEvent("click");
+  await expect(page.locator(".out")).not.toContainText("sharp corners, so");
 });
 
 test("the CAD programs picked choose the hints and exports beside Copy points; More exports has every one", async () => {

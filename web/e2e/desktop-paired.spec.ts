@@ -373,6 +373,10 @@ test("the chain calibrated on /print/ in another tab: the pairing code carries i
       expect(await stored("use-chain")).toBe(measured);
       await expect(pairLink).toHaveText(carries("use", measured));
       expect(await pairLink.textContent()).not.toContain("chain=");
+      // Measure a photo on this computer uses it too, in the page that was open already.
+      const kept = JSON.parse((await stored("phone-settings"))!) as { chain: string; pins: number; chains: { pitch_mm: number; via: string }[] };
+      expect([kept.chain, kept.pins]).toEqual(["snap", 13]);
+      expect(kept.chains[0]).toMatchObject({ pitch_mm: 12.94, half_width_mm: 4.44, via: "calibrated" });
       // A paired phone has to be given it: a step with the code.
       await expect(desktop.locator('[data-cell="chain"]')).toHaveAttribute("aria-label", "Chain: 12.94 mm · not on the phone");
       await expect(desktop.locator('[data-step="send"] svg.qr')).toBeVisible();

@@ -14,6 +14,12 @@ export interface Reading {
 
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
+/** What the list let go of to take another curve (relay/inbox.ts), or "". */
+export function droppedText(names: readonly string[]): string {
+  if (!names.length) return "";
+  return `The list is full, so ${names.length === 1 ? `${names[0]} was` : `${names.length} older curves were`} removed from this computer. Star the curves you want to keep.`;
+}
+
 export function readNote(n: string, here = false): Reading {
   const m = n.match(/^ignored (\d+) look-alike/);
   if (m) {

@@ -22,9 +22,7 @@ export interface StatusLine {
 export function statusLine(s: LinkStatus, phone: PhoneSeen | null, waitLeftMs = s.retryInMs ?? 0): StatusLine {
   switch (s.state) {
     case "open":
-      if (s.peers < 1) return { lamp: "wait", text: "Connected · no phone open", retry: false };
-      // A peer that has not said hello may be an older phone build, or a second
-      // tab of this page; "phone" is right far more often than not.
+      if (!s.other) return { lamp: "wait", text: "Connected · no phone open", retry: false };
       return { lamp: "ok", text: phone?.device ? `Phone connected · ${phone.device}` : "Phone connected", retry: false };
     case "waiting": {
       const secs = Math.max(1, Math.ceil(waitLeftMs / 1000));

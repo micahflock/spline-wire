@@ -24,10 +24,17 @@ export interface LinkStatus {
   state: LinkState;
   /** Other sockets in the room (0 when not open). Any peer may be a second tab of our own role. */
   peers: number;
+  /** A page of the other role is among them: one has been heard since the last socket left. A page that greets the
+   * room whenever its count changes (greets) hears back from any build of the other. */
+  other?: boolean;
   retryInMs?: number;
   /** Why the last connection ended, for the person, when it is worth saying. */
   problem?: string;
 }
+
+/** Whether a page says who and what it holds: on connecting, and when a socket joins or leaves while others stay. */
+export const greets = (now: LinkStatus, before: LinkStatus): boolean =>
+  now.state === "open" && (before.state !== "open" || (now.peers > 0 && now.peers !== before.peers));
 
 export interface LinkEvents {
   status(status: LinkStatus): void;
@@ -278,7 +285,8 @@ export class RelayLink {
       try {
         const control = JSON.parse(data.slice(1)) as { peers?: unknown };
         if (typeof control.peers === "number" && this.status.state === "open") {
-          this.set({ state: "open", peers: Math.max(0, control.peers - 1) });
+          const peers = Math.max(0, control.peers - 1), { peers: before, other } = this.status;
+          this.set({ state: "open", peers, ...(other && peers >= before ? { other } : {}) });   // whoever left may have been it
         }
       } catch {
         /* not a control frame we know */
@@ -292,6 +300,8 @@ export class RelayLink {
     if (this.socket !== socket || this.status.state === "off") return;
     // Frames from our own role are another tab of ours: not for us.
     if (!opened || opened.sender === this.o.role) return;
+    // Even from a build newer than this one, whose messages it may not know. (Not once the count is back to 0.)
+    if (this.status.state === "open" && this.status.peers > 0 && !this.status.other) this.set({ ...this.status, other: true });
     const message = parseMessage(opened.body);
     if (message) this.o.events.message(message);
   }

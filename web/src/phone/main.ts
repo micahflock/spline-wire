@@ -22,7 +22,7 @@ import { mountCapture } from "./capture";
 import { mountExpanded } from "./expanded";
 import { mountHistory } from "./history-view";
 import { mountIntro } from "./intro";
-import { footer, loadPhotos, startEngine, tidySoon } from "./library";
+import { footer, giveChains, loadPhotos, startEngine, tidySoon } from "./library";
 import { mountLink, sendChain, sendFullState, startPairing } from "./link";
 import { mountOutputs } from "./outputs";
 import { mountPairing } from "./pairing-view";
@@ -49,16 +49,21 @@ async function main(): Promise<void> {
 
   footer();
   refresh("settings");
-  state.chainsLoaded = fetch(new URL("../chains.json", location.href)).then(async (r) => {
-    if (!r.ok) throw new Error(`chains.json: HTTP ${r.status}`);
-    state.chains = (await r.json()) as Record<string, ChainSpec>;
-    refresh("settings");
-    if (state.arrivedChain) restoreChainNow(state.arrivedChain);
-    if (state.arrivedUse) useComputerChainNow(state.arrivedUse);
-    if (hasLink(location.hash)) void readCard(location.hash);
-    sendChain();                      // a link that opened before the presets were in
-    refresh("photos");                // the drawings, now with their chains
-  });
+  state.loadChains = () => {
+    state.chainsLoaded = fetch(new URL("../chains.json", location.href)).then(async (r) => {
+      if (!r.ok) throw new Error(`chains.json: HTTP ${r.status}`);
+      state.chains = (await r.json()) as Record<string, ChainSpec>;
+      refresh("settings");
+      if (state.arrivedChain) restoreChainNow(state.arrivedChain);
+      if (state.arrivedUse) useComputerChainNow(state.arrivedUse);
+      if (hasLink(location.hash)) void readCard(location.hash);
+      giveChains();                     // photos added while the presets were missing
+      sendChain();                      // a link that opened before the presets were in
+      refresh("photos");                // the drawings, now with their chains
+    });
+    state.chainsLoaded.catch(() => {});  // startEngine says so, with Try again
+  };
+  state.loadChains();
   void startPairing().catch((e: Error) => toast(`The phone couldn't be paired. ${e.message}`));
   void startEngine();
   await loadPhotos();

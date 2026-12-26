@@ -21,10 +21,10 @@ import { clearAll, freeSpace, persist, remeasure, tidy } from "./library";
 import { linked, sendChain } from "./link";
 import { calKeyOf, chainChoices, optionsOf, reselect, stepper } from "./photo-edit";
 import {
-  CHANNEL_TEXT, KEEP_PHOTO_CHOICES, activeChain, chainSpec, debugFromQuery, debugLeftovers, defaultPins, inUse, parseFocal, presetKey, saveSettings, settingsChainLabel,
+  CHANNEL_TEXT, KEEP_PHOTO_CHOICES, activeChain, chainSpec, debugFromQuery, debugLeftovers, defaultPins, inUse, parseFocal, presetKey, settingsChainLabel,
   useChain, withComputerChain, type GrayChannel, type Settings, type Shade,
 } from "./settings";
-import { allRecords, core, focalKey, onRefresh, photosGrey, presetsIn, refresh, state, store, toast } from "./state";
+import { allRecords, core, focalKey, keepSettings, onRefresh, photosGrey, presetsIn, refresh, settingsKept, state, toast } from "./state";
 import { askPersist, isStandalone, persistText, readStorage, storageText } from "./storage";
 import type { Toast } from "../ui/toast";
 import { cardErrorText, typedErrorText } from "./card-error";
@@ -35,11 +35,10 @@ import { FOCAL_ERROR, focalStatus, keptText, spaceText } from "./wording";
 /** Keep new settings and draw what reads them; a new chain goes to the computers, and `measureAgain` measures the
  * open photo again (a focal length changed). */
 export function setSettings(next: Settings, measureAgain = false): void {
-  const chainBefore = state.settings.cal;
-  state.settings = next;
-  saveSettings(store, next);
+  const before = state.settings;
+  keepSettings(next);
   refresh("settings");
-  if (next.cal !== chainBefore) sendChain();
+  if (state.settings.cal !== before.cal || state.settings.chain !== before.chain) sendChain();
   const r = measureAgain && state.selected ? state.records.get(state.selected) : undefined;
   if (r && (r.status === "done" || r.status === "error")) remeasure(r.id, true);
 }
@@ -55,7 +54,8 @@ function pitchText(): string {
 function sayChain(before: Settings, say: Toast = toast, from = ""): void {
   const cal = activeChain(state.settings, state.chains);
   say([before.cal ? "The chain was changed." : "The chain is set.", cal ? pitchText() : `${settingsChainLabel(state.settings, state.chains)}.`, from,
-    !from && state.computers.some(linked) ? "Your computer uses this chain too." : ""].filter(Boolean).join(" "), 10000,
+    !from && state.computers.some(linked) ? "Your computer uses this chain too." : "",
+    settingsKept() ? "" : "This browser isn't saving settings, so the chain is set for this visit only."].filter(Boolean).join(" "), 10000,
   { label: "Undo", run: () => { setSettings(before); say("Undone. New photos are measured as before."); } });
 }
 
@@ -349,7 +349,8 @@ export function mountSettings(): void {
     const pitch = $<HTMLInputElement>("s-cal-pitch"), half = $<HTMLInputElement>("s-cal-half");
     try {
       const before = s(), c = typedChain(presetKey(state.chains, s().chain), pitch.value, half.value, state.chains, Date.now());
-      setSettings(useChain(s(), c, state.chains));
+      // A typed pitch is this chain's, measured: it says nothing of how many pins the chain has.
+      setSettings({ ...useChain(before, c, state.chains), pins: before.pins });
       pitch.value = half.value = "";
       sayChain(before);
     } catch (err) {

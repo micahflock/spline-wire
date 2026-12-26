@@ -80,7 +80,7 @@ function phonePage(store = new MemoryStore(), photos = new Map<string, PhotoReco
     /** The photo measured again (an edit, the side): its curve goes if it changed. */
     async measured(r: PhotoRecord, d?: MeasurementDocument): Promise<void> {
       if (d) r.doc = d;
-      const next = nextRevision(r, keys.room);
+      const next = nextRevision(r, keys.room, outbox.items);
       if (!next) return;
       r.sync = next;
       await outbox.put(curveOf(r, next.id, next.rev));
@@ -183,16 +183,16 @@ describe("a photo's curve", () => {
 
   it("a photo from before the pairing is not sent until the person sends it", () => {
     const r = { id: "p1", name: "a.jpg", doc: doc(line, "inside") } as unknown as PhotoRecord;
-    expect(nextRevision(r, "room")).toBeNull();
+    expect(nextRevision(r, "room", [])).toBeNull();
     r.autoSend = true;
-    expect(nextRevision(r, "room", () => "c-000000001")).toMatchObject({ id: "c-000000001", rev: 1, remoteRev: 0 });
+    expect(nextRevision(r, "room", [], () => "c-000000001")).toMatchObject({ id: "c-000000001", rev: 1, remoteRev: 0 });
   });
 
   it("counts a curve sent before revisions as revision 1 of the photo's curve", () => {
     const d = doc(line, "inside");
     const r = { id: "p1", name: "a.jpg", doc: d, sent: [{ id: "c-old000001", key: "", at: "", delivered: true }] } as unknown as PhotoRecord;
     expect(syncOf(r, "room")).toMatchObject({ id: "c-old000001", rev: 1, remoteRev: 1 });
-    expect(nextRevision(r, "room")).toMatchObject({ id: "c-old000001", rev: 2 });
+    expect(nextRevision(r, "room", [])).toMatchObject({ id: "c-old000001", rev: 2 });
     expect(syncOf(r, "another room")).toBeNull();                // another pairing starts afresh
   });
 });

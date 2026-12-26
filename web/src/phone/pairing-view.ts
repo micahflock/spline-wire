@@ -13,7 +13,7 @@ import { onRefresh, state, type Pairing } from "./state";
 
 /** How one pairing is: the lamp's class, the pill's few words and the sentence in its details. */
 export function pairingState(p: Pairing | undefined, relay = !!relayUrl): [string, string, string] {
-  if (!relay) return ["bad", "No relay", "Paired, but this build of the website has no relay address, so curves can't be sent. Copy points, Share and the downloads still work."];
+  if (!relay) return ["bad", "No relay", "Paired, but this build of the website has no relay address, so curves can't be sent. Copy points and the downloads still work."];
   if (!p) return ["", "Connecting…", "Paired. Connecting to the relay…"];
   const s = p.status;
   const queued = p.outbox.items.length;
@@ -26,7 +26,7 @@ export function pairingState(p: Pairing | undefined, relay = !!relayUrl): [strin
 }
 
 const OUTBOX_WORD: Record<ReturnType<typeof delivery>, string> = {
-  "queued-no-computer": "Queued", "queued-offline": "Queued", sent: "Sent", delivered: "Delivered",
+  "queued-no-computer": "Queued", "queued-offline": "Queued", lost: "not sent", sent: "Sent", delivered: "Delivered",
 };
 
 /** One pairing's outbox, a line a curve: its name, a word for where it is (the sentence is in the text above and
@@ -62,7 +62,7 @@ function update(): void {
   if (!first) {
     lamp.className = "lamp";
     chip.textContent = "Not paired · tap to pair a computer";
-    $("pair-text").textContent = "Not paired. To send curves to a computer, open splinelink.com on the computer. Then scan the code shown there with the Scan button or your phone's camera app. You only need to pair each phone once. Copy points, Share and the downloads work without pairing.";
+    $("pair-text").textContent = "Not paired. To send curves to a computer, open splinelink.com on the computer. Then scan the code shown there with the Scan button or your phone's camera app. You only need to pair each phone once. Copy points and the downloads work without pairing.";
   } else {
     const states = pairings.map((e) => pairingState(livePairing(e)));
     const [cls, short, long] = states[0]!;

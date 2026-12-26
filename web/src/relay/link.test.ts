@@ -1,7 +1,7 @@
 // RelayLink on its own, for what the in-memory relay cannot imitate.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deriveKeys, newSecret, seal } from "./crypto";
-import { CONNECT_TIMEOUT_MS, RelayLink, type LinkStatus, type SocketLike } from "./link";
+import { CONNECT_TIMEOUT_MS, greets, RelayLink, type LinkStatus, type SocketLike } from "./link";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -78,4 +78,47 @@ it("reports nothing that arrives while it is being stopped", async () => {
   link.stop();                                     // before the decryption finishes
   await new Promise((r) => setTimeout(r, 20));
   expect(got.length).toBe(1);
+});
+
+it("counts a page of the other role only once it is heard, and anew whenever a socket leaves", async () => {
+  const sockets: Silent[] = [], seen: LinkStatus[] = [], greeted: number[] = [];
+  const keys = await deriveKeys(newSecret());
+  let last: LinkStatus = { state: "off", peers: 0 };
+  const link = new RelayLink({
+    relayUrl: "ws://relay.test", keys, role: "phone",
+    socket: () => {
+      const s = new Silent();
+      sockets.push(s);
+      return s;
+    },
+    events: {
+      status(s) {
+        if (greets(s, last)) greeted.push(s.peers);
+        seen.push(last = s);
+      },
+      message() {},
+    },
+  });
+  link.start();
+  const s = sockets[0]!;
+  s.onopen!({});
+  const say = async (data: string, expected: Partial<LinkStatus>) => {
+    s.onmessage!({ data });
+    await vi.waitFor(() => expect(link.current).toMatchObject(expected));
+  };
+  const hello = (role: "phone" | "desktop") => seal(keys, role, { type: "hello", role, device: "x", app: "1" });
+  await say('!{"peers":2}', { peers: 1 });
+  s.onmessage!({ data: await hello("phone") });              // our own second tab
+  await say('!{"peers":3}', { peers: 2 });
+  expect(link.current.other).toBeUndefined();
+  await say(await hello("desktop"), { peers: 2, other: true });
+  await say('!{"peers":4}', { peers: 3, other: true });      // one more: it is still here
+  await say('!{"peers":2}', { peers: 1 });
+  expect(link.current.other).toBeUndefined();               // it may be the one that left
+  await say(await hello("desktop"), { peers: 1, other: true });
+  await say('!{"peers":1}', { peers: 0 });
+  expect(link.current.other).toBeUndefined();
+  // Greets on connecting and on each change of the count but the last, with nobody there; not on hearing a page.
+  expect(greeted).toEqual([0, 1, 2, 3, 1]);
+  link.stop();
 });

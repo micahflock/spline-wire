@@ -3,6 +3,8 @@
 
 import { pointsTsv } from "../relay/messages";
 import { $ } from "../ui/dom";
+import { pasteStep } from "./cad";
+import { cadPick } from "./cad-pick";
 import { curveScad, curveSvg } from "./copy-as";
 import { current, intoCadDone, page, pairUrl, refresh, shapedOf, toast } from "./state";
 import { plural } from "./wording";
@@ -24,7 +26,7 @@ export async function copyPoints(): Promise<void> {
   const s = shapedOf(c);
   const ok = await putOnClipboard(pointsTsv(s.points, s.corners));
   const sharp = s.corners.length ? ` and ${plural(s.corners.length, "sharp corner")}` : "";
-  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. In Fusion, choose Insert → Paste from splinelink.`
+  toast(ok ? `Copied ${plural(s.points.length, "point")}${sharp}. ${pasteStep(cadPick())}`.trimEnd()
     : "The points couldn't be copied. Use Save as TSV instead.");
   if (ok) intoCadDone();
 }

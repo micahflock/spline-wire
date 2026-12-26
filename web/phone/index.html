@@ -38,6 +38,7 @@
   <div class="engine" id="engine" role="status" aria-live="polite">
     <div class="ln"></div>
     <div class="tx"><span><span id="engine-stage">Getting the measuring engine ready…</span> <span id="engine-note"></span></span></div>
+    <div class="slow">This is taking longer than usual. Check the connection, then reload the page.</div>
   </div>
 
   <!-- The opening, in place of the tool on a phone that has nothing yet (src/phone/intro.ts). -->
@@ -61,7 +62,7 @@
       <input type="file" accept="image/*" multiple id="choose" class="file">
     </label>
     <!-- The system camera: no key of its own; the camera view offers it when the page's camera fails. -->
-    <input type="file" accept="image/*" capture="environment" id="take" class="file" tabindex="-1" aria-hidden="true">
+    <input type="file" accept="image/*" capture="environment" id="take" hidden>
   </div>
 
   <button type="button" class="pill" id="link-chip" aria-expanded="false" aria-controls="pair-box">

@@ -68,6 +68,8 @@ export interface PhotoRecord {
   shade?: Shade;
   /** Its chain's colour channel (settings.GrayChannel); absent on photos from before it could be chosen: gray. */
   channel?: GrayChannel;
+  /** Added while the chains' presets had not loaded: `chain`, `pins` and `cal` are given once they have (library.ts giveChains). */
+  awaitsChain?: true;
   /** A calibrated chain's numbers over the preset's (calibration.ts); absent: the preset's nominal ones. */
   cal?: PhotoCalibration;
   side: Side | Point;

@@ -58,7 +58,8 @@ const ONCE: Partial<Record<ProgramKey, () => TemplateResult>> = {
     <li>In an Onshape document, create a Feature Studio. Replace the text in the Feature Studio with the contents of the file, then commit.</li></ol>`,
   freecad: () => html`<ol><li><a href="splinelink-freecad-addon.zip" download>Download the add-on</a>.</li>
     <li>Unzip the download and copy the <b>splinelink</b> folder into FreeCAD's <b>Mod</b> folder. To find the <b>Mod</b> folder, run
-      <code>App.getUserAppDataDir()</code> in FreeCAD's Python console. <b>Mod</b> is inside the folder that appears.</li>
+      <code>App.getUserAppDataDir()</code> in FreeCAD's Python console. <b>Mod</b> is inside the folder that appears. If
+      there is no <b>Mod</b> folder, create one.</li>
     <li>Restart FreeCAD.</li></ol>`,
   blender: () => html`<ol><li><a href="splinelink-blender-extension.zip" download>Download the extension</a>.</li>
     <li>Drag the zip onto the Blender window.</li></ol>`,
