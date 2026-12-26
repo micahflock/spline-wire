@@ -26,7 +26,7 @@ Fiducials go on one face only because a chain photographed from the other side i
 
 ## 3. Detection and ordering — `detect.py`, `order.py`
 
-Detection is stress-tested on simulated phone photos of printed chains under 29 environments plus random ones; see `docs/cv-robustness.md` for the results and what each step below fixed.
+Detection is stress-tested on simulated phone photos of the snap-fit chain in 27 environments plus random ones; see `docs/cv-robustness.md` for the results.
 
 `detect_fiducials` dispatches on the chain's fiducial. Rings are described first; dots and thin rims reuse the same pyramid, thresholds and edge fitting.
 
@@ -113,7 +113,7 @@ The earlier Windows app (`SplineWire.exe`, a local web server with a LAN phone u
 
 ## Testing without hardware
 
-- `splinelink synth` renders a photo of a posed chain through a simulated tilted phone camera (with EXIF), plus a truth file. `--env PRESET` renders a realistic photo instead (`scene.py`): a printed plaque with FDM defects for a 0.4 mm nozzle, on one of several tables, under lamp light with glare and shadows, through a phone camera with defocus, shake, residual lens distortion, noise, sharpening and JPEG. `experiments/cv_benchmark.py` runs the pipeline over all presets and random environments; `experiments/fiducial_study.py` compares fiducial designs the same way (`docs/cv-robustness.md`).
+- `splinelink synth` renders a photo of a posed chain through a simulated tilted phone camera (with EXIF), plus a truth file. `--env PRESET` renders a realistic photo instead (`scene.py`): the O-ring chain's printed plaque, or the snap-fit chain with `--chain data/chain-snap.yaml` (`scene_snap.py`, from the link's mesh), with FDM defects for a 0.4 mm nozzle, on one of several tables, under lamp light with glare and shadows, through a phone camera with defocus, shake, residual lens distortion, noise, sharpening and JPEG. `experiments/cv_benchmark.py` runs the pipeline on the snap-fit chain over the presets and random environments; `experiments/fiducial_study.py` compares fiducial designs the same way (`docs/cv-robustness.md`).
 - `splinelink test-part` writes a paper-printable SVG of a chain with exactly known pins, plus a truth file.
 - `splinelink test-plaque` writes a 3D-printable version (STLs plus printing notes and truth): a 1.6 mm white base trimmed to the chain's outline plus a 1.5 mm rim (the caliper bar hangs off it on a short bridge), one manual filament swap, then a 0.4 mm black chain layer with a window over each pin (a dot, or a ring, as `chain.yaml` says) and a 50 mm caliper bar. About 3 cm³ of plastic; the earlier full rectangular plate took 14–25 cm³. The table shows around the part, so detection is tested on dark, grey and white tables. White goes underneath because white PLA is translucent; black is opaque in two layers, which keeps the window walls shallow.
 - The print-in-place and O-ring chain generators were retired on 2026-11-18 (`docs/printed-chain.md` keeps their design).

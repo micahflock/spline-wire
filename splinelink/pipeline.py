@@ -26,8 +26,8 @@ register_heif_opener()          # HEIC/HEIF, the iPhone default photo format
 _MISFIT_ROUNDS = 4
 
 # More detections than this is a busy background (woven fabric, terrazzo,
-# print seen close up), where look-alikes can pass for the chain: none of
-# the 167 benchmark photos has more than 510; the video frame study's 12 MP
+# print seen close up), where look-alikes can pass for the chain: no photo
+# of the snap-fit benchmark has more than 226; the video frame study's 12 MP
 # photos of fabric have 900 to 1,500 (detection refines no more than 1,500
 # candidates). Ordering starts fewer walks from about here on too
 # (order._MAX_STARTS).

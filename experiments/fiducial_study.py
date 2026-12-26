@@ -16,7 +16,7 @@ measured with a detector suited to it:
 and then the same ordering (for unlabeled designs) and deskewing.
 
 Three parts:
-  1. environments: preset + random environments, as in cv_benchmark.py
+  1. environments: scene.py's presets + random environments
   2. resolution:   px per mm swept down until each design stops working
   3. blur:         hand-shake blur swept up
 
@@ -32,7 +32,7 @@ import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -43,15 +43,23 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from splinelink import detect as D  # noqa: E402
-from splinelink.chain import load_chain_spec  # noqa: E402
+from splinelink.chain import load_chain_spec, pins_from_turns  # noqa: E402
 from splinelink.fiducials import ARUCO, ARUCO_SMALL, BULLSEYE, DOT, RING, RING6, RING_X, Design  # noqa: E402
 from splinelink.order import ChainOrder, order_chain  # noqa: E402
 from splinelink.pipeline import _misfits, compare_to_truth  # noqa: E402
 from splinelink.rectify import rectify_chain  # noqa: E402
 from splinelink.scene import BASE, PRESETS, random_environment, render_scene  # noqa: E402
+from splinelink.synthetic import circle_wrap_pins, s_curve_pins  # noqa: E402
 
 SPEC = load_chain_spec(REPO / "data" / "chain.yaml")
 OUT = REPO / "out" / "fiducial-study"
+SHAPES = {                                              # of the O-ring chain, whose flat links carry the designs
+    "s-curve": s_curve_pins(SPEC),
+    "pipe": circle_wrap_pins(SPEC, 30.0),
+    "cove": circle_wrap_pins(SPEC, 45.0, concave=True),
+    "tight": circle_wrap_pins(SPEC, 20.0),
+    "wave": pins_from_turns(SPEC.pitch_mm, np.radians(28.0 * np.sin(0.9 * np.arange(SPEC.n_pins - 2)))),
+}
 DESIGNS: dict[str, Design] = {d.name: d for d in [RING, RING6, DOT, BULLSEYE, RING_X, ARUCO, ARUCO_SMALL]}
 
 # Relative edge radii (outer = 1) and, from the outside in, the zones' shades.
@@ -382,20 +390,19 @@ def _base(meta, design):
 
 def _render(args):
     design_name, sid, env, shape, seed, out_dir = args
-    from experiments.cv_benchmark import _env_dict, shapes
     img_path, meta_path = out_dir / f"{sid}.png", out_dir / f"{sid}.json"
     if img_path.exists() and meta_path.exists():
         return
-    sc = render_scene(shapes()[shape], SPEC, env, design=DESIGNS[design_name], seed=seed)
+    sc = render_scene(SHAPES[shape], SPEC, env, design=DESIGNS[design_name], seed=seed)
     cv2.imwrite(str(img_path), sc.image)
     meta_path.write_text(json.dumps({
         "id": sid, "environment": env.name, "shape": shape, "design": design_name,
         "pins_mm": sc.pins_mm.tolist(), "pins_px": sc.pins_px.tolist(), "focal_px": sc.focal_px,
-        "px_per_mm": env.px_per_mm, "env": _env_dict(env)}), encoding="utf-8")
+        "px_per_mm": env.px_per_mm, "env": asdict(env)}), encoding="utf-8")
 
 
 def scenes(part: str, n_random: int):
-    names = ["s-curve", "pipe", "cove", "tight", "wave"]
+    names = list(SHAPES)
     out = []
     if part == "environments":
         skip = {"ideal", "glossy-print", "glare"}       # trivially easy or impossible for all

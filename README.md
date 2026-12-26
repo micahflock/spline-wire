@@ -126,7 +126,7 @@ More commands (test plaques, gauges, scoring, the benchmark): [CLAUDE.md](CLAUDE
 | [`web/`](web/) | The website: phone and desktop pages, the TypeScript port of the pipeline, the relay |
 | [`fusion/splinelink/`](fusion/splinelink/) | The Fusion add-in: the palette paired with the phone, and Paste from splinelink |
 | [`onshape/`](onshape/), [`freecad/`](freecad/), [`blender/`](blender/) | The other programs' add-ons: an Onshape custom feature, FreeCAD's Paste from splinelink, a Blender extension ([CAD targets](docs/cad-targets.md)) |
-| [`data/`](data/) | Chain presets: [`chain-snap.yaml`](data/chain-snap.yaml) is the default; `chain.yaml` is the earlier O-ring chain, kept for the benchmark and tests |
+| [`data/`](data/) | Chain presets: [`chain-snap.yaml`](data/chain-snap.yaml) is the default; `chain.yaml` is the earlier O-ring chain, kept for the fiducial study and tests |
 | [`models/`](models/) | The snap-fit link's model files |
 | [`tests/`](tests/) | pytest suite, end to end on synthetic photos |
 | [`experiments/`](experiments/) | Standalone studies: detection benchmark, fiducial designs, lens distortion, deskew accuracy |

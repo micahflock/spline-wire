@@ -1,25 +1,26 @@
-"""How well does detection hold up across real-world photo conditions?
+"""How well does the pipeline hold up across real-world photo conditions?
 
-Renders realistic photos (splinelink/scene.py) of several chain shapes under
-every preset environment plus randomly drawn ones, then runs detection and
-the whole pipeline on each and reports, per environment:
+Renders realistic photos (splinelink/scene.py) of the snap-fit chain
+(data/chain-snap.yaml, the default chain), in several poses, under the preset
+environments plus randomly drawn ones, then runs detection and the whole
+pipeline on each and reports, per environment:
 
   found     true pins detected (of 13), anywhere in the photo
   false     fiducial detections that are not a pin
   chain     photos where the pipeline returned every pin, in order, with no
-            stray (washer, letter) taken for a pin
+            stray (washer, terrazzo chip) taken for a pin
   err px    centre error of detected pins: median / worst
   err mm    worst pin error in mm after the pipeline (rigid fit to truth)
 
-The fiducial is the chain's (data/chain.yaml), or --fiducial dot|ring.
-Renders are cached in out/cv-benchmark/<fiducial>/ so detector changes
-re-run in a couple of minutes. --baseline <git rev> also evaluates the
-whole splinelink package as it was at that revision (with that revision's
-own chain.yaml), for comparison: rings only before the dot existed.
+Renders are cached in out/cv-benchmark/snap/, so detector changes re-run in
+a couple of minutes; after a change to the renderer, delete the folder.
+--baseline <git rev> also evaluates the whole splinelink package as it was at
+that revision (with that revision's own chain-snap.yaml) on the same photos,
+and lists the photos whose result differs.
 
     uv run python experiments/cv_benchmark.py                 # render (once) + evaluate
-    uv run python experiments/cv_benchmark.py --random 60     # plus 60 random environments
-    uv run python experiments/cv_benchmark.py --fiducial ring --baseline 752b3a9
+    uv run python experiments/cv_benchmark.py --random 160    # more random environments
+    uv run python experiments/cv_benchmark.py --baseline HEAD --json out/bench.json
 """
 from __future__ import annotations
 
@@ -45,33 +46,22 @@ sys.path.insert(0, str(ROOT))
 from splinelink.chain import load_chain_spec, pins_from_turns  # noqa: E402
 from splinelink.synthetic import circle_wrap_pins, s_curve_pins  # noqa: E402
 
-OUT = REPO / "out" / "cv-benchmark"
-_FIDUCIALS = {"dot": dict(fiducial="dot", fiducial_mm=5.0, ring_inner_mm=0.0),
-              "ring": dict(fiducial="ring", fiducial_mm=5.0, ring_inner_mm=2.0)}
-
-
-def _load_spec():
-    spec = load_chain_spec(ROOT / "data" / "chain.yaml")
-    kind = os.environ.get("SPLINELINK_FIDUCIAL")
-    if kind and hasattr(spec, "fiducial"):              # older packages only knew rings
-        spec = replace(spec, **_FIDUCIALS[kind])
-    return spec
-
-
-SPEC = _load_spec()
-
-
-def _size_mm(spec) -> float:
-    return getattr(spec, "fiducial_mm", None) or spec.ring_outer_mm
+OUT = REPO / "out" / "cv-benchmark" / "snap"
+SPEC = load_chain_spec(ROOT / "data" / "chain-snap.yaml")
+# Presets that differ from another only in how the flat test part is mounted.
+SKIP = ("paper-print", "bare-chain")
 
 
 def shapes(spec=SPEC) -> dict[str, np.ndarray]:
+    def bent(*turns_deg):
+        return pins_from_turns(spec.pitch_mm, np.radians(turns_deg))
+
     return {
         "s-curve": s_curve_pins(spec),
         "pipe": circle_wrap_pins(spec, 30.0),
-        "cove": circle_wrap_pins(spec, 45.0, concave=True),
-        "tight": circle_wrap_pins(spec, 20.0),
-        "wave": pins_from_turns(spec.pitch_mm, np.radians(28.0 * np.sin(0.9 * np.arange(spec.n_pins - 2)))),
+        "cove": circle_wrap_pins(spec, 60.0, concave=True),
+        "molding": bent(20, 35, -10, -40, 60, 15, -25, 90, -30, 10, -95),      # near the joint's 102 degree stop
+        "hook": bent(0, 5, 0, -5, 45, 45, 45, 45, 0, 5, 0),                    # round a 25 mm bar
     }
 
 
@@ -81,6 +71,8 @@ def scene_list(n_random: int, seeds: int = 3) -> list[tuple]:
     names = list(shapes())
     out = []
     for name, env in PRESETS.items():
+        if name in SKIP:
+            continue
         for s in range(seeds):
             e = replace(env, tilt_direction_deg=env.tilt_direction_deg + 97 * s,
                         roll_deg=env.roll_deg + 61 * s)
@@ -93,15 +85,14 @@ def scene_list(n_random: int, seeds: int = 3) -> list[tuple]:
 
 def render_one(args) -> str:
     from splinelink.scene import render_scene
-    sid, env, shape, seed, design, out_dir = args
+    sid, env, pins, shape, seed, out_dir, spec = args
     img_path = out_dir / f"{sid}.png"
     meta_path = out_dir / f"{sid}.json"
     if img_path.exists() and meta_path.exists():
         return sid
-    pins = shapes()[shape]
-    sc = render_scene(pins, SPEC, env, design=design, seed=seed)
+    sc = render_scene(pins, spec, env, seed=seed)
     cv2.imwrite(str(img_path), sc.image)
-    meta = {"id": sid, "environment": env.name, "shape": shape, "seed": seed, "design": design.name,
+    meta = {"id": sid, "environment": env.name, "shape": shape, "seed": seed,
             "pins_mm": sc.pins_mm.tolist(), "pins_px": sc.pins_px.tolist(), "focal_px": sc.focal_px,
             "px_per_mm": env.px_per_mm, "env": _env_dict(env)}
     meta_path.write_text(json.dumps(meta), encoding="utf-8")
@@ -113,10 +104,12 @@ def _env_dict(env) -> dict:
     return {k: (list(v) if isinstance(v, tuple) else v) for k, v in d.items()}
 
 
-def render_suite(scenes, design, out_dir: Path, workers: int) -> None:
+def render_suite(scenes, out_dir: Path, workers: int, spec=SPEC, poses: dict[str, np.ndarray] | None = None) -> None:
+    """The scenes not yet in out_dir, of the snap-fit chain in shapes(), or of another chain in its own poses."""
+    poses = poses or shapes()
     out_dir.mkdir(parents=True, exist_ok=True)
-    todo = [(sid, env, shape, seed, design, out_dir) for sid, env, shape, seed in scenes
-            if not (out_dir / f"{sid}.png").exists()]
+    todo = [(sid, env, poses[shape], shape, seed, out_dir, spec) for sid, env, shape, seed in scenes
+            if not (out_dir / f"{sid}.json").exists()]
     if not todo:
         return
     t = time.time()
@@ -139,18 +132,15 @@ def evaluate_one(args) -> dict:
     truth_px = np.array(meta["pins_px"])
     truth_mm = np.array(meta["pins_mm"])
     ppm = meta["px_per_mm"]
-    ring_px = _size_mm(SPEC) * ppm
+    rim_px = SPEC.fiducial_mm * ppm
     rec = {"id": sid, "environment": meta["environment"], "shape": meta["shape"],
            "filament": meta["env"].get("filament"), "glare": bool(meta["env"]["lamp_on_reflection"])}
 
     t = time.time()
-    if hasattr(pipeline, "detect_fiducials"):
-        rings = pipeline.detect_fiducials(img, SPEC)
-    else:                                                   # before the dot
-        rings = pipeline.detect_rings(img, SPEC.ring_inner_mm / SPEC.ring_outer_mm)
+    rims = pipeline.detect_fiducials(img, SPEC)
     rec["detect_s"] = time.time() - t
-    centers = np.array([r.center_px for r in rings]).reshape(-1, 2)
-    match = _match(centers, truth_px, 0.3 * ring_px)
+    centers = np.array([r.center_px for r in rims]).reshape(-1, 2)
+    match = _match(centers, truth_px, 0.3 * rim_px)
     rec["found"] = int(np.sum(match >= 0))
     rec["false"] = int(len(centers) - rec["found"])
     errs = [float(np.linalg.norm(centers[m] - truth_px[i])) for i, m in enumerate(match) if m >= 0]
@@ -164,7 +154,7 @@ def evaluate_one(args) -> dict:
         rec["error"] = f"{type(e).__name__}: {e}"
         return rec
     got_px = m.pins_px
-    idx = _match(truth_px, got_px, 0.3 * ring_px)       # measured pin -> true pin
+    idx = _match(truth_px, got_px, 0.3 * rim_px)       # measured pin -> true pin
     strays = int(np.sum(idx < 0))
     rec["gaps"] = len(m.order.gaps)
     rec["strays_in_chain"] = strays
@@ -248,6 +238,21 @@ def summarize(records: list[dict], title: str) -> str:
     return "\n".join(lines)
 
 
+def differences(now: list[dict], then: list[dict]) -> str:
+    """The photos on which the two versions of the code differ, but for the time they took."""
+    lines = []
+    for a, b in zip(now, then):
+        if {**a, "detect_s": 0} == {**b, "detect_s": 0}:
+            continue
+
+        def said(r):
+            mm = "–" if r["err_mm"] is None else f"{r['err_mm']:.3f} mm"
+            return f"{r['found']} found, {r['false']} false, chain {'ok' if r['chain_ok'] else 'lost'}, {mm}"
+
+        lines.append(f"- {a['id']}: {said(b)} -> {said(a)}")
+    return f"Photos that differ, baseline -> current: {len(lines)} of {len(now)}\n" + "\n".join(lines)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--random", type=int, default=80, help="random environments to add")
@@ -255,29 +260,21 @@ def main() -> None:
     ap.add_argument("--baseline", help="also evaluate the package as of this git revision")
     ap.add_argument("--only", nargs="*", help="only these environments")
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
-    ap.add_argument("--fiducial", choices=sorted(_FIDUCIALS), help="instead of chain.yaml's")
-    ap.add_argument("--out", type=Path, help=f"render cache (default {OUT}/<fiducial>)")
+    ap.add_argument("--out", type=Path, default=OUT, help=f"render cache (default {OUT})")
     ap.add_argument("--json", type=Path, help="write per-photo records here")
     ap.add_argument("--evaluate", type=Path, help=argparse.SUPPRESS)   # internal: see evaluate()
     ap.add_argument("--ids", nargs="*", help=argparse.SUPPRESS)
     args = ap.parse_args()
-    global SPEC
-    if args.fiducial:
-        os.environ["SPLINELINK_FIDUCIAL"] = args.fiducial   # for workers and --baseline
-        SPEC = _load_spec()
-    if args.out is None:
-        args.out = OUT / SPEC.fiducial
 
     if args.evaluate:
         recs = evaluate(args.ids, args.out, args.workers)
         args.evaluate.write_text(json.dumps(recs), encoding="utf-8")
         return
 
-    from splinelink.fiducials import chain_design
     scenes = scene_list(args.random, args.seeds)
     if args.only:
         scenes = [s for s in scenes if s[1].name in args.only]
-    render_suite(scenes, chain_design(SPEC), args.out, args.workers)
+    render_suite(scenes, args.out, args.workers)
     ids = [sid for sid, *_ in scenes]
 
     runs = [("current code", None)] + ([(f"code at {args.baseline}", args.baseline)] if args.baseline else [])
@@ -287,6 +284,8 @@ def main() -> None:
         all_records[title] = recs
         print(summarize(recs, title))
         print()
+    if args.baseline:
+        print(differences(*all_records.values()))
     if args.json:
         args.json.write_text(json.dumps(all_records, indent=1), encoding="utf-8")
 

@@ -41,6 +41,11 @@ The site, the relay, the redirects from the old addresses, email and the guards 
 - **Focal length.** The iPhone 16 Pro's camera data says 24 mm and is about 5% short: plaque photos fit best at about 25.0 mm (24.2–26.7), a provisional figure from half-size uploads of one phone. In simulation a 2% focal error costs up to 0.05 mm at 25° of tilt and 0.11 mm at 40°; 5% costs up to 0.12 and 0.27 mm. To settle it: 4–6 full-size photos of the S plaque at 30–40° on the test page, then a correction for each lens. Firefox, which measures a video frame with a remembered focal length, has not been compared.
 - **Lens distortion.** Near the edge of the frame the S plaque measured 0.33–0.64 mm at worst, against 0.08–0.20 mm in the center, both with the best-fit focal length. Fit it from plaque photos taken in the corners. Until then, keep the chain near the middle.
 - **Black, glossy head tops** reflect lamps, and the live view then loses rims (improved 2026-11-30, not cured). Matte tops would remove the cause.
+- **Rims that aren't found, in simulation** (2026-12-26, [cv-robustness.md](cv-robustness.md), *What loses a chain*). The benchmark on the snap-fit chain recovers 127 of 161 photos, and the losses are nearly all rims that no candidate came close to, under a lamp's reflection or on a table brighter than the rim. Three things to look at:
+  - One lost chain, on terrazzo (`terrazzo-2`), gives no warning.
+  - `ideal-1` loses its chain on a perfect print: when two candidates for one rim are merged, the coarser one is kept, and the end pin lands 9.6 px off.
+  - With the candidate limit (`detect._MAX_CANDIDATES`) at 6,000 instead of 1,500, `random-007` is recovered and no other photo changes. What it costs in time on a phone isn't measured.
+  - The rims are assumed to reflect 85% of what thick white plastic does. A photo of a real print beside a thick white one would settle it.
 - **The bend limit** (`max_bend_deg: 110`) stays until real photos say otherwise: in simulation some bends of 100–102° read as cut, with a warning, at 35–40° of tilt.
 - **The rest of the test series:** the gauges (phase 2) with the current chain, and creep.
 

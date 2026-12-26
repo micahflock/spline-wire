@@ -16,7 +16,7 @@ As of 2026-12-26. The site is live, last deployed as build `101-d4063fa` (Deploy
 
 | Part | Where it stands |
 |---|---|
-| Measuring | The TypeScript engine, checked against Python with golden files. Characterized with the snap-fit chain on an iPhone ([real-world-tests.md](real-world-tests.md), phase 3). The choice of the camera's tilt by the rims' outlines has not been checked on the owner's photos |
+| Measuring | The TypeScript engine, checked against Python with golden files. Characterized with the snap-fit chain on an iPhone ([real-world-tests.md](real-world-tests.md), phase 3). In simulation, detection recovers the whole chain in 127 of 161 deliberately difficult photos ([cv-robustness.md](cv-robustness.md)). The choice of the camera's tilt by the rims' outlines has not been checked on the owner's photos |
 | Phone page | Used on an iPhone in Safari. On Android the first readings were poor, and the changes made since have not been tried on a phone |
 | Desktop page | The tool, with setup and settings under it. Checked in Chromium, not in Safari or Firefox since it became one page |
 | Pairing and relay | Works from the iPhone to the desktop page and to Fusion on Windows |

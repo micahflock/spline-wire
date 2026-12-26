@@ -31,17 +31,19 @@ def test_synth_then_measure_round_trip(tmp_path, capsys):
         assert f"pipe{suffix}" in out                           # every file written is named
 
 
-def test_synth_realistic_environment_round_trip(tmp_path, monkeypatch):
+@pytest.mark.parametrize("chain, env", [("chain.yaml", "shadow"), ("chain-snap.yaml", "daylight")])
+def test_synth_realistic_environment_round_trip(tmp_path, monkeypatch, chain, env):
     from dataclasses import replace
 
     from splinelink import scene
     small = {k: replace(v, image_size=(1600, 1200), px_per_mm=6.0) for k, v in scene.PRESETS.items()}
     monkeypatch.setattr(scene, "PRESETS", small)
-    assert main(["synth", "--chain", CHAIN, "--out", str(tmp_path / "syn"), "--env", "shadow"]) == 0
-    photo = tmp_path / "syn" / "s-curve-shadow.jpg"
-    assert main(["measure", str(photo), "--chain", CHAIN, "--out", str(tmp_path / "res"),
+    chain = str(REPO / "data" / chain)
+    assert main(["synth", "--chain", chain, "--out", str(tmp_path / "syn"), "--env", env]) == 0
+    photo = tmp_path / "syn" / f"s-curve-{env}.jpg"
+    assert main(["measure", str(photo), "--chain", chain, "--out", str(tmp_path / "res"),
                  "--truth", str(tmp_path / "syn" / "s-curve-truth.json")]) == 0
-    doc = json.loads((tmp_path / "res" / "s-curve-shadow.json").read_text())
+    doc = json.loads((tmp_path / "res" / f"s-curve-{env}.json").read_text())
     assert doc["diagnostics"]["focal_estimated"] is False
     assert doc["truth_comparison"]["max_error_mm"] < 0.1
 
@@ -98,8 +100,8 @@ def test_defaults_snap_for_measuring_oring_for_hardware(tmp_path, capsys):
     assert main(["test-part", "--out", str(tmp_path / "part")]) == 0
     truth = json.loads((tmp_path / "part" / "s-curve-truth.json").read_text())
     assert truth["pin_points"][1][0] == pytest.approx(10.0)    # the O-ring chain's 10 mm pitch
-    assert main(["synth", "--env", "shadow", "--chain", str(DEFAULT_CHAIN), "--out", str(tmp_path / "s")]) == 1
-    assert "the realistic scenes (--env) draw the O-ring dot chain" in capsys.readouterr().err
+    assert main(["synth", "--env", "shadow", "--chain", str(DEFAULT_CHAIN), "--dark-fiducials", "--out", str(tmp_path / "s")]) == 1
+    assert "draw white fiducials on black links" in capsys.readouterr().err
 
 
 def test_plaque_command_writes_its_files(tmp_path, capsys):

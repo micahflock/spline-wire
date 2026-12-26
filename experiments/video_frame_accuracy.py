@@ -28,7 +28,7 @@ frame (4K: x 3840/4032 x 1.1), half that in 1080p.
 Conditions:
   still-doc   the cv_benchmark render itself (the preset's own distance and
               image size), to check against docs/cv-robustness.md; shares
-              cv_benchmark's cache in out/cv-benchmark/<fiducial>/
+              cv_benchmark's cache in out/cv-benchmark/snap/
   still       12 MP from the video framing's position, no added blur
   2160p, 1080p, 720p
               video frames, each at BLUR levels of 0, 2, 4, 8 px (given at
@@ -49,11 +49,11 @@ The video frames keep the preset's sensor model (noise, denoise, sharpening,
 JPEG quality): a frame grabbed from a getUserMedia stream is not codec
 compressed, and binning lowers its noise, so this is if anything harsh.
 
-The chain is data/chain.yaml's, with max_bend_deg set by --max-bend
-(default 80, at which docs/cv-robustness.md's figures were measured;
-chain.yaml says 125, which the docs found gives the same dot results).
+The chain is cv_benchmark.py's: the snap-fit chain, data/chain-snap.yaml.
+(S5's figures in docs/web-build.md are of the O-ring dot chain at an 80
+degree bend limit, which this drew until 2026-12-26.)
 
-    uv run python experiments/video_frame_accuracy.py               # 29 presets x 3 seeds
+    uv run python experiments/video_frame_accuracy.py               # 27 presets x 3 seeds
     uv run python experiments/video_frame_accuracy.py --quick       # 9 presets x 1 seed, blur 0 and 4
     uv run python experiments/video_frame_accuracy.py --random 40 --json out/video-frame-accuracy/records.json
 """
@@ -127,13 +127,11 @@ def framed_env(env, shape: str, sid: str, kind: str, size, blur_px: float):
 
 def _cond_dir(cond: str) -> Path:
     if cond == "still-doc":
-        return cvb.OUT / SPEC.fiducial                          # cv_benchmark's own cache
-    return OUT / SPEC.fiducial / cond.replace(" ", "-")
+        return cvb.OUT                                          # cv_benchmark's own cache
+    return OUT / "snap" / cond.replace(" ", "-")
 
 
 def render_all(scenes, conds, workers: int) -> None:
-    from splinelink.fiducials import chain_design
-    design = chain_design(SPEC)
     todo = []
     for cond, kind, size, blur in conds:
         d = _cond_dir(cond)
@@ -142,7 +140,7 @@ def render_all(scenes, conds, workers: int) -> None:
             if (d / f"{sid}.png").exists() and (d / f"{sid}.json").exists():
                 continue
             e = env if kind is None else framed_env(env, shape, sid, kind, size, blur)
-            todo.append((sid, e, shape, seed, design, d))
+            todo.append((sid, e, cvb.shapes()[shape], shape, seed, d, SPEC))
     if not todo:
         return
     # Biggest first, so the pool ends on short jobs.
@@ -186,7 +184,7 @@ def evaluate_one(args) -> dict:
     img = cv2.imread(str(d / f"{sid}.png"), cv2.IMREAD_GRAYSCALE)
     h, w = img.shape
     truth_px, truth_mm = np.array(meta["pins_px"]), np.array(meta["pins_mm"])
-    tol = 0.3 * cvb._size_mm(spec) * meta["px_per_mm"]
+    tol = 0.3 * spec.fiducial_mm * meta["px_per_mm"]
     span = truth_px.max(axis=0) - truth_px.min(axis=0)
     rec = {"condition": cond, "id": sid, "environment": meta["environment"], "shape": meta["shape"],
            "size": [w, h], "px_per_mm": meta["px_per_mm"], "motion_blur_px": meta["env"]["motion_blur_px"],
@@ -222,7 +220,7 @@ def evaluate_one(args) -> dict:
 
 
 def _rec_path(cond: str, sid: str, max_bend: float) -> Path:
-    return OUT / SPEC.fiducial / "records" / f"bend{max_bend:g}" / cond.replace(" ", "-") / f"{sid}.json"
+    return OUT / "snap" / "records" / f"bend{max_bend:g}" / cond.replace(" ", "-") / f"{sid}.json"
 
 
 def _evaluate_job(job) -> tuple:
@@ -323,7 +321,7 @@ def main() -> None:
     ap.add_argument("--random", type=int, default=0, help="also cv_benchmark's first N random environments")
     ap.add_argument("--only", nargs="*", help="only these environments")
     ap.add_argument("--blur", type=float, nargs="*", help="blur levels, px at 1080p (default 0 2 4 8)")
-    ap.add_argument("--max-bend", type=float, default=80.0, help="ordering's bend limit (docs' figures: 80)")
+    ap.add_argument("--max-bend", type=float, default=SPEC.max_bend_deg, help="ordering's bend limit")
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--json", type=Path, help="write per-photo records here")
     args = ap.parse_args()

@@ -5,6 +5,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from splinelink.chain import ChainSpec, default_chain_path, load_chain_spec, pins_from_turns
 from splinelink.detect import detect_fiducials
 from splinelink.fiducials import ARUCO, BULLSEYE, RING_X, chain_design, marker_cells
 from splinelink.scene import (
@@ -16,7 +17,7 @@ from splinelink.scene import (
     random_environment,
     render_scene,
 )
-from splinelink.synthetic import s_curve_pins
+from splinelink.synthetic import render_snap_photo, s_curve_pins
 
 # 200 mm from the chain, like a real phone photo. Much closer, the perspective
 # bias of ellipse centres (~f (r/Z)^2) grows past the tolerances used here.
@@ -119,3 +120,63 @@ def test_designs_fit_inside_the_link(spec, design):
 
 def test_base_environment_is_a_plain_good_photo():
     assert BASE.background == "paper" and BASE.shadow is None and BASE.clutter == 0
+
+
+# ---------------------------------------------------------------------------
+# The snap-fit chain (scene_snap.py)
+
+@pytest.fixture
+def snap() -> ChainSpec:
+    return load_chain_spec(default_chain_path())
+
+
+def _bent(spec) -> np.ndarray:
+    return pins_from_turns(spec.pitch_mm, np.radians([20, 35, -10, -40, 60, 15, -25, 90, -30, 10, -95]))
+
+
+@pytest.mark.parametrize("overrides", [
+    dict(tilt_deg=0.0),
+    dict(tilt_deg=30.0),
+    dict(tilt_deg=20.0, distortion_k1=0.05, offset_frac=(0.4, 0.3)),
+])
+def test_perfect_snap_fit_rims_sit_on_the_true_pins(snap, overrides):
+    env = replace(PRESETS["ideal"], **{**SMALL, **overrides})
+    scene = render_scene(_bent(snap), snap, env, seed=1)
+    assert _centres_error(scene, snap).max() < 0.2
+
+
+def test_the_mesh_and_the_sliced_chain_have_one_outline(snap):
+    """scene_snap poses the link's mesh; synthetic.render_snap_photo stacks discs
+    and bars. Both show the same dark chain, 13 mm of it, from the same camera."""
+    env = replace(PRESETS["ideal"], **SMALL, tilt_deg=40.0, white_albedo=0.05)     # black rims too
+    scene = render_scene(_bent(snap), snap, env, seed=0)
+    flat = render_snap_photo(_bent(snap), snap, scene.camera, table_gray=250, noise_gray=0.0, rim_gray=45)
+    a, b = scene.image < 90, flat < 140
+    assert np.sum(a & b) / np.sum(a | b) > 0.93
+
+
+def test_a_lamp_reflected_in_the_chain_lights_stripes_in_the_head_tops(snap):
+    """The known difficulty of black, glossy heads (docs/open-items.md, item 1)."""
+    def holes(name):
+        env = replace(PRESETS[name], image_size=(2000, 1500), px_per_mm=10.0, background="grey")
+        scene = render_scene(s_curve_pins(snap)[2:8], replace(snap, n_pins=6), env, seed=1)
+        half = int(2.0 * env.px_per_mm)
+        return [scene.image[int(y) - half:int(y) + half, int(x) - half:int(x) + half] for x, y in scene.pins_px]
+
+    plain, lit = holes("daylight"), holes("glossy-print")
+    assert np.mean([h.mean() for h in lit]) > 1.5 * np.mean([h.mean() for h in plain])
+    assert np.mean([h.std() for h in lit]) > 2 * np.mean([h.std() for h in plain])
+
+
+def test_the_snap_fit_chain_renders_in_every_kind_of_environment(snap):
+    rng = np.random.default_rng(0)
+    for env in [*list(PRESETS.values())[::4], random_environment(rng), random_environment(rng)]:
+        small = replace(env, image_size=(640, 480), px_per_mm=2.5)
+        img = render_scene(s_curve_pins(snap), snap, small, seed=0).image
+        assert img.shape == (480, 640) and img.dtype == np.uint8
+        assert 5 < img.mean() < 250, env.name
+
+
+def test_dark_rims_are_not_drawn_as_light_ones(snap):
+    with pytest.raises(ValueError, match="white rims on black links"):
+        render_scene(s_curve_pins(snap), replace(snap, fiducial_shade="dark"), BASE)

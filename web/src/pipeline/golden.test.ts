@@ -1,4 +1,4 @@
-// The TypeScript pipeline against Python's, on the cv_benchmark scenes:
+// The TypeScript pipeline against Python's, on the cv_benchmark scenes and a few more:
 // golden/scenes.json.gz holds Python's detections and measurements
 // (web/scripts/golden.py). From the same detections the port must give the
 // same chain (pins, links, gaps, rejected, exactly), the same warnings,
@@ -54,9 +54,10 @@ function fiducials(rows: number[][]): Fiducial[] {
 }
 
 const TOL_MM = 1e-4;
-// This scene's marks are no chain at all (no real pin was found; links up to 4.3 mm off the pitch): no plane
-// fits them, and the solver creeps up to the best one: 24 starts that end there stop 6e-4 of the depth apart.
-const NO_CHAIN = "random-063", TOL_NO_CHAIN_MM = 1e-2;
+/** Seen 0.8° from straight down, this chain hardly says what the focal length is: moving Python's own pins by 1e-9 px
+ * moves its estimate by up to 9e-4 of itself, and the pins by 1e-5 mm. So its focal length and the depths, which go
+ * with it, are held to 1e-3; its pins and contacts to TOL_MM like every other's. */
+const FLAT_FOCAL = "random-011";
 const worst = { known: 0, estimated: 0, focalRel: 0 };
 let compared = 0, errors = 0;
 const times: number[] = [];
@@ -111,15 +112,15 @@ describe("pipeline after detection, against Python", () => {
         const kind = run.focal_px === null ? "estimated" : "known";
         const diff = Math.max(maxDiff(r.pins_mm, want.pins_mm), maxDiff(got.contacts_mm, want.contacts_mm),
           Math.abs(r.residual_max_mm - want.residual_max_mm), Math.abs(r.residual_rms_mm - want.residual_rms_mm));
-        const chain = scene.id !== NO_CHAIN;
-        if (chain) worst[kind] = Math.max(worst[kind], diff);
-        expect(diff).toBeLessThan(chain ? TOL_MM : TOL_NO_CHAIN_MM);
+        worst[kind] = Math.max(worst[kind], diff);
+        expect(diff).toBeLessThan(TOL_MM);
         const focalRel = Math.abs(r.focal_px - want.focal_px) / want.focal_px;
         worst.focalRel = Math.max(worst.focalRel, focalRel);
-        expect(focalRel).toBeLessThan(kind === "known" ? 1e-15 : 1e-4);
-        expect(Math.abs(r.tilt_deg - want.tilt_deg)).toBeLessThan(chain ? 1e-3 : 1e-2);
+        const tolRel = kind === "estimated" && scene.id === FLAT_FOCAL ? 1e-3 : 1e-4;
+        expect(focalRel).toBeLessThan(kind === "known" ? 1e-15 : tolRel);
+        expect(Math.abs(r.tilt_deg - want.tilt_deg)).toBeLessThan(1e-3);
         expect(Math.abs(r.shape_misfit! - want.shape_misfit)).toBeLessThan(1e-4);
-        r.depth_mm.forEach((d, i) => expect(Math.abs(d - want.depth_mm[i]!) / d).toBeLessThan(1e-4));
+        r.depth_mm.forEach((d, i) => expect(Math.abs(d - want.depth_mm[i]!) / d).toBeLessThan(tolRel));
         compared++;
       });
     }

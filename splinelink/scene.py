@@ -20,6 +20,10 @@ can be stress-tested, and fiducial designs compared, without hardware:
 - Sensor and ISP: auto-exposure with highlight clipping, signal-dependent
   noise, edge-preserving denoising, sharpening, sRGB tone curve, JPEG.
 
+The snap-fit chain (contact: round) is drawn from its link's mesh, with its
+relief, shadows and lit print lines, by scene_snap.py; the flat O-ring chain,
+the printed plaque and the paper print are drawn here.
+
 Rendering is in luma only: the detector works on gray images.
 
     scene = render_scene(pins_mm, spec, PRESETS["shadow"], seed=1)
@@ -91,7 +95,7 @@ class Environment:
     background: str = "paper"
     background_gloss: float = 0.0    # glossy table: sharp lamp reflection
     clutter: int = 0                 # washers/nuts/coins near the chain
-    mount: str = "plaque"            # "plaque" (white plate + black layer), "chain", "paper"
+    mount: str = "plaque"            # "plaque" (white plate + black layer), "chain", "paper"; not for the snap-fit chain
     print_quality: PrintQuality = field(default_factory=PrintQuality)
     black_albedo: float = 0.045
     white_albedo: float = 0.70
@@ -221,6 +225,9 @@ def render_scene(
     seed: int = 0,
 ) -> Scene:
     """Photograph a printed chain (or plaque) lying on a table under env."""
+    if spec.contact == "round":
+        from splinelink.scene_snap import render_snap_scene
+        return render_snap_scene(pins_mm, spec, env, seed)
     rng = np.random.default_rng(seed)
     design = design or chain_design(spec)
     pins_mm = np.asarray(pins_mm, dtype=float)
@@ -277,7 +284,12 @@ def render_scene(
 
 def project_pins(cam: Camera, pins_mm: np.ndarray, env: Environment, z_mm: float = 0.0) -> np.ndarray:
     """Where the pins (at height z_mm) appear in the photo, including lens distortion."""
-    X = np.c_[pins_mm, np.full(len(pins_mm), z_mm)] @ cam.R.T + cam.t
+    return project_points(cam, np.c_[pins_mm, np.full(len(pins_mm), z_mm)], env)
+
+
+def project_points(cam: Camera, points: np.ndarray, env: Environment) -> np.ndarray:
+    """Where 3-D points (mm, z up) appear in the photo, including lens distortion."""
+    X = points @ cam.R.T + cam.t
     ideal = (X @ cam.K.T)[:, :2] / X[:, 2:]
     if env.distortion_k1 == 0 and env.distortion_k2 == 0:
         return ideal
@@ -312,12 +324,15 @@ def _camera(pins_mm: np.ndarray, env: Environment, focal: float) -> Camera:
     return cam
 
 
-def _pixel_rays(cam: Camera, env: Environment) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """World directions of every pixel's ray, scaled so the camera-z component is 1."""
-    w, h = env.image_size
+def _pixel_rays(cam: Camera, env: Environment, u=None, v=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """World directions of the rays through columns u and rows v (every pixel's),
+    scaled so the camera-z component is 1."""
+    u = np.arange(env.image_size[0]) if u is None else u
+    v = np.arange(env.image_size[1]) if v is None else v
+    w, h = len(u), len(v)
     K = cam.K
-    xd = ((np.arange(w) - K[0, 2]) / K[0, 0]).astype(np.float32)[None, :]
-    yd = ((np.arange(h) - K[1, 2]) / K[1, 1]).astype(np.float32)[:, None]
+    xd = ((u - K[0, 2]) / K[0, 0]).astype(np.float32)[None, :]
+    yd = ((v - K[1, 2]) / K[1, 1]).astype(np.float32)[:, None]
     if env.distortion_k1 or env.distortion_k2:
         r2 = xd ** 2 + yd ** 2
         g = (1 + env.distortion_k1 * r2 + env.distortion_k2 * r2 ** 2).astype(np.float32)
@@ -680,15 +695,9 @@ def _background(kind: str, X, Y, footprint, rng, gloss: float):
 # ---------------------------------------------------------------------------
 # Light
 
-def _light(env: Environment, pins_mm, center3, X, Y, albedo, pla_gloss, table_gloss, metal_gloss):
-    """Radiance: albedo times irradiance, plus specular lobes weighted by gloss.
-
-    Light varies smoothly (shadow penumbras are millimetres wide), so the
-    fields are computed on a 4x coarser grid and upsampled.
-    """
-    f32 = np.float32
-    step = 4
-    Xs, Ys = X[::step, ::step], Y[::step, ::step]
+def _lamp(env: Environment, pins_mm, center3) -> tuple[np.ndarray, np.ndarray, float]:
+    """The chain's centre, the lamp's place, and the lamp's Lambert term
+    (cosine over distance squared) there, which direct light is relative to."""
     c = pins_mm.mean(axis=0)
     lamp = np.array([c[0] + env.lamp_mm[0], c[1] + env.lamp_mm[1], env.lamp_mm[2]])
     if env.lamp_on_reflection:
@@ -697,16 +706,16 @@ def _light(env: Environment, pins_mm, center3, X, Y, albedo, pla_gloss, table_gl
         v = center3 - np.array([c[0], c[1], 0.0])
         lamp = np.array([c[0], c[1], 0.0]) + env.lamp_mm[2] / v[2] * np.array([-v[0], -v[1], v[2]])
         lamp[:2] += np.array(env.lamp_mm[:2]) * 0.05
-    lx, ly, lz = f32(lamp[0]) - Xs, f32(lamp[1]) - Ys, f32(lamp[2])
-    r2 = lx * lx + ly * ly + lz * lz
-    r = np.sqrt(r2)
-    ref = lamp[2] / (np.hypot(lamp[0] - c[0], lamp[1] - c[1]) ** 2 + lamp[2] ** 2) ** 1.5
-    direct = (lz / (r2 * r)) / f32(ref)                 # Lambert with 1/r^2, 1.0 at the chain
+    return c, lamp, lamp[2] / (np.hypot(lamp[0] - c[0], lamp[1] - c[1]) ** 2 + lamp[2] ** 2) ** 1.5
 
-    shade = np.ones_like(Xs)
+
+def _shade_and_gradient(env: Environment, c, X, Y):
+    """How much of the lamp's light a cast shadow leaves at (X, Y), and the light's gradient."""
+    f32 = np.float32
+    shade = np.ones_like(X)
     if env.shadow:
         a = math.radians(37.0 + 90.0 * (env.shadow == "band"))
-        s = (Xs - f32(c[0])) * f32(math.cos(a)) + (Ys - f32(c[1])) * f32(math.sin(a)) + f32(3.0)
+        s = (X - f32(c[0])) * f32(math.cos(a)) + (Y - f32(c[1])) * f32(math.sin(a)) + f32(3.0)
         pen = f32(max(0.1, env.shadow_penumbra_mm))
         if env.shadow == "band":
             inside = np.clip((f32(7.5) - np.abs(s)) / pen + f32(0.5), 0, 1)
@@ -716,9 +725,29 @@ def _light(env: Environment, pins_mm, center3, X, Y, albedo, pla_gloss, table_gl
         shade = 1 - f32(env.shadow_depth) * inside
     g = math.radians(env.gradient_deg)
     grad = np.maximum(f32(0.05), 1 + f32(env.gradient / 100.0) * (
-        (Xs - f32(c[0])) * f32(math.cos(g)) + (Ys - f32(c[1])) * f32(math.sin(g))))
+        (X - f32(c[0])) * f32(math.cos(g)) + (Y - f32(c[1])) * f32(math.sin(g))))
+    return shade, grad
+
+
+def _light(env: Environment, pins_mm, center3, X, Y, albedo, pla_gloss, table_gloss, metal_gloss, occlusion=None):
+    """Radiance: albedo times irradiance, plus specular lobes weighted by gloss.
+
+    Light varies smoothly (shadow penumbras are millimetres wide), so the
+    fields are computed on a 4x coarser grid and upsampled. occlusion: the
+    shares of the lamp's and of the ambient light that reach each pixel past
+    a chain standing on the table (scene_snap.py).
+    """
+    f32 = np.float32
+    step = 4
+    Xs, Ys = X[::step, ::step], Y[::step, ::step]
+    c, lamp, ref = _lamp(env, pins_mm, center3)
+    lx, ly, lz = f32(lamp[0]) - Xs, f32(lamp[1]) - Ys, f32(lamp[2])
+    r2 = lx * lx + ly * ly + lz * lz
+    r = np.sqrt(r2)
+    direct = (lz / (r2 * r)) / f32(ref)                 # Lambert with 1/r^2, 1.0 at the chain
+    shade, grad = _shade_and_gradient(env, c, Xs, Ys)
     lamp_light = f32(1 - env.ambient) * direct * shade * grad
-    irradiance = f32(env.ambient) * grad + lamp_light
+    ambient = f32(env.ambient) * grad
 
     # Specular: Blinn-Phong lobes, normalised so a mirror-direction peak is (n+2)/2.
     vx, vy, vz = f32(center3[0]) - Xs, f32(center3[1]) - Ys, f32(center3[2])
@@ -731,10 +760,15 @@ def _light(env: Environment, pins_mm, center3, X, Y, albedo, pla_gloss, table_gl
     def up(field):
         return cv2.resize(field.astype(np.float32), size, interpolation=cv2.INTER_LINEAR)
 
-    radiance = albedo * up(irradiance)
+    lamp_share, ambient_share = occlusion or (None, None)
+    if occlusion is None:
+        radiance = albedo * up(ambient + lamp_light)
+    else:
+        radiance = albedo * (up(ambient) * ambient_share + up(lamp_light) * lamp_share)
     for gloss, n in ((pla_gloss, env.pla_shininess), (table_gloss, 400.0), (metal_gloss, 60.0)):
         if gloss is not None:
-            radiance += gloss * up(lamp_light * f32((n + 2) / 2) * np.power(nh, f32(n)))
+            lobe = gloss * up(lamp_light * f32((n + 2) / 2) * np.power(nh, f32(n)))
+            radiance += lobe if lamp_share is None else lobe * lamp_share
     return radiance.astype(np.float32)
 
 

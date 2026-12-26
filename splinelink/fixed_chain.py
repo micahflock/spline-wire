@@ -39,13 +39,13 @@ BAR_MM = (50.0, 6.0, 2.0)    # the scale bar: length, width, height
 def link_mesh_path() -> Path:
     """The link's mesh, LINK_MESH, in the repository this package runs from or
     in the current folder. Raises ValueError if neither has it: the model files
-    are not in the Python package, so the plaque needs a checkout."""
+    are not in the Python package, so what reads it needs a checkout."""
     for root in (Path(__file__).resolve().parent.parent, Path.cwd()):
         path = root / LINK_MESH
         if path.is_file():
             return path
     raise ValueError(
-        f"can't find the chain link's mesh, {LINK_MESH}: the fixed-chain plaque needs "
+        f"can't find the chain link's mesh, {LINK_MESH}: drawing or printing the chain needs "
         "a checkout of the spline-wire repository (the model files are not in the "
         "Python package). Run it from the repository's folder."
     )
