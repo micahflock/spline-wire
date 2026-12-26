@@ -6,6 +6,7 @@
 import { contactPoints, objectSign, sideName, signFromPhotoPoint } from "./contact";
 import type { Gray, GrayF } from "./cv";
 import { addPins, hasEdits, pinToPitch, removeDetections, type Edits, type ManualPin } from "./edits";
+import { THIN_RING } from "./detect";
 import { PipelineError } from "./errors";
 import { fixed, median, norm2, type Vec2 } from "./numeric";
 import { orderChain } from "./order";
@@ -274,13 +275,16 @@ function surroundSpread(surround: readonly number[]): number {
 }
 
 /** How many chain ends have a detection left off the chain just past them,
- * looking like the next pin (pipeline._past_the_ends). */
+ * looking like the next pin (pipeline._past_the_ends). A thin rim is as wide as
+ * the link's head, so at the chain's real end the table surrounds it: no test
+ * of what surrounds it then. */
 function pastTheEnds(
   fids: readonly Fiducial[], order: ChainOrder, pinsMm: readonly Vec2[], spec: ChainSpec, candidates: ReadonlySet<number>,
 ): number {
   const idx = order.indices;
   if (idx.length < 3 || candidates.size === 0) return 0;
   const spread = surroundSpread(idx.map((i) => fids[i]!.surround));
+  const thinRims = spec.fiducial === "ring" && spec.ring_inner_mm / spec.fiducial_mm >= THIN_RING;
   let found = 0;
   for (const [end, prev] of [[0, 1], [idx.length - 1, idx.length - 2]] as const) {
     const e = fids[idx[end]!]!, q = fids[idx[prev]!]!;
@@ -294,7 +298,7 @@ function pastTheEnds(
       const id = key(f.center_px[0], f.center_px[1], e.center_px[0], e.center_px[1]);
       if (f.polarity !== e.polarity
         || decide("measure", "beyond_size", id, Math.abs(f.outer_axes_px[0] / e.outer_axes_px[0] - 1.0), ">", 0.25, "ratio")) continue;
-      if (decide("measure", "beyond_surround", id, Math.abs(f.surround - (e.surround + q.surround) / 2), ">", 3.0 * spread, "gray")) continue;
+      if (!thinRims && decide("measure", "beyond_surround", id, Math.abs(f.surround - (e.surround + q.surround) / 2), ">", 3.0 * spread, "gray")) continue;
       const v: Vec2 = [f.center_px[0] - e.center_px[0], e.center_px[1] - f.center_px[1]];
       const step = cdiv(cmul(v, dMm), dPx);
       const rel = cdiv(step, dMm);

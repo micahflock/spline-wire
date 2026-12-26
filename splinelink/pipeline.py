@@ -13,7 +13,7 @@ from pillow_heif import register_heif_opener
 from splinelink.camera import focal_px_from_exif
 from splinelink.chain import ChainSpec
 from splinelink.contact import Side, contact_points, object_sign, side_name, sign_from_photo_point
-from splinelink.detect import Fiducial, detect_fiducials
+from splinelink.detect import THIN_RING, Fiducial, detect_fiducials
 from splinelink.edits import Edits, ManualPin, add_pins, pin_to_pitch, remove_detections
 from splinelink.order import ChainOrder, order_chain
 from splinelink.rectify import Rectification, min_links, rectify_chain
@@ -273,7 +273,10 @@ def _past_the_ends(fiducials: list[Fiducial], order: ChainOrder, pins_mm: np.nda
     """How many chain ends have one of `candidates` (detections left off the
     chain) just past them, looking like the next pin: the end pin's polarity
     and size, about one pitch on, within the sharpest bend, and on a link (what
-    surrounds it like what surrounds the pins), not on the table.
+    surrounds it like what surrounds the pins), not on the table. A chain of
+    thin rims goes without the last test: they are as wide as the link's head,
+    so a rim at the chain's real end is surrounded by the table, and the test
+    dropped the very pin it was to find.
 
     The usual cause is a pin count set lower than the chain has. Look-alikes
     are left out of the chain all the time, so on their own they are no warning.
@@ -284,6 +287,7 @@ def _past_the_ends(fiducials: list[Fiducial], order: ChainOrder, pins_mm: np.nda
     # How much what surrounds a pin varies along the chain (as in _misfits).
     surround = np.array([fiducials[i].surround for i in idx])
     spread = max(5.0, 1.4826 * float(np.median(np.abs(np.diff(surround)))))
+    thin_rims = spec.fiducial == "ring" and spec.ring_inner_mm / spec.fiducial_mm >= THIN_RING
     found = 0
     for end, prev in ((0, 1), (len(idx) - 1, len(idx) - 2)):
         e, q = fiducials[idx[end]], fiducials[idx[prev]]
@@ -297,7 +301,7 @@ def _past_the_ends(fiducials: list[Fiducial], order: ChainOrder, pins_mm: np.nda
             f = fiducials[c]
             if f.polarity != e.polarity or abs(f.outer_axes_px[0] / e.outer_axes_px[0] - 1.0) > 0.25:
                 continue
-            if abs(f.surround - (e.surround + q.surround) / 2) > 3.0 * spread:
+            if not thin_rims and abs(f.surround - (e.surround + q.surround) / 2) > 3.0 * spread:
                 continue
             step = complex(f.center_px[0] - e.center_px[0], e.center_px[1] - f.center_px[1]) * d_mm / d_px
             turn = abs(np.degrees(np.angle(step / d_mm)))

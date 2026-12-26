@@ -9,7 +9,7 @@ from splinelink.camera import focal_px_from_35mm, look_at_plane
 from splinelink.chain import ChainSpec, chain_presets, load_chain_spec, pins_from_turns
 from splinelink.detect import detect_fiducials, snap_fiducial
 from splinelink.pipeline import compare_to_truth, measure
-from splinelink.synthetic import circle_wrap_pins, render_snap_photo
+from splinelink.synthetic import circle_wrap_pins, render_snap_photo, s_curve_pins
 from tests.conftest import fit_circle
 
 SIZE = (2000, 1500)
@@ -92,6 +92,19 @@ def test_wide_rings_keep_their_own_detector(snap, monkeypatch):
     monkeypatch.setattr(detect, "detect_rings", lambda image, ratio: called.append(ratio) or [])
     detect.detect_fiducials(np.zeros((50, 50), np.uint8), replace(snap, fiducial_mm=5.0, ring_inner_mm=2.0))
     assert called == [0.4]
+
+
+@pytest.mark.parametrize("table", [WHITE_PAPER, GREY, BLACK])
+@pytest.mark.parametrize("fewer", [0, 1, 2])
+def test_pin_count_set_too_low_warns(snap, table, fewer):
+    """Set one too low, the pin left out is the chain's real end: its rim is as
+    wide as the link's head, so the table surrounds it, not a link."""
+    pins = s_curve_pins(snap)
+    img, _ = _photo(snap, pins, table, tilt=20.0)
+    m = measure(img, replace(snap, n_pins=len(pins) - fewer), FOCAL)
+    assert len(m.pins_mm) == len(pins) - fewer
+    assert [w for w in m.warnings if "go on past its end" in w] == m.warnings
+    assert bool(m.warnings) == (fewer > 0)
 
 
 @pytest.mark.parametrize("table", [200, BLACK])
