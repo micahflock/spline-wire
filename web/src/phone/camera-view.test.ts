@@ -122,6 +122,27 @@ describe("the camera view without a picture", () => {
     }
   });
 
+  it("says that the chain's details could not be loaded, and gives the camera back", async () => {
+    const { track, stream } = camera();
+    let online = false;
+    const { view } = make(async () => stream, { deps: { chain: async () => {
+      if (!online) throw new Error("chains.json: HTTP 503");
+      return chain;
+    } } });
+    void view.start();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(card()).toBe("The chain's details couldn't be loaded.");
+    expect(track.readyState).toBe("ended");
+    // As the card says: closed, and Scan tapped again with the connection back.
+    $("cam-fail-close").click();
+    online = true;
+    track.readyState = "live";
+    void view.start();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(card()).toBeNull();
+    expect($("cam-live").dataset.ready).toBe("true");
+  });
+
   it("sends the person to another browser from one without a camera, not to the https:// address they are at", async () => {
     const { view } = make(null);
     await view.start();

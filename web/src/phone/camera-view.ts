@@ -15,7 +15,7 @@
 
 import { chooseCamera, labelled, rearCameras, type CameraInfo } from "../camera/choose";
 import { estimatingIntervalMs } from "../camera/focal";
-import { cameraError, type Failure, noAnswerYet, noCameraApi, WAITING_MS } from "../camera/failure";
+import { cameraError, type Failure, NO_CHAIN, noAnswerYet, noCameraApi, WAITING_MS } from "../camera/failure";
 import { FrameLoop, type VideoWithCallback } from "../camera/frame-loop";
 import type { QrRead } from "../camera/qr-scan";
 import { blankStats, breaksText, type CameraStats, focalText, infoLines } from "../camera/info";
@@ -306,8 +306,12 @@ export class CameraView {
     }, COVER_MS);
     this.watchOpening(gen);
     // The chain before the session and its workers: a view closed meanwhile starts none of them.
-    const chain = await this.deps.chain();
+    const chain = await this.deps.chain().catch(() => null);
     if (gen !== this.live.gen) return;
+    if (!chain) {
+      this.fail(NO_CHAIN);
+      return;
+    }
     this.session = new OverlaySession({
       chain,
       focalPx: () => this.coachFocal(),

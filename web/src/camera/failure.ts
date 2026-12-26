@@ -42,6 +42,12 @@ export function noAnswerYet(allowed: boolean): Failure {
     : { title: "Waiting for permission to use the camera.", text: "If the browser asks to use the camera, allow it, and the camera view opens. If it doesn't ask, another app may be using the camera." };
 }
 
+/** The chain's design could not be fetched (CameraDeps.chain): the view has nothing to look for. */
+export const NO_CHAIN: Failure = {
+  title: "The chain's details couldn't be loaded.",
+  text: "Check the connection, then close this and tap Scan again.",
+};
+
 /** How long the camera may take to answer before the card says so, ms: nothing shows meanwhile but the Scan key
  * starting. Not measured: longer than a person takes to read and answer the browser's prompt, which covers the card. */
 export const WAITING_MS = 8000;
