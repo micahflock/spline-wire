@@ -3,11 +3,13 @@
 // one measured here (`here`, a photo dropped on this page) it points back to
 // measuring the photo again, since the page does not keep it.
 //
-// Python's warnings are shown in orange and its notes in grey: notes are
+// Warnings are shown in orange and notes in grey: notes are
 // information (stray round marks on a busy table are normal, pipeline.py says why).
+// The words are picked by code (core/remarks.ts); a code without words here does not compile.
+
+import type { Remark } from "../core/remarks";
 
 export interface Reading {
-  level: "warn" | "info";
   title: string;
   text: string;
 }
@@ -20,56 +22,45 @@ export function droppedText(names: readonly string[]): string {
   return `The list is full, so ${names.length === 1 ? `${names[0]} was` : `${names.length} older curves were`} removed from this computer. Star the curves you want to keep.`;
 }
 
-export function readNote(n: string, here = false): Reading {
-  const m = n.match(/^ignored (\d+) look-alike/);
-  if (m) {
-    const k = +m[1]!;
-    return { level: "info", title: `${plural(k, "round mark")} ignored`,
-      text: `${k === 1 ? "This mark doesn't" : "These marks don't"} look like part of the chain. ${k === 1 ? "If the mark" : "If one of them"} is a pin, ${here
-        ? "drop the photo again and click" : "tap"} the mark${here ? "" : " on the phone"} to add it.` };
-  }
-  return { level: "info", title: "Note", text: n };
-}
-
-export function readWarning(w: string, here = false): Reading {
-  const warn = (title: string, text: string): Reading => ({ level: "warn", title, text });
+/** A warning or a note in the page's words. `here`: the curve was measured on this computer. */
+export function readRemark(r: Remark, here = false): Reading {
   /** The advice: on the phone, or here by dropping the photo again. */
   const fix = (onPhone: string, onHere: string) => (here ? onHere : onPhone);
-  let m: RegExpMatchArray | null;
-  if ((m = w.match(/^(\d+) pin\(s\) you added were left out/))) {
-    const k = +m[1]!;
-    return warn(`${plural(k, "pin")} added by hand ${k === 1 ? "doesn't" : "don't"} fit the chain`,
-      `Each pin must be about one link away from the next pin and in line with the chain. ${fix("Tap the pin on the phone to delete it.", "Drop the photo again and click the pin to delete it.")}`);
+  switch (r.code) {
+    case "look_alikes":
+      return { title: `${plural(r.count, "round mark")} ignored`,
+        text: `${r.count === 1 ? "This mark doesn't" : "These marks don't"} look like part of the chain. ${r.count === 1 ? "If the mark" : "If one of them"} is a pin, ${
+          fix("tap the mark on the phone to add it.", "drop the photo again and click the mark to add it.")}` };
+    case "pins_left_out":
+      return { title: `${plural(r.count, "pin")} added by hand ${r.count === 1 ? "doesn't" : "don't"} fit the chain`,
+        text: `Each pin must be about one link away from the next pin and in line with the chain. ${fix("Tap the pin on the phone to delete it.", "Drop the photo again and click the pin to delete it.")}` };
+    case "pins_by_hand":
+      return { title: `${plural(r.count, "pin")} placed by hand`, text: "There was no rim at that spot, so splinelink fitted the pin to the links around it." };
+    case "pins_missing":
+      return { title: `${plural(r.count, "pin")} ${r.count === 1 ? "wasn't" : "weren't"} found, so the curve is estimated across the gap`,
+        text: `To add a pin, ${fix("tap the missing rim on the phone.", "drop the photo again and click the missing rim.")}` };
+    case "chain_goes_on":
+      return { title: "Your chain may have more pins than the pin count", text: `splinelink found ${plural(r.more, "more rim")} past the last pin. Check the pin count.` };
+    case "pin_count":
+      return { title: `Found ${plural(r.found, "pin")}, but expected ${r.expected}`,
+        text: `Make sure the whole chain is in the photo and the links have no glare. If your chain has a different number of pins, ${fix("change the pin count on the phone.", "drop the photo again and change the pin count.")}` };
+    case "focal_estimated":
+      return { title: "Focal length estimated",
+        text: `The photo had no camera data, so splinelink estimated the focal length from the chain. The estimate is unreliable when the chain is nearly straight. For a better result, ${fix("set your phone's lens in Settings on the phone.", "enter the camera's focal length and measure the photo again.")}` };
+    case "link_lengths":
+      return { title: `One link measures ${r.off_mm.toFixed(2)} mm off its expected length`,
+        text: `A pin on the wrong rim or a badly printed rim can cause this. ${fix("Check the pins on the phone.", "Drop the photo again to check the pins.")}` };
+    case "tilt_uncertain":
+      return { title: "The camera's tilt is uncertain",
+        text: `The curve could be about ${r.off_mm.toFixed(1)} mm off. Take the photo again with the camera about 15 degrees from straight down.` };
+    case "busy_background":
+      return { title: "The background has many round marks",
+        text: `splinelink found ${r.spots} round marks in the photo, and some of them can be mistaken for rims. Lay the chain on a plain surface, then take the photo again.` };
+    case "truth_pins":
+      return { title: `Not compared with ${r.name}`, text: `The file has ${plural(r.expected, "pin")}, but ${r.found} were found on this chain.` };
+    case "truth_shape":
+      return { title: `Not compared with ${r.name}`, text: `The pins are up to ${r.off_mm.toFixed(1)} mm from the ones in the file, so this isn't the test part.` };
   }
-  if ((m = w.match(/^(\d+) pin\(s\) you added have no fiducial/))) {
-    return warn(`${plural(+m[1]!, "pin")} placed by hand`,
-      "There was no rim at that spot, so splinelink fitted the pin to the links around it.");
-  }
-  if ((m = w.match(/^(\d+) pin\(s\) not detected/))) {
-    const k = +m[1]!;
-    return warn(`${plural(k, "pin")} ${k === 1 ? "wasn't" : "weren't"} found, so the curve is estimated across the gap`,
-      `To add a pin, ${fix("tap the missing rim on the phone.", "drop the photo again and click the missing rim.")}`);
-  }
-  if ((m = w.match(/^the chain seems to go on past its end \((\d+) more/))) {
-    return warn("Your chain may have more pins than the pin count", `splinelink found ${plural(+m[1]!, "more rim")} past the last pin. Check the pin count.`);
-  }
-  if ((m = w.match(/^found (\d+) pins on the chain(?:,| but)[^\d]*(\d+)/))) {
-    return warn(`Found ${plural(+m[1]!, "pin")}, but expected ${m[2]}`,
-      `Make sure the whole chain is in the photo and the links have no glare. If your chain has a different number of pins, ${fix("change the pin count on the phone.", "drop the photo again and change the pin count.")}`);
-  }
-  if (/^no focal length/.test(w)) {
-    return warn("Focal length estimated",
-      `The photo had no camera data, so splinelink estimated the focal length from the chain. The estimate is unreliable when the chain is nearly straight. For a better result, ${fix("set your phone's lens in Settings on the phone.", "enter the camera's focal length and measure the photo again.")}`);
-  }
-  if ((m = w.match(/^link lengths deviate from the pitch by up to ([\d.]+) mm/))) {
-    return warn(`One link measures ${m[1]} mm off its expected length`,
-      `A pin on the wrong rim or a badly printed rim can cause this. ${fix("Check the pins on the phone.", "Drop the photo again to check the pins.")}`);
-  }
-  if ((m = w.match(/^the camera's tilt is uncertain: .* by about ([\d.]+) mm/))) {
-    return warn("The camera's tilt is uncertain",
-      `The curve could be about ${m[1]} mm off. Take the photo again with the camera about 15 degrees from straight down.`);
-  }
-  return warn("Check this measurement", w);
 }
 
 export const FOCAL_SOURCE: Record<string, string> = {

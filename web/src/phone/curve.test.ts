@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../test-data/measurement.json";
 import type { MeasurementDocument } from "../core/types";
-import { MAX_PACKED_CHARS, MAX_PACKED_CHARS_IN, pack, parseFiles, unpack } from "../relay/files";
+import { MAX_PACKED_CHARS, pack, parseFiles, unpack } from "../relay/files";
 import { b64url } from "../relay/crypto";
 import { parseCurve, pointsTsv } from "../relay/messages";
 import { curveFrom } from "./curve";
@@ -20,7 +20,7 @@ describe("curve from a Python measurement", () => {
   });
 
   it("has nothing to send for a failed measurement", () => {
-    expect(curveFrom({ ...doc, ok: false, result: null, curve: null, error: "found 0 fiducials" }, ctx)).toBeNull();
+    expect(curveFrom({ ...doc, ok: false, result: null, curve: null, error: { message: "found 0 fiducials", problem: { code: "few_rims", found: 0 } } }, ctx)).toBeNull();
   });
 });
 
@@ -47,8 +47,7 @@ describe("files in the message (D14)", () => {
 
   it("refuses what is not packed files and survives junk", async () => {
     expect(parseFiles({ dxf: "not base64!" })).toBeNull();
-    expect(parseFiles({ dxf: "A".repeat(MAX_PACKED_CHARS_IN + 1) })).toBeNull();
-    expect(parseFiles({ dxf: "A".repeat(MAX_PACKED_CHARS + 1) })).not.toBeNull();    // an older phone's larger files are still taken
+    expect(parseFiles({ dxf: "A".repeat(MAX_PACKED_CHARS + 1) })).toBeNull();
     expect(parseFiles({ future_kind: "AAAA" })).toEqual({});
     expect(await unpack({ dxf: b64url(new TextEncoder().encode("not gzip")) })).toEqual({});
   });

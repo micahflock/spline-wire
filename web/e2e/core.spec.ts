@@ -110,7 +110,7 @@ test.describe("the engine", () => {
       const { doc, ms } = await measure(name, name, {
         chain: native.chain, truth: { name: "truth.json", pin_points: n.truth.pin_points },
       });
-      expect(doc.ok, doc.error ?? "").toBe(true);
+      expect(doc.ok, doc.error?.message ?? "").toBe(true);
       expect(doc.result!.pins).toBe(native.chain.n_pins);
       const px = maxDistance(doc.view!.pins.map((p) => [p.x, p.y]), n.pins_px);
       const truth = doc.result!.truth!;

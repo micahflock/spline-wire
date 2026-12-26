@@ -118,9 +118,9 @@ def test_truth_file_only_scores_photos_of_the_test_part(spec, tmp_path):
     res = process_photo(photo, spec, out, truth_path=other)            # a different shape: left out
     assert res.truth_status == "shape" and res.truth_comparison is None
     assert res.measurement.warnings == []
-    assert any("different shape" in n for n in res.measurement.notes)
+    assert [n.code for n in res.measurement.notes] == ["truth_shape"]
     doc = json.loads(res.outputs["json"].read_text(encoding="utf-8"))
-    assert "truth_comparison" not in doc and doc["notes"] == res.measurement.notes
+    assert "truth_comparison" not in doc and doc["notes"] == [n.sentence for n in res.measurement.notes]
 
     res = process_photo(photo, spec, out, truth_path=other, compare_truth=True)   # asked for anyway
     assert res.truth_status == "compared" and res.truth_comparison["max_error_mm"] > 5
@@ -131,6 +131,6 @@ def test_truth_file_only_scores_photos_of_the_test_part(spec, tmp_path):
     write_truth(short, pins[:-2])
     res = process_photo(photo, spec, out, truth_path=short)
     assert res.truth_status == "pins" and res.measurement.warnings == []
-    assert any("11 pins" in n for n in res.measurement.notes)
+    assert {"code": "truth_pins", "name": "short.json", "expected": 11, "found": 13} in [n.to_json() for n in res.measurement.notes]
     res = process_photo(photo, spec, out, truth_path=short, compare_truth=True)
-    assert any("11 pins" in w for w in res.measurement.warnings)   # asked for, and couldn't
+    assert "truth_pins" in [w.code for w in res.measurement.warnings]   # asked for, and couldn't

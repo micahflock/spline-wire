@@ -71,7 +71,7 @@ def test_a_pin_under_glare_can_be_added_by_hand(spec, scene):
     m = measure(img, spec, FOCAL, edits=Edits(add_px=exact))
     assert len(m.order.indices) == len(pins)
     assert [mp.snapped for mp in m.manual] == [False, False]
-    assert any("fitted to the link lengths" in w for w in m.warnings)
+    assert "pins_by_hand" in [w.code for w in m.warnings]
     assert compare_to_truth(m.pins_mm, pins)["max_error_mm"] < 0.1
 
 
@@ -156,7 +156,7 @@ def test_a_stray_dot_off_the_chain_is_left_out_with_a_warning(spec, scene):
     m = measure(img, spec, FOCAL, edits=Edits(add_px=((150.0, 150.0),)))
     assert len(m.order.indices) == len(pins)
     assert len(m.manual) == 1 and m.manual[0].fiducial in m.order.rejected
-    assert any("were left out" in w for w in m.warnings)
+    assert "pins_left_out" in [w.code for w in m.warnings]
 
 
 @pytest.mark.parametrize("doc, message", [

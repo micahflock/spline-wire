@@ -3,6 +3,7 @@
 // Python's, and time the TypeScript engine on a photo of the person's own.
 
 import { exifOfFile } from "../../src/phone/exif";
+import { sentence } from "../../src/core/remarks";
 import { specFromDict } from "../../src/pipeline/chain";
 import type { Gray } from "../../src/pipeline/cv";
 import { decodeToGray } from "../../src/pipeline/decode";
@@ -69,7 +70,7 @@ function measure(gray: Gray, focal: number | null) {
   const m = measureDetections(fids, [gray.width, gray.height], spec, focal);
   return {
     fiducials: fids.length, detectMs: t1 - t0, measureMs: performance.now() - t1,
-    pinsPx: m.pins_px, pinsMm: m.rectification.pins_mm, warnings: m.warnings,
+    pinsPx: m.pins_px, pinsMm: m.rectification.pins_mm, warnings: m.warnings.map(sentence),
   };
 }
 

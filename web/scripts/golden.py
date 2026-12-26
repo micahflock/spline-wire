@@ -168,7 +168,7 @@ def record(sid: str, img: np.ndarray, spec, focal: float, runs: list[dict], fids
         try:
             m = measure(img, v["spec"], v["focal"], side=side, detected=fids)
         except ValueError as err:
-            run["error"] = str(err)
+            run["error"] = getattr(err, "problem", None) or str(err)
         else:
             r = m.rectification
             run["result"] = {
@@ -181,7 +181,8 @@ def record(sid: str, img: np.ndarray, spec, focal: float, runs: list[dict], fids
                 "shape_misfit": r.shape_misfit,
                 "depth_mm": r.depth_mm.tolist(),
                 "object_side": m.object_side, "object_sign": m.object_sign,
-                "contacts_mm": m.contacts_mm.tolist(), "warnings": m.warnings, "notes": m.notes,
+                "contacts_mm": m.contacts_mm.tolist(),
+                "warnings": [w.to_json() for w in m.warnings], "notes": [n.to_json() for n in m.notes],
             }
         rec["runs"].append(run)
     return rec

@@ -1,10 +1,12 @@
 // Plain words for what the measurement reports, where the photo can be fixed
 // by hand: on the phone by touch, and on the desktop page with the mouse (a
 // photo dropped there, D9), hence `input`. The wording follows the retired
-// Windows app's readWarning and readError. Warnings are shown in orange, notes in grey; a person's error
-// (a Python ValueError) is shown as is, under a plain heading.
+// Windows app's. Warnings are shown in orange, notes in grey; a person's error
+// (a Python ValueError) is shown as is, under a plain heading. The words are picked by code (core/remarks.ts), never from
+// a sentence, and a code without words here does not compile.
 
 import type { Failure } from "../core/protocol";
+import type { Problem, Remark } from "../core/remarks";
 import type { FocalSource, MeasurementResult } from "../core/types";
 
 export interface Reading {
@@ -22,90 +24,81 @@ export type Input = "touch" | "mouse";
 const tap = (input: Input) => (input === "mouse" ? "click" : "tap");
 const Tap = (input: Input) => (input === "mouse" ? "Click" : "Tap");
 
-export function readNote(n: string, input: Input = "touch"): Reading {
-  const m = n.match(/^ignored (\d+) look-alike/);
-  if (m) {
-    const k = +m[1]!;
-    return { title: `${plural(k, "round mark")} ignored`,
-      text: `${k === 1 ? "This mark doesn't" : "These marks don't"} look like part of the chain. ${k === 1 ? "If the mark" : "If one of them"} is a pin, ${tap(input)} the mark to add it.` };
+/** A warning or a note in the page's words. */
+export function readRemark(r: Remark, input: Input = "touch"): Reading {
+  switch (r.code) {
+    case "look_alikes":
+      return { title: `${plural(r.count, "round mark")} ignored`,
+        text: `${r.count === 1 ? "This mark doesn't" : "These marks don't"} look like part of the chain. ${r.count === 1 ? "If the mark" : "If one of them"} is a pin, ${tap(input)} the mark to add it.` };
+    case "pins_left_out":
+      return { title: `${plural(r.count, "pin")} you added ${r.count === 1 ? "doesn't" : "don't"} fit the chain`,
+        text: `Each pin must be about one link away from the next pin and in line with the chain. ${Tap(input)} the pin to delete it.` };
+    case "pins_by_hand":
+      return { title: `${plural(r.count, "pin")} placed where you ${input === "mouse" ? "clicked" : "tapped"}`,
+        text: `There was no rim at that spot, so splinelink fitted the pin to the links around it. If you can see the rim, zoom in and ${tap(input)} the middle of the rim.` };
+    case "pins_missing":
+      return { title: `${plural(r.count, "pin")} ${r.count === 1 ? "wasn't" : "weren't"} found, so the curve is estimated across the gap`,
+        text: `To add a pin, ${tap(input)} the missing rim on the photo.` };
+    case "chain_goes_on":
+      return { title: "Your chain may have more pins than the pin count",
+        text: `splinelink found ${plural(r.more, "more rim")} past the last pin. Check the pin count.` };
+    case "pin_count":
+      return { title: `Found ${plural(r.found, "pin")}, but expected ${r.expected}`,
+        text: "Make sure the whole chain is in the photo and the links have no glare. If your chain has a different number of pins, change the pin count below." };
+    case "focal_estimated":
+      return { title: "Focal length estimated",
+        text: "The photo had no camera data, so splinelink estimated the focal length from the chain. The estimate is unreliable when the chain is nearly straight. "
+          + (input === "mouse" ? "For a better result, enter the camera's focal length." : "For a better result, set your phone's lens in Settings.") };
+    case "link_lengths":
+      return { title: `One link measures ${r.off_mm.toFixed(2)} mm off its expected length`,
+        text: "A pin on the wrong rim or a badly printed rim can cause this. Check the pins on the photo." };
+    case "tilt_uncertain":
+      return { title: "The camera's tilt is uncertain",
+        text: `The curve could be about ${r.off_mm.toFixed(1)} mm off. Take the photo again with the camera about 15 degrees from straight down.` };
+    case "busy_background":
+      return { title: "The background has many round marks",
+        text: `splinelink found ${r.spots} round marks in the photo, and some of them can be mistaken for rims. Lay the chain on a plain surface, then take the photo again.` };
+    case "truth_pins":
+      return { title: `Not compared with ${r.name}`, text: `The file has ${plural(r.expected, "pin")}, but ${r.found} were found on this chain.` };
+    case "truth_shape":
+      return { title: `Not compared with ${r.name}`, text: `The pins are up to ${r.off_mm.toFixed(1)} mm from the ones in the file, so this isn't the test part.` };
   }
-  return { title: "Note", text: n };
 }
 
-export function readWarning(w: string, input: Input = "touch"): Reading {
-  let m: RegExpMatchArray | null;
-  if ((m = w.match(/^(\d+) pin\(s\) you added were left out/))) {
-    const k = +m[1]!;
-    return { title: `${plural(k, "pin")} you added ${k === 1 ? "doesn't" : "don't"} fit the chain`,
-      text: `Each pin must be about one link away from the next pin and in line with the chain. ${Tap(input)} the pin to delete it.` };
+/** A heading for a person's error; the message itself is shown as is beneath it. No problem: one the pages have no
+ * words of their own for. */
+export function errorTitle(problem: Problem | null | undefined): string {
+  switch (problem?.code) {
+    case "few_rims": return problem.found < 3 ? "No chain found in this photo." : `Only ${problem.found} rims found.`;
+    case "few_links": return `Only ${problem.pins} pins in a row.`;
+    case "unreadable_photo": return "Couldn't read this photo.";
+    case "no_plane": return "Couldn't work out the camera angle.";
+    case undefined: return "Couldn't measure this photo.";
   }
-  if ((m = w.match(/^(\d+) pin\(s\) you added have no fiducial/))) {
-    return { title: `${plural(+m[1]!, "pin")} placed where you ${input === "mouse" ? "clicked" : "tapped"}`,
-      text: `There was no rim at that spot, so splinelink fitted the pin to the links around it. If you can see the rim, zoom in and ${tap(input)} the middle of the rim.` };
-  }
-  if ((m = w.match(/^(\d+) pin\(s\) not detected/))) {
-    const k = +m[1]!;
-    return { title: `${plural(k, "pin")} ${k === 1 ? "wasn't" : "weren't"} found, so the curve is estimated across the gap`,
-      text: `To add a pin, ${tap(input)} the missing rim on the photo.` };
-  }
-  if ((m = w.match(/^the chain seems to go on past its end \((\d+) more/))) {
-    return { title: "Your chain may have more pins than the pin count",
-      text: `splinelink found ${plural(+m[1]!, "more rim")} past the last pin. Check the pin count.` };
-  }
-  if ((m = w.match(/^found (\d+) pins on the chain(?:,| but)[^\d]*(\d+)/))) {
-    return { title: `Found ${plural(+m[1]!, "pin")}, but expected ${m[2]}`,
-      text: "Make sure the whole chain is in the photo and the links have no glare. If your chain has a different number of pins, change the pin count below." };
-  }
-  if (/^no focal length/.test(w)) {
-    return { title: "Focal length estimated",
-      text: "The photo had no camera data, so splinelink estimated the focal length from the chain. The estimate is unreliable when the chain is nearly straight. "
-        + (input === "mouse" ? "For a better result, enter the camera's focal length." : "For a better result, set your phone's lens in Settings.") };
-  }
-  if ((m = w.match(/^link lengths deviate from the pitch by up to ([\d.]+) mm/))) {
-    return { title: `One link measures ${m[1]} mm off its expected length`,
-      text: "A pin on the wrong rim or a badly printed rim can cause this. Check the pins on the photo." };
-  }
-  if ((m = w.match(/^the camera's tilt is uncertain: .* by about ([\d.]+) mm/))) {
-    return { title: "The camera's tilt is uncertain",
-      text: `The curve could be about ${m[1]} mm off. Take the photo again with the camera about 15 degrees from straight down.` };
-  }
-  return { title: "Check this measurement", text: w };
 }
 
-/** A heading for a person's error; the message itself is shown as is beneath it. */
-export function errorTitle(message: string): string {
-  let m: RegExpMatchArray | null;
-  if ((m = message.match(/found (\d+) fiducials/)) || (m = message.match(/need at least 3 detections to find a chain, got (\d+)/))) {
-    return +m[1]! < 3 ? "No chain found in this photo." : `Only ${m[1]} rims found.`;
-  }
-  if ((m = message.match(/found (\d+) pins in a row, joined by/))) return `Only ${m[1]} pins in a row.`;
-  if ((m = message.match(/need at least \d+ links to rectify, got (\d+)/))) return `Only ${+m[1]! + 1} pins in a row.`;
-  if (/is not a photo|could not read the photo/.test(message)) return "Couldn't read this photo.";
-  if (/could not fit a plane/.test(message)) return "Couldn't work out the camera angle.";
-  return "Couldn't measure this photo.";
-}
-
-/** What to do about it, for the commonest person's errors. */
-export function errorAdvice(message: string, fixable: boolean, input: Input = "touch"): string {
-  if (/is not a photo|could not read the photo/.test(message)) {
-    return input === "mouse" ? "Use the photo as the phone saved it, which is a JPEG or HEIC file."
-      : "Take the photo again with the camera, or choose a JPEG from the photo library.";
-  }
+/** What to do about it. */
+export function errorAdvice(problem: Problem | null | undefined, fixable: boolean, input: Input = "touch"): string {
   const byHand = fixable ? ` You can also ${tap(input)} each pin on this photo.` : "";
-  if (/fiducials|detections to find a chain/.test(message)) {
-    return "Take the photo again with the whole chain in view, in focus and without glare. Make sure the rims face up." + byHand
-      + ` If the rims are darker than the links, choose Dark rims on light links under Colors${input === "mouse" ? "" : " in the expanded photo, and in Settings for new photos"}.`;
+  switch (problem?.code) {
+    case "unreadable_photo":
+      return input === "mouse" ? "Use the photo as the phone saved it, which is a JPEG or HEIC file."
+        : "Take the photo again with the camera, or choose a JPEG from the photo library.";
+    case "few_rims":
+      return "Take the photo again with the whole chain in view, in focus and without glare. Make sure the rims face up." + byHand
+        + ` If the rims are darker than the links, choose Dark rims on light links under Colors${input === "mouse" ? "" : " in the expanded photo, and in Settings for new photos"}.`;
+    case "few_links":
+      return "Some rims can't be read, usually because of glare. Shade the chain with your hand, then take the photo again." + byHand;
+    case "no_plane":
+      return `Check the pins on the photo and the ${input === "mouse" ? "focal length" : "lens in Settings"}.`;
+    case undefined:
+      return fixable ? "Check the pins on the photo." : "";
   }
-  if (/pins in a row|links to rectify/.test(message)) {
-    return "Some rims can't be read, usually because of glare. Shade the chain with your hand, then take the photo again." + byHand;
-  }
-  if (/could not fit a plane/.test(message)) return `Check the pins on the photo and the ${input === "mouse" ? "focal length" : "lens in Settings"}.`;
-  return fixable ? "Check the pins on the photo." : "";
 }
 
 /** A failure with no document: a person's error as is, a bug with its type. */
 export function failureText(f: Failure): { title: string; text: string; bug: boolean } {
-  if (f.kind === "person") return { title: errorTitle(f.message), text: f.message, bug: false };
+  if (f.kind === "person") return { title: errorTitle(f.problem), text: f.message, bug: false };
   return {
     title: "Something went wrong in splinelink.",
     text: `${f.type ?? "Error"}: ${f.message}`,
@@ -137,7 +130,7 @@ export function numbers(r: MeasurementResult, expectedPins: number, focalDetail?
     ["Tilt", `${r.tilt_deg.toFixed(1)}°`, "camera to table", false],
     ["Focal length", `${r.focal_35mm.toFixed(1)} mm`, focalDetail ?? FOCAL_SOURCE[r.focal_source], r.focal_source === "estimated"],
     ["Links", `${r.link_residual_rms_mm.toFixed(3)} mm`, `rms off the pitch, worst ${r.link_residual_max_mm.toFixed(3)} mm`,
-      r.warnings.some((w) => w.startsWith("link lengths deviate"))],
+      r.warnings.some((w) => w.code === "link_lengths")],
     ["Curve", `${r.curve_points} points`, `object on the ${r.object_side}`, false],
   ];
 }
@@ -152,7 +145,7 @@ export function measurementRows(r: MeasurementResult, expectedPins: number, foca
       found + r.missing_pins !== expectedPins || r.missing_pins > 0],
     ["Camera tilt", `${r.tilt_deg.toFixed(1)}°`, "camera to table", false],
     ["Link length error", `${r.link_residual_rms_mm.toFixed(3)} mm`, `rms · max ${r.link_residual_max_mm.toFixed(3)}`,
-      r.warnings.some((w) => w.startsWith("link lengths deviate"))],
+      r.warnings.some((w) => w.code === "link_lengths")],
     ["Focal length", `${r.focal_35mm.toFixed(1)} mm`, focalDetail ?? FOCAL_SOURCE[r.focal_source], r.focal_source === "estimated"],
   ];
 }

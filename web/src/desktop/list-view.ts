@@ -78,7 +78,7 @@ const made = new Map<string, Made>();
 function tileOf(raw: Curve): TileModel {
   const c = shown(raw);
   const swapped = c !== raw;
-  const key = `${raw.id}:${raw.rev ?? 1}`;
+  const key = `${raw.id}:${raw.rev}`;
   const day = new Date().toDateString();
   let m = made.get(key);
   const marks = JSON.stringify(page.inbox.cornersOf(c.id));
@@ -104,7 +104,7 @@ const actions: ListActions = { pick: (id) => pick(id), showDraft, key: onKey };
 export function renderList(): void {
   const { draft, inbox } = page;
   if (made.size > inbox.curves.length + 50) {
-    const keep = new Set(inbox.curves.map((c) => `${c.id}:${c.rev ?? 1}`));
+    const keep = new Set(inbox.curves.map((c) => `${c.id}:${c.rev}`));
     for (const k of made.keys()) if (!keep.has(k)) made.delete(k);
   }
   render(listView({

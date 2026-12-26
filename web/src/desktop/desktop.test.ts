@@ -8,7 +8,8 @@ import { HOLD_MS, Selection } from "./selection";
 import { statusLine } from "./status";
 import { UnseenTitle } from "./title";
 import { clockTime, exactTime, relativeTime } from "./when";
-import { droppedText, readNote, readWarning } from "./wording";
+import type { Remark } from "../core/remarks";
+import { droppedText, readRemark } from "./wording";
 
 it("a full list says which curve it let go of", () => {
   expect(droppedText([])).toBe("");
@@ -233,24 +234,24 @@ describe("the pairing QR code", () => {
 });
 
 describe("plain words", () => {
-  it("reads Python's warnings and notes", () => {
-    expect(readWarning("3 pin(s) not detected; the curve bridges those gaps")).toMatchObject({ level: "warn", title: "3 pins weren't found, so the curve is estimated across the gap" });
-    expect(readWarning("found 11 pins on the chain, which is set to have 13; is the whole chain…")).toMatchObject({ title: "Found 11 pins, but expected 13" });
-    expect(readWarning("link lengths deviate from the pitch by up to 0.62 mm; check")).toMatchObject({ title: "One link measures 0.62 mm off its expected length" });
-    expect(readWarning("the camera's tilt is uncertain: the links and the shapes of the fiducials disagree, by about 1.9 mm on the curve; take"))
-      .toMatchObject({ level: "warn", title: "The camera's tilt is uncertain", text: expect.stringMatching(/about 1\.9 mm off/) });
-    expect(readWarning("something new")).toMatchObject({ level: "warn", text: "something new" });
-    expect(readNote("ignored 1 look-alike detection(s) not on the chain")).toMatchObject({ level: "info", title: "1 round mark ignored" });
+  it("reads warnings and notes", () => {
+    expect(readRemark({ code: "pins_missing", count: 3 }).title).toBe("3 pins weren't found, so the curve is estimated across the gap");
+    expect(readRemark({ code: "pin_count", found: 11, expected: 13, missing: 0 }).title).toBe("Found 11 pins, but expected 13");
+    expect(readRemark({ code: "link_lengths", off_mm: 0.62 }).title).toBe("One link measures 0.62 mm off its expected length");
+    expect(readRemark({ code: "tilt_uncertain", off_mm: 1.9 }))
+      .toEqual({ title: "The camera's tilt is uncertain", text: expect.stringMatching(/about 1\.9 mm off/) });
+    expect(readRemark({ code: "look_alikes", count: 1 })).toEqual({ title: "1 round mark ignored",
+      text: "This mark doesn't look like part of the chain. If the mark is a pin, tap the mark on the phone to add it." });
+    expect(readRemark({ code: "look_alikes", count: 1 }, true).text).toMatch(/is a pin, drop the photo again and click the mark to add it\.$/);
   });
 
   it("points a curve measured here back to its photo, not to a phone", () => {
-    const warnings = ["2 pin(s) you added were left out", "3 pin(s) not detected; the curve bridges those gaps",
-      "found 11 pins on the chain, which is set to have 13", "no focal length (none in the photo's EXIF, and none set)",
-      "link lengths deviate from the pitch by up to 0.62 mm; check"];
+    const warnings: Remark[] = [{ code: "pins_left_out", count: 2 }, { code: "pins_missing", count: 3 },
+      { code: "pin_count", found: 11, expected: 13, missing: 0 }, { code: "focal_estimated" }, { code: "link_lengths", off_mm: 0.62 }];
     for (const w of warnings) {
-      expect(readWarning(w).text).toMatch(/phone/);
-      expect(readWarning(w, true).text).not.toMatch(/phone/);
-      expect(readWarning(w, true).title).toBe(readWarning(w).title);
+      expect(readRemark(w).text).toMatch(/phone/);
+      expect(readRemark(w, true).text).not.toMatch(/phone/);
+      expect(readRemark(w, true).title).toBe(readRemark(w).title);
     }
   });
 });

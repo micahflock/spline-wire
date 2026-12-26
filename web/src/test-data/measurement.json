@@ -1,6 +1,6 @@
 {
  "document": {
-  "schema": "splinelink/measurement@1",
+  "schema": "splinelink/measurement@2",
   "name": "IMG_0001.jpg",
   "info": {
    "format": "JPEG",

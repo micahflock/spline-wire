@@ -10,7 +10,7 @@
 // phone (a pin edit, its own Swap side) is shown as the phone measured it.
 
 import type { RelayLink } from "./link";
-import { STATE_LIMITS, type Curve, type CurveState, type Message } from "./messages";
+import { parseCurve, STATE_LIMITS, type Curve, type CurveState, type Message } from "./messages";
 import { readJson, readMap, toMap, type KeyValueStore } from "./store";
 import {
   cleanCorners, cleanName, DeletedIds, laterCorners, laterName, laterStar, NO_CORNERS, NO_NAME, NO_STAR,
@@ -24,8 +24,6 @@ export const SEEN_CAP = 1000;
 const KEY = "inbox";
 /** id → the highest revision received. */
 const REVS_KEY = "inbox-revs";
-/** Before revisions: the ids received, each revision 1. */
-const SEEN_KEY = "inbox-seen";
 /** Ids of the curves in the list that were measured on this computer. */
 const HERE_KEY = "inbox-here";
 const STARS_KEY = "inbox-stars";
@@ -34,7 +32,7 @@ const CORNERS_KEY = "inbox-corners";
 /** id → the revision the person swapped the side of here. */
 const SWAPPED_KEY = "inbox-swapped";
 /** Every key the inbox keeps (the deleted ids' too): another tab's change to any of them means read the inbox again. */
-export const INBOX_KEYS: readonly string[] = [KEY, REVS_KEY, SEEN_KEY, HERE_KEY, STARS_KEY, NAMES_KEY, CORNERS_KEY, SWAPPED_KEY, "inbox-deleted"];
+export const INBOX_KEYS: readonly string[] = [KEY, REVS_KEY, HERE_KEY, STARS_KEY, NAMES_KEY, CORNERS_KEY, SWAPPED_KEY, "inbox-deleted"];
 
 export interface InboxEvents {
   /** A curve arrived: new, or a newer revision of one in the list (`updated`). `dropped`: the names of the curves
@@ -66,13 +64,15 @@ export class Inbox {
     events: Partial<InboxEvents> = {},
   ) {
     this.events = { arrived: () => {}, removed: () => {}, edited: () => {}, unstored: () => {}, ...events };
-    // Kept by this page or an older one; checked as far as a bad entry could stop the page.
-    this.list = readJson<unknown[]>(store, KEY, []).filter(isStoredCurve);
     // Maps without a prototype: an id is never read as one of Object.prototype's members (messages.ts isId).
-    const revs = readJson<Record<string, number> | null>(store, REVS_KEY, null);
-    this.revs = revs && !Array.isArray(revs)
-      ? toMap(revs)
-      : toMap(Object.fromEntries(readJson<unknown[]>(store, SEEN_KEY, []).filter((id) => typeof id === "string").map((id) => [id, 1])));
+    this.revs = readMap<number>(store, REVS_KEY);
+    this.list = [];
+    for (const v of readJson<unknown[]>(store, KEY, [])) {
+      const curve = parseCurve(v);
+      if (curve) this.list.push(curve);
+      // One of another version is let go, its revision too, so that the phone can send it again.
+      else delete this.revs[String((v as Partial<Curve> | null)?.id)];
+    }
     this.here = readJson<unknown[]>(store, HERE_KEY, []).filter((id): id is string => typeof id === "string");
     this.stars = readMap<Star>(store, STARS_KEY);
     this.names = readMap<Name>(store, NAMES_KEY);
@@ -104,7 +104,7 @@ export class Inbox {
   addLocal(curve: Curve): { stored: boolean; dropped: string[] } {
     if (this.revs[curve.id]) return { stored: true, dropped: [] };
     const before = [...this.list];
-    this.revs[curve.id] = curve.rev ?? 1;
+    this.revs[curve.id] = curve.rev;
     this.list.unshift(curve);
     this.here.unshift(curve.id);
     this.cap(curve.id);
@@ -168,14 +168,14 @@ export class Inbox {
   /** Whether the person swapped the curve's side here (for the revision on show). */
   isSwapped(id: string): boolean {
     const c = this.list.find((x) => x.id === id);
-    return !!c && this.swaps[id] === (c.rev ?? 1);
+    return !!c && this.swaps[id] === c.rev;
   }
 
   /** The person swapped the curve's side here, or swapped it back. Not sent: the phone keeps its side. */
   setSwapped(id: string, on: boolean): void {
     const c = this.list.find((x) => x.id === id);
     if (!c) return;
-    if (on) this.swaps[id] = c.rev ?? 1;
+    if (on) this.swaps[id] = c.rev;
     else delete this.swaps[id];
     this.saveStars();
   }
@@ -196,7 +196,7 @@ export class Inbox {
   }
 
   private receive(curve: Curve): void {
-    const rev = curve.rev ?? 1;
+    const { rev } = curve;
     if (this.deleted.has(curve.id)) {
       // Deleted here while the phone was away: it deletes its copy on hearing this.
       void this.link.send({ type: "state", full: false, curves: [], deleted: [curve.id] });
@@ -357,12 +357,4 @@ export class Inbox {
 function withoutFiles(c: Curve): Curve {
   const { files: _files, ...bare } = c;
   return bare;
-}
-
-/** Enough of a stored curve for the page to show it without failing: older builds and other tabs write the list. */
-function isStoredCurve(v: unknown): v is Curve {
-  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
-  const c = v as Record<string, unknown>;
-  return typeof c.id === "string" && Array.isArray(c.points_mm) && Array.isArray(c.pins_mm)
-    && typeof c.chain === "object" && c.chain !== null && typeof c.diagnostics === "object" && c.diagnostics !== null;
 }

@@ -1,6 +1,7 @@
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { KEEP_PHOTOS, PhotoStore, StoreStalled, cleanupPlan, newPhotoId, type PhotoRecord } from "./photos";
+import { SCHEMA, type MeasurementDocument, type Point } from "../core/types";
+import { KEEP_PHOTOS, PhotoStore, StoreStalled, cleanupPlan, newPhotoId, renew, type PhotoRecord } from "./photos";
 
 function record(id: string, added: number): PhotoRecord {
   return {
@@ -146,6 +147,24 @@ describe("PhotoStore, stalled", () => {
     await s.add(record("one", 1), { original: blob("abc") });
     expect(s.stalled).toBe(false);
     expect(await (await s.blob("one", "original"))!.text()).toBe("abc");
+  });
+});
+
+describe("renew: a record another build measured", () => {
+  const doc = (schema: string) => ({ schema, ok: true }) as unknown as MeasurementDocument;
+  const sync = () => ({ id: "c1", room: "a", rev: 2, key: "k", remoteRev: 2 });
+
+  it("is measured and sent again from its photo, with its edits, star and curve id", () => {
+    const r = { ...record("one", 1), status: "done" as const, doc: doc("splinelink/measurement@1"), edits: { add: [[1, 2] as Point], remove: [] }, syncs: [sync()] };
+    expect(renew(r)).toBe(true);
+    expect(r).toMatchObject({ status: "queued", doc: null, failure: null, edits: { add: [[1, 2]] }, syncs: [{ ...sync(), remoteRev: 0 }] });
+  });
+
+  it("is of no use without its photo; one of this build's is left as it is", () => {
+    expect(renew({ ...record("one", 1), doc: doc("splinelink/measurement@1"), photoDeleted: 5 })).toBe(false);
+    const now = { ...record("one", 1), status: "done" as const, doc: doc(SCHEMA), photoDeleted: 5, syncs: [sync()] };
+    expect(renew(now)).toBe(true);
+    expect(now).toMatchObject({ status: "done", doc: { schema: SCHEMA }, syncs: [sync()] });
   });
 });
 

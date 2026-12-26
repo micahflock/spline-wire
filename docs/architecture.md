@@ -95,7 +95,7 @@ The curve is a cubic spline through the contact points (chord-length parameter, 
     "notes": ["ignored 3 look-alike detection(s) not on the chain"]
   }
   ```
-  `warnings` are things that may make the measurement wrong (missing pins, link lengths off the pitch, no focal length); the app shows a photo with any in orange. `notes` are for information only (look-alikes left out, a truth file not compared). With `--truth`, `truth_comparison` holds the error against the test part.
+  `warnings` are things that may make the measurement wrong (missing pins, link lengths off the pitch, no focal length); the app shows a photo with any in orange. `notes` are for information only (look-alikes left out, a truth file not compared). Each has a code in `splinelink/remarks.py`, with the sentence written here; the website's own documents and relay messages carry the code and its numbers instead, and its pages have their own words for each. With `--truth`, `truth_comparison` holds the error against the test part.
 - `PHOTO-curve.csv` — the curve points.
 - `PHOTO-curve.svg` — 1:1 drawing in mm (fitted curve, pins, curve points) for SVG import.
 - `PHOTO-preview.jpg` — the photo with detections and chain order drawn on, for checking.

@@ -46,7 +46,7 @@ export function rectifyChain(
 ): Rectification {
   const solveF = focalPx === null;
   const need = minLinks(!solveF);
-  if (links.length < need) throw new PipelineError(`need at least ${need} links to rectify, got ${links.length}`);
+  if (links.length < need) throw new PipelineError(`need at least ${need} links to rectify, got ${links.length}`, { code: "few_links", pins: pointsPx.length });
   if (focalPx !== null && !(Number.isFinite(focalPx) && focalPx > 0)) {
     throw new PipelineError(`the focal length must be a positive number of pixels, got ${focalPx}`);
   }
@@ -124,7 +124,7 @@ export function rectifyChain(
     }
   }
   if (best === null) {
-    throw new PipelineError("could not fit a plane through the pins; check the detections and the focal length");
+    throw new PipelineError("could not fit a plane through the pins; check the detections and the focal length", { code: "no_plane" });
   }
   if (suited !== null && decide("rectify", "suited_wins", [], suited.score, "<", score(best, best.f0) - 1.0, "ratio")) best = suited.fit;
   const off = shaped ? norm2(...misfit(best.x, best.f0)) : null;

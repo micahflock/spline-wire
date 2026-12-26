@@ -8,7 +8,7 @@ import WebSocketNode from "ws";
 import { deriveKeys, newSecret, type Keys, type Role } from "../../src/relay/crypto.ts";
 import { Inbox } from "../../src/relay/inbox.ts";
 import { RelayLink, type LinkStatus } from "../../src/relay/link.ts";
-import { newCurveId, type Curve, type Message } from "../../src/relay/messages.ts";
+import { CURVE_VERSION, newCurveId, type Curve, type Message } from "../../src/relay/messages.ts";
 import { Outbox } from "../../src/relay/outbox.ts";
 import { MemoryStore } from "../../src/relay/store.ts";
 import { CLOSE, MAX_FRAME_CHARS, RATE_LIMIT, roomPath } from "../rules.ts";
@@ -18,7 +18,7 @@ const slow = targetName === "worker" ? 4 : 1;
 
 function curve(id = newCurveId()): Curve {
   return {
-    v: 1, id, rev: 1, measured_at: "2026-11-18T08:00:00Z", photo: "IMG_0001.jpg",
+    v: CURVE_VERSION, id, rev: 1, measured_at: "2026-11-18T08:00:00Z", photo: "IMG_0001.jpg",
     chain: { name: "O-ring chain", pitch_mm: 10, half_width_mm: 4, n_pins: 13 },
     points_mm: [[0, 0], [9.5, 1.25], [19, 3]], pins_mm: [[0, 4], [10, 5], [20, 7]],
     object_side: "inside", warnings: [], notes: [],

@@ -71,7 +71,7 @@ def test_the_session_detects_again_when_the_shade_changes(tmp_path):
     write_synthetic_photo(path, s_curve_pins(spec), spec, SIZE)
     s = PhotoSession.open(path.read_bytes(), path.name)
     light = s.measure({"chain": asdict(replace(spec, fiducial_shade="light"))})
-    assert not light["ok"] and "found 0 fiducials" in light["error"]
+    assert not light["ok"] and "found 0 fiducials" in light["error"]["message"]
     dark = s.measure({"chain": asdict(spec)})
     json.dumps(dark)
     assert dark["ok"] and dark["result"]["pins"] == spec.n_pins

@@ -72,7 +72,7 @@ def test_no_chain_is_a_document_not_an_exception(spec):
     Image.new("L", (640, 480), 128).save(buf, "JPEG")
     s = PhotoSession.open(buf.getvalue(), "blank.jpg")
     doc = s.measure(options(spec))
-    assert not doc["ok"] and "found 0 fiducials" in doc["error"]
+    assert not doc["ok"] and "found 0 fiducials" in doc["error"]["message"]
     assert doc["result"] is None and doc["curve"] is None
     assert doc["view"]["pins"] == [] and doc["view"]["width"] == 640
     with pytest.raises(ValueError, match="no measurement yet"):
@@ -84,10 +84,10 @@ def test_bad_input_is_explained(spec, photo):
     with pytest.raises(ValueError, match="notes.txt is not a photo"):
         PhotoSession.open(b"not a photo", "notes.txt")
     s = PhotoSession.open(path.read_bytes(), path.name)
-    assert "must be an object with a chain" in s.measure({})["error"]
-    assert "side must be" in s.measure(options(spec, side="left"))["error"]
-    assert "between 5 and 500" in s.measure(options(spec, saved_focal_35mm=4000))["error"]
-    assert "the chain is missing" in s.measure({"chain": {"pitch_mm": 10}})["error"]
+    assert "must be an object with a chain" in s.measure({})["error"]["message"]
+    assert "side must be" in s.measure(options(spec, side="left"))["error"]["message"]
+    assert "between 5 and 500" in s.measure(options(spec, saved_focal_35mm=4000))["error"]["message"]
+    assert "the chain is missing" in s.measure({"chain": {"pitch_mm": 10}})["error"]["message"]
 
 
 def test_saved_focal_is_used_only_without_exif(spec, photo):
@@ -143,12 +143,12 @@ def test_a_failed_measure_leaves_no_curve_from_an_earlier_one(spec, photo):
 def test_search_px_must_be_a_box(spec, photo):
     path, _ = photo
     doc = PhotoSession.open(path.read_bytes(), "chain.jpg").measure(options(spec, search_px=[1, 2, "x"]))
-    assert not doc["ok"] and "search_px" in doc["error"]
+    assert not doc["ok"] and "search_px" in doc["error"]["message"]
 
 
 def test_a_side_point_at_infinity_is_refused(spec, photo):
     """The audit's item 7: side [inf, 0] passed as a photo point."""
     path, _ = photo
     doc = PhotoSession.open(path.read_bytes(), "chain.jpg").measure(options(spec, side=["inf", 0]))
-    assert not doc["ok"] and "side must be" in doc["error"]
+    assert not doc["ok"] and "side must be" in doc["error"]["message"]
 

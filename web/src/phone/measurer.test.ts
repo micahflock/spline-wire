@@ -54,7 +54,7 @@ describe("Measurer", () => {
     await tick();
     expect(statuses("a")).toEqual(["loading", "queued", "measuring", "done"]);
     expect(core.calls.map((c) => c.photo)).toEqual(["a", "b"]);
-    core.calls[1]!.finish({ ok: false, error: "found 2 fiducials; need the whole chain in view" });
+    core.calls[1]!.finish({ ok: false, error: { message: "found 2 fiducials; need the whole chain in view", problem: { code: "few_rims", found: 2 } } });
     await tick();
     expect(statuses("b").at(-1)).toBe("error");
   });

@@ -28,6 +28,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from splinelink.camera import intrinsics
+from splinelink.remarks import MeasureError
 
 
 @dataclass(frozen=True)
@@ -82,7 +83,8 @@ def rectify_chain(
     n_unknowns = 3 + solve_f + estimate_distortion
     need = min_links(not solve_f, estimate_distortion)
     if len(links_arr) < need:
-        raise ValueError(f"need at least {need} links to rectify, got {len(links_arr)}")
+        raise MeasureError("few_links", f"need at least {need} links to rectify, got {len(links_arr)}",
+                           pins=len(points_px))
     if focal_px is not None and not (math.isfinite(focal_px) and focal_px > 0):
         raise ValueError(f"the focal length must be a positive number of pixels, got {focal_px}")
 
@@ -140,7 +142,7 @@ def rectify_chain(
                     chosen = ((sol, f0, d0), score)
 
     if best is None:
-        raise ValueError("could not fit a plane through the pins; check the detections and the focal length")
+        raise MeasureError("no_plane", "could not fit a plane through the pins; check the detections and the focal length")
     if chosen is not None:
         sol, f0, _ = best
         if chosen[1] < _score(sol.cost, len(links_arr), pitch_mm, float(np.linalg.norm(misfit(sol.x, f0)))) - 1.0:

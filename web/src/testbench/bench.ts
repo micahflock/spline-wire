@@ -9,6 +9,7 @@
 
 import type { Gray } from "../pipeline/cv";
 import { detectFiducials } from "../pipeline/detect";
+import { sentence } from "../core/remarks";
 import { PipelineError } from "../pipeline/errors";
 import { measureDetections, type Measurement } from "../pipeline/measure";
 import { headline, score, type Score } from "../pipeline/scoring";
@@ -132,7 +133,7 @@ export function measureAndScore(gray: Gray, spec: ChainSpec, target: string,
   const results: Results = {
     pins_found: m.order.indices.length,
     tilt_deg: Math.round(m.rectification.tilt_deg * 10) / 10,
-    warnings: m.warnings,
+    warnings: m.warnings.map(sentence),
     focal: { main },
     ms: 0,
   };

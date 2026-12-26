@@ -70,7 +70,7 @@ def test_a_bend_past_the_limit_breaks_the_chain_rather_than_misordering_it(snap)
     img, _ = _photo(snap, pins, GREY, tilt=20.0)
     m = measure(img, snap, FOCAL)
     assert len(m.pins_mm) == snap.n_pins - 1
-    assert any("found 12 pins" in w for w in m.warnings)
+    assert {"code": "pin_count", "found": 12, "expected": 13, "missing": 0} in [w.to_json() for w in m.warnings]
     assert compare_to_truth(m.pins_mm, pins[:-1])["max_error_mm"] < 0.03
 
 
@@ -104,7 +104,7 @@ def test_pin_count_set_too_low_warns(snap, table, fewer):
     img, _ = _photo(snap, pins, table, tilt=20.0)
     m = measure(img, replace(snap, n_pins=len(pins) - fewer), FOCAL)
     assert len(m.pins_mm) == len(pins) - fewer
-    assert [w for w in m.warnings if "go on past its end" in w] == m.warnings
+    assert {w.code for w in m.warnings} <= {"chain_goes_on"}
     assert bool(m.warnings) == (fewer > 0)
 
 
@@ -163,7 +163,7 @@ def test_a_tilt_the_rims_contradict_is_a_warning(snap, n, bend, seed):
     pins, seen = _seen(spec, pins_from_turns(spec.pitch_mm, np.radians(np.full(n - 2, bend))), 39.0, 0.1, seed, 300.0)
     m = _measured(spec, seen)
     assert compare_to_truth(m.pins_mm, pins)["max_error_mm"] > 1.0
-    assert len(m.warnings) == 1 and m.warnings[0].startswith("the camera's tilt is uncertain")
+    assert [w.code for w in m.warnings] == ["tilt_uncertain"]
 
 
 def test_a_good_photo_of_a_nearly_straight_chain_raises_no_warning(snap):

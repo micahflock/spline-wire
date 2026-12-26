@@ -4,6 +4,7 @@
 // writes them (1 for Python's 1.0) and its text in UTF-8 rather than \u escapes.
 // The DXF is in dxf.ts.
 
+import { sentence } from "../core/remarks";
 import { splineSamples } from "../desktop/spline";
 import type { Measurement } from "./measure";
 import { fixed, floatRepr, type Vec2 } from "./numeric";
@@ -36,8 +37,8 @@ export function jsonText(m: Measurement, extra: Record<string, unknown> = {}): s
       link_residual_rms_mm: pyRound(r.residual_rms_mm, 4),
       link_residual_max_mm: pyRound(r.residual_max_mm, 4),
     },
-    warnings: m.warnings,
-    notes: m.notes,
+    warnings: m.warnings.map(sentence),
+    notes: m.notes.map(sentence),
     ...extra,
   };
   return JSON.stringify(doc, null, 2) + "\n";

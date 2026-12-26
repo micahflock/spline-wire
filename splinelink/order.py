@@ -38,6 +38,8 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.spatial import cKDTree
 
+from splinelink.remarks import MeasureError
+
 
 @dataclass(frozen=True)
 class ChainOrder:
@@ -75,7 +77,7 @@ def order_chain(
     pts = np.asarray(points_px, dtype=float)
     n = len(pts)
     if n < 3:
-        raise ValueError(f"need at least 3 detections to find a chain, got {n}")
+        raise MeasureError("few_rims", f"need at least 3 detections to find a chain, got {n}", found=n)
     near = _Near(pts)
     nn_pitch = float(np.median(near.nearest()))
     max_turn = np.radians(max_turn_deg)

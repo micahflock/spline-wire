@@ -17,6 +17,7 @@ from splinelink.detect import THIN_RING, Fiducial, detect_fiducials
 from splinelink.edits import Edits, ManualPin, add_pins, pin_to_pitch, remove_detections
 from splinelink.order import ChainOrder, order_chain
 from splinelink.rectify import Rectification, min_links, rectify_chain, rims_disagree
+from splinelink.remarks import MeasureError, Remark
 
 register_heif_opener()          # HEIC/HEIF, the iPhone default photo format
 
@@ -40,11 +41,11 @@ class Measurement:
     rectification: Rectification
     object_side: Side            # inside or outside of the chain's bend
     contacts_mm: np.ndarray      # points on the target curve, in chain order
-    warnings: list[str]          # things that may make the measurement wrong: check them
+    warnings: list[Remark]       # things that may make the measurement wrong: check them
     manual: list[ManualPin] = field(default_factory=list)   # pins a person added
     object_sign: int = 1         # the object's side of the pin line: +1 left, -1 right (y-up, chain order)
     side_px: tuple[float, float] | None = None   # the photo point that picked the side, if one did
-    notes: list[str] = field(default_factory=list)   # for information only, e.g. look-alikes left out
+    notes: list[Remark] = field(default_factory=list)   # for information only, e.g. look-alikes left out
 
     @property
     def pins_mm(self) -> np.ndarray:
@@ -123,10 +124,10 @@ def _load(source, name: str, channel: str = "luma") -> tuple[np.ndarray, float |
     except FileNotFoundError:
         raise
     except UnidentifiedImageError:
-        raise ValueError(f"{name} is not a photo this program can read "
-                         "(JPEG, HEIC, PNG, TIFF, BMP or WebP)") from None
+        raise MeasureError("unreadable_photo", f"{name} is not a photo this program can read "
+                           "(JPEG, HEIC, PNG, TIFF, BMP or WebP)") from None
     except OSError as err:              # a file cut short in transfer, or damaged
-        raise ValueError(f"could not read the photo {name}: {err}") from None
+        raise MeasureError("unreadable_photo", f"could not read the photo {name}: {err}") from None
 
 
 def measure(
@@ -146,8 +147,8 @@ def measure(
     detected: this photo's fiducials if already found (detection is the slow
     part, and does not change when only the edits do).
     """
-    warnings: list[str] = []
-    notes: list[str] = []
+    warnings: list[Remark] = []
+    notes: list[Remark] = []
     fiducials = list(detected) if detected is not None else detect_fiducials(image, spec)
     manual: list[ManualPin] = []
     if edits:
@@ -155,12 +156,11 @@ def measure(
         chain = _order(fiducials, spec, set()).indices if _can_order(fiducials) else []
         fiducials, manual = add_pins(image, fiducials, spec, edits, chain)
     if len(fiducials) < 3:
-        raise ValueError(f"found {len(fiducials)} fiducials; need the whole chain in view")
+        raise _few_rims(len(fiducials))
     keep = {mp.fiducial for mp in manual}
     by_click = {mp.fiducial for mp in manual if not mp.snapped}      # no fiducial under the click
 
-    busy = (f"the background has {len(fiducials)} dot-like spots (fabric, terrazzo, print?) that can pass "
-            "for pins: lay the chain on a plain surface" if len(fiducials) > _BUSY else "")
+    busy = Remark("busy_background", spots=len(fiducials)) if len(fiducials) > _BUSY else None
     h, w = image.shape[:2]
     centers = np.array([r.center_px for r in fiducials])
     # An added pin's outline is its neighbours', not its own (edits.add_pins).
@@ -173,11 +173,13 @@ def measure(
         links = _measured_links(order, by_click)
         need = min_links(focal_known=focal_px is not None)
         if len(links) < need:
-            raise ValueError(
+            raise MeasureError(
+                "few_links",
                 f"found {len(order.indices)} pins in a row, joined by {len(links)} links; taking the "
                 f"perspective out needs at least {need} links ({need + 1} pins)"
                 + ("" if focal_px is not None else " when the focal length is unknown")
-                + ". Is the whole chain in the photo?" + (f" Also, {busy}." if busy else ""))
+                + ". Is the whole chain in the photo?" + (f" Also, {busy}." if busy else ""),
+                pins=len(order.indices))
         rect = rectify_chain(centers[order.indices], links, spec.pitch_mm, (w, h), focal_px, shapes=shapes[order.indices])
         if attempt == _MISFIT_ROUNDS:
             break                       # solved without the last misfits; stop looking for more
@@ -198,46 +200,26 @@ def measure(
     if skipped:
         # Normal on a busy or dotted background, and the pins on the chain are
         # checked by the warnings below, so this is not one.
-        notes.append(f"ignored {skipped} look-alike detection(s) not on the chain")
+        notes.append(Remark("look_alikes", count=skipped))
     if left_out:
-        warnings.append(f"{len(left_out)} pin(s) you added were left out: each must be about one pitch "
-                        "from the pins next to it, in line with the chain")
+        warnings.append(Remark("pins_left_out", count=len(left_out)))
     if by_hand:
-        warnings.append(f"{len(by_hand)} pin(s) you added have no fiducial to snap to: placed by your click, "
-                        "then fitted to the link lengths around them")
+        warnings.append(Remark("pins_by_hand", count=len(by_hand)))
     if order.gaps:
-        warnings.append(f"{len(order.gaps)} pin(s) not detected; the curve bridges those gaps")
+        warnings.append(Remark("pins_missing", count=len(order.gaps)))
     expected = spec.n_pins - len(order.gaps)
     beyond = _past_the_ends(fiducials, order, rect.pins_mm, spec,
                             set(order.rejected) - {mp.fiducial for mp in left_out})
     if beyond and n_on_chain == expected:
-        warnings.append(
-            f"the chain seems to go on past its end ({beyond} more pin(s) about one pitch on); "
-            f"is the pin count ({spec.n_pins}) right?"
-        )
+        warnings.append(Remark("chain_goes_on", more=beyond, expected=spec.n_pins))
     if n_on_chain != expected:
-        warnings.append(
-            f"found {n_on_chain} pins on the chain, which is set to have {spec.n_pins}"
-            + (f" ({len(order.gaps)} more missed in between)" if order.gaps else "")
-            + "; is the whole chain in the photo, free of glare (a lamp's reflection on the links), "
-            "and is the pin count right?"
-        )
+        warnings.append(Remark("pin_count", found=n_on_chain, expected=spec.n_pins, missing=len(order.gaps)))
     if focal_px is None:
-        warnings.append(
-            "no focal length (none in the photo's EXIF, and none set); estimating it from the chain, "
-            "which is unreliable for nearly straight chains"
-        )
+        warnings.append(Remark("focal_estimated"))
     if rect.residual_max_mm > 0.05 * spec.pitch_mm:
-        warnings.append(
-            f"link lengths deviate from the pitch by up to {rect.residual_max_mm:.2f} mm; "
-            "check the detections in the preview image"
-        )
+        warnings.append(Remark("link_lengths", off_mm=round(float(rect.residual_max_mm), 2)))
     if tilt_unsure:
-        warnings.append(
-            f"the camera's tilt is uncertain: the links and the shapes of the fiducials disagree, by about "
-            f"{tilt_unsure:.1f} mm on the curve; take the photo again with the camera about 15 degrees "
-            "from straight down"
-        )
+        warnings.append(Remark("tilt_uncertain", off_mm=round(float(tilt_unsure), 1)))
     if busy and (n_on_chain != expected or order.gaps or rect.residual_max_mm > 0.05 * spec.pitch_mm):
         warnings.append(busy)
 
@@ -354,8 +336,12 @@ def _order(fiducials: list[Fiducial], spec: ChainSpec, excluded: set[int]) -> Ch
         if best is None or len(mapped.indices) > len(best.indices):
             best = mapped
     if best is None:
-        raise ValueError(f"found {len(fiducials)} fiducials; need the whole chain in view")
+        raise _few_rims(len(fiducials))
     return best
+
+
+def _few_rims(found: int) -> MeasureError:
+    return MeasureError("few_rims", f"found {found} fiducials; need the whole chain in view", found=found)
 
 
 def _misfits(fiducials: list[Fiducial], order: ChainOrder, rect: Rectification, spec: ChainSpec,

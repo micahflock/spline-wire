@@ -142,7 +142,7 @@ function main(): void {
           warnings: m.warnings, notes: m.notes,
         };
       } catch (err) {
-        if (err instanceof PipelineError) return { error: err.message };
+        if (err instanceof PipelineError) return { error: err.problem ?? err.message };
         throw err;
       }
     }, keep);

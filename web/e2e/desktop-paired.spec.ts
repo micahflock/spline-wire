@@ -248,14 +248,12 @@ test("the desktop page paired with a test phone: a Python measurement received, 
       await expect(view).toHaveAttribute("aria-label", "IMG_0001.jpg");
     });
 
-    await test.step("warnings in orange (the tile's dot, the Check tag, notes, rows) and Python's note in grey", async () => {
-      // The fixture's measurement had none: give one the warnings Python writes for a
-      // photo with two pins hidden and no focal length, and a note.
+    await test.step("warnings in orange (the tile's dot, the Check tag, notes, rows) and the note in grey", async () => {
+      // The fixture's measurement had none: give one the warnings of a photo with
+      // two pins hidden and no focal length, and a note.
       const doc = fixture.document;
       const warned = { ...doc, result: { ...doc.result, missing_pins: 2, focal_source: "estimated",
-        warnings: ["2 pin(s) not detected; the curve bridges those gaps",
-          "no focal length (none in the photo's EXIF, and none set); estimating it from the chain, which is unreliable for nearly straight chains"],
-        notes: ["ignored 3 look-alike detection(s) not on the chain"] } };
+        warnings: [{ code: "pins_missing", count: 2 }, { code: "focal_estimated" }], notes: [{ code: "look_alikes", count: 3 }] } };
       await sendCurve(phone, warned, "IMG_0004.jpg");
       await expect(tiles.first()).toHaveAttribute("title", photo("IMG_0004.jpg"));
       await tiles.first().click();                               // the keys above were a pick: it holds

@@ -1,6 +1,10 @@
 // The documents the Python core hands to the page. They mirror
-// splinelink/session.py (SCHEMA "splinelink/measurement@1") field for field:
+// splinelink/session.py (SCHEMA) field for field, its remarks and problems (remarks.ts) those of splinelink/remarks.py:
 // change both together. tests/test_session.py pins the Python side.
+
+import type { Problem, Remark } from "./remarks";
+
+export const SCHEMA = "splinelink/measurement@2";
 
 export type Point = [number, number];
 export type Side = "inside" | "outside";
@@ -64,8 +68,8 @@ export interface MeasurementResult {
   link_residual_max_mm: number;
   object_side: Side;
   /** Things that may make the measurement wrong: shown in orange. */
-  warnings: string[];
-  notes: string[];
+  warnings: Remark[];
+  notes: Remark[];
   truth: Record<string, number> | null;
   truth_status: "compared" | "off" | "pins" | "shape" | null;
 }
@@ -107,12 +111,13 @@ export interface PhotoView {
 }
 
 export interface MeasurementDocument {
-  schema: "splinelink/measurement@1";
+  schema: typeof SCHEMA;
   name: string;
   info: PhotoInfo;
   ok: boolean;
-  /** For the person, as is. With ok false, `view` may still let them fix it by hand. */
-  error: string | null;
+  /** The message is for the person, as is; the problem picks its heading and advice. With ok false, `view` may still let
+   * them fix it by hand. */
+  error: { message: string; problem: Problem | null } | null;
   result: MeasurementResult | null;
   curve: { points: Point[]; pins: Point[]; spline: Point[] } | null;
   view: PhotoView | null;
